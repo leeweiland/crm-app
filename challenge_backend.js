@@ -18,6 +18,7 @@
 // Day 1 email is the welcome. The old members page and Day 2-21 emails are
 // retired (pages redirect to the app login; LEGACY_DAILY_EMAILS below).
 import { randomUUID, createHash, randomInt } from "crypto";
+import { request as httpsRequest } from "https";
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -60,6 +61,188 @@ const PENDING_ACCOUNT_NOTE = "Your app login is still being set up. Reply to thi
 
 function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
 export function appLoginUrl() { return `${appBase()}/chat-app/login.html?next=/chat-app/training-protocol.html`; }
+
+// ── No-login members page (2026-11-16, Lee: "both") ───────────────────
+// Every buyer gets BOTH: a private no-login page at
+// /handstand-challenge/access/<token> (the emails' "Open Day N" button, via
+// the %HC_ACCESS_URL% merge tag = customFields.hcAccessUrl) AND the PRA app
+// login above for anyone who prefers the app. The page shows the SAME program
+// as the app: the built template (tmp/handstand-protocol/template.json), read
+// per request from /data/hc_protocol_template.json -- pushed there with
+// tmp/handstand-challenge/push_template_crm.sh whenever the template is
+// rebuilt -- falling back to the copy bundled at challenge/protocol_template.json.
+// Clips + infographics are Drive files (the app's GOOGLE_REFRESH_TOKEN_PRA
+// account); /handstand-challenge/media/<token>/<fileId> streams only files of
+// that buyer's unlocked days and bought add-ons. A refunded order's link stops
+// working (checked against PayPal on page load, at most every 6 hours).
+const HC_TEMPLATE_FILE = "hc_protocol_template.json";
+function hcPublicBase() { return String(process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "https://crm-app-production-eb8f.up.railway.app").replace(/\/+$/, ""); }
+export function hcAccessUrl(order) { return `${hcPublicBase()}${BASE}/access/${order.access}`; }
+
+function readProtocolTemplate() {
+  try { const t = readJson(HC_TEMPLATE_FILE, null); if (t && Array.isArray(t.steps)) return t; } catch (e) { console.error("[challenge] template read:", e.message); }
+  try { return JSON.parse(readFileSync(join(PAGES_DIR, "protocol_template.json"), "utf8")); } catch { return null; }
+}
+
+function setContactHcAccess(order) {
+  if (!order.contactId || !order.access) return false;
+  try {
+    const url = hcAccessUrl(order);
+    syncContact(updateContactById(order.contactId, c => ({ ...c, customFields: { ...(c.customFields || {}), hcAccessUrl: url }, updatedAt: new Date().toISOString() })));
+    return true;
+  } catch (e) { console.error("[challenge] contact access-url save failed:", e.message); return false; }
+}
+// Orders paid before this shipped (a handful): give their contacts the link too.
+export function backfillHcAccessUrls() {
+  try {
+    for (const o of readOrders().filter(o => o.status === "paid" && o.access && o.contactId && !o.hcAccessUrlSet).slice(0, 25)) {
+      if (!setContactHcAccess(o)) continue;
+      const fresh = readOrders().find(x => x.id === o.id);
+      if (fresh) { fresh.hcAccessUrlSet = true; saveOrder(fresh); }
+    }
+  } catch (e) { console.error("[challenge] access-url backfill:", e.message); }
+}
+
+// The paid order behind a members link, or null (unknown or refunded).
+const REFUND_RECHECK_MS = 6 * 3600000;
+const REFUND_WINDOW_MS = 185 * 86400000; // PayPal allows refunds up to 180 days
+async function memberOrder(token) {
+  let order = readOrders().find(o => o.access === token);
+  if (!order || order.status !== "paid") return null;
+  if (!order.captureId || order.test || Date.now() - Date.parse(order.paidAt) > REFUND_WINDOW_MS) return order;
+  if (order.refundCheckedAt && Date.now() - Date.parse(order.refundCheckedAt) < REFUND_RECHECK_MS) return order;
+  try {
+    const cap = await paypal("GET", `/v2/payments/captures/${encodeURIComponent(order.captureId)}`);
+    order = readOrders().find(o => o.id === order.id) || order;
+    order.refundCheckedAt = new Date().toISOString();
+    if (cap.status === "REFUNDED" || cap.status === "REVERSED") {
+      order.status = "refunded"; order.refundedAt = new Date().toISOString(); order.captureStatus = cap.status;
+      saveOrder(order);
+      console.log(`[challenge] ${order.id} ${cap.status}: members link turned off`);
+      return null;
+    }
+    saveOrder(order);
+  } catch (e) { console.error("[challenge] refund check failed (access allowed):", e.message); }
+  return order;
+}
+
+// The template, cut down to what this buyer may see right now. With
+// filesOnly, returns the Set of Drive file ids they may stream instead.
+const WAIT_MS = { minutes: 60000, hours: 3600000, days: 86400000, weeks: 7 * 86400000 };
+function buildMemberProtocol(order, t, filesOnly = false) {
+  const steps = Array.isArray(t.steps) ? t.steps : [];
+  const s = t.settings || {};
+  const kids = new Map();
+  for (const st of steps) { const k = st.parentId || ""; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(st); }
+  // A day's (or the start section's) content: every descendant that isn't another day.
+  const contentOf = rootId => {
+    const out = [], seen = new Set();
+    const walk = id => { for (const c of kids.get(id) || []) { if (c.type === "day" || c.type === "section" || seen.has(c.id)) continue; seen.add(c.id); out.push(c); walk(c.id); } };
+    walk(rootId);
+    return out;
+  };
+  const files = new Set();
+  const media = id => { files.add(id); return `${BASE}/media/${order.access}/${id}`; };
+  const clean = st => {
+    const o = { id: st.id, type: st.type };
+    for (const k of ["title", "name", "moveLabel", "content", "caption", "alt", "rounds", "workSeconds", "restSeconds", "problem", "agitate", "solve", "buttonText", "youtubeId", "intro"]) if (st[k] != null && st[k] !== "") o[k] = st[k];
+    if (st.driveFileId) o.src = media(st.driveFileId);
+    if (st.type === "cta") {
+      try { const u = new URL(st.url || s.ctaUrl || "https://www.pacificrimathletics.com/online"); if (st.srcTag) u.searchParams.set("src", st.srcTag); o.url = u.toString(); } catch { o.url = s.ctaUrl || ""; }
+    }
+    return o;
+  };
+  const paidAt = Date.parse(order.paidAt) || Date.now();
+  const waitMs = (Number(s.waitAmount) || 1) * (WAIT_MS[s.waitUnit] || WAIT_MS.days);
+  const start = steps.filter(st => st.type === "section").flatMap(sec => contentOf(sec.id).map(clean));
+  const days = steps.filter(st => st.type === "day").sort((a, b) => a.dayNumber - b.dayNumber).map(d => {
+    const unlockAt = s.dripEnabled === false ? paidAt : paidAt + (Number(d.dayNumber) - 1) * waitMs;
+    const base = { day: d.dayNumber, title: d.title || "", category: d.category || "" };
+    if (unlockAt > Date.now()) return { ...base, locked: true, unlockAt: new Date(unlockAt).toISOString() };
+    return { ...base, steps: contentOf(d.id).map(clean) };
+  });
+  const bumps = (order.bumps || []).filter(sku => t.bumps?.[sku]).map(sku => {
+    const b = t.bumps[sku];
+    return { sku, title: b.title || sku, intro: b.intro || "", moves: (b.moves || []).map(m => ({ move: m.move, how: m.how, why: m.why, ...(m.clip ? { src: media(m.clip) } : {}) })) };
+  });
+  if (filesOnly) return files;
+  return {
+    first: order.first || "", name: t.name || "Powerbatics Handstand Protocol", goal: t.goal || "",
+    lockedText: s.lockedText || "Unlocks in {time}", ctaUrl: s.ctaUrl || "", start, days, bumps,
+    app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email },
+  };
+}
+
+// Drive streaming with the app's Drive account (same OAuth client as the CRM).
+let _driveTok = null;
+async function praDriveToken() {
+  if (_driveTok && _driveTok.exp > Date.now()) return _driveTok.value;
+  if (!process.env.GOOGLE_REFRESH_TOKEN_PRA) throw new Error("GOOGLE_REFRESH_TOKEN_PRA is not set on the CRM");
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, refresh_token: process.env.GOOGLE_REFRESH_TOKEN_PRA, grant_type: "refresh_token" }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw new Error(`Drive sign-in failed: ${j.error || r.status}`);
+  _driveTok = { value: j.access_token, exp: Date.now() + ((Number(j.expires_in) || 3600) - 300) * 1000 };
+  return _driveTok.value;
+}
+// Range-aware, like the app's streamDriveMedia: <video> needs Accept-Ranges to
+// seek, and every failure path settles once without throwing after headers.
+function streamDrive(req, res, fileId, token) {
+  return new Promise(resolve => {
+    let done = false; const finish = () => { if (!done) { done = true; resolve(); } };
+    const headers = { Authorization: `Bearer ${token}` };
+    if (req.headers.range) headers.Range = req.headers.range;
+    const dr = httpsRequest({ hostname: "www.googleapis.com", path: `/drive/v3/files/${fileId}?alt=media`, method: "GET", headers }, up => {
+      const h = { "Accept-Ranges": "bytes", "Cache-Control": up.statusCode < 300 ? "private, max-age=86400" : "no-store" };
+      for (const [k, n] of [["content-type", "Content-Type"], ["content-length", "Content-Length"], ["content-range", "Content-Range"]]) if (up.headers[k]) h[n] = up.headers[k];
+      res.writeHead(up.statusCode, h);
+      up.on("error", () => { try { res.destroy(); } catch {} finish(); });
+      up.pipe(res); up.on("end", finish);
+    });
+    res.on("error", () => { dr.destroy(); finish(); });
+    res.on("close", () => { if (!res.writableEnded) dr.destroy(); finish(); });
+    dr.setTimeout(25000, () => dr.destroy(new Error("Drive media timed out")));
+    dr.on("error", e => { console.error("[challenge] drive media:", e.message); if (!res.headersSent) { try { res.writeHead(502); } catch {} } try { res.end(); } catch {} finish(); });
+    dr.end();
+  });
+}
+async function streamDriveHead(res, fileId, token) {
+  try {
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=mimeType,size`, { headers: { Authorization: `Bearer ${token}` } });
+    const m = await r.json().catch(() => ({}));
+    if (!r.ok || !m.mimeType) { res.writeHead(r.ok ? 502 : r.status); res.end(); return; }
+    res.writeHead(200, { "Content-Type": m.mimeType, ...(m.size ? { "Content-Length": m.size } : {}), "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400" });
+    res.end();
+  } catch { try { res.writeHead(502); res.end(); } catch {} }
+}
+
+// "Get my link": at most one email per address per 2 minutes, 10 asks per IP an hour.
+const _getLinkByEmail = new Map(), _getLinkByIp = new Map();
+function getLinkAllowed(ip, email) {
+  const now = Date.now();
+  if (now - (_getLinkByEmail.get(email) || 0) < 120000) return false;
+  const hits = (_getLinkByIp.get(ip) || []).filter(t => now - t < 3600000);
+  if (hits.length >= 10) return false;
+  hits.push(now); _getLinkByIp.set(ip, hits); _getLinkByEmail.set(email, now);
+  if (_getLinkByIp.size > 5000) _getLinkByIp.clear();
+  if (_getLinkByEmail.size > 5000) _getLinkByEmail.clear();
+  return true;
+}
+async function sendAccessLinkEmail(order) {
+  const link = hcAccessUrl(order);
+  const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
+<p>Here's your private link to the Powerbatics Handstand Protocol. No login needed. Bookmark it.</p>
+<p><a href="${link}" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open my protocol</a></p>
+<p>Prefer the PRA app? Log in at <a href="${order.appLoginUrl || appLoginUrl()}">the app</a> with ${escapeHtml(order.appEmail || order.email)}.</p>
+<p>Coach Lee</p>`;
+  await sendEmail({
+    to: order.email, subject: "Your Powerbatics Handstand Protocol link", previewText: "Your private link. No login needed.",
+    blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
+    contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21-getlink", transactional: true,
+  });
+}
 
 // Friendly, easy to type on a phone: two short words + 3 digits, nothing that
 // reads two ways (no l/I/1, o/O/0). e.g. BraveTiger482
@@ -281,6 +464,8 @@ async function setupAppAccount(orderId) {
 // call + enrollment (the capture doesn't wait on it, the test page does).
 function finalizePaidOrder(paid) {
   try { paid.contactId = attachToContact(paid); } catch (e) { console.error("[challenge] contact attach failed:", e.message); }
+  // Before the bridge/enrollment, so the Day 1 email's %HC_ACCESS_URL% resolves.
+  if (setContactHcAccess(paid)) paid.hcAccessUrlSet = true;
   paid.app = true; // delivered through the PRA app (legacy members page/drip never apply)
   paid.appBridge = { status: "pending", attempts: 0 };
   saveOrder(paid);
@@ -342,14 +527,42 @@ export async function handleChallengeRequest(req, res, url) {
       try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
       return page(res, "checkout.html", { ...priceVars(), PAYPAL_CLIENT_ID: clientId });
     }
-    // The old welcome + members pages now just send a buyer to the PRA app
-    // login (the Framer welcome page's "Open Day 1" button links to
-    // /access/<token>, so it lands there too). The page code below the
-    // redirect is kept for reference but no longer reached.
-    const legacyPage = p.match(/^\/handstand-challenge\/(?:welcome|access)\/([a-f0-9]{32})$/);
-    if (req.method === "GET" && legacyPage) {
-      const order = readOrders().find(o => o.access === legacyPage[1] && o.status === "paid");
-      res.writeHead(302, { Location: order ? (order.appLoginUrl || appLoginUrl()) : BASE, "Cache-Control": "no-store" }); res.end(); return true;
+    // ── No-login members page (see the "No-login members page" block) ──
+    // "Get my link": a buyer who lost the email asks for it again.
+    if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", {});
+    if (req.method === "POST" && p === "/api/hc/get-link") {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
+      const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+      if (!getLinkAllowed(ip, email)) return sendJson(res, 429, { error: "Too many requests. Please try again in a few minutes." });
+      const order = readOrders().filter(o => o.status === "paid" && o.access && (o.email === email || o.payerEmail === email)).pop();
+      if (order) sendAccessLinkEmail(order).catch(e => console.error("[challenge] get-link email failed:", e.message));
+      // Same answer either way, so the form can't be used to test who bought.
+      return sendJson(res, 200, { ok: true });
+    }
+    const access = p.match(/^\/handstand-challenge\/access\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && access) {
+      const order = await memberOrder(access[1]);
+      if (!order) { res.writeHead(302, { Location: `${BASE}/access?missing=1`, "Cache-Control": "no-store" }); res.end(); return true; }
+      return page(res, "access.html", { FIRST: escapeHtml(order.first || ""), TOKEN: order.access });
+    }
+    const protocolApi = p.match(/^\/api\/hc\/protocol\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && protocolApi) {
+      const order = await memberOrder(protocolApi[1]);
+      if (!order) return sendJson(res, 404, { error: "Not found" });
+      const t = readProtocolTemplate();
+      if (!t) return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
+      return sendJson(res, 200, buildMemberProtocol(order, t));
+    }
+    const media = p.match(/^\/handstand-challenge\/media\/([a-f0-9]{32})\/([A-Za-z0-9_-]{10,100})$/);
+    if ((req.method === "GET" || req.method === "HEAD") && media) {
+      const order = await memberOrder(media[1]);
+      const t = order && readProtocolTemplate();
+      if (!order || !t || !buildMemberProtocol(order, t, true).has(media[2])) { res.writeHead(404); res.end(); return true; }
+      const tok = await praDriveToken();
+      if (req.method === "HEAD") await streamDriveHead(res, media[2], tok); else await streamDrive(req, res, media[2], tok);
+      return true;
     }
     // For a Framer button that wants the URL instead of a link.
     const appLogin = p.match(/^\/api\/hc\/app-login\/([a-f0-9]{32})$/);
@@ -401,7 +614,7 @@ export async function handleChallengeRequest(req, res, url) {
 
     const welcome = p.match(/^\/handstand-challenge\/welcome\/([a-f0-9]{32})$/);
     if (req.method === "GET" && welcome) {
-      const order = readOrders().find(o => o.access === welcome[1] && o.status === "paid");
+      const order = await memberOrder(welcome[1]);
       if (!order) { res.writeHead(302, { Location: BASE }); res.end(); return true; }
       // Lee's welcome video, once it's filmed: set "welcomeVideo" (an mp4
       // URL) in challenge/content.json. Until then the page skips it.
@@ -410,13 +623,6 @@ export async function handleChallengeRequest(req, res, url) {
       const WELCOME_VIDEO_HTML = wv ? `<p class="sub">Watch this short video from Lee before you start. It covers what the next 21 days get you, and where most people get stuck after the wall.</p><video class="media" src="${escapeHtml(wv)}" controls playsinline preload="metadata"></video>` : "";
       return page(res, "welcome.html", { WELCOME_VIDEO_HTML, FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email) });
     }
-    const access = p.match(/^\/handstand-challenge\/access\/([a-f0-9]{32})$/);
-    if (req.method === "GET" && access) {
-      const order = readOrders().find(o => o.access === access[1] && o.status === "paid");
-      if (!order) { res.writeHead(302, { Location: BASE }); res.end(); return true; }
-      return page(res, "access.html", { FIRST: escapeHtml(order.first || ""), PAID_AT: order.paidAt, BUMPS: order.bumps.join(","), TOKEN: order.access });
-    }
-
     // Members page data: days unlock one per day from purchase (Day 1 right
     // away); bump tracks only for bumps they bought.
     const content = p.match(/^\/api\/hc\/content\/([a-f0-9]{32})$/);
@@ -567,7 +773,8 @@ export async function runChallengeDailyEmails() {
   finally { _dailyRunning = false; }
 }
 export function startChallengeDailyEmails() {
-  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); runFastTrackEmails(); }, 15 * 60 * 1000).unref?.();
+  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); runFastTrackEmails(); backfillHcAccessUrls(); }, 15 * 60 * 1000).unref?.();
+  setTimeout(backfillHcAccessUrls, 90 * 1000).unref?.();
 }
 
 // Fast Track call promo (Gavin, lfaBFXwAS3E [9:24]-[12:35]): buyers get an email on

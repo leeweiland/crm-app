@@ -171,6 +171,10 @@ export function renderBlocksInner(blocks) {
 //                    mask. Only sendEmail's transmitted HTML gets the real
 //                    value (appPasswordForSend below).
 export const DEFAULT_APP_LOGIN_URL = "https://app-production-3c6a1.up.railway.app/chat-app/login.html?next=/chat-app/training-protocol.html";
+// %HC_ACCESS_URL%: the buyer's private no-login Handstand Protocol page
+// (customFields.hcAccessUrl, set by challenge_backend.js). Without one it
+// falls back to the "Get my link" page, which emails the link to a buyer.
+export const DEFAULT_HC_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-challenge/access";
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -195,6 +199,7 @@ export function applyMergeTags(html, contact) {
     .replace(/%PHONE%/gi, contact?.phone || "")
     .replace(/%APP_EMAIL%/gi, escTok(cf.appEmail || contact?.email || ""))
     .replace(/%APP_LOGIN_URL%/gi, cf.appLoginUrl || DEFAULT_APP_LOGIN_URL)
+    .replace(/%HC_ACCESS_URL%/gi, escTok(cf.hcAccessUrl || DEFAULT_HC_ACCESS_URL))
     .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }
 

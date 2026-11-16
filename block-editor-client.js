@@ -1242,6 +1242,7 @@ window.BlockEditor = (function () {
       { value: '%APPLIEDAGO%', label: 'Applied (time ago)' }, { value: '%APPLIEDFOR%', label: 'Applied (how long, no "ago")' },
       { value: '%APP_EMAIL%', label: 'PRA app username' }, { value: '%APP_PASSWORD%', label: 'PRA app password (masked in the CRM)' },
       { value: '%APP_LOGIN_URL%', label: 'PRA app login link' },
+      { value: '%HC_ACCESS_URL%', label: 'Handstand Protocol link (no login)' },
       ...(opts.extraPersonalizeOptions || []),
     ];
     let pzRange = null;
