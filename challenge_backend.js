@@ -1,4 +1,4 @@
-// 21-Day Handstand Challenge -- a self-contained low-ticket funnel served by
+// Powerbatics Handstand Protocol -- a self-contained low-ticket funnel served by
 // the CRM: sales page -> checkout (challenge + checkbox order bumps, paid
 // through PayPal: PayPal balance or guest debit/credit card) -> welcome page
 // (video + book a Body Mastery Call) -> members page (the 21-day drip on the
@@ -30,7 +30,7 @@ const BASE = "/handstand-challenge";
 
 // Prices live here, server-side only -- the browser sends WHICH bumps were
 // ticked, never an amount, so a tampered page can't change what's charged.
-export const PRODUCT = { sku: "hc21", name: "21-Day Handstand Challenge", price: 17, anchor: 97 };
+export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: 17, anchor: 97 };
 export const BUMPS = [
   { sku: "wrist", name: "Wrist Prep Kit", price: 17, anchor: 47 },
   { sku: "shoulder", name: "Shoulder Opener", price: 27, anchor: 67 },
@@ -349,7 +349,7 @@ export async function runFastTrackEmails() {
       if ((o.ftSent || {})[today]) continue;
       const fresh = readOrders().find(x => x.id === o.id);
       fresh.ftSent = { ...(fresh.ftSent || {}), [today]: true }; saveOrder(fresh);
-      const html = `<p>${escapeHtml(o.first || "Hey")},</p><p>Every ${escapeHtml(ft.whenLabel || "Tuesday")} I host a live Fast Track call for everyone doing the 21-Day Handstand Challenge.</p><p>Join me live to fast-track your results on the challenge you just started.</p><p><a href="${ft.zoomUrl}"><b>Join the Fast Track call</b></a></p><p>Lee</p>`;
+      const html = `<p>${escapeHtml(o.first || "Hey")},</p><p>Every ${escapeHtml(ft.whenLabel || "Tuesday")} I host a live Fast Track call for everyone doing the Powerbatics Handstand Protocol.</p><p>Join me live to fast-track your results on the challenge you just started.</p><p><a href="${ft.zoomUrl}"><b>Join the Fast Track call</b></a></p><p>Lee</p>`;
       await sendEmail({ to: o.email, subject: subj, previewText: "Fast-track your results", blocks: [{ id: randomUUID(), type: "text", html }], contactId: o.contactId || null, sourceType: "challenge", sourceId: `hc21-ft-${dayKey}` })
         .catch(e => console.error("[challenge] fast track email failed:", e.message));
     }
@@ -364,12 +364,12 @@ async function sendAccessEmail(order) {
   const link = `${base}${BASE}/access/${order.access}`;
   const bumps = BUMPS.filter(b => order.bumps.includes(b.sku)).map(b => b.name);
   const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
-<p>You're in. Your 21-Day Handstand Challenge is ready, and Day 1 is waiting.</p>
+<p>You're in. Your Powerbatics Handstand Protocol is ready, and Day 1 is waiting.</p>
 <p><a href="${link}"><b>Open Day 1 here</b></a></p>
 <p>Bookmark that link. It's your private page, and a new day unlocks every morning for 21 days.${bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are on the same page.` : ""}</p>
 <p>Today: do the Day 1 Self-Test. Test honestly and write your numbers down, so Day 21 means something.</p>
 <p>Lee</p>
-<p style="color:#888;font-size:13px">Receipt: 21-Day Handstand Challenge${bumps.length ? " + " + escapeHtml(bumps.join(", ")) : ""}, $${money(order.total)} USD, paid via PayPal. Order ${order.id.slice(0, 8)}.</p>`;
-  await sendEmail({ to: order.email, subject: "You're in: Day 1 of your Handstand Challenge", previewText: "Your private link to the 21-Day Handstand Challenge", blocks: [{ id: randomUUID(), type: "text", html }], contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21" });
+<p style="color:#888;font-size:13px">Receipt: Powerbatics Handstand Protocol${bumps.length ? " + " + escapeHtml(bumps.join(", ")) : ""}, $${money(order.total)} USD, paid via PayPal. Order ${order.id.slice(0, 8)}.</p>`;
+  await sendEmail({ to: order.email, subject: "You're in: Day 1 of your Powerbatics Handstand Protocol", previewText: "Your private link to the Powerbatics Handstand Protocol", blocks: [{ id: randomUUID(), type: "text", html }], contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21" });
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
