@@ -367,7 +367,7 @@ async function sendAccessEmail(order) {
 <p>You're in. Your Powerbatics Handstand Protocol is ready, and Day 1 is waiting.</p>
 <p><a href="${link}"><b>Open Day 1 here</b></a></p>
 <p>Bookmark that link. It's your private page, and a new day unlocks every morning for 21 days.${bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are on the same page.` : ""}</p>
-<p>Today: do the Day 1 Self-Test. Test honestly and write your numbers down, so Day 21 means something.</p>
+<p>Today: do your Day 1 5-Move Diagnostic (front splits, middle splits, bridge, 2-minute dead hang, 1-minute frog stand). Test honestly and write your numbers down, so Day 21 means something.</p>
 <p>Lee</p>
 <p style="color:#888;font-size:13px">Receipt: Powerbatics Handstand Protocol${bumps.length ? " + " + escapeHtml(bumps.join(", ")) : ""}, $${money(order.total)} USD, paid via PayPal. Order ${order.id.slice(0, 8)}.</p>`;
   await sendEmail({ to: order.email, subject: "You're in: Day 1 of your Powerbatics Handstand Protocol", previewText: "Your private link to the Powerbatics Handstand Protocol", blocks: [{ id: randomUUID(), type: "text", html }], contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21" });
