@@ -1,7 +1,7 @@
 /* 21-Day Handstand Challenge pages -- PRA brand: black, Century Gothic Bold
    headings, Aldrich #009bff labels with a blue glow. */
 @font-face { font-family: "CGB"; src: url("https://framerusercontent.com/assets/ku4NOnEzYx5D6A2IsE6XdiYfEDk.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-:root { --bg: #000; --panel: #0d0d0f; --line: #23232a; --text: #f4f4f6; --muted: #a3a3ad; --blue: #009bff; --yellow: #ffd400; --red: #ff3b3b; --glow: 0 0 14px rgba(0,155,255,.85), 0 0 28px rgba(0,155,255,.45); }
+:root { --bg: #000; --panel: #0d0d0f; --line: #23232a; --text: #f4f4f6; --muted: #a3a3ad; --blue: #009bff; --yellow: #d4ff00; --red: #ff3b3b; --glow: 0 0 14px rgba(0,155,255,.85), 0 0 28px rgba(0,155,255,.45); }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 Jost, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--blue); }
