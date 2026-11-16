@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Handstand Protocol Test Purchase</title>
+<style>
+  :root { --ink:#1d2330; --muted:#6b7280; --line:#e3e7ee; --blue:#009bff; --bg:#f6f8fb; --warn:#b45309; --ok:#047857; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Arial, Helvetica, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:28px 16px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row > label { flex:1 1 200px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; }
+  input[type=text], input[type=email], input[type=tel] { display:block; width:100%; margin-top:4px; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); }
+  .bumps label { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:14px; }
+  button { background:var(--blue); color:#fff; border:0; border-radius:6px; padding:11px 22px; font:bold 15px Arial, sans-serif; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .note { font-size:13px; color:var(--warn); margin:10px 0 0; }
+  .err { color:var(--bad); margin-top:10px; }
+  dl { display:grid; grid-template-columns:170px 1fr; gap:6px 12px; margin:0; }
+  dt { color:var(--muted); font-size:13px; }
+  dd { margin:0; word-break:break-all; }
+  .pw { font:bold 17px Consolas, monospace; background:#f5f9fd; border:1px solid #d9e6f2; border-radius:6px; padding:2px 8px; }
+  a { color:var(--blue); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .tag { display:inline-block; font-size:11px; font-weight:bold; padding:1px 6px; border-radius:4px; background:#fef3c7; color:var(--warn); }
+  .tag.real { background:#d1fae5; color:var(--ok); }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Handstand Protocol: test purchase</h1>
+  <p class="sub">Admin only. Creates a $0 order marked TEST and runs the exact post-payment path: contact, PRA app account, list and the 21-day automation. No PayPal, no pixels, no revenue.</p>
+
+  <form class="card" id="f">
+    <div class="row">
+      <label>First name<input type="text" name="first" required maxlength="60"></label>
+      <label>Last name<input type="text" name="last" maxlength="60"></label>
+    </div>
+    <div class="row">
+      <label>Email<input type="email" name="email" required maxlength="200"></label>
+      <label>Phone (optional)<input type="tel" name="phone" maxlength="30"></label>
+    </div>
+    <div class="bumps" id="bumps"></div>
+    <button type="submit" id="go">Run test purchase</button>
+    <p class="note">This sends real emails (Day 1 right away, then one a day for 20 days) and creates a real app account for this email.</p>
+    <div class="err" id="err"></div>
+  </form>
+
+  <div class="card" id="result" hidden>
+    <h2 style="font-size:17px;margin:0 0 12px">Result</h2>
+    <dl id="dl"></dl>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:17px;margin:0 0 10px">Recent orders</h2>
+    <div class="scroll"><table><thead><tr><th></th><th>When</th><th>Buyer</th><th>Total</th><th>Bumps</th><th>App</th><th>Enrolled</th></tr></thead><tbody id="orders"></tbody></table></div>
+  </div>
+</main>
+<script>
+const BUMPS = {{BUMPS_JSON}};
+const bumpsEl = document.getElementById('bumps');
+for (const b of BUMPS) {
+  const l = document.createElement('label');
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.name = 'bump'; cb.value = b.sku;
+  l.append(cb, document.createTextNode(` ${b.name} ($${b.price})`));
+  bumpsEl.append(l);
+}
+function row(dl, k, v) {
+  const dt = document.createElement('dt'); dt.textContent = k;
+  const dd = document.createElement('dd');
+  if (v instanceof Node) dd.append(v); else dd.textContent = v == null || v === '' ? '-' : String(v);
+  dl.append(dt, dd);
+}
+function link(href, text) { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a; }
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const btn = document.getElementById('go'), err = document.getElementById('err');
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'Running...';
+  try {
+    const r = await fetch('/api/hc/test-purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      first: fd.get('first'), last: fd.get('last'), email: fd.get('email'), phone: fd.get('phone'), bumps: fd.getAll('bump'),
+    }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    const dl = document.getElementById('dl'); dl.innerHTML = '';
+    row(dl, 'Order', d.orderId + ' (TEST)');
+    row(dl, 'App login email', d.appEmail);
+    row(dl, 'App account', d.bridge === 'ok' ? (d.accountCreated ? 'Created' : 'Already existed') : ('Not yet: ' + (d.bridgeError || d.bridge) + ' (retries every 15 min)'));
+    if (d.password) { const s = document.createElement('span'); s.className = 'pw'; s.textContent = d.password; row(dl, 'Password (newly set)', s); }
+    else row(dl, 'Password', d.passwordNote || 'Not set by this test');
+    row(dl, 'Enrolled', d.enrolledVia === 'flow' ? 'Flow ran: list + 21-day automation' : d.enrolledVia === 'fallback_email' ? 'Fallback login email (flow or automation missing/inactive)' : 'Waiting on the app account');
+    if (d.fallbackEmail) row(dl, 'Fallback email', d.fallbackEmail === 'opted_out' ? 'Sent (contact is opted out of email)' : 'Sent');
+    row(dl, 'App login', link(d.appLoginUrl, d.appLoginUrl));
+    row(dl, 'Contact', d.contactUrl ? link(d.contactUrl, 'Open in the CRM') : 'No contact');
+    document.getElementById('result').hidden = false;
+    loadOrders();
+  } catch (x) { err.textContent = x.message; }
+  finally { btn.disabled = false; btn.textContent = 'Run test purchase'; }
+});
+async function loadOrders() {
+  const r = await fetch('/api/hc/test-orders'); if (!r.ok) return;
+  const { orders } = await r.json();
+  const tb = document.getElementById('orders'); tb.innerHTML = '';
+  for (const o of orders) {
+    const tr = document.createElement('tr');
+    const tag = document.createElement('span'); tag.className = 'tag' + (o.test ? '' : ' real'); tag.textContent = o.test ? 'TEST' : 'PAID';
+    const cells = [tag, new Date(o.paidAt).toLocaleString(), (o.first || '') + ' ' + o.email, '$' + Number(o.total).toFixed(2), (o.bumps || []).join(', ') || '-', o.app, o.enrolled || '-'];
+    for (const c of cells) { const td = document.createElement('td'); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); }
+    tb.append(tr);
+  }
+  if (!orders.length) tb.innerHTML = '<tr><td colspan="7" style="color:#6b7280">No paid orders yet.</td></tr>';
+}
+loadOrders();
+</script>
+</body>
+</html>

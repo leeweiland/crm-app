@@ -7,14 +7,24 @@
 // Nothing in here touches existing features: it owns its own routes, its own
 // pages (challenge/*.html) and its own orders file. A buyer is matched to an
 // existing contact by email/phone (or a new contact is created) and gets a
-// `handstandChallenge` custom field -- no status, tag or list changes, so no
-// existing automation or flow fires off a purchase.
-import { randomUUID, createHash } from "crypto";
+// `handstandChallenge` custom field -- no status or tag changes.
+//
+// 2026-11-16, the PRA app takes over delivery: after a paid capture the buyer
+// gets a PRA app account through the app's bridge (POST {APP}/api/bridge/
+// trainee), the login lands on the contact (customFields.appEmail/
+// appPassword/appPasswordNote/appLoginUrl -> the %APP_*% email tokens), and
+// the "Handstand Protocol Purchase" flow adds them to HANDSTAND PROTOCOL
+// BUYERS + enrolls them in the "Handstand Protocol 21 Days" automation, whose
+// Day 1 email is the welcome. The old members page and Day 2-21 emails are
+// retired (pages redirect to the app login; LEGACY_DAILY_EMAILS below).
+import { randomUUID, createHash, randomInt } from "crypto";
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { readJson, writeJson, readJsonBody, sendJson } from "./auth_backend.js";
-import { findContactMatchDb, createContact, updateContactById } from "./contacts_db.js";
+import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
+import { findContactMatchDb, createContact, updateContactById, getContactById } from "./contacts_db.js";
+import { syncContactFields } from "./sqlite_inbox.js";
+import { startFlowByName } from "./flows_backend.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
@@ -27,6 +37,39 @@ const PAYPAL_API = process.env.HC_PAYPAL_API || "https://api-m.paypal.com";
 // The PayPal account the money lands in (Settings -> Financials row label).
 const PAYPAL_ACCOUNT_MATCH = /leeaweiland@gmail\.com/i;
 const BASE = "/handstand-challenge";
+
+// ── PRA app delivery (see header) ─────────────────────────────────────
+// Names, not ids: the setup script (tmp/handstand-protocol/setup_crm.mjs)
+// creates these on /data, and Lee can rename nothing without updating here.
+export const PROTOCOL_FLOW_NAME = "Handstand Protocol Purchase";
+export const PROTOCOL_AUTOMATION_NAME = "Handstand Protocol 21 Days";
+const AUTOMATIONS_FILE = "crm_automations.json";
+const FOOTERS_FILE = "crm_footer_templates.json";
+// The old content.json Day 2-21 drip (runChallengeDailyEmails). OFF: the 21-day
+// automation sends the protocol emails now, and both together would double up.
+// Even if switched back on it skips every order that went through the app path.
+const LEGACY_DAILY_EMAILS = false;
+const BRIDGE_TIMEOUT_MS = 10000;
+// Retries ride the existing 15-minute tick: 8 tries (~2h) before the buyer is
+// enrolled anyway (their emails then say the login is being set up), 96 (~24h)
+// before giving up and leaving it for a human.
+const BRIDGE_ENROLL_ANYWAY_AFTER = 8;
+const BRIDGE_MAX_ATTEMPTS = 96;
+const EXISTING_ACCOUNT_NOTE = "Use the password you already use for the PRA app. Forgot it? Tap \"Forgot password?\" on the login page.";
+const PENDING_ACCOUNT_NOTE = "Your app login is still being set up. Reply to this email and we'll get you in.";
+
+function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
+export function appLoginUrl() { return `${appBase()}/chat-app/login.html?next=/chat-app/training-protocol.html`; }
+
+// Friendly, easy to type on a phone: two short words + 3 digits, nothing that
+// reads two ways (no l/I/1, o/O/0). e.g. BraveTiger482
+const PW_WORDS = ["Brave", "Swift", "Tiger", "Hawk", "Bear", "Wave", "Peak", "Stack", "Press", "Shark", "Raven", "Fire", "Stand", "Strength", "Mighty", "Tempest", "Ranger", "Star", "Ember", "Thunder", "Granite", "Summit", "River", "Cedar", "Maple", "Mesa", "Canyon", "Desert", "Jaguar", "Panther", "Viper", "Tundra", "Kayak", "Arrow", "Hunter", "Zebra", "Rhythm", "Matrix", "Ninja", "Sprint"].filter(w => !/[lIoO01]/.test(w));
+export function makeAppPassword() {
+  const w1 = PW_WORDS[randomInt(PW_WORDS.length)];
+  let w2 = PW_WORDS[randomInt(PW_WORDS.length)];
+  while (w2 === w1) w2 = PW_WORDS[randomInt(PW_WORDS.length)];
+  return `${w1}${w2}${randomInt(2, 10)}${randomInt(2, 10)}${randomInt(2, 10)}`;
+}
 
 // Prices live here, server-side only -- the browser sends WHICH bumps were
 // ticked, never an amount, so a tampered page can't change what's charged.
@@ -95,15 +138,23 @@ export function challengeOrdersForEmail(email) {
 function accessToken() { return createHash("sha256").update(randomUUID() + Date.now()).digest("hex").slice(0, 32); }
 
 // ── Contact ───────────────────────────────────────────────────────────
+// The SQLite mirror is what sendEmail/flows read a contact from
+// (getContactByIdFast) -- without this a brand-new buyer's Day 1 email would
+// find no contact (no %FIRSTNAME%, no %APP_*%) and the flow's add-to-list
+// would no-op.
+function syncContact(updated) {
+  if (!updated) return;
+  try { syncContactFields(updated.id, updated); } catch (e) { console.error("[challenge] contact sqlite sync failed:", e.message); }
+}
 function attachToContact(order) {
   let contact = findContactMatchDb(order.email, order.phone || "");
   // Plain text, so it reads fine anywhere custom fields are shown; the full
   // record (bumps, access link, attribution) lives in the orders file.
-  const line = `Paid $${money(order.total)} ${order.paidAt.slice(0, 10)}${order.bumps.length ? ` + ${order.bumps.join(", ")}` : ""} (order ${order.id.slice(0, 8)})`;
+  const line = `${order.test ? "TEST order (no payment) " : "Paid "}$${money(order.total)} ${order.paidAt.slice(0, 10)}${order.bumps.length ? ` + ${order.bumps.join(", ")}` : ""} (order ${order.id.slice(0, 8)})`;
   if (contact) {
     const prev = String(contact.customFields?.handstandChallenge || "");
     const val = prev.includes(order.id.slice(0, 8)) ? prev : (prev ? `${prev}; ${line}` : line);
-    updateContactById(contact.id, c => ({ ...c, first: c.first || order.first, last: c.last || order.last, customFields: { ...(c.customFields || {}), handstandChallenge: val }, updatedAt: new Date().toISOString() }));
+    syncContact(updateContactById(contact.id, c => ({ ...c, first: c.first || order.first, last: c.last || order.last, phone: c.phone || order.phone || "", customFields: { ...(c.customFields || {}), handstandChallenge: val }, updatedAt: new Date().toISOString() })));
     return contact.id;
   }
   contact = {
@@ -113,9 +164,140 @@ function attachToContact(order) {
     source: "handstand-challenge", ownerId: null, emailOptOut: false, smsOptOut: false,
     externalIds: { acContactId: null, closeLeadId: null },
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    ...(order.test ? { testContact: true } : {}),
   };
   createContact(contact);
+  syncContact(contact);
   return contact.id;
+}
+
+// ── PRA app account + 21-day automation ───────────────────────────────
+// One bridge call: timeout, one quick retry. Throws on failure; the caller
+// queues the next try. The error text never carries the password or key.
+async function callAppBridge(order, password) {
+  const key = process.env.PRA_APP_BRIDGE_KEY;
+  if (!key) throw new Error("PRA_APP_BRIDGE_KEY not set");
+  const body = JSON.stringify({ first: order.first || "", last: order.last || "", email: order.email, phone: order.phone || "", password, bumps: order.bumps || [], source: order.test ? "handstand-protocol-test" : "handstand-protocol" });
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 1500));
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), BRIDGE_TIMEOUT_MS);
+    try {
+      const r = await fetch(`${appBase()}/api/bridge/trainee`, { method: "POST", headers: { "Content-Type": "application/json", "x-pra-app-key": key }, body, signal: ac.signal });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.userId) return { userId: String(j.userId), created: !!j.created, passwordSet: !!j.passwordSet };
+      lastErr = new Error(`bridge HTTP ${r.status}${j.error ? `: ${String(j.error).slice(0, 120)}` : ""}`);
+      if (r.status >= 400 && r.status < 500 && r.status !== 429) break; // our request is wrong -- a second try won't fix it
+    } catch (e) {
+      lastErr = new Error(e.name === "AbortError" ? `bridge timed out after ${BRIDGE_TIMEOUT_MS / 1000}s` : `bridge unreachable: ${e.message}`);
+    } finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
+
+function setContactAppLogin(contactId, fields) {
+  if (!contactId) return;
+  try {
+    syncContact(updateContactById(contactId, c => {
+      const cf = { ...(c.customFields || {}), ...fields };
+      if (!fields.appPassword) delete cf.appPassword; // an existing account's password is theirs, not ours to show
+      return { ...c, customFields: cf, updatedAt: new Date().toISOString() };
+    }));
+  } catch (e) { console.error("[challenge] contact app-login save failed:", e.message); }
+}
+
+function onlineFooterId() {
+  const all = readJson(FOOTERS_FILE, []);
+  return (all.find(f => /^online coach lee/i.test(String(f.name || ""))) || all.find(f => f.isDefault) || {}).id || null;
+}
+
+// Adds the buyer to the list + 21-day automation through the flow. Falls back
+// to one direct login email when the flow/automation isn't set up (or there's
+// no contact), or when the contact is opted out of email (the automation would
+// skip them, but a buyer still needs their login).
+function enrollInProtocol(order) {
+  if (order.protocolEnrolledAt) return order;
+  const automation = readJson(AUTOMATIONS_FILE, []).find(a => a.active && String(a.name || "").trim().toLowerCase() === PROTOCOL_AUTOMATION_NAME.toLowerCase());
+  let run = null;
+  if (order.contactId && automation) {
+    try { run = startFlowByName(PROTOCOL_FLOW_NAME, order.contactId, { orderId: order.id, bumps: (order.bumps || []).join(","), test: order.test ? "yes" : "" }); }
+    catch (e) { console.error("[challenge] protocol flow failed:", e.message); }
+  }
+  let optedOut = false;
+  try { optedOut = !!(order.contactId && getContactById(order.contactId)?.emailOptOut); } catch { /* treat as not opted out */ }
+  const fresh = readOrders().find(o => o.id === order.id) || order;
+  fresh.protocolEnrolledAt = new Date().toISOString();
+  fresh.protocolVia = run ? "flow" : "fallback_email";
+  if (!run) console.error(`[challenge] ${order.id}: no active "${PROTOCOL_FLOW_NAME}" flow / "${PROTOCOL_AUTOMATION_NAME}" automation, or no contact -- sending the fallback login email`);
+  if (!run || optedOut) {
+    fresh.loginEmailFallback = optedOut ? "opted_out" : "no_flow";
+    setImmediate(() => sendLoginFallbackEmail(fresh).catch(e => console.error("[challenge] fallback login email failed:", e.message)));
+  }
+  saveOrder(fresh);
+  return fresh;
+}
+
+// One attempt at the app account; on success stores the login on the order +
+// contact and enrolls them. Safe to call repeatedly (the 15-minute tick does).
+async function setupAppAccount(orderId) {
+  let order = readOrders().find(o => o.id === orderId);
+  if (!order || order.status !== "paid" || order.appBridge?.status === "ok" || order.appBridge?.status === "failed") return order;
+  // Same password on every retry: if a timed-out call actually created the
+  // account, the next one must not hand the buyer a different password.
+  const password = order.appBridge?.pendingPassword || makeAppPassword();
+  const attempts = (order.appBridge?.attempts || 0) + 1;
+  try {
+    const r = await callAppBridge(order, password);
+    const ours = r.created || r.passwordSet;
+    order = readOrders().find(o => o.id === orderId) || order;
+    Object.assign(order, {
+      appEmail: order.email, appUserId: r.userId, appAccountCreated: r.created, appLoginUrl: appLoginUrl(),
+      ...(ours ? { appPassword: password, appPasswordNote: "" } : { appPasswordNote: EXISTING_ACCOUNT_NOTE, appResetUrl: `${appBase()}/chat-app/login.html` }),
+      appBridge: { status: "ok", attempts, created: r.created, passwordSet: r.passwordSet, at: new Date().toISOString() },
+    });
+    if (!ours) delete order.appPassword;
+    saveOrder(order);
+    setContactAppLogin(order.contactId, { appEmail: order.email, appUserId: r.userId, appLoginUrl: order.appLoginUrl, appPasswordNote: ours ? "" : EXISTING_ACCOUNT_NOTE, ...(ours ? { appPassword: password } : {}) });
+    console.log(`[challenge] app account ${order.id}: ${r.created ? "created" : "existing"} user=${r.userId}${ours ? " (password set)" : ""}`);
+    return enrollInProtocol(order);
+  } catch (e) {
+    order = readOrders().find(o => o.id === orderId) || order;
+    const failed = attempts >= BRIDGE_MAX_ATTEMPTS;
+    order.appBridge = { status: failed ? "failed" : "pending", attempts, pendingPassword: password, lastError: String(e.message || e).slice(0, 200), lastAttemptAt: new Date().toISOString() };
+    saveOrder(order);
+    console.error(`[challenge] app bridge ${failed ? "GAVE UP" : "failed"} for order ${order.id} (try ${attempts}): ${order.appBridge.lastError}`);
+    if (!order.protocolEnrolledAt && attempts >= BRIDGE_ENROLL_ANYWAY_AFTER) {
+      setContactAppLogin(order.contactId, { appEmail: order.email, appLoginUrl: appLoginUrl(), appPasswordNote: PENDING_ACCOUNT_NOTE });
+      return enrollInProtocol(order);
+    }
+    return order;
+  }
+}
+
+// Everything after the money is in -- shared by the real PayPal capture and
+// the admin test purchase, so a test runs the exact same path. The contact +
+// paid order are saved synchronously; the returned promise is the app bridge
+// call + enrollment (the capture doesn't wait on it, the test page does).
+function finalizePaidOrder(paid) {
+  try { paid.contactId = attachToContact(paid); } catch (e) { console.error("[challenge] contact attach failed:", e.message); }
+  paid.app = true; // delivered through the PRA app (legacy members page/drip never apply)
+  paid.appBridge = { status: "pending", attempts: 0 };
+  saveOrder(paid);
+  console.log(`[challenge] ${paid.test ? "TEST " : ""}PAID ${paid.id} $${money(paid.total)} bumps=${paid.bumps.join(",") || "-"} contact=${paid.contactId || "-"}`);
+  return setupAppAccount(paid.id);
+}
+
+// Pending bridge calls, retried from the 15-minute tick.
+let _bridgeRetrying = false;
+export async function runAppBridgeRetries() {
+  if (_bridgeRetrying) return;
+  _bridgeRetrying = true;
+  try {
+    for (const o of readOrders().filter(o => o.status === "paid" && o.appBridge?.status === "pending" && (o.appBridge.attempts > 0 || o.appBridge.queued))) {
+      await setupAppAccount(o.id).catch(e => console.error("[challenge] bridge retry:", e.message));
+    }
+  } finally { _bridgeRetrying = false; }
 }
 
 // Step-1 lead: a NEW contact is created (no status/tag/list, so nothing fires);
@@ -160,6 +342,63 @@ export async function handleChallengeRequest(req, res, url) {
       try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
       return page(res, "checkout.html", { ...priceVars(), PAYPAL_CLIENT_ID: clientId });
     }
+    // The old welcome + members pages now just send a buyer to the PRA app
+    // login (the Framer welcome page's "Open Day 1" button links to
+    // /access/<token>, so it lands there too). The page code below the
+    // redirect is kept for reference but no longer reached.
+    const legacyPage = p.match(/^\/handstand-challenge\/(?:welcome|access)\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && legacyPage) {
+      const order = readOrders().find(o => o.access === legacyPage[1] && o.status === "paid");
+      res.writeHead(302, { Location: order ? (order.appLoginUrl || appLoginUrl()) : BASE, "Cache-Control": "no-store" }); res.end(); return true;
+    }
+    // For a Framer button that wants the URL instead of a link.
+    const appLogin = p.match(/^\/api\/hc\/app-login\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && appLogin) {
+      const order = readOrders().find(o => o.access === appLogin[1] && o.status === "paid");
+      if (!order) return sendJson(res, 404, { error: "Not found" });
+      return sendJson(res, 200, { url: order.appLoginUrl || appLoginUrl() });
+    }
+
+    // Admin-only free test purchase: same post-capture path, no PayPal.
+    if (p === `${BASE}/test-purchase` || p === "/api/hc/test-purchase" || p === "/api/hc/test-orders") {
+      const me = getSessionUser(req);
+      if (!isAdmin(me)) {
+        if (p.startsWith("/api/")) return sendJson(res, 403, { error: "Admins only" });
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Admins only. Log in to the CRM as an admin first."); return true;
+      }
+      if (req.method === "GET" && p === `${BASE}/test-purchase`) return page(res, "test-purchase.html", { BUMPS_JSON: JSON.stringify(BUMPS) });
+      if (req.method === "GET" && p === "/api/hc/test-orders") {
+        return sendJson(res, 200, { orders: readOrders().filter(o => o.status === "paid").slice(-25).reverse().map(o => ({
+          id: o.id, test: !!o.test, first: o.first, email: o.email, total: o.total, bumps: o.bumps, paidAt: o.paidAt,
+          contactId: o.contactId || null, app: o.appBridge?.status || (o.app ? "pending" : "legacy"), enrolled: o.protocolVia || null,
+        })) });
+      }
+      if (req.method === "POST" && p === "/api/hc/test-purchase") {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const email = String(body.email || "").trim().toLowerCase();
+        const first = String(body.first || "").trim().slice(0, 60);
+        if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Enter a valid email." });
+        if (!first) return sendJson(res, 400, { error: "Enter a first name." });
+        const bumps = cleanBumps(body.bumps).map(b => b.sku);
+        const order = {
+          id: randomUUID(), test: true, testBy: me.email || me.id, paypalOrderId: null, status: "paid",
+          email, first, last: String(body.last || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 30),
+          bumps, total: 0, attr: { src: "admin-test" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString(),
+          access: accessToken(), captureId: null, payerEmail: "",
+        };
+        const done = await finalizePaidOrder(order);
+        const o = readOrders().find(x => x.id === order.id) || done || order;
+        return sendJson(res, 200, {
+          orderId: o.id, contactId: o.contactId || null, contactUrl: o.contactId ? `/contact-detail.html?id=${encodeURIComponent(o.contactId)}` : null,
+          appEmail: o.appEmail || o.email, bridge: o.appBridge?.status || "pending", bridgeError: o.appBridge?.lastError || null,
+          accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
+          // Shown once to the admin who ran the test (it's their own test login).
+          password: o.appPassword || null, passwordNote: o.appPasswordNote || null,
+          appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null, fallbackEmail: o.loginEmailFallback || null,
+        });
+      }
+    }
+
     const welcome = p.match(/^\/handstand-challenge\/welcome\/([a-f0-9]{32})$/);
     if (req.method === "GET" && welcome) {
       const order = readOrders().find(o => o.access === welcome[1] && o.status === "paid");
@@ -270,10 +509,12 @@ export async function handleChallengeRequest(req, res, url) {
         captureId: capture.id, payerEmail: String(payer.email_address || "").toLowerCase(),
         last: order.last || payer.name?.surname || "", first: order.first || payer.name?.given_name || "",
       };
-      try { paid.contactId = attachToContact(paid); } catch (e) { console.error("[challenge] contact attach failed:", e.message); }
-      saveOrder(paid);
-      setImmediate(() => sendAccessEmail(paid).catch(e => console.error("[challenge] access email failed:", e.message)));
-      console.log(`[challenge] PAID ${paid.id} $${money(paid.total)} bumps=${paid.bumps.join(",") || "-"} contact=${paid.contactId || "-"}`);
+      // Contact + paid order are saved before the response (as before); the
+      // app bridge call and enrollment finish after it, so a slow or down app
+      // never delays or breaks the checkout. No CRM receipt email any more:
+      // PayPal emails its own receipt, and the automation's Day 1 email (with
+      // the login) is the welcome.
+      finalizePaidOrder(paid).catch(e => console.error("[challenge] post-capture failed:", e.message));
       return sendJson(res, 200, { redirect: `${BASE}/welcome/${paid.access}`, token: paid.access, total: paid.total, orderId: paid.id });
     }
   } catch (e) {
@@ -290,13 +531,14 @@ export async function handleChallengeRequest(req, res, url) {
 // a day that's more than 20 hours late is skipped, not sent in a burst.
 let _dailyRunning = false;
 export async function runChallengeDailyEmails() {
+  if (!LEGACY_DAILY_EMAILS) return; // retired -- the 21-day automation sends these now
   if (_dailyRunning) return;
   _dailyRunning = true;
   try {
     const c = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8"));
     const base = process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "";
     const book = "https://www.pacificrimathletics.com/online?src=handstand-challenge";
-    for (const o of readOrders().filter(o => o.status === "paid" && o.paidAt)) {
+    for (const o of readOrders().filter(o => o.status === "paid" && o.paidAt && !o.app && !o.test)) {
       const age = Date.now() - Date.parse(o.paidAt);
       const dayNum = 1 + Math.floor(age / 86400000);
       if (dayNum < 2 || dayNum > 21) continue;
@@ -325,7 +567,7 @@ export async function runChallengeDailyEmails() {
   finally { _dailyRunning = false; }
 }
 export function startChallengeDailyEmails() {
-  setInterval(() => { runChallengeDailyEmails(); runFastTrackEmails(); }, 15 * 60 * 1000).unref?.();
+  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); runFastTrackEmails(); }, 15 * 60 * 1000).unref?.();
 }
 
 // Fast Track call promo (Gavin, lfaBFXwAS3E [9:24]-[12:35]): buyers get an email on
@@ -345,7 +587,7 @@ export async function runFastTrackEmails() {
     if (!dayKey || Number(parts.hour) < 9) return;
     const today = `${parts.year}-${parts.month}-${parts.day}`;
     const subj = { sun: "Your Fast Track call is Tuesday", mon: "Tomorrow: your Fast Track call with Lee", tue: "Today: your Fast Track call with Lee" }[dayKey];
-    for (const o of readOrders().filter(o => o.status === "paid" && Date.now() - Date.parse(o.paidAt) < 35 * 86400000)) {
+    for (const o of readOrders().filter(o => o.status === "paid" && !o.test && Date.now() - Date.parse(o.paidAt) < 35 * 86400000)) {
       if ((o.ftSent || {})[today]) continue;
       const fresh = readOrders().find(x => x.id === o.id);
       fresh.ftSent = { ...(fresh.ftSent || {}), [today]: true }; saveOrder(fresh);
@@ -357,19 +599,27 @@ export async function runFastTrackEmails() {
   finally { _ftRunning = false; }
 }
 
-// Receipt + private link, sent once right after payment through the CRM's
-// normal SES sender (logged on the contact like any other email).
-async function sendAccessEmail(order) {
-  const base = process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "";
-  const link = `${base}${BASE}/access/${order.access}`;
-  const bumps = BUMPS.filter(b => order.bumps.includes(b.sku)).map(b => b.name);
-  const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
-<p>You're in. Your Powerbatics Handstand Protocol is ready, and Day 1 is waiting.</p>
-<p><a href="${link}"><b>Open Day 1 here</b></a></p>
-<p>Bookmark that link. It's your private page, and a new day unlocks every morning for 21 days.${bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are on the same page.` : ""}</p>
-<p>Today: do your Day 1 5-Move Diagnostic (front splits, middle splits, bridge, 2-minute dead hang, 1-minute frog stand). Test honestly and write your numbers down, so Day 21 means something.</p>
-<p>Lee</p>
-<p style="color:#888;font-size:13px">Receipt: Powerbatics Handstand Protocol${bumps.length ? " + " + escapeHtml(bumps.join(", ")) : ""}, $${money(order.total)} USD, paid via PayPal. Order ${order.id.slice(0, 8)}.</p>`;
-  await sendEmail({ to: order.email, subject: "You're in: Day 1 of your Powerbatics Handstand Protocol", previewText: "Your private link to the Powerbatics Handstand Protocol", blocks: [{ id: randomUUID(), type: "text", html }], contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21" });
+// Only when the automation can't deliver (no active flow/automation, no
+// contact, or the contact is opted out of email): one transactional email with
+// the app login. The password goes in as %APP_PASSWORD% + sendEmail's
+// appPassword, so the CRM's stored copy shows a mask, never the password.
+// (The old "You're in" access email + members-page link is retired: the
+// automation's Day 1 email is the welcome, PayPal sends the receipt.)
+async function sendLoginFallbackEmail(order) {
+  const o = readOrders().find(x => x.id === order.id) || order;
+  const login = o.appLoginUrl || appLoginUrl();
+  const bumps = BUMPS.filter(b => (o.bumps || []).includes(b.sku)).map(b => b.name);
+  const pwLine = o.appPassword ? "%APP_PASSWORD%" : escapeHtml(o.appPasswordNote || PENDING_ACCOUNT_NOTE);
+  const html = `<p>Hey ${escapeHtml(o.first || "there")},</p>
+<p>You're in. Your Powerbatics Handstand Protocol lives in the PRA app.${bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are in there too.` : ""}</p>
+<p><a href="${login}" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open Day 1</a></p>
+<div style="border:1px solid #d9e6f2;background:#f5f9fd;border-radius:8px;padding:14px 16px;margin:16px 0">Your login<br>Username: <b>${escapeHtml(o.email)}</b><br>Password: <b>${pwLine}</b></div>
+<p>Start with the Day 1 diagnostic. Write your numbers down so Day 21 means something.</p>
+<p>Talk soon,<br>Coach Lee</p>`;
+  await sendEmail({
+    to: o.email, subject: "You're in: your Powerbatics Handstand Protocol login", previewText: "Your PRA app login for the Powerbatics Handstand Protocol",
+    blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
+    contactId: o.contactId || null, sourceType: "challenge", sourceId: "hc21-login", transactional: true, appPassword: o.appPassword || undefined,
+  });
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }

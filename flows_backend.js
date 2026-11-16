@@ -879,6 +879,18 @@ export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingI
   }
 }
 
+// Runs one named flow for an already-resolved contact, from server code (the
+// Handstand Protocol purchase: challenge_backend.js -> "Handstand Protocol
+// Purchase" -> add to list + enroll in the 21-day automation). The flow's own
+// trigger is irrelevant here; it only has to exist and be active. Returns the
+// run, or null when there's no such active flow (the caller falls back).
+export function startFlowByName(name, contactId, payload) {
+  if (!name || !contactId) return null;
+  const flow = readJson(FLOWS_FILE, []).find(f => f.active && String(f.name || "").trim().toLowerCase() === String(name).trim().toLowerCase());
+  if (!flow) return null;
+  return startFlowRun(flow, contactId, payload || {});
+}
+
 // ── cancel_if_no_engagement ──────────────────────────────────────────────
 // config: { amount, unit, signals: { emailOpen, smsClick, emailReply,
 // smsReply }, notify }. Engagement counts from when the booking was made.

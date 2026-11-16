@@ -160,14 +160,42 @@ export function renderBlocksInner(blocks) {
   return (blocks || []).map(renderBlock).join("");
 }
 
+// PRA app login tokens (Handstand Protocol buyers, see challenge_backend.js):
+// the app account the CRM made for this contact lives on
+// customFields.appEmail / appPassword / appPasswordNote / appLoginUrl.
+//   %APP_EMAIL%      the app username (falls back to the contact's email)
+//   %APP_LOGIN_URL%  app login page, landing on the training protocol
+//   %APP_PASSWORD%   NEVER revealed here: applyMergeTags runs on everything
+//                    that gets stored or shown in the CRM (stored bodies,
+//                    previews, the inbox's rebuilt copy), so it renders a
+//                    mask. Only sendEmail's transmitted HTML gets the real
+//                    value (appPasswordForSend below).
+export const DEFAULT_APP_LOGIN_URL = "https://app-production-3c6a1.up.railway.app/chat-app/login.html?next=/chat-app/training-protocol.html";
+export const APP_PASSWORD_MASK = "••••••••";
+export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
+function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+// The real value, for the SES payload only. Never log or store its result.
+export function appPasswordForSend(contact) {
+  const cf = contact?.customFields || {};
+  return escTok(cf.appPassword || cf.appPasswordNote || APP_PASSWORD_FALLBACK);
+}
+function appPasswordDisplay(contact) {
+  const cf = contact?.customFields || {};
+  return cf.appPassword ? APP_PASSWORD_MASK : escTok(cf.appPasswordNote || APP_PASSWORD_FALLBACK);
+}
+
 // AC-style %TOKEN% merge tags (not {{token}}) so Lee's existing AC email
 // templates paste in and work unchanged.
 export function applyMergeTags(html, contact) {
+  const cf = contact?.customFields || {};
   return String(html || "")
     .replace(/%FIRSTNAME%/gi, contact?.first || "")
     .replace(/%LASTNAME%/gi, contact?.last || "")
     .replace(/%EMAIL%/gi, contact?.email || "")
-    .replace(/%PHONE%/gi, contact?.phone || "");
+    .replace(/%PHONE%/gi, contact?.phone || "")
+    .replace(/%APP_EMAIL%/gi, escTok(cf.appEmail || contact?.email || ""))
+    .replace(/%APP_LOGIN_URL%/gi, cf.appLoginUrl || DEFAULT_APP_LOGIN_URL)
+    .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }
 
 // Adds an "el=<value>" link-attribution tag directly onto a URL -- "el"

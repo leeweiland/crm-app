@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, appendToJsonObjectFast, USERS_FILE } from "./auth_backend.js";
-import { renderEmailBody, renderBlocksInner, applyMergeTags, tagHtmlLinksWithSource, appendSourceTag } from "./block_editor_shared.js";
+import { renderEmailBody, renderBlocksInner, applyMergeTags, tagHtmlLinksWithSource, appendSourceTag, appPasswordForSend, APP_PASSWORD_MASK } from "./block_editor_shared.js";
 import { logMessage, updateMessageStatusByProviderId, updateMessageById, MESSAGE_LOG_FILE } from "./message_log.js";
 import { fireTrigger, AUTOMATIONS_FILE } from "./automations_backend.js";
 import { fireWorkflowTrigger } from "./workflows_backend.js";
@@ -418,7 +418,14 @@ function wrapLinksForClickTracking(html, rowId) {
 // logMessagesBatch once the whole batch's sends have settled. Every other
 // caller (automations, Inbox replies, AI agents, etc.) omits this and keeps
 // logging immediately via logMessage, exactly as before.
-export async function sendEmail({ to, subject, previewText, blocks, theme, footerTemplateId, contactId, sourceType, sourceId, from, trailingHtml, batchLog, headers }) {
+// %APP_PASSWORD% stand-in between render and send (see block_editor_shared.js):
+// swapped for the real password only in what SES transmits; every stored or
+// displayed copy gets the mask.
+const APP_PASSWORD_MARK = "__PRA_APP_PASSWORD_SECRET__";
+// transactional: skip the email opt-out check -- ONLY for a purchase's own
+// login/receipt email (challenge_backend.js), never marketing.
+// appPassword: overrides the contact's stored app password for this send.
+export async function sendEmail({ to, subject, previewText, blocks, theme, footerTemplateId, contactId, sourceType, sourceId, from, trailingHtml, batchLog, headers, transactional, appPassword }) {
   const client = await getSesClient();
   const ses = getSesSettings();
   const contact = contactId ? getContact(contactId) : null;
@@ -429,7 +436,7 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
   // DB (loaded in every send thread) is checked too; opted out if either says so.
   let mainOptOut = false;
   try { mainOptOut = !!(contactId && getContactById(contactId)?.emailOptOut); } catch {}
-  if (contact?.emailOptOut || mainOptOut) {
+  if (!transactional && (contact?.emailOptOut || mainOptOut)) {
     return { ok: false, reason: "opted_out" };
   }
 
@@ -444,6 +451,8 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
 
   let html = buildPreheaderHtml(previewText) + renderEmailBody(blocks, resolveFooterHtml(footerTemplateId, contactId), theme);
   html = absolutizeUploadUrls(html, getPublicBaseUrl());
+  const hasAppPassword = /%APP_PASSWORD%/i.test(html);
+  if (hasAppPassword) html = html.replace(/%APP_PASSWORD%/gi, APP_PASSWORD_MARK);
   if (contact) html = applyMergeTags(html, contact);
   html = applyAppliedAgo(html, contact);
   // Tagged before logging, so the stored body matches exactly what the
@@ -493,7 +502,11 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
   // CONFIRMED cached (see ensureEmailTemplateCached's own comment) --
   // `html` itself (what's actually transmitted below) is never touched.
   // An email with AI Text differs per recipient, so it never shares a template.
-  const storedBody = !aiBlocks && ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footerTemplateId, previewText }) ? "" : html;
+  const storedBody = !aiBlocks && ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footerTemplateId, previewText }) ? "" : (hasAppPassword ? html.replaceAll(APP_PASSWORD_MARK, APP_PASSWORD_MASK) : html);
+  if (hasAppPassword) {
+    const pw = appPassword ? String(appPassword).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) : appPasswordForSend(contact);
+    html = html.replaceAll(APP_PASSWORD_MARK, pw);
+  }
   const baseRow = {
     id: rowId,
     channel: "email", direction: "outbound", contactId, sourceType, sourceId,

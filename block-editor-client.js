@@ -1240,6 +1240,8 @@ window.BlockEditor = (function () {
       { value: '%FIRSTNAME%', label: 'First name' }, { value: '%LASTNAME%', label: 'Last name' },
       { value: '%EMAIL%', label: 'Email' }, { value: '%UNSUBSCRIBE%', label: 'Unsubscribe link' },
       { value: '%APPLIEDAGO%', label: 'Applied (time ago)' }, { value: '%APPLIEDFOR%', label: 'Applied (how long, no "ago")' },
+      { value: '%APP_EMAIL%', label: 'PRA app username' }, { value: '%APP_PASSWORD%', label: 'PRA app password (masked in the CRM)' },
+      { value: '%APP_LOGIN_URL%', label: 'PRA app login link' },
       ...(opts.extraPersonalizeOptions || []),
     ];
     let pzRange = null;
