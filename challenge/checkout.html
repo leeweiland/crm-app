@@ -3,14 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkout | 21-Day Handstand Challenge</title>
+<title>Order Form | 21-Day Handstand Challenge</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/challenge/hc.css">
 <script>
-// Embedded in the Framer checkout page: the Framer page owns the pixel and the
-// redirect, this frame just reports its height and the paid result upward.
+// Embedded in the Framer order-form page: Framer owns the pixel + redirect; this frame reports height and the paid result.
 const EMBED = window.self !== window.top;
 try { const q = new URLSearchParams(location.search); const keep = JSON.parse(sessionStorage.getItem('hc_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); sessionStorage.setItem('hc_attr', JSON.stringify(keep)); } catch {}
 if (!EMBED) {
@@ -18,59 +17,67 @@ if (!EMBED) {
 fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD'});
 }
 </script>
-<style>.embed .hc-top, .embed .hc-foot { display: none; } .embed .co-wrap { padding-top: 4px; }</style>
+<style>
+.of { max-width: 640px; margin: 0 auto; padding: 18px 16px 30px; }
+.of h1 { font-size: clamp(26px, 5.4vw, 36px); text-align: center; margin: 6px 0 8px; }
+.of .sub { text-align: center; color: #d9d9e0; margin: 0 0 16px; }
+.mock { display: block; width: 100%; max-width: 520px; margin: 0 auto 18px; border-radius: 14px; }
+.line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.line s { color: var(--muted); margin-right: 6px; }
+.bump .bump-head { font-size: 15.5px; line-height: 1.4; }
+.bump p { margin: 6px 0 0 30px; }
+.seal { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 14px 0 0; color: #d9d9e0; font-size: 14px; }
+.seal img { width: 64px; height: 64px; }
+.reviews .card p { margin: 0; }
+.embed .hc-top, .embed .hc-foot { display: none; }
+</style>
 </head>
 <body class="hc">
 <script>if (EMBED) document.body.classList.add('embed');</script>
 <header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></header>
+<main class="of">
+  <h1>Your 21-Day Handstand Challenge</h1>
+  <p class="sub">One 5–10 minute drill a day. Day 1 unlocks the minute you order.</p>
+  <img class="mock" src="/challenge/mockup.jpg" alt="The 21-Day Handstand Challenge on phone and tablet" onerror="this.remove()">
 
-<main class="co-wrap">
-  <section class="co-left">
-    <div class="card">
-      <div class="label">YOUR ORDER</div>
-      <div class="sum-row"><span>21-Day Handstand Challenge</span><span><s>${{ANCHOR}}</s> <b>${{PRICE}}</b></span></div>
-      <div id="sum-bumps"></div>
-      <div class="sum-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
-      <p class="fine">One-time payment. Instant access by email the minute you pay.</p>
-    </div>
-    <div class="card proof">
-      <div class="label">FROM OUR STUDENTS</div>
-      <p><b>Vennie</b> came in with 5 hip surgeries, knee surgeries and a spine fusion. Now: 2-minute handstands and 21 muscle ups.</p>
-      <p><b>Patrick</b>: two torn Achilles tendons and shoulder problems. Now: handstands, V stands, muscle ups.</p>
-      <p><b>Chie</b>: an accountant who came in banged up from CrossFit. Press handstand in her first 12 weeks.</p>
-      <p class="fine">5,000+ students in 20+ countries.</p>
-    </div>
-  </section>
+  <div class="card">
+    <div class="label">YOUR DETAILS</div>
+    <label class="fld"><span>First name</span><input id="first" autocomplete="given-name" required></label>
+    <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email" required></label>
+  </div>
 
-  <section class="co-right">
-    <div class="card">
-      <div class="label">STEP 1 &middot; WHERE SHOULD WE SEND YOUR ACCESS?</div>
-      <label class="fld"><span>First name</span><input id="first" autocomplete="given-name" required></label>
-      <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email" required></label>
-      <p class="fine">Your private link goes to this email.</p>
-    </div>
+  <div class="card">
+    <div class="label">YOUR ORDER</div>
+    <div class="line"><span>21-Day Handstand Challenge</span><span><s>${{ANCHOR}}.00</s><b>${{PRICE}}</b></span></div>
+    <div class="line"><span>4 free bonuses</span><span>FREE</span></div>
+  </div>
 
-    <div class="label pad">STEP 2 &middot; ADD-ONS (OPTIONAL, ONE CLICK)</div>
-    <label class="bump" data-sku="wrist">
-      <div class="bump-head"><input type="checkbox" value="wrist"><span class="yes">Yes!</span> Add the <b>Wrist Prep Kit</b><span class="bp"><s>${{BUMP_WRIST_ANCHOR}}</s> ${{BUMP_WRIST_PRICE}}</span></div>
-      <p id="bump-wrist-copy">Wrists are the first thing that quits on a handstand. Five short drills, 3–5 minutes before each session, that build the strength and range your wrists need to carry your bodyweight.</p>
-    </label>
-    <label class="bump" data-sku="shoulder">
-      <div class="bump-head"><input type="checkbox" value="shoulder"><span class="yes">Yes!</span> Add the <b>Shoulder Opener</b><span class="bp"><s>${{BUMP_SHOULDER_ANCHOR}}</s> ${{BUMP_SHOULDER_PRICE}}</span></div>
-      <p id="bump-shoulder-copy">For old shoulder injuries and a tight overhead position. A follow-along series that opens the shoulder and frees up the shoulder blades, so your arms stack straight overhead without forcing it.</p>
-    </label>
-    <label class="bump" data-sku="hips">
-      <div class="bump-head"><input type="checkbox" value="hips"><span class="yes">Yes!</span> Add the <b>Hip &amp; Low-Back Mobility Follow-Along</b><span class="bp"><s>${{BUMP_HIPS_ANCHOR}}</s> ${{BUMP_HIPS_PRICE}}</span></div>
-      <p id="bump-hips-copy">10 minutes a day. Tight hips and a weak core pull your back into an arch upside down. This opens the hips and gets the core working, so your handstand line stays straight and your low back stays out of it.</p>
-    </label>
+  <label class="bump" data-sku="wrist">
+    <div class="bump-head"><input type="checkbox" value="wrist"><span><span class="yes">Yes!</span> Add the <b>Wrist Prep Kit</b> for ${{BUMP_WRIST_PRICE}}: five 3-minute drills so your wrists are ready to hold you upside down.</span></div>
+  </label>
+  <label class="bump" data-sku="shoulder">
+    <div class="bump-head"><input type="checkbox" value="shoulder"><span><span class="yes">Yes!</span> Add the <b>Shoulder Opener</b> for ${{BUMP_SHOULDER_PRICE}}: follow-alongs that open tight, old-injury shoulders so your arms reach straight overhead faster.</span></div>
+  </label>
+  <label class="bump" data-sku="hips">
+    <div class="bump-head"><input type="checkbox" value="hips"><span><span class="yes">Yes!</span> Add the <b>Hip &amp; Low-Back Follow-Along</b> for ${{BUMP_HIPS_PRICE}}: 10 minutes a day so stiff hips and a tight low back stop pulling your handstand into an arch.</span></div>
+  </label>
 
-    <div class="card">
-      <div class="label">STEP 3 &middot; PAYMENT</div>
-      <div class="pay-total"><span>Total</span><span id="total2">${{PRICE}}.00</span></div>
-      <div id="err" class="err" hidden></div>
-      <div id="paypal-buttons"></div>
-      <p class="fine center">Secure checkout. Pay with PayPal or any debit/credit card. Instant access the minute you pay.</p>
-    </div>
+  <div class="card">
+    <div class="pay-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
+    <div id="sum-bumps"></div>
+    <div id="err" class="err" hidden></div>
+    <div id="paypal-buttons"></div>
+    <p class="fine center">Pay with any debit/credit card or PayPal. 256-bit secure checkout.</p>
+    <div class="seal"><img src="/challenge/guarantee.png" alt="" onerror="this.remove()"><span><b>30-day money-back guarantee.</b> Email us within 30 days for a full refund.</span></div>
+  </div>
+
+  <section class="reviews">
+    <div class="label" style="text-align:center;margin-top:18px">FROM OUR STUDENTS</div>
+    <img class="mock" src="/challenge/students.jpg" alt="PRA students doing handstands" onerror="this.remove()">
+    <div class="card"><p><b>Vennie</b> came in with 5 hip surgeries, knee surgeries and a spine fusion. Now: 2-minute handstands and 21 muscle ups.</p></div>
+    <div class="card"><p><b>Patrick</b>: two torn Achilles tendons and shoulder problems. Now: handstands, V-stands and muscle ups.</p></div>
+    <div class="card"><p><b>Chie</b>: an accountant who came in banged up from CrossFit. Press handstand, V-stand and a muscle up in 12 weeks.</p></div>
+    <p class="fine center">5,000+ students in 20+ countries.</p>
   </section>
 </main>
 <footer class="hc-foot">&copy; Pacific Rim Athletics &middot; Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
@@ -83,14 +90,16 @@ function selected() { return [...document.querySelectorAll('.bump input:checked'
 function render() {
   const sel = selected();
   let total = PRICE, rows = '';
-  for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="sum-row"><span>${b.name}</span><span>$${b.price}</span></div>`; }
+  for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="line fine"><span>+ ${b.name}</span><span>$${b.price}</span></div>`; }
   $('#sum-bumps').innerHTML = rows;
-  $('#total').textContent = $('#total2').textContent = '$' + total.toFixed(2);
+  $('#total').textContent = '$' + total.toFixed(2);
   document.querySelectorAll('.bump').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
 }
 document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change', render));
 render();
 if (EMBED && window.ResizeObserver) new ResizeObserver(() => parent.postMessage({ type: 'hc-height', h: document.documentElement.scrollHeight }, '*')).observe(document.body);
+// Step 1 (sales-page order box) passes a lead token; pre-fill name + email from it.
+try { const lt = new URLSearchParams(location.search).get('lt'); if (/^[a-f0-9]{32}$/.test(lt || '')) fetch('/api/hc/lead/' + lt).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; if (!$('#first').value) $('#first').value = j.first || ''; if (!$('#email').value) $('#email').value = j.email || ''; try { const a = JSON.parse(sessionStorage.getItem('hc_attr') || '{}'); sessionStorage.setItem('hc_attr', JSON.stringify({ ...(j.attr || {}), ...a })); } catch {} }); } catch {}
 function attr() { try { return JSON.parse(sessionStorage.getItem('hc_attr') || '{}'); } catch { return {}; } }
 function showErr(m) { const e = $('#err'); e.textContent = m; e.hidden = !m; }
 function valid() {
@@ -117,7 +126,7 @@ else paypal.Buttons({
     const j = await r.json();
     if (j.retry) return actions.restart();
     if (!r.ok) { showErr(j.error || 'The payment did not go through.'); return; }
-    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); showErr(''); document.querySelector('#paypal-buttons').innerHTML = '<p class="center">Payment received. Taking you to your welcome page…</p>'; return; }
+    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); document.querySelector('#paypal-buttons').innerHTML = '<p class="center">Payment received. Taking you to your next step…</p>'; return; }
     location.href = j.redirect;
   },
   onError: () => showErr('The payment did not go through. Please try again or use another card.'),

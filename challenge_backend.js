@@ -22,6 +22,7 @@ import { getPublicBaseUrl } from "./integrations_backend.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PAGES_DIR = join(__dirname, "challenge");
 export const CHALLENGE_ORDERS_FILE = "crm_challenge_orders.json";
+export const CHALLENGE_LEADS_FILE = "crm_challenge_leads.json";
 const PAYPAL_API = process.env.HC_PAYPAL_API || "https://api-m.paypal.com";
 // The PayPal account the money lands in (Settings -> Financials row label).
 const PAYPAL_ACCOUNT_MATCH = /leeaweiland@gmail\.com/i;
@@ -29,7 +30,7 @@ const BASE = "/handstand-challenge";
 
 // Prices live here, server-side only -- the browser sends WHICH bumps were
 // ticked, never an amount, so a tampered page can't change what's charged.
-export const PRODUCT = { sku: "hc21", name: "21-Day Handstand Challenge", price: 27, anchor: 97 };
+export const PRODUCT = { sku: "hc21", name: "21-Day Handstand Challenge", price: 17, anchor: 97 };
 export const BUMPS = [
   { sku: "wrist", name: "Wrist Prep Kit", price: 17, anchor: 47 },
   { sku: "shoulder", name: "Shoulder Opener", price: 27, anchor: 67 },
@@ -117,6 +118,21 @@ function attachToContact(order) {
   return contact.id;
 }
 
+// Step-1 lead: a NEW contact is created (no status/tag/list, so nothing fires);
+// an existing contact is left untouched.
+function attachLeadContact(lead) {
+  const existing = findContactMatchDb(lead.email, "");
+  if (existing) return existing.id;
+  const contact = {
+    id: randomUUID(), type: "lead", accountName: "", first: lead.first, last: "", email: lead.email, phone: "",
+    status: "", tags: [], listIds: [], customFields: { handstandChallenge: `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
+    source: "handstand-challenge", ownerId: null, emailOptOut: false, smsOptOut: false,
+    externalIds: { acContactId: null, closeLeadId: null }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+  createContact(contact);
+  return contact.id;
+}
+
 // ── Pages ─────────────────────────────────────────────────────────────
 function page(res, file, vars = {}) {
   const p = join(PAGES_DIR, file);
@@ -174,8 +190,32 @@ export async function handleChallengeRequest(req, res, url) {
         first: order.first, unlocked,
         days: c.days.map(d => d.day <= unlocked ? d : { day: d.day, title: d.title, locked: true }),
         bumps: order.bumps.map(sku => ({ sku, ...c.bumps[sku] })).filter(b => b.name),
-        bookUrl: "https://www.pacificrimathletics.com/online-app?src=handstand-challenge",
+        bookUrl: "https://www.pacificrimathletics.com/online?src=handstand-challenge",
       });
+    }
+
+    // Step 1 of Gavin's two-step order form (name + email in the sales page's
+    // order box). Saved as a lead so unfinished checkouts are visible; the
+    // checkout is pre-filled from an unguessable token, never from PII in the URL.
+    if (req.method === "POST" && p === "/api/hc/lead") {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      const first = String(body.first || "").trim().slice(0, 60);
+      if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
+      if (!first) return sendJson(res, 400, { error: "Please enter your first name." });
+      const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
+      const lead = { token: accessToken(), first, email, attr, at: new Date().toISOString() };
+      try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] lead contact failed:", e.message); }
+      const leads = readJson(CHALLENGE_LEADS_FILE, []);
+      leads.push(lead);
+      writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));
+      return sendJson(res, 200, { token: lead.token });
+    }
+    const leadGet = p.match(/^\/api\/hc\/lead\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && leadGet) {
+      const lead = readJson(CHALLENGE_LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 3 * 86400000);
+      if (!lead) return sendJson(res, 404, { error: "Not found" });
+      return sendJson(res, 200, { first: lead.first, email: lead.email, attr: lead.attr || {} });
     }
 
     // Create the PayPal order. The amount is computed here from the ticked
@@ -255,7 +295,7 @@ export async function runChallengeDailyEmails() {
   try {
     const c = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8"));
     const base = process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "";
-    const book = "https://www.pacificrimathletics.com/online-app?src=handstand-challenge";
+    const book = "https://www.pacificrimathletics.com/online?src=handstand-challenge";
     for (const o of readOrders().filter(o => o.status === "paid" && o.paidAt)) {
       const age = Date.now() - Date.parse(o.paidAt);
       const dayNum = 1 + Math.floor(age / 86400000);
@@ -285,7 +325,36 @@ export async function runChallengeDailyEmails() {
   finally { _dailyRunning = false; }
 }
 export function startChallengeDailyEmails() {
-  setInterval(() => runChallengeDailyEmails(), 15 * 60 * 1000).unref?.();
+  setInterval(() => { runChallengeDailyEmails(); runFastTrackEmails(); }, 15 * 60 * 1000).unref?.();
+}
+
+// Fast Track call promo (Gavin, lfaBFXwAS3E [9:24]-[12:35]): buyers get an email on
+// Sunday, Monday and Tuesday before the weekly live call, sold on speed ("fast-track
+// your results"), never as a sales call. Off until content.json fastTrack.enabled +
+// zoomUrl are set. Buyers stay on it for their first 5 weeks.
+let _ftRunning = false;
+export async function runFastTrackEmails() {
+  if (_ftRunning) return;
+  _ftRunning = true;
+  try {
+    const ft = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).fastTrack || {};
+    if (!ft.enabled || !ft.zoomUrl) return;
+    const tz = ft.tz || "America/Chicago";
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", hour12: false, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(p => [p.type, p.value]));
+    const dayKey = { Sun: "sun", Mon: "mon", Tue: "tue" }[parts.weekday];
+    if (!dayKey || Number(parts.hour) < 9) return;
+    const today = `${parts.year}-${parts.month}-${parts.day}`;
+    const subj = { sun: "Your Fast Track call is Tuesday", mon: "Tomorrow: your Fast Track call with Lee", tue: "Today: your Fast Track call with Lee" }[dayKey];
+    for (const o of readOrders().filter(o => o.status === "paid" && Date.now() - Date.parse(o.paidAt) < 35 * 86400000)) {
+      if ((o.ftSent || {})[today]) continue;
+      const fresh = readOrders().find(x => x.id === o.id);
+      fresh.ftSent = { ...(fresh.ftSent || {}), [today]: true }; saveOrder(fresh);
+      const html = `<p>${escapeHtml(o.first || "Hey")},</p><p>Every ${escapeHtml(ft.whenLabel || "Tuesday")} I host a live Fast Track call for everyone doing the 21-Day Handstand Challenge.</p><p>Join me live to fast-track your results on the challenge you just started.</p><p><a href="${ft.zoomUrl}"><b>Join the Fast Track call</b></a></p><p>Lee</p>`;
+      await sendEmail({ to: o.email, subject: subj, previewText: "Fast-track your results", blocks: [{ id: randomUUID(), type: "text", html }], contactId: o.contactId || null, sourceType: "challenge", sourceId: `hc21-ft-${dayKey}` })
+        .catch(e => console.error("[challenge] fast track email failed:", e.message));
+    }
+  } catch (e) { console.error("[challenge] fast track:", e.message); }
+  finally { _ftRunning = false; }
 }
 
 // Receipt + private link, sent once right after payment through the CRM's

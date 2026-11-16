@@ -385,5 +385,11 @@
     }
    ]
   }
+ },
+ "fastTrack": {
+  "enabled": false,
+  "zoomUrl": "",
+  "whenLabel": "Tuesday at 5pm Central",
+  "tz": "America/Chicago"
  }
 }
