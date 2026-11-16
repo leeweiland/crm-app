@@ -25,6 +25,7 @@ import { handleFacebookRequest } from "./facebook_backend.js";
 import { handleGoogleAudienceRequest } from "./google_audience_backend.js";
 import { handleTrackingRequest } from "./tracking_backend.js";
 import { handleFormsRequest } from "./forms_backend.js";
+import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_backend.js";
 import { handleSchedulingRequest } from "./scheduling_backend.js";
 import { handleIntegrationsRequest } from "./integrations_backend.js";
 import { handleUploadsRequest } from "./uploads_backend.js";
@@ -224,6 +225,7 @@ createServer(async (req, res) => {
   if (await handleFacebookRequest(req, res, url)) return;
   if (await handleGoogleAudienceRequest(req, res, url)) return;
   if (await handleTrackingRequest(req, res, url)) return;
+  if (await handleChallengeRequest(req, res, url)) return;
   if (await handleFormsRequest(req, res, url)) return;
   if (await handleSchedulingRequest(req, res, url)) return;
   if (await handleIntegrationsRequest(req, res, url)) return;
@@ -262,6 +264,7 @@ createServer(async (req, res) => {
 // Keeps the ads sheet's sales columns current from CALLS TRACKING (production only -- it writes to the live sheet)
 if (process.env.RAILWAY_ENVIRONMENT) startCallsSyncTimer();
 if (process.env.RAILWAY_ENVIRONMENT) startFinancialsSyncTimer();
+if (process.env.RAILWAY_ENVIRONMENT) startChallengeDailyEmails();
 // Pre-computes Reporting's default view in its own process (report_worker.js) so the page opens instantly (production only).
 if (process.env.RAILWAY_ENVIRONMENT) startReportPrewarm();
 

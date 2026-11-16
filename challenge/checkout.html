@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout | 21-Day Handstand Challenge</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+<script>
+// Embedded in the Framer checkout page: the Framer page owns the pixel and the
+// redirect, this frame just reports its height and the paid result upward.
+const EMBED = window.self !== window.top;
+try { const q = new URLSearchParams(location.search); const keep = JSON.parse(sessionStorage.getItem('hc_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); sessionStorage.setItem('hc_attr', JSON.stringify(keep)); } catch {}
+if (!EMBED) {
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD'});
+}
+</script>
+<style>.embed .hc-top, .embed .hc-foot { display: none; } .embed .co-wrap { padding-top: 4px; }</style>
+</head>
+<body class="hc">
+<script>if (EMBED) document.body.classList.add('embed');</script>
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></header>
+
+<main class="co-wrap">
+  <section class="co-left">
+    <div class="card">
+      <div class="label">YOUR ORDER</div>
+      <div class="sum-row"><span>21-Day Handstand Challenge</span><span><s>${{ANCHOR}}</s> <b>${{PRICE}}</b></span></div>
+      <div id="sum-bumps"></div>
+      <div class="sum-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
+      <p class="fine">One-time payment. Instant access by email the minute you pay.</p>
+    </div>
+    <div class="card proof">
+      <div class="label">FROM OUR STUDENTS</div>
+      <p><b>Vennie</b> came in with 5 hip surgeries, knee surgeries and a spine fusion. Now: 2-minute handstands and 21 muscle ups.</p>
+      <p><b>Patrick</b>: two torn Achilles tendons and shoulder problems. Now: handstands, V stands, muscle ups.</p>
+      <p><b>Chie</b>: an accountant who came in banged up from CrossFit. Press handstand in her first 12 weeks.</p>
+      <p class="fine">5,000+ students in 20+ countries.</p>
+    </div>
+  </section>
+
+  <section class="co-right">
+    <div class="card">
+      <div class="label">STEP 1 &middot; WHERE SHOULD WE SEND YOUR ACCESS?</div>
+      <label class="fld"><span>First name</span><input id="first" autocomplete="given-name" required></label>
+      <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email" required></label>
+      <p class="fine">Your private link goes to this email.</p>
+    </div>
+
+    <div class="label pad">STEP 2 &middot; ADD-ONS (OPTIONAL, ONE CLICK)</div>
+    <label class="bump" data-sku="wrist">
+      <div class="bump-head"><input type="checkbox" value="wrist"><span class="yes">Yes!</span> Add the <b>Wrist Prep Kit</b><span class="bp"><s>${{BUMP_WRIST_ANCHOR}}</s> ${{BUMP_WRIST_PRICE}}</span></div>
+      <p id="bump-wrist-copy">Wrists are the first thing that quits on a handstand. Five short drills, 3–5 minutes before each session, that build the strength and range your wrists need to carry your bodyweight.</p>
+    </label>
+    <label class="bump" data-sku="shoulder">
+      <div class="bump-head"><input type="checkbox" value="shoulder"><span class="yes">Yes!</span> Add the <b>Shoulder Opener</b><span class="bp"><s>${{BUMP_SHOULDER_ANCHOR}}</s> ${{BUMP_SHOULDER_PRICE}}</span></div>
+      <p id="bump-shoulder-copy">For old shoulder injuries and a tight overhead position. A follow-along series that opens the shoulder and frees up the shoulder blades, so your arms stack straight overhead without forcing it.</p>
+    </label>
+    <label class="bump" data-sku="hips">
+      <div class="bump-head"><input type="checkbox" value="hips"><span class="yes">Yes!</span> Add the <b>Hip &amp; Low-Back Mobility Follow-Along</b><span class="bp"><s>${{BUMP_HIPS_ANCHOR}}</s> ${{BUMP_HIPS_PRICE}}</span></div>
+      <p id="bump-hips-copy">10 minutes a day. Tight hips and a weak core pull your back into an arch upside down. This opens the hips and gets the core working, so your handstand line stays straight and your low back stays out of it.</p>
+    </label>
+
+    <div class="card">
+      <div class="label">STEP 3 &middot; PAYMENT</div>
+      <div class="pay-total"><span>Total</span><span id="total2">${{PRICE}}.00</span></div>
+      <div id="err" class="err" hidden></div>
+      <div id="paypal-buttons"></div>
+      <p class="fine center">Secure checkout. Pay with PayPal or any debit/credit card. Instant access the minute you pay.</p>
+    </div>
+  </section>
+</main>
+<footer class="hc-foot">&copy; Pacific Rim Athletics &middot; Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+
+<script>
+const PRICE = {{PRICE}};
+const BUMPS = {{BUMPS_JSON}};
+const $ = s => document.querySelector(s);
+function selected() { return [...document.querySelectorAll('.bump input:checked')].map(i => i.value); }
+function render() {
+  const sel = selected();
+  let total = PRICE, rows = '';
+  for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="sum-row"><span>${b.name}</span><span>$${b.price}</span></div>`; }
+  $('#sum-bumps').innerHTML = rows;
+  $('#total').textContent = $('#total2').textContent = '$' + total.toFixed(2);
+  document.querySelectorAll('.bump').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
+}
+document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change', render));
+render();
+if (EMBED && window.ResizeObserver) new ResizeObserver(() => parent.postMessage({ type: 'hc-height', h: document.documentElement.scrollHeight }, '*')).observe(document.body);
+function attr() { try { return JSON.parse(sessionStorage.getItem('hc_attr') || '{}'); } catch { return {}; } }
+function showErr(m) { const e = $('#err'); e.textContent = m; e.hidden = !m; }
+function valid() {
+  const first = $('#first').value.trim(), email = $('#email').value.trim();
+  if (!first) { showErr('Please enter your first name.'); $('#first').focus(); return false; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr('Please enter a valid email.'); $('#email').focus(); return false; }
+  showErr(''); return true;
+}
+</script>
+<script src="https://www.paypal.com/sdk/js?client-id={{PAYPAL_CLIENT_ID}}&currency=USD&intent=capture&enable-funding=card&disable-funding=paylater,venmo" data-page-type="checkout"></script>
+<script>
+if (!window.paypal) { showErr('Checkout is temporarily unavailable. Please email lee@pacificrimathletics.com.'); }
+else paypal.Buttons({
+  style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay', height: 48 },
+  onClick: (data, actions) => valid() ? actions.resolve() : actions.reject(),
+  createOrder: async () => {
+    const r = await fetch('/api/hc/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ first: $('#first').value.trim(), email: $('#email').value.trim(), bumps: selected(), attr: attr() }) });
+    const j = await r.json();
+    if (!r.ok) { showErr(j.error || 'Something went wrong.'); throw new Error(j.error); }
+    return j.id;
+  },
+  onApprove: async (data, actions) => {
+    const r = await fetch('/api/hc/capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderID: data.orderID }) });
+    const j = await r.json();
+    if (j.retry) return actions.restart();
+    if (!r.ok) { showErr(j.error || 'The payment did not go through.'); return; }
+    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); showErr(''); document.querySelector('#paypal-buttons').innerHTML = '<p class="center">Payment received. Taking you to your welcome page…</p>'; return; }
+    location.href = j.redirect;
+  },
+  onError: () => showErr('The payment did not go through. Please try again or use another card.'),
+}).render('#paypal-buttons');
+</script>
+</body>
+</html>

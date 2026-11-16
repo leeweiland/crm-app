@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your 21-Day Handstand Challenge</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+<style>
+.today video, .clip video { width: 100%; border-radius: 12px; background: #000; margin: 10px 0; }
+.novid { padding: 30px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; margin: 10px 0; }
+.day { cursor: pointer; } .day.sel { border-color: var(--blue); box-shadow: var(--glow); }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
+.tabs button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; }
+.tabs button.on { border-color: var(--blue); color: var(--blue); }
+</style>
+</head>
+<body class="hc">
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">21-Day Handstand Challenge</span></header>
+<div class="wrap">
+  <section class="hero" style="text-align:left">
+    <div class="label">WELCOME, {{FIRST}}</div>
+    <h1 id="headline">Day 1</h1>
+    <div class="card today" id="today"></div>
+  </section>
+  <section class="blk">
+    <div class="tabs" id="tabs"></div>
+    <div id="list" class="day-list"></div>
+  </section>
+  <section class="blk">
+    <div class="card">
+      <div class="label">WANT A COACH'S EYES ON YOUR HANDSTAND?</div>
+      <p style="margin:0 0 12px">Book a free 1-on-1 Body Mastery Call. We'll look at your body, your goals and your next gaps, and map out a plan.</p>
+      <a class="cta" id="book" href="#" style="font-size:17px;padding:14px 22px">Book My Free Body Mastery Call</a>
+    </div>
+  </section>
+</div>
+<footer class="hc-foot">Bookmark this page. Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const vid = v => v ? `<video src="${esc(v)}" controls playsinline preload="metadata"></video>` : `<div class="novid">Video coming soon</div>`;
+let data, tab = 'days';
+function showDay(d) {
+  $('#headline').textContent = `Day ${d.day}: ${d.title}`;
+  $('#today').innerHTML = `${vid(d.video)}<p><b>Today's drill:</b> ${esc(d.drill)}</p><p><b>The cue:</b> ${esc(d.cue)}</p>`;
+  document.querySelectorAll('.day').forEach(el => el.classList.toggle('sel', +el.dataset.day === d.day));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function render() {
+  const tabs = [['days', '21 Days'], ...data.bumps.map(b => [b.sku, b.name])];
+  $('#tabs').innerHTML = tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${esc(n)}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.k; render(); });
+  if (tab === 'days') {
+    $('#list').innerHTML = data.days.map(d => `<div class="day ${d.locked ? 'locked' : ''}" data-day="${d.day}"><span class="n">DAY ${d.day}</span><span>${esc(d.title)}${d.locked ? ' &middot; unlocks soon' : ''}</span></div>`).join('');
+    $('#list').querySelectorAll('.day').forEach(el => el.onclick = () => { const d = data.days.find(x => x.day === +el.dataset.day); if (!d.locked) showDay(d); });
+  } else {
+    const b = data.bumps.find(x => x.sku === tab);
+    $('#list').innerHTML = b.clips.map(c => `<div class="card clip"><h3 style="margin:0 0 6px">${esc(c.title)}</h3><p style="margin:0;color:#cfcfd6">${esc(c.purpose)}</p>${vid(c.video)}</div>`).join('');
+  }
+}
+fetch('/api/hc/content/{{TOKEN}}').then(r => r.json()).then(j => {
+  data = j; $('#book').href = j.bookUrl;
+  showDay(j.days.filter(d => !d.locked).pop());
+  render();
+}).catch(() => { $('#today').textContent = 'Could not load your challenge. Please refresh.'; });
+</script>
+</body>
+</html>
