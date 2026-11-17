@@ -1671,7 +1671,16 @@ window.addEventListener('resize', () => {
   // Segments' rendering describes each one's filter via ConditionRowBuilder
   // (needs the init() call above already done) but doesn't depend on
   // contacts loading or vice versa -- runs alongside it instead of after.
+  // Deep links (Products tab, 2026-11-17): ?status=LOW TICKET filters the
+  // table; ?list=<id> opens that list's contacts; ?tab=lists|segments|tags.
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('status')) document.getElementById('statusFilter').value = qp.get('status');
   await Promise.all([loadSegments(), loadContacts()]);
+  if (qp.get('list')) {
+    document.querySelector('.tab-btn[data-tab="lists"]')?.click();
+    const l = allLists.find(x => x.id === qp.get('list'));
+    if (l) openMembershipPanel('list', l);
+  } else if (qp.get('tab')) document.querySelector(`.tab-btn[data-tab="${CSS.escape(qp.get('tab'))}"]`)?.click();
   loadImportStatus();
   loadDuplicates();
   resizeContactsTablePanel();

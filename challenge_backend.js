@@ -1105,13 +1105,29 @@ function productOverview() {
     .map(f => ({ id: f.id, name: f.name, active: !!f.active, steps: describeSteps(f) }));
   const orders = readOrders();
   const count = (fn) => orders.filter(fn).length;
+  // Funnel (real orders only): started checkout -> bought -> applied ->
+  // booked a call -> enrolled, by each buyer's CRM status now.
+  const statusOrder = new Map(readJson("crm_statuses.json", []).map(st => [st.label, st.order]));
+  const realOrders = orders.filter(o => !o.test);
+  const leads = readJson(CHALLENGE_LEADS_FILE, []).filter(l => !l.recovery);
+  const startedEmails = new Set([...realOrders.map(o => o.email), ...leads.map(l => l.email)].filter(Boolean));
+  const buyers = realOrders.filter(o => o.status === "paid" || o.status === "refunded");
+  const buyerContacts = [...new Set(buyers.map(o => o.contactId).filter(Boolean))].map(id => { try { return getContactById(id); } catch { return null; } }).filter(Boolean);
+  const atLeast = (label) => buyerContacts.filter(ct => ct.status && ct.status !== "BLACKLIST" && (statusOrder.get(ct.status) ?? -1) >= (statusOrder.get(label) ?? 99)).length;
+  const funnel = [
+    { label: "Started checkout", n: startedEmails.size, hint: "Unique emails that began checkout" },
+    { label: "Bought", n: new Set(buyers.map(o => o.email)).size, hint: "Paid (including later refunds)" },
+    { label: "Applied", n: atLeast("APPLICATION"), hint: "Buyers now APPLICATION or further", status: "APPLICATION" },
+    { label: "Booked a call", n: atLeast("BOOKED"), hint: "Buyers now BOOKED or further", status: "BOOKED" },
+    { label: "Enrolled", n: buyerContacts.filter(ct => ["ENROLLED", "FINISHED"].includes(ct.status)).length, hint: "Buyers now ENROLLED or FINISHED", status: "ENROLLED" },
+  ];
   const unfinished = readJson(UNFINISHED_STATE, { fired: {} });
   const ft = (() => { try { return JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).fastTrack || {}; } catch { return {}; } })();
   let paypalOk = false, paypalLabel = "";
   try { const a = paypalAccount(); paypalOk = true; paypalLabel = a.label || ""; } catch { /* not set up */ }
   const base = hcPublicBase();
   return {
-    sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: BUMPS,
+    sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: BUMPS, funnel,
     pages: [
       { label: "Sales page", url: `${base}${BASE}` },
       { label: "Checkout", url: `${base}${BASE}/checkout` },

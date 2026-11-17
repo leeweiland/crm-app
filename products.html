@@ -10,7 +10,7 @@
      accordions -- what runs when someone buys / doesn't finish / is
      refunded (each flow as a numbered vertical timeline), what runs in the
      product's own code, settings, orders and unfinished checkouts. */
-  .app-main { max-width: 1180px; }
+  .app-main { max-width: none; }
   .pv-list { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
 
   /* Product row (accordion) */
@@ -43,6 +43,19 @@
   .pill-warn { background: rgba(245,158,11,.14); color: #f5a524; }
   .pill-bad { background: rgba(248,113,113,.14); color: #f87171; }
   .pill-blue { background: rgba(0,155,255,.14); color: #3fb4ff; }
+
+  /* Funnel */
+  .funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .fstep { border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px; position: relative; background: rgba(255,255,255,.015); }
+  .fstep b { display: block; font-size: 1.5rem; line-height: 1.1; }
+  .fstep .fl { font-size: .8rem; font-weight: 700; margin-top: 4px; }
+  .fstep .fh { font-size: .7rem; opacity: .55; margin-top: 3px; }
+  .fstep .fr { position: absolute; top: 12px; right: 12px; font-size: .7rem; font-weight: 700; color: #3fb4ff; }
+  .fstep .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
+  .fstep .bar i { display: block; height: 100%; background: var(--pra-blue); border-radius: 4px; }
+  .fstep a { color: inherit; text-decoration: none; }
+  .fstep a:hover .fl { color: var(--pra-blue); }
+  @media (max-width: 900px) { .funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* Flow card + vertical timeline */
   .flow { border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 16px 6px; margin-bottom: 12px; background: rgba(255,255,255,.015); }
@@ -127,11 +140,13 @@ const BOLT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor
 // One flow step -> { kind (colour), label, what (html) }
 function stepInfo(st) {
   const ref = st.ref;
-  const link = ref ? (ref.kind === 'automation' ? `<a href="/automation-builder.html?id=${ref.id}">${esc(ref.name || '(missing)')}</a>`
-    : ref.kind === 'sms' ? `<a href="/workflow-detail.html?id=${ref.id}">${esc(ref.name || '(missing)')}</a>` : esc(ref.name || '(missing)')) : '';
+  const T = ' target="_blank" rel="noopener"';
+  const link = ref ? (ref.kind === 'automation' ? `<a href="/automation-builder.html?id=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>`
+    : ref.kind === 'sms' ? `<a href="/workflow-detail.html?id=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>`
+    : ref.kind === 'list' ? `<a href="/contacts.html?list=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>` : esc(ref.name || '(missing)')) : '';
   const state = ref && ref.active === false ? ' <span class="pill pill-warn">off</span>' : '';
   const map = {
-    add_update_contact: ['status', 'Set status', st.statusId ? `${esc(st.statusId)} <span class="muted">(only moves up)</span>` : 'Update contact'],
+    add_update_contact: ['status', 'Set status', st.statusId ? `<a href="/contacts.html?status=${encodeURIComponent(st.statusId)}"${T}>${esc(st.statusId)}</a> <span class="muted">(only moves up)</span>` : 'Update contact'],
     add_to_list: ['list', 'Add to list', link],
     remove_from_list: ['stop', 'Remove from list', link],
     enroll_automation: ['email', 'Start emails', link + state],
@@ -145,7 +160,7 @@ function stepInfo(st) {
 }
 function flowHtml(f, triggerText) {
   return `<div class="flow">
-    <div class="flow-head"><a href="/flow-builder.html?id=${f.id}">${esc(f.name)}</a><span class="pill ${f.active ? 'pill-on' : 'pill-off'}">${f.active ? 'Active' : 'Off'}</span><a class="edit" href="/flow-builder.html?id=${f.id}">Edit flow</a></div>
+    <div class="flow-head"><a href="/flow-builder.html?id=${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="pill ${f.active ? 'pill-on' : 'pill-off'}">${f.active ? 'Active' : 'Off'}</span><a class="edit" href="/flow-builder.html?id=${f.id}" target="_blank" rel="noopener">Edit flow &#8599;</a></div>
     <ol class="tl">
       <li class="k-other"><span class="trigger" style="grid-column:1/-1"><span class="dot">${BOLT}</span>${esc(triggerText)}</span></li>
       ${f.steps.map((st, i) => { const s = stepInfo(st); return `<li class="k-${s.kind}"><span class="num">${i + 1}</span><div><div class="s-label">${esc(s.label)}</div><div class="s-what">${s.what}</div></div><span></span></li>`; }).join('')}
@@ -166,10 +181,18 @@ function procHtml(b) {
   const body = parts.length > 1 ? `<ol>${parts.map(p => `<li>${esc(cap(p.replace(/\.$/, '')))}</li>`).join('')}</ol>` : esc(b.what);
   return `<details class="proc"><summary>${esc(b.name)}<span class="pill ${b.on ? 'pill-on' : 'pill-off'}">${b.on ? 'On' : 'Off'}</span></summary><div class="proc-body">${body}</div></details>`;
 }
+function funnelHtml(f) {
+  const top = Math.max(1, f[0].n);
+  return `<div class="funnel">${f.map((st, i) => {
+    const pct = i ? Math.round(st.n / Math.max(1, f[i - 1].n) * 100) : null;
+    const inner = `<b>${st.n}</b><div class="fl">${esc(st.label)}</div><div class="fh">${esc(st.hint)}</div><div class="bar"><i style="width:${Math.round(st.n / top * 100)}%"></i></div>${pct !== null ? `<span class="fr">${pct}%</span>` : ''}`;
+    return `<div class="fstep">${inner}</div>`;
+  }).join('')}</div>`;
+}
 function productHtml(p) {
   const s = p.stats;
   const settings = `<div class="kv">
-    <div class="k">Payments</div><div>${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : '<span class="pill pill-bad">not set up</span> Settings &rarr; Financials'} &nbsp;<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span></div>
+    <div class="k">Payments</div><div><a href="/settings.html?tab=financials" target="_blank" rel="noopener">${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : 'not set up'}</a> &nbsp;<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span></div>
     <div class="k">PRA app connection</div><div>${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">key missing</span>'}</div>
     <div class="k">Price</div><div>$${p.price} <span class="muted" style="text-decoration:line-through">$${p.anchor}</span></div>
     <div class="k">Add-ons</div><div>${p.bumps.map(b => `${esc(b.name)} $${b.price}`).join('<br>')}</div>
@@ -180,7 +203,7 @@ function productHtml(p) {
   const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th></tr></thead><tbody>
     ${p.orders.map(o => `<tr>
       <td>${fmt(o.paidAt)}</td>
-      <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}">${esc(((o.first || '') + ' ' + (o.last || '')).trim() || o.email)}</a>` : esc(o.first || '')}<div class="muted">${esc(o.email)}</div></td>
+      <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}" target="_blank" rel="noopener">${esc(((o.first || '') + ' ' + (o.last || '')).trim() || o.email)}</a>` : esc(o.first || '')}<div class="muted">${esc(o.email)}</div></td>
       <td>$${o.total}</td>
       <td>${o.bumps.map(b => esc(b.name)).join('<br>') || '<span class="muted">none</span>'}</td>
       <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><div class="muted" style="margin-top:4px">${fmt(o.refundedAt)}${o.refundedBy ? ' · ' + esc(o.refundedBy) : ''}</div>` : o.test ? '<span class="pill pill-warn">Test</span>' : '<span class="pill pill-on">Paid</span>'}${o.enrolledVia === 'fallback_email' ? '<div class="muted" style="margin-top:4px">backup login email</div>' : ''}</td>
@@ -200,12 +223,13 @@ function productHtml(p) {
       ${CHEV}
     </summary>
     <div class="prod-body">
+      ${sec('overview', 'Overview', `<span>${p.funnel[1].n} bought &middot; ${p.funnel[4].n} enrolled</span>`, 'From checkout all the way to enrolled. Applied, booked and enrolled are buyers whose CRM status is there now.', funnelHtml(p.funnel), true)}
       ${flowSection('buy', 'When someone buys', p.flows.purchased, 'A payment for this product goes through', 'These flows start the moment a payment goes through (after their PRA app account is set up). Edit the steps in Flows.', 'No flow yet, so buyers only get the backup login email.')}
       ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is %HC_CHECKOUT_URL%.', 'No flow yet, so unfinished checkouts get no follow-up.')}
       ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button or by long-pressing them in the PRA app's Users & Roles. Refunds made directly in PayPal are picked up once a day. Their app access is turned off as well.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
       ${sec('code', "Running in the product's code", `<span>${p.background.filter(b => b.on).length} of ${p.background.length} on</span>`, "The parts that aren't flow steps, and exactly what each one does.", p.background.map(procHtml).join(''))}
       ${sec('settings', 'Settings & links', '', '', settings)}
-      ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, testUrl ? `<a href="${esc(testUrl)}" target="_blank" style="color:var(--pra-blue)">Run a test purchase</a> to see the whole path without paying.` : '', orders)}
+      ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, testUrl ? `<a href="${esc(testUrl)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">Run a test purchase</a> to see the whole path without paying.` : '', orders)}
       ${sec('unfinished-list', 'Checkouts started but not paid', `<span>${p.unfinished.length}</span>`, '', unfinished)}
     </div>
   </details>`;

@@ -539,6 +539,9 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
   };
 });
+// ?tab=financials (or #financials) opens that tab (Products tab links here).
+{ const t = new URLSearchParams(location.search).get('tab') || location.hash.slice(1);
+  if (t) document.querySelector(`.tab-btn[data-tab="${CSS.escape(t)}"]`)?.click(); }
 
 // ── Statuses ─────────────────────────────────────────────────────────────
 // STOP/BLACKLIST/ENROLLED are hardcoded by exact name in compliance and
