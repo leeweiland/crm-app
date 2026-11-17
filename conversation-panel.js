@@ -227,7 +227,7 @@
     return m ? m[1] : null;
   }
   function noteBubbleHtml(item) {
-    const icon = item.channel === 'booking' ? '📅' : item.channel === 'meeting' ? '📆' : item.channel === 'activity' ? '📈' : item.channel === 'call' ? '📞' : item.channel === 'task_due' ? '✅' : item.channel === 'buying_signal' ? '🔥' : '📝';
+    const icon = item.channel === 'purchase' ? (item.sourceType === 'refund' ? '↩️' : item.sourceType === 'checkout_unfinished' ? '🛒' : '💳') : item.channel === 'booking' ? '📅' : item.channel === 'meeting' ? '📆' : item.channel === 'activity' ? '📈' : item.channel === 'call' ? '📞' : item.channel === 'task_due' ? '✅' : item.channel === 'buying_signal' ? '🔥' : '📝';
     const recordingLink = callRecordingLink(item);
     const bodyHtml = item.body
       ? (item.channel === 'form'
@@ -341,6 +341,8 @@
         if (notePanel?.classList.contains('open') && !notePanel.contains(e.target) && e.target.id !== 'chatAddNoteBtn') inst._toggleNotePanel(false);
         const callsPanel = root.querySelector('#callsPanel');
         if (callsPanel?.classList.contains('open') && !callsPanel.contains(e.target) && e.target.id !== 'chatViewCallsBtn') inst._toggleCallsPanel(false);
+        const purchasesPanel = root.querySelector('#purchasesPanel');
+        if (purchasesPanel?.classList.contains('open') && !purchasesPanel.contains(e.target) && e.target.id !== 'chatPurchasesBtn') inst._togglePurchasesPanel(false);
         const schedulePanel = root.querySelector('#schedulePanel');
         if (schedulePanel?.classList.contains('open') && !schedulePanel.contains(e.target) && e.target.id !== 'chatScheduleBtn' && !e.target.closest('#chatScheduleBtn')) inst._toggleSchedulePanel(false);
         const bookingPanel = root.querySelector('#bookingPanel');
@@ -483,7 +485,7 @@
     // once. Called at the start of each one's own toggle whenever it's
     // about to open, so only ever one is visible at a time.
     function closeAllActionPanels() {
-      ['taskPanel', 'notePanel', 'callsPanel', 'schedulePanel', 'bookingPanel'].forEach(id => {
+      ['taskPanel', 'notePanel', 'callsPanel', 'purchasesPanel', 'schedulePanel', 'bookingPanel'].forEach(id => {
         container.querySelector('#' + id)?.classList.remove('open');
       });
     }
@@ -635,6 +637,49 @@
       if (!list) return;
       const calls = state.threadItems.filter(i => i.itemType === 'call').sort((a, b) => new Date(b.at) - new Date(a.at));
       list.innerHTML = calls.length ? calls.map(callPanelRowHtml).join('') : '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No calls yet.</div>';
+    }
+    // ── Purchases popover (Lee, 2026-11-17): every product order for this
+    // contact (GET /api/hc/purchases), with a Refund button for admins.
+    async function renderPurchasesPanel() {
+      const list = container.querySelector('#purchasesPanelList');
+      if (!list || !state.contactId) return;
+      list.innerHTML = '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">Loading…</div>';
+      let d = { purchases: [], canRefund: false };
+      try { const r = await fetch('/api/hc/purchases?contactId=' + encodeURIComponent(state.contactId)); if (r.ok) d = await r.json(); } catch {}
+      if (!d.purchases.length) { list.innerHTML = '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No purchases.</div>'; return; }
+      list.innerHTML = d.purchases.map(o => {
+        const when = o.paidAt ? new Date(o.paidAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        const lines = [escapeHtml(o.product), ...o.bumps.map(b => '+ ' + escapeHtml(b.name))].join('<br>');
+        const tag = o.status === 'refunded' ? `<span style="color:#f87171;font-weight:700">REFUNDED</span>${o.refundedAt ? ' ' + new Date(o.refundedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}` : o.test ? '<span style="color:#f59e0b;font-weight:700">TEST</span>' : '<span style="color:#22c55e;font-weight:700">PAID</span>';
+        const refundBtn = d.canRefund && o.status === 'paid' ? `<button class="pra-btn pra-btn-sm pra-btn-danger" type="button" data-refund-order="${o.id}" style="margin-top:6px">Refund $${o.total}</button>` : '';
+        return `<div class="task-panel-row" style="display:block;padding:8px 0;border-bottom:1px solid var(--pra-border)">
+          <div style="display:flex;justify-content:space-between;gap:8px"><b>$${o.total}</b><span style="font-size:.74rem">${tag}</span></div>
+          <div style="font-size:.78rem;margin-top:2px">${lines}</div>
+          <div class="pra-muted" style="font-size:.72rem;margin-top:2px">${when}${o.app ? ` · app: ${escapeHtml(o.app)}` : ''}</div>
+          ${refundBtn}
+        </div>`;
+      }).join('');
+      list.querySelectorAll('[data-refund-order]').forEach(btn => btn.onclick = async (e) => {
+        e.stopPropagation();
+        const o = d.purchases.find(x => x.id === btn.dataset.refundOrder);
+        if (!confirm(`Refund $${o.total} for ${o.product}${o.test ? ' (TEST order, no PayPal)' : ' through PayPal'}?\n\nThis also turns off their PRA app access and runs the "Product is refunded" flows. It can't be undone.`)) return;
+        btn.disabled = true; btn.textContent = 'Refunding…';
+        try {
+          const r = await fetch('/api/hc/refund', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) { showToast(j.error || 'Refund failed', true); btn.disabled = false; btn.textContent = `Refund $${o.total}`; return; }
+          showToast('Refunded');
+          renderPurchasesPanel();
+        } catch { showToast('Refund failed', true); btn.disabled = false; }
+      });
+    }
+    function _togglePurchasesPanel(forceOpen) {
+      const panel = container.querySelector('#purchasesPanel');
+      if (!panel) return;
+      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
+      if (opening) closeAllActionPanels();
+      panel.classList.toggle('open', opening);
+      if (opening) renderPurchasesPanel();
     }
     function _toggleCallsPanel(forceOpen) {
       const panel = container.querySelector('#callsPanel');
@@ -1402,6 +1447,12 @@
             </div>
           </div>
           <div class="chat-panel-task-btn">
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatPurchasesBtn" type="button">Purchases</button>
+            <div class="task-panel" id="purchasesPanel" style="min-width:300px">
+              <div class="task-panel-list" id="purchasesPanelList"></div>
+            </div>
+          </div>
+          <div class="chat-panel-task-btn">
             <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatViewCallsBtn" type="button">Calls</button>
             <div class="task-panel" id="callsPanel">
               <div class="task-panel-list" id="callsPanelList"></div>
@@ -1554,7 +1605,7 @@
         </div>
       `;
 
-      const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType)).sort((a, b) => new Date(a.at) - new Date(b.at));
+      const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'purchase', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType)).sort((a, b) => new Date(a.at) - new Date(b.at));
       const threadEl = container.querySelector('#chatThread');
       threadEl.innerHTML = items.length ? items.map((item, idx) => item.itemType === 'email' ? emailBubbleHtml(item, idx) : item.itemType === 'sms' ? smsBubbleHtml(item) : item.itemType === 'click' ? clickBubbleHtml(item) : noteBubbleHtml(item)).join('') : `<div class="pra-muted" style="text-align:center;padding:30px">${state.loading ? 'Loading…' : 'No messages yet.'}</div>`;
       threadEl.querySelectorAll('[data-email-toggle]').forEach(el => el.onclick = () => {
@@ -1697,6 +1748,7 @@
       container.querySelector('#chatAddNoteBtn').onclick = (e) => { e.stopPropagation(); _toggleNotePanel(); };
       container.querySelector('#chatScheduleBtn').onclick = (e) => { e.stopPropagation(); _toggleSchedulePanel(); };
       container.querySelector('#chatViewCallsBtn').onclick = (e) => { e.stopPropagation(); _toggleCallsPanel(); };
+      container.querySelector('#chatPurchasesBtn').onclick = (e) => { e.stopPropagation(); _togglePurchasesPanel(); };
       container.querySelector('#chatBookingBtn')?.addEventListener('click', (e) => { e.stopPropagation(); _toggleBookingPanel(); });
       const nameLink = container.querySelector('#chatPanelNameLink');
       if (nameLink && contactId) nameLink.onclick = () => config.onOpenContactOverlay?.(contactId);
@@ -1993,6 +2045,7 @@
       _toggleTaskPanel, _submitNewTask,
       _toggleNotePanel, _submitNewNote,
       _toggleCallsPanel,
+      _togglePurchasesPanel,
       _toggleSchedulePanel, _submitNewMeeting,
       _toggleComposeSchedulePanel, _submitScheduledSend,
       _toggleBookingPanel,

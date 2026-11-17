@@ -22,7 +22,7 @@ export const FLOWS_FILE = "crm_flows.json";
 export const RUNS_FILE = "crm_flow_runs.json";
 const OLD_WEBHOOK_CONFIGS_FILE = "crm_webhook_configs.json"; // retired UI, migrated below
 
-export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed"];
+export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed", "product_purchased", "product_checkout_abandoned", "product_refunded"];
 export const STEP_TYPES = [
   "filter", "if_then", "delay", "google_sheet", "sheet_upsert",
   "enroll_automation", "enroll_workflow", "unenroll_automation", "unenroll_workflow", "add_update_contact", "send_email",
@@ -908,16 +908,20 @@ function startFlowRun(flow, contactId, triggerPayload, bookingId) {
 // same "fire after contact resolution" convention as fireTrigger/
 // fireWorkflowTrigger, just for this engine's own Flow set.
 export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingId, payload }) {
-  if (!TRIGGER_TYPES.includes(type) || !contactId) return;
+  if (!TRIGGER_TYPES.includes(type) || !contactId) return 0;
   const flows = readJson(FLOWS_FILE, []).filter(f => f.active && f.trigger?.type === type);
+  let started = 0;
   for (const flow of flows) {
     const cfg = flow.trigger.config || {};
     let matches = true;
     if ((type === "form_submitted" || type === "form_abandoned") && cfg.formId) matches = cfg.formId === formId;
     if (type === "booking_created" && cfg.eventTypeId) matches = cfg.eventTypeId === eventTypeId;
     if (type === "status_changed" && cfg.statusId) matches = cfg.statusId === payload?.status;
-    if (matches) startFlowRun(flow, contactId, payload || {}, bookingId);
+    // Products (challenge_backend.js): blank = any product.
+    if (type.startsWith("product_") && cfg.productSku) matches = cfg.productSku === payload?.productSku;
+    if (matches) { startFlowRun(flow, contactId, payload || {}, bookingId); started++; }
   }
+  return started;
 }
 
 // Runs one named flow for an already-resolved contact, from server code (the

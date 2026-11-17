@@ -25,7 +25,8 @@ import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
 import { findContactMatchDb, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { syncContactFields } from "./sqlite_inbox.js";
-import { startFlowByName } from "./flows_backend.js";
+import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
+import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
@@ -412,8 +413,16 @@ function enrollInProtocol(order) {
     if (automation) writeJson("crm_automation_name_ids.json", { ...autoIds, [autoKey]: automation.id });
   }
   if (automation && !automation.active) automation = null;
+  // Every flow whose trigger is "Product is purchased: Powerbatics Handstand
+  // Protocol" runs (Lee, 2026-11-17: nothing hidden -- the flow editor shows
+  // what happens after a purchase). The old name-started flow is only the
+  // fallback for when no flow has that trigger yet.
   let run = null;
-  if (order.contactId && automation) {
+  if (order.contactId) {
+    try { run = fireFlowTrigger("product_purchased", { contactId: order.contactId, payload: productPayload(order) }) ? { via: "trigger" } : null; }
+    catch (e) { console.error("[challenge] product_purchased flows failed:", e.message); }
+  }
+  if (!run && order.contactId && automation) {
     try { run = startFlowByName(PROTOCOL_FLOW_NAME, order.contactId, { orderId: order.id, bumps: (order.bumps || []).join(","), test: order.test ? "yes" : "" }); }
     catch (e) { console.error("[challenge] protocol flow failed:", e.message); }
   }
@@ -474,6 +483,7 @@ async function setupAppAccount(orderId) {
 // call + enrollment (the capture doesn't wait on it, the test page does).
 function finalizePaidOrder(paid) {
   try { paid.contactId = attachToContact(paid); } catch (e) { console.error("[challenge] contact attach failed:", e.message); }
+  logPurchaseActivity(paid, "purchase");
   // Before the bridge/enrollment, so the Day 1 email's %HC_ACCESS_URL% resolves.
   if (setContactHcAccess(paid)) paid.hcAccessUrlSet = true;
   paid.app = true; // delivered through the PRA app (legacy members page/drip never apply)
@@ -528,7 +538,7 @@ function priceVars() {
 
 export async function handleChallengeRequest(req, res, url) {
   const p = url.pathname.replace(/\/+$/, "") || "/";
-  if (!p.startsWith(BASE) && !p.startsWith("/api/hc/")) return false;
+  if (!p.startsWith(BASE) && !p.startsWith("/api/hc/") && !p.startsWith("/api/products")) return false;
 
   try {
     if (req.method === "GET" && p === BASE) return page(res, "sales.html", priceVars());
@@ -583,6 +593,48 @@ export async function handleChallengeRequest(req, res, url) {
     }
 
     // Admin-only free test purchase: same post-capture path, no PayPal.
+    // ── Back office (Lee, 2026-11-17): Purchases panel, refunds, Products tab.
+    if (p === "/api/hc/purchases" && req.method === "GET") {
+      const me = getSessionUser(req);
+      if (!me) return sendJson(res, 401, { error: "Not logged in" });
+      const contactId = String(url.searchParams.get("contactId") || "");
+      const contact = contactId ? getContactById(contactId) : null;
+      const email = String(contact?.email || "").toLowerCase();
+      const rows = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && (o.contactId === contactId || (email && o.email === email)));
+      return sendJson(res, 200, { canRefund: isAdmin(me), purchases: rows.reverse().map(publicOrder) });
+    }
+    if (p === "/api/hc/refund" && req.method === "POST") {
+      const me = getSessionUser(req);
+      if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
+      const body = await readJsonBody(req).catch(() => ({}));
+      const r = await refundOrder(String(body.orderId || ""), me.email || me.id, "crm");
+      return sendJson(res, r.ok ? 200 : 400, r);
+    }
+    if (p === "/api/products" && req.method === "GET") {
+      const me = getSessionUser(req);
+      if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
+      return sendJson(res, 200, { products: [productOverview()] });
+    }
+    if (p === "/api/products/list" && req.method === "GET") {
+      if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
+      return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }] });
+    }
+    // The PRA app (Admin Panel long-press -> Refund, and its purchase list)
+    // calls these with the shared bridge key.
+    if (p === "/api/hc/bridge/orders" || p === "/api/hc/bridge/refund") {
+      const key = process.env.PRA_APP_BRIDGE_KEY;
+      if (!key || req.headers["x-pra-app-key"] !== key) return sendJson(res, 401, { error: "Bad key" });
+      const q = req.method === "POST" ? await readJsonBody(req).catch(() => ({})) : Object.fromEntries(url.searchParams);
+      const email = String(q.email || "").trim().toLowerCase(), appUserId = String(q.appUserId || "");
+      const mine = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && ((appUserId && o.appUserId === appUserId) || (email && o.email === email)));
+      if (p === "/api/hc/bridge/orders") return sendJson(res, 200, { orders: mine.reverse().map(publicOrder) });
+      if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
+      const target = q.orderId ? mine.find(o => o.id === q.orderId) : [...mine].reverse().find(o => o.status === "paid");
+      if (!target) return sendJson(res, 404, { error: "No paid order for that person." });
+      const r = await refundOrder(target.id, String(q.by || "PRA app"), "app");
+      return sendJson(res, r.ok ? 200 : 400, r);
+    }
+
     if (p === `${BASE}/test-purchase` || p === "/api/hc/test-purchase" || p === "/api/hc/test-orders") {
       const me = getSessionUser(req);
       if (!isAdmin(me)) {
@@ -668,7 +720,7 @@ export async function handleChallengeRequest(req, res, url) {
     }
     const leadGet = p.match(/^\/api\/hc\/lead\/([a-f0-9]{32})$/);
     if (req.method === "GET" && leadGet) {
-      const lead = readJson(CHALLENGE_LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 3 * 86400000);
+      const lead = readJson(CHALLENGE_LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 8 * 86400000);
       if (!lead) return sendJson(res, 404, { error: "Not found" });
       return sendJson(res, 200, { first: lead.first, email: lead.email, attr: lead.attr || {} });
     }
@@ -783,7 +835,7 @@ export async function runChallengeDailyEmails() {
   finally { _dailyRunning = false; }
 }
 export function startChallengeDailyEmails() {
-  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); runFastTrackEmails(); backfillHcAccessUrls(); }, 15 * 60 * 1000).unref?.();
+  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); runFastTrackEmails(); backfillHcAccessUrls(); runUnfinishedCheckouts(); runRefundSweep(); }, 15 * 60 * 1000).unref?.();
   setTimeout(backfillHcAccessUrls, 90 * 1000).unref?.();
 }
 
@@ -840,3 +892,243 @@ async function sendLoginFallbackEmail(order) {
   });
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ═══════════════════ Back office (Lee, 2026-11-17) ═══════════════════
+// Everything below is surfaced in the CRM: flows triggered by
+// product_purchased / product_checkout_abandoned / product_refunded do the
+// visible work (lists, automations, SMS, status); the Products tab
+// (products.html, GET /api/products) lists every background job here.
+
+function productPayload(order, extra = {}) {
+  const bumpNames = BUMPS.filter(b => (order.bumps || []).includes(b.sku)).map(b => b.name);
+  return {
+    productSku: PRODUCT.sku, productName: PRODUCT.name, orderId: order.id, total: money(order.total || 0),
+    bumps: (order.bumps || []).join(","), bumpNames: bumpNames.join(", "), test: order.test ? "yes" : "",
+    email: order.email, first: order.first || "", ...extra,
+  };
+}
+function publicOrder(o) {
+  return {
+    id: o.id, product: PRODUCT.name, sku: PRODUCT.sku, status: o.status, test: !!o.test, total: money(o.total || 0),
+    bumps: BUMPS.filter(b => (o.bumps || []).includes(b.sku)).map(b => ({ sku: b.sku, name: b.name, price: b.price })),
+    email: o.email, first: o.first, last: o.last, paidAt: o.paidAt || null, refundedAt: o.refundedAt || null,
+    refundedBy: o.refundedBy || null, refundVia: o.refundVia || null, contactId: o.contactId || null,
+    app: o.appBridge?.status || null, appUserId: o.appUserId || null, enrolledVia: o.protocolVia || null,
+    paypal: !!o.captureId,
+  };
+}
+
+// A row in the contact's conversation history (channel "purchase").
+function logPurchaseActivity(order, kind) {
+  if (!order.contactId) return;
+  const flag = kind === "refund" ? "refundLoggedAt" : "purchaseLoggedAt";
+  if (order[flag]) return;
+  try {
+    const bumpNames = BUMPS.filter(b => (order.bumps || []).includes(b.sku)).map(b => `${b.name} ($${b.price})`);
+    const lines = [`${PRODUCT.name} ($${PRODUCT.price})`, ...bumpNames.map(b => `+ ${b}`), `Total: $${money(order.total || 0)}${order.test ? " (TEST, no payment)" : ""}`];
+    if (kind === "refund") lines.push(`Refunded by ${order.refundedBy || "PayPal"}`);
+    logMessage({
+      channel: "purchase", direction: "inbound", contactId: order.contactId,
+      sourceType: kind === "refund" ? "refund" : "purchase", sourceId: order.id,
+      subject: `${kind === "refund" ? "Refunded" : "Purchased"}: ${PRODUCT.name}${order.test ? " (TEST)" : ""} $${money(order.total || 0)}`,
+      body: lines.join("\n"), bodyPreview: lines.join(" · ").slice(0, 200), status: "received",
+    });
+    order[flag] = new Date().toISOString();
+  } catch (e) { console.error("[challenge] purchase activity log failed:", e.message); }
+}
+
+// ── Refunds ───────────────────────────────────────────────────────────
+// Full refund through PayPal (a TEST order skips PayPal), then everything
+// else is the product_refunded flows' job (shown in the flow editor) plus
+// turning off the PRA app access.
+async function refundOrder(orderId, by, via) {
+  let order = readOrders().find(o => o.id === orderId);
+  if (!order) return { ok: false, error: "Order not found." };
+  if (order.status === "refunded") return { ok: true, already: true, order: publicOrder(order) };
+  if (order.status !== "paid") return { ok: false, error: `Order is ${order.status}, not paid.` };
+  if (!order.test) {
+    if (!order.captureId) return { ok: false, error: "No PayPal payment on this order to refund." };
+    try {
+      const r = await paypal("POST", `/v2/payments/captures/${encodeURIComponent(order.captureId)}/refund`, {}, `hc-refund-${order.id}`);
+      if (!["COMPLETED", "PENDING"].includes(r.status)) return { ok: false, error: `PayPal refund status: ${r.status}` };
+      order = readOrders().find(o => o.id === orderId) || order;
+      order.refundId = r.id; order.refundStatus = r.status;
+    } catch (e) { return { ok: false, error: `PayPal: ${e.message}` }; }
+  }
+  Object.assign(order, { status: "refunded", refundedAt: new Date().toISOString(), refundedBy: by || null, refundVia: via || null });
+  saveOrder(order);
+  await afterRefund(order, via);
+  return { ok: true, order: publicOrder(readOrders().find(o => o.id === orderId) || order) };
+}
+async function afterRefund(order, via) {
+  logPurchaseActivity(order, "refund");
+  saveOrder(order);
+  if (order.contactId) {
+    try { fireFlowTrigger("product_refunded", { contactId: order.contactId, payload: productPayload(order, { refundedBy: order.refundedBy || "" }) }); }
+    catch (e) { console.error("[challenge] product_refunded flows failed:", e.message); }
+  }
+  // The app turns its own access off when the refund starts there.
+  if (via !== "app") await revokeAppAccess(order).catch(e => console.error("[challenge] app revoke failed:", e.message));
+  console.log(`[challenge] REFUNDED ${order.id} by ${order.refundedBy || "-"} via ${via || "-"}`);
+}
+async function revokeAppAccess(order) {
+  const key = process.env.PRA_APP_BRIDGE_KEY;
+  if (!key || !(order.appUserId || order.email)) return;
+  const r = await fetch(`${appBase()}/api/bridge/trainee/revoke`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-pra-app-key": key },
+    body: JSON.stringify({ userId: order.appUserId || "", email: order.email, reason: "refund" }), signal: AbortSignal.timeout(BRIDGE_TIMEOUT_MS),
+  });
+  const fresh = readOrders().find(o => o.id === order.id) || order;
+  fresh.appRevoke = { status: r.ok ? "ok" : `HTTP ${r.status}`, at: new Date().toISOString() };
+  saveOrder(fresh);
+}
+// Refunds made straight in PayPal: checked once a day (not per tick), only
+// paid orders inside PayPal's refund window.
+const REFUND_SWEEP_STATE = "crm_hc_refund_sweep.json";
+let _sweeping = false;
+export async function runRefundSweep() {
+  if (_sweeping) return;
+  const st = readJson(REFUND_SWEEP_STATE, {});
+  if (st.at && Date.now() - Date.parse(st.at) < 86400000) return;
+  _sweeping = true;
+  try {
+    writeJson(REFUND_SWEEP_STATE, { at: new Date().toISOString() });
+    for (const o of readOrders().filter(o => o.status === "paid" && o.captureId && !o.test && Date.now() - Date.parse(o.paidAt) < REFUND_WINDOW_MS)) {
+      try {
+        const cap = await paypal("GET", `/v2/payments/captures/${encodeURIComponent(o.captureId)}`);
+        if (cap.status === "REFUNDED" || cap.status === "REVERSED") {
+          const fresh = readOrders().find(x => x.id === o.id) || o;
+          Object.assign(fresh, { status: "refunded", refundedAt: new Date().toISOString(), refundedBy: "PayPal", refundVia: "paypal", captureStatus: cap.status });
+          saveOrder(fresh);
+          await afterRefund(fresh, "paypal");
+        }
+      } catch (e) { console.error("[challenge] refund sweep:", o.id, e.message); }
+    }
+  } finally { _sweeping = false; }
+}
+
+// ── Unfinished checkouts ──────────────────────────────────────────────
+// A checkout that was started (PayPal order created, or step-1 name+email)
+// but not paid within an hour, with no paid order for that email since:
+// the contact is matched/created, gets a pre-filled checkout link in
+// customFields.hcCheckoutUrl (%HC_CHECKOUT_URL%), and the
+// product_checkout_abandoned flows run once per email per week.
+export const UNFINISHED_AFTER_MS = 60 * 60000;
+const UNFINISHED_MAX_AGE_MS = 48 * 3600000;
+const UNFINISHED_STATE = "crm_hc_unfinished.json";
+let _unfinishedRunning = false;
+export async function runUnfinishedCheckouts() {
+  if (_unfinishedRunning) return;
+  _unfinishedRunning = true;
+  try {
+    const orders = readOrders();
+    const leads = readJson(CHALLENGE_LEADS_FILE, []);
+    const paidEmails = new Map();
+    for (const o of orders) if (o.status === "paid" || o.status === "refunded") paidEmails.set(o.email, Math.max(paidEmails.get(o.email) || 0, Date.parse(o.paidAt || o.createdAt)));
+    const state = readJson(UNFINISHED_STATE, { fired: {} });
+    const now = Date.now();
+    const candidates = [
+      ...orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test).map(o => ({ kind: "order", id: o.id, email: o.email, first: o.first, at: o.createdAt, bumps: o.bumps || [], total: o.total })),
+      ...leads.map(l => ({ kind: "lead", id: l.token, email: l.email, first: l.first, at: l.at, bumps: [], total: PRODUCT.price, token: l.token, contactId: l.contactId })),
+    ].filter(c => c.email && now - Date.parse(c.at) > UNFINISHED_AFTER_MS && now - Date.parse(c.at) < UNFINISHED_MAX_AGE_MS)
+     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    let changed = false;
+    for (const c of candidates) {
+      if ((paidEmails.get(c.email) || 0) >= Date.parse(c.at)) continue; // bought after starting
+      const last = state.fired[c.email];
+      if (last && now - Date.parse(last) < 7 * 86400000) continue;
+      state.fired[c.email] = new Date().toISOString(); changed = true;
+      let contactId = c.contactId;
+      try { if (!contactId) contactId = attachLeadContact({ email: c.email, first: c.first || "", at: c.at }); } catch (e) { console.error("[challenge] unfinished contact:", e.message); }
+      if (!contactId) continue;
+      // A fresh step-1 token pre-fills name + email on the checkout.
+      let token = c.token;
+      if (!token) {
+        token = accessToken();
+        const ls = readJson(CHALLENGE_LEADS_FILE, []);
+        ls.push({ token, first: c.first || "", email: c.email, attr: { src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
+        writeJson(CHALLENGE_LEADS_FILE, ls.slice(-20000));
+      }
+      const checkoutUrl = `${hcPublicBase()}${BASE}/checkout?lt=${token}`;
+      try {
+        syncContact(updateContactById(contactId, ct => ({ ...ct, customFields: { ...(ct.customFields || {}), hcCheckoutUrl: checkoutUrl }, updatedAt: new Date().toISOString() })));
+      } catch (e) { console.error("[challenge] unfinished checkout link save failed:", e.message); }
+      try {
+        logMessage({ channel: "purchase", direction: "inbound", contactId, sourceType: "checkout_unfinished", sourceId: c.id,
+          subject: `Unfinished checkout: ${PRODUCT.name} $${money(c.total || PRODUCT.price)}`, body: `Started ${new Date(c.at).toISOString().slice(0, 16).replace("T", " ")} UTC, not paid.\nCheckout link: ${checkoutUrl}`,
+          bodyPreview: "Started checkout, didn't pay", status: "received" });
+      } catch (e) { console.error("[challenge] unfinished activity log failed:", e.message); }
+      try { fireFlowTrigger("product_checkout_abandoned", { contactId, payload: { productSku: PRODUCT.sku, productName: PRODUCT.name, checkoutUrl, startedAt: c.at, total: money(c.total || PRODUCT.price), bumps: c.bumps.join(","), email: c.email, first: c.first || "" } }); }
+      catch (e) { console.error("[challenge] product_checkout_abandoned flows failed:", e.message); }
+      console.log(`[challenge] unfinished checkout ${c.email} (${c.kind} ${String(c.id).slice(0, 8)})`);
+    }
+    if (changed) writeJson(UNFINISHED_STATE, state);
+  } catch (e) { console.error("[challenge] unfinished checkouts:", e.message); }
+  finally { _unfinishedRunning = false; }
+}
+
+// ── Products tab ──────────────────────────────────────────────────────
+function productOverview() {
+  const flows = readJson("crm_flows.json", []);
+  const autos = readJson(AUTOMATIONS_FILE, []);
+  const wfs = readJson("crm_workflows.json", []);
+  const lists = readJson("crm_lists.json", []);
+  const describeSteps = (f) => {
+    const out = [];
+    const seen = new Set();
+    const walk = (id) => {
+      while (id && !seen.has(id) && out.length < 60) {
+        seen.add(id);
+        const st = f.steps?.[id]; if (!st) return;
+        const c = st.config || {};
+        const ref = c.automationId ? { kind: "automation", id: c.automationId, name: autos.find(a => a.id === c.automationId)?.name, active: autos.find(a => a.id === c.automationId)?.active }
+          : c.workflowId ? { kind: "sms", id: c.workflowId, name: wfs.find(w => w.id === c.workflowId)?.name, active: wfs.find(w => w.id === c.workflowId)?.active }
+          : c.listId ? { kind: "list", id: c.listId, name: lists.find(l => l.id === c.listId)?.name } : null;
+        out.push({ type: st.type, skipped: !!st.skipped, statusId: c.statusId || null, ref, delay: st.type === "delay" ? `${c.amount} ${c.unit}` : null });
+        if (st.yesStepId || st.noStepId) { walk(st.yesStepId); walk(st.noStepId); return; }
+        id = st.nextStepId;
+      }
+    };
+    walk(f.startStepId);
+    return out;
+  };
+  const flowsFor = (type) => flows.filter(f => f.trigger?.type === type && (!f.trigger.config?.productSku || f.trigger.config.productSku === PRODUCT.sku))
+    .map(f => ({ id: f.id, name: f.name, active: !!f.active, steps: describeSteps(f) }));
+  const orders = readOrders();
+  const count = (fn) => orders.filter(fn).length;
+  const unfinished = readJson(UNFINISHED_STATE, { fired: {} });
+  const ft = (() => { try { return JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).fastTrack || {}; } catch { return {}; } })();
+  let paypalOk = false, paypalLabel = "";
+  try { const a = paypalAccount(); paypalOk = true; paypalLabel = a.label || ""; } catch { /* not set up */ }
+  const base = hcPublicBase();
+  return {
+    sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: BUMPS,
+    pages: [
+      { label: "Sales page", url: `${base}${BASE}` },
+      { label: "Checkout", url: `${base}${BASE}/checkout` },
+      { label: "Welcome page (after paying)", url: `${base}${BASE}/welcome/<order>` },
+      { label: "Admin test purchase", url: `${base}${BASE}/test-purchase` },
+    ],
+    payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
+    app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl() },
+    flows: { purchased: flowsFor("product_purchased"), unfinished: flowsFor("product_checkout_abandoned"), refunded: flowsFor("product_refunded") },
+    background: [
+      { name: "Purchase", what: "PayPal payment captured -> contact matched/created (custom field handstandChallenge) -> purchase row in the conversation -> PRA app account through the app bridge (login saved on the contact as %APP_EMAIL% / %APP_PASSWORD% / %APP_LOGIN_URL%) -> the Product is purchased flows run.", on: true },
+      { name: "App account retries", what: "If the app bridge is down, retried every 15 minutes (up to 96 tries); after 8 failed tries the flows run anyway with a 'still being set up' login note.", on: true },
+      { name: "Backup login email", what: "Sent only when no Product is purchased flow ran or the buyer is opted out of email: one email with the app login.", on: true },
+      { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as %HC_CHECKOUT_URL%, a row in the conversation, then the Checkout is unfinished flows run (once per email per week).`, on: true },
+      { name: "Refunds", what: "Refund button (CRM Purchases panel or the PRA app) refunds the full amount in PayPal, logs it in the conversation, runs the Product is refunded flows, and turns off the app access. Refunds done directly in PayPal are picked up once a day.", on: true },
+      { name: "Fast Track call emails", what: `Sun/Mon/Tue emails for the weekly live call (buyers' first 5 weeks). ${ft.enabled && ft.zoomUrl ? `On: ${ft.whenLabel || ""}` : "Off until challenge/content.json fastTrack.enabled + zoomUrl are set."}`, on: !!(ft.enabled && ft.zoomUrl) },
+      { name: "Old daily emails / members page", what: "Retired: the 21-day automation and the PRA app replaced them.", on: false },
+    ],
+    stats: {
+      paid: count(o => o.status === "paid" && !o.test), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
+      revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
+      unfinishedFired: Object.keys(unfinished.fired || {}).length,
+      started: count(o => ["created", "capture_problem"].includes(o.status) && !o.test),
+    },
+    orders: orders.filter(o => ["paid", "refunded"].includes(o.status)).slice(-100).reverse().map(publicOrder),
+    unfinished: orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test).slice(-50).reverse()
+      .map(o => ({ email: o.email, first: o.first, at: o.createdAt, total: money(o.total || 0), status: o.status, followedUp: unfinished.fired?.[o.email] || null, boughtLater: orders.some(x => x.email === o.email && x.status === "paid" && Date.parse(x.paidAt) > Date.parse(o.createdAt)) })),
+  };
+}

@@ -20,6 +20,7 @@ window.crmNavReady = (async function () {
     { href: "/contacts.html", label: "Contacts" },
     { href: "/forms.html", label: "Forms" },
     { href: "/scheduling.html", label: "Calendars" },
+    { href: "/products.html", label: "Products" },
     { href: "/flows.html", label: "Flows" },
     { href: "/campaigns.html", label: "Email Campaigns" },
     { href: "/automations.html", label: "Email Automations" },

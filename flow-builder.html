@@ -214,6 +214,9 @@
         <option value="booking_created">Booking is created</option>
         <option value="youtube_new_video">A new video is uploaded to a YouTube channel</option>
         <option value="status_changed">A contact's status changes</option>
+        <option value="product_purchased">Product is purchased</option>
+        <option value="product_checkout_abandoned">Product checkout is started but not paid</option>
+        <option value="product_refunded">Product is refunded</option>
       </select>
     </div>
     <div class="field" id="triggerTargetField" style="display:none">
@@ -233,6 +236,9 @@
         <div class="pra-muted" style="font-size:.76rem;margin-top:6px">Submit the real Framer form (or send a test hit) once, then click this to see what actually arrives -- use those field names as <code>{{payload.Field Name}}</code> tokens in an Add/Update Contact step (add one right after this trigger) and any other step.</div>
         <div id="sampleDataResult"></div>
       </div>
+    </div>
+    <div id="productConfigFields" style="display:none">
+      <div class="pra-muted" style="font-size:.76rem;margin:-4px 0 14px" id="productTriggerHint"></div>
     </div>
     <div id="youtubeConfigFields" style="display:none">
       <div class="field"><label class="pra-label">YouTube channel ID</label>
@@ -412,6 +418,7 @@ function uid() { return 'st' + Math.random().toString(36).slice(2, 10); }
 
 const flowId = new URLSearchParams(location.search).get('id');
 let flow = null, runCounts = {};
+let allProducts = [];
 let allLists = [], allTags = [], allStatuses = [], allForms = [], allEventTypes = [], allAutomations = [], allWorkflows = [], allCustomFields = [], sheetsIsConfigured = false, allConversionEvents = [], allAcLists = [], allAcAutomations = [], allAcCustomFields = [], acIsConfigured = false, allFooters = [];
 let saveTimer, editingStepId = null, pendingAddPath = null, pendingAddAfter = null, pendingAddBefore = null;
 
@@ -428,6 +435,7 @@ async function loadRefs() {
   allStatuses = (await statusesRes.json()).statuses;
   allForms = formsRes.ok ? (await formsRes.json()).forms : [];
   allEventTypes = eventTypesRes.ok ? (await eventTypesRes.json()).eventTypes : [];
+  try { const pr = await fetch('/api/products/list'); allProducts = pr.ok ? (await pr.json()).products : []; } catch { allProducts = []; }
   allAutomations = (await autosRes.json()).automations;
   allWorkflows = (await wfRes.json()).workflows;
   allCustomFields = (await fieldsRes.json()).fields;
@@ -619,7 +627,7 @@ function renderChainHtml(startId, path) {
   return html;
 }
 
-const TRIGGER_LABELS = { webhook: 'A webhook is received', form_submitted: 'Form is submitted', form_abandoned: 'Form is started but not finished', booking_created: 'Booking is created', youtube_new_video: 'A new video is uploaded to a YouTube channel', status_changed: "A contact's status changes" };
+const TRIGGER_LABELS = { product_purchased: 'Product is purchased', product_checkout_abandoned: 'Product checkout is started but not paid', product_refunded: 'Product is refunded', webhook: 'A webhook is received', form_submitted: 'Form is submitted', form_abandoned: 'Form is started but not finished', booking_created: 'Booking is created', youtube_new_video: 'A new video is uploaded to a YouTube channel', status_changed: "A contact's status changes" };
 function render() {
   document.getElementById('flowName').value = flow.name;
   document.getElementById('activeToggle').className = 'active-toggle' + (flow.active ? ' on' : '');
@@ -633,6 +641,10 @@ function render() {
   if (trig.type === 'booking_created') trigLabel = trig.config?.eventTypeId ? `Booking for "${escapeHtml(allEventTypes.find(e => e.id === trig.config.eventTypeId)?.name || '—')}" is created` : 'Any booking is created';
   if (trig.type === 'youtube_new_video') trigLabel = trig.config?.channelId ? `New video on YouTube channel ${escapeHtml(trig.config.channelId)}` : 'A new video is uploaded to a YouTube channel (pick the channel)';
   if (trig.type === 'status_changed') trigLabel = trig.config?.statusId ? `Status changes to "${escapeHtml(trig.config.statusId)}"` : 'A contact\'s status changes to anything';
+  if (trig.type.startsWith('product_')) {
+    const pn = trig.config?.productSku ? `"${escapeHtml(allProducts.find(p => p.sku === trig.config.productSku)?.name || trig.config.productSku)}"` : 'Any product';
+    trigLabel = trig.type === 'product_purchased' ? `${pn} is purchased` : trig.type === 'product_refunded' ? `${pn} is refunded` : `${pn} checkout is started but not paid (1 hour)`;
+  }
   canvas.innerHTML = `
     <div class="trigger-card" id="triggerCardBtn" style="cursor:pointer">
       <div class="pra-label">Start flow when</div>
@@ -869,6 +881,7 @@ function openTriggerModal() {
   if (trig.type === 'form_submitted' || trig.type === 'form_abandoned') document.getElementById('triggerTarget').value = trig.config.formId || '';
   if (trig.type === 'booking_created') document.getElementById('triggerTarget').value = trig.config.eventTypeId || '';
   if (trig.type === 'status_changed') document.getElementById('triggerTarget').value = trig.config.statusId || '';
+  if (trig.type.startsWith('product_')) document.getElementById('triggerTarget').value = trig.config.productSku || '';
   if (trig.type === 'youtube_new_video') document.getElementById('youtubeChannelId').value = trig.config.channelId || '';
   if (trig.type === 'webhook') {
     const token = trig.config?.webhookToken;
@@ -885,7 +898,19 @@ function updateTriggerFields() {
   document.getElementById('webhookConfigFields').style.display = type === 'webhook' ? 'block' : 'none';
   document.getElementById('nonWebhookSampleFields').style.display = (type === 'form_submitted' || type === 'form_abandoned' || type === 'booking_created' || type === 'youtube_new_video') ? 'block' : 'none';
   document.getElementById('youtubeConfigFields').style.display = type === 'youtube_new_video' ? 'block' : 'none';
-  if (type === 'form_submitted' || type === 'form_abandoned') {
+  document.getElementById('productConfigFields').style.display = type.startsWith('product_') ? 'block' : 'none';
+  if (type.startsWith('product_')) {
+    const common = '<code>{{payload.productName}}</code>, <code>{{payload.total}}</code>, <code>{{payload.bumpNames}}</code>, <code>{{payload.email}}</code>, <code>{{payload.first}}</code>';
+    document.getElementById('productTriggerHint').innerHTML = type === 'product_purchased'
+      ? `Started by the product's checkout the moment a payment goes through (after the buyer's PRA app account is set up). Data: ${common}, <code>{{payload.orderId}}</code>, <code>{{payload.test}}</code> ("yes" for an admin test purchase).`
+      : type === 'product_refunded'
+        ? `Started when an order is refunded from the CRM Purchases panel, the PRA app, or directly in PayPal (checked daily). The app access is turned off separately. Data: ${common}, <code>{{payload.refundedBy}}</code>.`
+        : `Started when someone begins checkout but hasn't paid an hour later (once per email per week; checked every 15 minutes). Their pre-filled checkout link is in <code>%HC_CHECKOUT_URL%</code> for emails/SMS. Data: ${common}, <code>{{payload.checkoutUrl}}</code>.`;
+  }
+  if (type.startsWith('product_')) {
+    field.style.display = 'block'; label.textContent = 'Product (any if left blank)';
+    select.innerHTML = '<option value="">Any product</option>' + allProducts.map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.name)}</option>`).join('');
+  } else if (type === 'form_submitted' || type === 'form_abandoned') {
     field.style.display = 'block'; label.textContent = 'Form (any if left blank)';
     select.innerHTML = '<option value="">Any form</option>' + allForms.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
   } else if (type === 'booking_created') {
@@ -903,7 +928,7 @@ document.getElementById('saveTriggerBtn').onclick = async () => {
   const type = document.getElementById('triggerType').value;
   const target = document.getElementById('triggerTarget').value;
   const oldConfig = flow.trigger?.config || {};
-  let config = (type === 'form_submitted' || type === 'form_abandoned') ? { formId: target || null } : type === 'booking_created' ? { eventTypeId: target || null } : type === 'status_changed' ? { statusId: target || null } : type === 'youtube_new_video' ? { channelId: document.getElementById('youtubeChannelId').value.trim() } : {};
+  let config = (type === 'form_submitted' || type === 'form_abandoned') ? { formId: target || null } : type === 'booking_created' ? { eventTypeId: target || null } : type === 'status_changed' ? { statusId: target || null } : type.startsWith('product_') ? { productSku: target || null } : type === 'youtube_new_video' ? { channelId: document.getElementById('youtubeChannelId').value.trim() } : {};
   if (type === 'webhook') {
     config = { webhookToken: flow.trigger?.type === 'webhook' ? oldConfig.webhookToken : undefined };
   }
