@@ -490,13 +490,16 @@ function newEventType({ name, description, durationMinutes, location, branding, 
     active: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
 }
+// What leads see (booking page, invites, emails, %EVENTNAME%): the public
+// title, set separately from the internal name. Falls back to the name.
+export function eventTitle(et) { return String((et && (et.title || et.name)) || ""); }
 function publicEventType(et) {
   // An ai_disqualify rule's criteria text stays server-side (same as
   // forms_backend.js does for forms) -- the page only needs to know a
   // screen exists, not what it screens for.
   const questions = (et.questions || []).map(q => !(q.logic || []).some(r => r.op === "ai_disqualify") ? q
     : { ...q, logic: q.logic.map(r => r.op === "ai_disqualify" ? { ...r, value: undefined } : r) });
-  return { id: et.id, slug: et.slug, name: et.name, description: et.description, durationMinutes: et.durationMinutes, location: et.location, branding: { ...DEFAULT_BRANDING, ...(et.branding || {}) }, questions, screening: et.screening || null };
+  return { id: et.id, slug: et.slug, name: eventTitle(et), description: et.description, durationMinutes: et.durationMinutes, location: et.location, branding: { ...DEFAULT_BRANDING, ...(et.branding || {}) }, questions, screening: et.screening || null };
 }
 
 // ── Question logic (Lee, 2026-11-14) -- same rule shape and op set as form
@@ -999,12 +1002,12 @@ function buildStaffCalendarDescription(booking) {
 async function syncGuestInvite(booking, et, guestCalendarId, timezone) {
   const brand = (et.branding && et.branding.brandName) || DEFAULT_BRANDING.brandName;
   const where = locationText(et.location);
-  const description = [`Your ${et.name} with ${brand}.`, where ? `Where: ${where}` : ""].filter(Boolean).join("\n\n");
+  const description = [`Your ${eventTitle(et)} with ${brand}.`, where ? `Where: ${where}` : ""].filter(Boolean).join("\n\n");
   let lastError = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const created = await createCalendarEvent({
-        summary: `${et.name} \u2014 ${brand}`, description,
+        summary: `${eventTitle(et)} \u2014 ${brand}`, description,
         startISO: booking.startAt, durationMinutes: et.durationMinutes,
         attendees: [{ email: booking.email, name: booking.name }], timezone,
         calendarId: guestCalendarId, location: where || undefined, sendUpdates: "all",
@@ -1129,7 +1132,7 @@ function locationText(location) {
 // their fireTrigger/fireWorkflowTrigger and enrollContact call sites).
 export function applyBookingTokens(text, { eventType, when, date, time, notes, addToCalendarGoogle, addToCalendarOutlook, addToCalendarApple }) {
   return String(text || "")
-    .replace(/%EVENTNAME%/gi, eventType.name || "")
+    .replace(/%EVENTNAME%/gi, eventTitle(eventType))
     .replace(/%WHEN%/gi, when || "")
     .replace(/%DATE%/gi, date || "")
     .replace(/%TIME%/gi, time || "")
@@ -1161,8 +1164,8 @@ export function getBookingTokenValues(booking, eventType) {
     date: start.toLocaleDateString("en-US", { timeZone: tz, dateStyle: "full" }),
     time: start.toLocaleTimeString("en-US", { timeZone: tz, timeStyle: "short" }),
     notes: booking.notes,
-    addToCalendarGoogle: buildGoogleCalendarLink({ summary: eventType.name, description: eventType.name, start, end, timezone: tz }),
-    addToCalendarOutlook: buildOutlookCalendarLink({ summary: eventType.name, description: eventType.name, start, end }),
+    addToCalendarGoogle: buildGoogleCalendarLink({ summary: eventTitle(eventType), description: eventTitle(eventType), start, end, timezone: tz }),
+    addToCalendarOutlook: buildOutlookCalendarLink({ summary: eventTitle(eventType), description: eventTitle(eventType), start, end }),
     addToCalendarApple: `${getPublicBaseUrl()}/api/scheduling/bookings/${booking.id}/ics?token=${booking.cancelToken}`,
   };
 }
@@ -1183,7 +1186,7 @@ export async function sendBookingEmail(booking, eventType, contact, isReminder) 
   const customSubject = cfg.email?.subject ? applyMergeTags(applyBookingTokens(cfg.email.subject, tokens), contact) : "";
   const subject = customSubject
     ? (isReminder ? `Reminder: ${customSubject}` : customSubject)
-    : (isReminder ? `Reminder: ${eventType.name} is coming up` : `Confirmed: ${eventType.name}`);
+    : (isReminder ? `Reminder: ${eventTitle(eventType)} is coming up` : `Confirmed: ${eventTitle(eventType)}`);
   const previewText = cfg.email?.previewText ? applyMergeTags(applyBookingTokens(cfg.email.previewText, tokens), contact) : undefined;
 
   const customBlocks = (cfg.email?.blocks || []).length ? cfg.email.blocks : null;
@@ -1194,7 +1197,7 @@ export async function sendBookingEmail(booking, eventType, contact, isReminder) 
     ? customBlocks.map(b => (b.type === "text" && b.html) ? { ...b, html: applyBookingTokens(b.html, tokens) } : b)
     : [{
         id: "b1", type: "text", html: `<p>Hi ${contact.first || "there"},</p>
-    <p>${isReminder ? "Just a reminder — you're booked for" : "You're booked for"} <b>${eventType.name}</b>.</p>
+    <p>${isReminder ? "Just a reminder — you're booked for" : "You're booked for"} <b>${eventTitle(eventType)}</b>.</p>
     <p><b>When:</b> ${when}${locationText(eventType.location) ? `<br/><b>Where:</b> ${locationText(eventType.location)}` : ""}</p>
     ${booking.notes ? `<p><b>Notes:</b> ${booking.notes}</p>` : ""}`,
       }];
@@ -1250,7 +1253,7 @@ async function sendCancellationNotification(booking, eventType, contact) {
   const tokens = getBookingTokenValues(booking, eventType);
   const { when } = tokens;
   const customSubject = cfg.email?.subject ? applyMergeTags(applyBookingTokens(cfg.email.subject, tokens), contact) : "";
-  const subject = customSubject || `Cancelled: ${eventType.name}`;
+  const subject = customSubject || `Cancelled: ${eventTitle(eventType)}`;
   const previewText = cfg.email?.previewText ? applyMergeTags(applyBookingTokens(cfg.email.previewText, tokens), contact) : undefined;
   const customBlocks = (cfg.email?.blocks || []).length ? cfg.email.blocks : null;
   const legacyBody = !customBlocks && cfg.email?.body ? applyMergeTags(applyBookingTokens(cfg.email.body, tokens), contact) : "";
@@ -1258,9 +1261,9 @@ async function sendCancellationNotification(booking, eventType, contact) {
     ? customBlocks.map(b => (b.type === "text" && b.html) ? { ...b, html: applyBookingTokens(b.html, tokens) } : b)
     : [{
         id: "b1", type: "text",
-        html: legacyBody || `<p>Hi ${contact.first || "there"},</p><p>Your <b>${eventType.name}</b> for <b>${when}</b> has been cancelled.</p>`,
+        html: legacyBody || `<p>Hi ${contact.first || "there"},</p><p>Your <b>${eventTitle(eventType)}</b> for <b>${when}</b> has been cancelled.</p>`,
       }];
-  const smsTemplate = cfg.sms || `Your ${eventType.name} for %WHEN% has been cancelled.`;
+  const smsTemplate = cfg.sms || `Your ${eventTitle(eventType)} for %WHEN% has been cancelled.`;
   const smsBody = applyMergeTags(applyBookingTokens(smsTemplate, tokens), contact);
   await Promise.all([
     contact.email ? sendEmail({
@@ -1605,8 +1608,8 @@ export async function handleSchedulingRequest(req, res, url) {
       booking: { id: booking.id, startAt: booking.startAt, endAt: booking.endAt, timezone: booking.timezone, cancelToken: booking.cancelToken, name: booking.name, email: booking.email, phone: booking.phone },
       eventType: publicEventType(et),
       addToCalendar: {
-        google: buildGoogleCalendarLink({ summary: et.name, description: buildCalendarDescription(booking), start: startDate, end: endDate, timezone: booking.timezone }),
-        outlook: buildOutlookCalendarLink({ summary: et.name, description: buildCalendarDescription(booking), start: startDate, end: endDate }),
+        google: buildGoogleCalendarLink({ summary: eventTitle(et), description: buildCalendarDescription(booking), start: startDate, end: endDate, timezone: booking.timezone }),
+        outlook: buildOutlookCalendarLink({ summary: eventTitle(et), description: buildCalendarDescription(booking), start: startDate, end: endDate }),
         icsUrl: `/api/scheduling/bookings/${booking.id}/ics?token=${booking.cancelToken}`,
       },
     });
@@ -1619,7 +1622,7 @@ export async function handleSchedulingRequest(req, res, url) {
     if (!booking || booking.cancelToken !== url.searchParams.get("token")) return sendJson(res, 404, { error: "Not found" });
     const eventTypes = getEventTypes();
     const et = eventTypes.find(e => e.id === booking.eventTypeId);
-    const ics = buildIcs({ summary: et?.name || "Meeting", description: buildCalendarDescription(booking), start: new Date(booking.startAt), end: new Date(booking.endAt), uid: booking.id });
+    const ics = buildIcs({ summary: (et && eventTitle(et)) || "Meeting", description: buildCalendarDescription(booking), start: new Date(booking.startAt), end: new Date(booking.endAt), uid: booking.id });
     res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="event.ics"` });
     res.end(ics);
     return true;
@@ -1822,13 +1825,13 @@ export async function handleSchedulingRequest(req, res, url) {
     if (req.method === "PATCH") {
       const body = await readJsonBody(req);
       const nameBefore = et.name;
-      for (const k of ["name", "description", "durationMinutes", "location", "active", "statusId", "calendarId", "questions", "screening", "notifyEmails", "confirmation", "cancellation", "reminders", "includeFormAnswersInCalendar", "calendarDescriptionTemplate", "calendarTitleTemplate", "availability", "linkedFormId"]) if (k in body) et[k] = body[k];
+      for (const k of ["name", "title", "description", "durationMinutes", "location", "active", "statusId", "calendarId", "questions", "screening", "notifyEmails", "confirmation", "cancellation", "reminders", "includeFormAnswersInCalendar", "calendarDescriptionTemplate", "calendarTitleTemplate", "availability", "linkedFormId"]) if (k in body) et[k] = body[k];
       if ("branding" in body) et.branding = { ...DEFAULT_BRANDING, ...(et.branding || {}), ...(body.branding || {}) };
       const slugBefore = et.slug;
-      // Only an actual rename re-derives the link -- a plain save of an
-      // unchanged name used to re-slug too, which moved a calendar sharing
-      // another's name (Body Mastery Call -apply) to "-2" (Lee, 2026-11-14).
-      if ("name" in body && !("slug" in body) && String(body.name) !== String(nameBefore)) et.slug = uniqueSlug(String(body.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "meeting", eventTypes, et.id);
+      // Renaming is internal only (Lee, 2026-11-17): the link never changes
+      // with the name (only an explicit slug edit moves it), and the title
+      // leads see is frozen at the old name the first time it's renamed.
+      if ("name" in body && !("title" in body) && !et.title && String(body.name) !== String(nameBefore)) et.title = nameBefore;
       if ("slug" in body && body.slug) et.slug = uniqueSlug(String(body.slug).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), eventTypes, et.id);
       if (et.slug !== slugBefore) et.previousSlugs = [...new Set([...(et.previousSlugs || []), slugBefore])].filter(x => x && x !== et.slug);
       et.updatedAt = new Date().toISOString();

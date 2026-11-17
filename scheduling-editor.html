@@ -175,7 +175,7 @@
       <div class="mobile-sticky-header">
         <div class="ed-topbar">
           <a class="pra-link" href="/scheduling.html">&larr; Back to Scheduling</a>
-          <div class="pra-h1" style="font-size:1.2rem;flex:1" id="edEventName">Loading…</div>
+          <div class="pra-h1 editable" style="font-size:1.2rem;flex:1" id="edEventName" contenteditable="true" title="Internal name (leads see the bold title on the page)">Loading…</div>
           <span class="ed-save-msg" id="edSaveMsg"></span>
           <button class="pra-btn pra-btn-ghost pra-btn-sm" id="edEmbedBtn">Embed</button>
           <a class="pra-btn pra-btn-ghost pra-btn-sm" id="edViewLive" target="_blank">View Live Page</a>
@@ -689,7 +689,7 @@ function locationLabel(loc) {
 
 function renderPreview() {
   setTextUnlessFocused(document.getElementById('pvBrand'), draft.branding.brandName || '');
-  setTextUnlessFocused(document.getElementById('pvTitle'), draft.name || '');
+  setTextUnlessFocused(document.getElementById('pvTitle'), draft.title || draft.name || '');
   setTextUnlessFocused(document.getElementById('pvDesc'), draft.description || '');
   document.getElementById('pvDuration').textContent = `⏱ ${draft.durationMinutes} min`;
   // A blank location would leave the preview row empty (and un-clickable,
@@ -706,7 +706,7 @@ function renderPreview() {
   else { logoImg.style.display = 'none'; placeholder.style.display = 'block'; }
 
   applyBrandingToPreview();
-  document.getElementById('edEventName').textContent = draft.name || 'Untitled Event Type';
+  setTextUnlessFocused(document.getElementById('edEventName'), draft.name || 'Untitled Event Type');
   document.getElementById('edViewLive').href = `/book/${draft.slug}`;
   document.getElementById('fSlug').textContent = `/book/${draft.slug}`;
 }
@@ -1231,7 +1231,7 @@ async function saveNow() {
   const r = await fetch('/api/scheduling/admin/event-types/' + draft.id, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      name: draft.name, description: draft.description, durationMinutes: draft.durationMinutes,
+      name: draft.name, title: draft.title || '', description: draft.description, durationMinutes: draft.durationMinutes,
       location: draft.location, statusId: draft.statusId,
       calendarId: draft.calendarId, branding: draft.branding, questions: draft.questions, screening: draft.screening || null,
       notifyEmails: draft.notifyEmails, linkedFormId: draft.linkedFormId || null, confirmation: draft.confirmation, cancellation: draft.cancellation, reminders: draft.reminders, availability: draft.availability,
@@ -1481,7 +1481,11 @@ document.getElementById('fCalendar').addEventListener('change', async () => {
 
 // ── Click-to-edit text ──────────────────────────────────────────────────
 document.getElementById('pvBrand').addEventListener('input', (e) => { draft.branding.brandName = e.target.textContent; saveDebounced(); });
-document.getElementById('pvTitle').addEventListener('input', (e) => { draft.name = e.target.textContent; document.getElementById('edEventName').textContent = draft.name; saveDebounced(); });
+// The bold title on the page is what leads see; the name at the top of the
+// editor is internal (calendar list, flows). Neither moves the link.
+document.getElementById('pvTitle').addEventListener('input', (e) => { draft.title = e.target.textContent; saveDebounced(); });
+document.getElementById('edEventName').addEventListener('input', (e) => { if (!draft.title) draft.title = draft.name || ''; draft.name = e.target.textContent.trim(); saveDebounced(); });
+document.getElementById('edEventName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 document.getElementById('pvDesc').addEventListener('input', (e) => { draft.description = e.target.textContent; saveDebounced(); });
 
 // ── Click-to-edit location (type + detail + optional custom icon) ───────

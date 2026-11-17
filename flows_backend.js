@@ -158,8 +158,46 @@ async function getSheetsAccessToken() {
   if (!d.access_token) throw new Error("Sheets token refresh failed: " + JSON.stringify(d));
   return d.access_token;
 }
+// ── Renamed tabs (Lee, 2026-11-17): every step stores a tab by NAME, so
+// renaming a tab in Google Sheets used to break every write to it. The
+// first time a configured name resolves, its tab id (gid, which never
+// changes) is remembered in crm_sheet_tab_ids.json; after that the tab is
+// found by id and written under whatever it's called now. A tab that was
+// deleted (id gone) falls back to the name again.
+const SHEET_TAB_IDS_FILE = "crm_sheet_tab_ids.json";
+const sheetMetaCache = new Map(); // spreadsheetId -> { at, tabs: [{ sheetId, title }] }
+async function sheetTabsMeta(spreadsheetId, accessToken) {
+  const hit = sheetMetaCache.get(spreadsheetId);
+  if (hit && Date.now() - hit.at < 120000) return hit.tabs;
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties(sheetId,title)`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!r.ok) return null;
+  const tabs = ((await r.json()).sheets || []).map(s => s.properties);
+  sheetMetaCache.set(spreadsheetId, { at: Date.now(), tabs });
+  return tabs;
+}
+async function resolveSheetTab(spreadsheetId, sheetName, accessToken) {
+  if (!spreadsheetId || !sheetName) return sheetName;
+  try {
+    const tabs = await sheetTabsMeta(spreadsheetId, accessToken);
+    if (!tabs) return sheetName;
+    const ids = readJson(SHEET_TAB_IDS_FILE, {});
+    const key = `${spreadsheetId}::${sheetName}`;
+    if (ids[key] != null) {
+      const byId = tabs.find(t => t.sheetId === ids[key]);
+      if (byId) {
+        if (byId.title !== sheetName) console.log(`[flows] sheet tab '${sheetName}' is now '${byId.title}' -- writing there`);
+        return byId.title;
+      }
+    }
+    const byName = tabs.find(t => t.title === sheetName);
+    if (byName && ids[key] !== byName.sheetId) { ids[key] = byName.sheetId; writeJson(SHEET_TAB_IDS_FILE, ids); }
+    return sheetName;
+  } catch (e) { console.error("[flows] sheet tab resolve failed", e.message); return sheetName; }
+}
+
 async function getSheetHeaders(spreadsheetId, tabName) {
   const accessToken = await getSheetsAccessToken();
+  tabName = await resolveSheetTab(spreadsheetId, tabName, accessToken);
   const range = encodeURIComponent(`'${tabName || "Sheet1"}'!1:1`);
   const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -208,6 +246,7 @@ function withSheetLock(key, fn) {
 async function appendSheetRow(spreadsheetId, sheetName, rowValues, valueInputOption = "USER_ENTERED") {
   return withSheetLock(`${spreadsheetId}::${sheetName}`, async () => {
     const accessToken = await getSheetsAccessToken();
+    sheetName = await resolveSheetTab(spreadsheetId, sheetName, accessToken);
     const endCol = columnLetter(rowValues.length);
     const colRange = encodeURIComponent(`'${sheetName}'!A:${endCol}`);
     const colRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${colRange}`, {
@@ -303,13 +342,14 @@ async function batchUpdateSheetCells(spreadsheetId, writes, accessToken) {
 // references (Origin, Date Of Call, etc, which must never be touched).
 async function readSheetTabForUpsert(spreadsheetId, sheetName) {
   const accessToken = await getSheetsAccessToken();
+  sheetName = await resolveSheetTab(spreadsheetId, sheetName, accessToken);
   const range = encodeURIComponent(`'${sheetName}'!A1:ZZ5000`);
   const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueRenderOption=FORMATTED_VALUE`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const d = await r.json();
   if (!r.ok) throw new Error(d?.error?.message || "Sheets read failed");
-  return { rows: d.values || [[]], accessToken };
+  return { rows: d.values || [[]], accessToken, tab: sheetName };
 }
 
 // ── Facebook audience steps' log sheet: a row each time someone enters the
@@ -330,7 +370,8 @@ async function appendAudienceSheetRows(spreadsheetId, sheetName, members) {
 // person's most recent row that isn't already marked removed.
 async function markAudienceSheetRows(spreadsheetId, sheetName, updates) {
   if (!updates.length) return;
-  const { rows, accessToken } = await readSheetTabForUpsert(spreadsheetId, sheetName);
+  const { rows, accessToken, tab } = await readSheetTabForUpsert(spreadsheetId, sheetName);
+  sheetName = tab;
   const hdr = (rows[0] || []).map(h => String(h).trim().toUpperCase());
   const [ei, pi, ri, si] = ["EMAIL", "PHONE", "REMOVED", "STATUS"].map(h => hdr.indexOf(h));
   const writes = [];
@@ -662,7 +703,7 @@ async function advanceFlowRun(run, flow) {
       if (cfg.spreadsheetId && cfg.sheetName && contact) {
         try {
           await withSheetRetry(() => withTimeout((async () => {
-            const { rows, accessToken } = await readSheetTabForUpsert(cfg.spreadsheetId, cfg.sheetName);
+            const { rows, accessToken, tab: upsertTab } = await readSheetTabForUpsert(cfg.spreadsheetId, cfg.sheetName);
             const hdr = (rows[0] || []).map(c => String(c).trim().toLowerCase());
             // alwaysAppend: a renewal/travel sale is its own event, not a
             // correction to a prior row -- every run is a fresh row, found-row
@@ -688,7 +729,7 @@ async function advanceFlowRun(run, flow) {
             if (rowIndex > 0) {
               const sheetRow = rowIndex + 1; // 1-based for A1 notation
               const writes = resolvedCols
-                .map(c => { const i = hdr.indexOf(String(c.header).trim().toLowerCase()); return i >= 0 ? { range: `'${cfg.sheetName}'!${columnLetter(i + 1)}${sheetRow}`, values: [[c.value]] } : null; })
+                .map(c => { const i = hdr.indexOf(String(c.header).trim().toLowerCase()); return i >= 0 ? { range: `'${upsertTab}'!${columnLetter(i + 1)}${sheetRow}`, values: [[c.value]] } : null; })
                 .filter(Boolean);
               if (writes.length) await batchUpdateSheetCells(cfg.spreadsheetId, writes, accessToken);
             } else {
@@ -884,10 +925,20 @@ export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingI
 // Purchase" -> add to list + enroll in the 21-day automation). The flow's own
 // trigger is irrelevant here; it only has to exist and be active. Returns the
 // run, or null when there's no such active flow (the caller falls back).
+// The flow's id is remembered the first time its name matches, so renaming
+// the flow later doesn't stop it starting (Lee, 2026-11-17).
+const FLOW_NAME_IDS_FILE = "crm_flow_name_ids.json";
 export function startFlowByName(name, contactId, payload) {
   if (!name || !contactId) return null;
-  const flow = readJson(FLOWS_FILE, []).find(f => f.active && String(f.name || "").trim().toLowerCase() === String(name).trim().toLowerCase());
-  if (!flow) return null;
+  const key = String(name).trim().toLowerCase();
+  const flows = readJson(FLOWS_FILE, []);
+  const ids = readJson(FLOW_NAME_IDS_FILE, {});
+  let flow = ids[key] && flows.find(f => f.id === ids[key]);
+  if (!flow) {
+    flow = flows.find(f => String(f.name || "").trim().toLowerCase() === key);
+    if (flow && ids[key] !== flow.id) { ids[key] = flow.id; writeJson(FLOW_NAME_IDS_FILE, ids); }
+  }
+  if (!flow || !flow.active) return null;
   return startFlowRun(flow, contactId, payload || {});
 }
 
