@@ -401,7 +401,17 @@ function onlineFooterId() {
 // skip them, but a buyer still needs their login).
 function enrollInProtocol(order) {
   if (order.protocolEnrolledAt) return order;
-  const automation = readJson(AUTOMATIONS_FILE, []).find(a => a.active && String(a.name || "").trim().toLowerCase() === PROTOCOL_AUTOMATION_NAME.toLowerCase());
+  // Remembered by id once found by name, so renaming the automation doesn't
+  // break delivery (Lee renamed it "1 ONLINE HANDSTAND PROTOCOL", 2026-11-17).
+  const autos = readJson(AUTOMATIONS_FILE, []);
+  const autoIds = readJson("crm_automation_name_ids.json", {});
+  const autoKey = PROTOCOL_AUTOMATION_NAME.toLowerCase();
+  let automation = autoIds[autoKey] && autos.find(a => a.id === autoIds[autoKey]);
+  if (!automation) {
+    automation = autos.find(a => String(a.name || "").trim().toLowerCase() === autoKey);
+    if (automation) writeJson("crm_automation_name_ids.json", { ...autoIds, [autoKey]: automation.id });
+  }
+  if (automation && !automation.active) automation = null;
   let run = null;
   if (order.contactId && automation) {
     try { run = startFlowByName(PROTOCOL_FLOW_NAME, order.contactId, { orderId: order.id, bumps: (order.bumps || []).join(","), test: order.test ? "yes" : "" }); }
