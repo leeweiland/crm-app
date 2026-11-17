@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { notifyAppStatus } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues } from "./contacts_db.js";
 import { renewalForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
@@ -556,6 +557,7 @@ export async function handleContactsRequest(req, res, url) {
       // asymmetry by adding the same call there -- it would reopen exactly
       // the cross-flow trigger cycle this boundary exists to prevent.
       if (updated.status !== prevStatus) {
+        notifyAppStatus(updated, prevStatus);
         checkConversionGoal("lead_status_change", updated.id, updated.status);
         checkAutomationGoal("lead_status_change", updated.id, updated.status);
         // Deferred, not called inline -- fireFlowTrigger's own startFlowRun/

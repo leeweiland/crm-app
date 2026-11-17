@@ -1,4 +1,5 @@
 import { randomUUID, randomBytes } from "crypto";
+import { notifyAppStatus } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { matchesSegment, findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb } from "./contacts_db.js";
@@ -667,6 +668,7 @@ async function advanceFlowRun(run, flow) {
       // here can never recursively re-trigger a status_changed flow. Adding
       // it here "for consistency" would reopen that cross-flow cycle.
       if (workingContact.status !== prevStatus) {
+        notifyAppStatus(workingContact, prevStatus);
         checkConversionGoal("lead_status_change", workingContact.id, workingContact.status);
         checkAutomationGoal("lead_status_change", workingContact.id, workingContact.status);
       }
