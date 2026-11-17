@@ -91,25 +91,6 @@
         </div>`).join('')}
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddEmail">+ Add sale-email source</button>
 
-      <div class="pra-h2" style="font-size:1rem;margin:24px 0 4px">Google Sheets (anything else)</div>
-      <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">For a processor with neither an API nor sale emails: its transaction export in a Google Sheet tab, one row per transaction, headers in row 1. The CRM reads it on the same schedule; rows added, changed or deleted in the sheet follow automatically.</div>
-      ${state.sheets.map((a, i) => `
-        <div class="pra-panel" style="padding:12px 14px;margin-bottom:10px" data-sheet-card="${i}">
-          <div style="display:grid;grid-template-columns:1fr .8fr 2fr 1.1fr auto;gap:8px;align-items:end">
-            <div><label class="pra-label">Name</label><input class="pra-input" data-sh="${i}" data-f="label" value="${esc(a.label)}" placeholder="Kurv"/></div>
-            <div><label class="pra-label">Processor</label><select class="pra-select pra-input" data-sh="${i}" data-f="provider">${Object.entries(PROVIDER_LABELS).map(([v, l]) => `<option value="${v}"${a.provider === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-            <div><label class="pra-label">Sheet URL or ID</label><input class="pra-input" data-sh="${i}" data-f="sheetId" value="${esc(a.sheetId)}" placeholder="https://docs.google.com/spreadsheets/d/..."/></div>
-            <div><label class="pra-label">Tab</label><select class="pra-select pra-input" data-sh="${i}" data-f="tab">${tabOptions(a)}</select></div>
-            ${removeBtn('sheets', i)}
-          </div>
-          <div style="font-size:.78rem;margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-            ${a.id ? statusLine('sheet:' + a.id) : '<span class="pra-muted">Not saved yet.</span>'}
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" data-preview="${i}">Columns &amp; preview</button>
-          </div>
-          <div data-preview-box="${i}"></div>
-        </div>`).join('')}
-      <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddSheet">+ Add Google Sheet</button>
-
       <div class="pra-h2" style="font-size:1rem;margin:24px 0 4px">Our own accounts</div>
       <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">Money in from these names or emails is a transfer between our own accounts, not a sale (comma-separated, any part of the name/email).</div>
       <input class="pra-input" id="finOwnNames" value="${esc(state.ownNames.join(', '))}"/>
@@ -141,7 +122,6 @@
     panel.querySelectorAll('[data-preview]').forEach(b => b.onclick = () => preview(+b.dataset.preview));
     document.getElementById('finAddPaypal').onclick = () => { state.paypal.push({ label: '', clientId: '', clientSecret: '' }); render(); };
     document.getElementById('finAddWise').onclick = () => { state.wise.push({ label: '', token: '' }); render(); };
-    document.getElementById('finAddSheet').onclick = () => { state.sheets.push({ label: '', provider: 'kurv', sheetId: '', tab: '', mapping: {} }); render(); };
     document.getElementById('finOwnNames').oninput = (e) => { state.ownNames = e.target.value.split(',').map(s => s.trim()).filter(Boolean); };
     document.getElementById('finSaveBtn').onclick = save;
     document.getElementById('finSyncBtn').onclick = syncNow;
