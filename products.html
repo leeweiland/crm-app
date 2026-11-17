@@ -6,39 +6,104 @@
 <title>Products — CRM</title>
 <link rel="stylesheet" href="/crm-design-system.css"/>
 <style>
-  /* Products tab (Lee, 2026-11-17): one card per product with everything
-     that runs for it -- the flows (by trigger), what each flow step does,
-     the background jobs in the product's own code, settings, orders and
-     unfinished checkouts. Nothing about a product should be hidden. */
-  .app-main { max-width: none; }
-  .prod-card { margin-bottom: 22px; }
-  .prod-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
-  .prod-price { font-size: 1.1rem; font-weight: 700; color: var(--pra-blue); }
-  .prod-anchor { text-decoration: line-through; color: var(--pra-muted, #888); font-size: .9rem; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .stat { border: 1px solid var(--pra-border); border-radius: 10px; padding: 10px 12px; }
-  .stat b { display: block; font-size: 1.25rem; }
-  .stat span { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
-  .sec-title { font-weight: 700; font-size: .95rem; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .06em; }
-  .sec-hint { font-size: .78rem; opacity: .7; margin: -4px 0 10px; }
-  .flow-box { border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
-  .flow-box h4 { margin: 0 0 8px; font-size: .92rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem; }
-  .chip { border: 1px solid var(--pra-border); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
-  .chip a { color: var(--pra-blue); text-decoration: none; }
-  .chip.off { opacity: .55; border-style: dashed; }
-  .arrow { opacity: .5; }
-  .pill { font-size: .66rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .05em; }
-  .pill-on { background: rgba(57,255,20,.14); color: #39ff14; }
-  .pill-off { background: rgba(255,255,255,.08); color: #aaa; }
-  .pill-warn { background: rgba(245,158,11,.15); color: #f59e0b; }
-  .pill-bad { background: rgba(248,113,113,.15); color: #f87171; }
-  .bg-row { display: grid; grid-template-columns: 190px 70px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--pra-border); font-size: .82rem; align-items: start; }
-  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 6px 12px; font-size: .84rem; }
-  .kv a { color: var(--pra-blue); word-break: break-all; }
-  .data-table td { font-size: .8rem; }
-  .none { font-size: .8rem; opacity: .6; padding: 6px 0; }
-  @media (max-width: 760px) { .bg-row { grid-template-columns: 1fr; } .kv { grid-template-columns: 1fr; } }
+  /* Products tab (Lee, 2026-11-17): a list of products; each opens into
+     accordions -- what runs when someone buys / doesn't finish / is
+     refunded (each flow as a numbered vertical timeline), what runs in the
+     product's own code, settings, orders and unfinished checkouts. */
+  .app-main { max-width: 1180px; }
+  .pv-list { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+
+  /* Product row (accordion) */
+  details.prod { border: 1px solid var(--pra-border); border-radius: 14px; background: rgba(255,255,255,.02); overflow: hidden; }
+  details.prod[open] { border-color: rgba(0,155,255,.45); }
+  details.prod > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto auto auto 22px; gap: 26px; align-items: center; padding: 16px 20px; }
+  details.prod > summary::-webkit-details-marker { display: none; }
+  .p-name { font-weight: 700; font-size: 1.02rem; }
+  .p-sub { font-size: .74rem; opacity: .6; margin-top: 3px; }
+  .p-metric { text-align: right; }
+  .p-metric b { display: block; font-size: 1rem; }
+  .p-metric span { font-size: .66rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; }
+  .chev { width: 18px; height: 18px; transition: transform .18s; opacity: .7; }
+  details[open] > summary .chev { transform: rotate(180deg); }
+  .prod-body { border-top: 1px solid var(--pra-border); padding: 6px 20px 20px; }
+
+  /* Section accordions inside a product */
+  details.sec { border-bottom: 1px solid var(--pra-border); }
+  details.sec:last-child { border-bottom: 0; }
+  details.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 15px 2px; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  .sec-title { font-weight: 700; font-size: .9rem; }
+  .sec-meta { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: .74rem; opacity: .75; white-space: nowrap; flex-shrink: 0; }
+  .sec-desc { font-size: .78rem; opacity: .65; margin: -4px 0 14px; max-width: 760px; line-height: 1.5; }
+  .sec-body { padding: 0 2px 18px; }
+
+  .pill { font-size: .62rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+  .pill-on { background: rgba(57,255,20,.13); color: #5dff3d; }
+  .pill-off { background: rgba(255,255,255,.07); color: #9a9aa5; }
+  .pill-warn { background: rgba(245,158,11,.14); color: #f5a524; }
+  .pill-bad { background: rgba(248,113,113,.14); color: #f87171; }
+  .pill-blue { background: rgba(0,155,255,.14); color: #3fb4ff; }
+
+  /* Flow card + vertical timeline */
+  .flow { border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 16px 6px; margin-bottom: 12px; background: rgba(255,255,255,.015); }
+  .flow-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .flow-head a { color: #fff; font-weight: 700; text-decoration: none; font-size: .9rem; }
+  .flow-head a:hover { color: var(--pra-blue); }
+  .flow-head .edit { margin-left: auto; font-size: .74rem; color: var(--pra-blue); text-decoration: none; }
+  .trigger { display: flex; align-items: center; gap: 10px; font-size: .78rem; opacity: .8; margin: 0 0 6px; }
+  .trigger .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,155,255,.16); color: #3fb4ff; flex-shrink: 0; }
+  ol.tl { list-style: none; margin: 0; padding: 0; }
+  ol.tl li { position: relative; display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: start; padding: 0 0 14px; }
+  ol.tl li::before { content: ""; position: absolute; left: 12.5px; top: -12px; bottom: 0; width: 1px; background: rgba(255,255,255,.14); }
+  ol.tl li:last-child::before { bottom: calc(100% - 14px); }
+  .num { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; border: 1px solid; background: #0e0e12; }
+  .k-status .num { color: #93e9be; border-color: rgba(147,233,190,.5); }
+  .k-list .num { color: #3fb4ff; border-color: rgba(0,155,255,.5); }
+  .k-email .num { color: #c4a1ff; border-color: rgba(196,161,255,.5); }
+  .k-sms .num { color: #5dff3d; border-color: rgba(93,255,61,.45); }
+  .k-stop .num { color: #f5a524; border-color: rgba(245,165,36,.45); }
+  .k-other .num { color: #bbb; border-color: rgba(255,255,255,.25); }
+  .s-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; line-height: 1; margin-top: 2px; }
+  .s-what { font-size: .86rem; margin-top: 4px; }
+  .s-what a { color: var(--pra-blue); text-decoration: none; }
+  .s-what a:hover { text-decoration: underline; }
+
+  /* Background processes */
+  .proc { border: 1px solid var(--pra-border); border-radius: 10px; margin-bottom: 8px; }
+  .proc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: .86rem; font-weight: 600; }
+  .proc > summary::-webkit-details-marker { display: none; }
+  .proc > summary .pill { margin-left: auto; }
+  .proc-body { padding: 0 14px 12px; font-size: .8rem; opacity: .8; line-height: 1.55; }
+  .proc-body ol { margin: 4px 0 0; padding-left: 18px; }
+
+  /* Settings list */
+  .kv { display: grid; grid-template-columns: 220px 1fr; border: 1px solid var(--pra-border); border-radius: 10px; overflow: hidden; }
+  .kv > div { padding: 10px 14px; border-bottom: 1px solid var(--pra-border); font-size: .82rem; }
+  .kv > div:nth-last-child(-n+2) { border-bottom: 0; }
+  .kv .k { opacity: .6; }
+  .kv a { color: var(--pra-blue); word-break: break-all; text-decoration: none; }
+  .kv code { font-size: .76rem; background: rgba(255,255,255,.06); padding: 2px 6px; border-radius: 5px; margin: 0 4px 4px 0; display: inline-block; }
+
+  /* Tables */
+  .tbl { width: 100%; border-collapse: collapse; font-size: .8rem; }
+  .tbl th { text-align: left; font-size: .64rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; font-weight: 600; padding: 0 10px 8px; }
+  .tbl td { padding: 10px; border-top: 1px solid var(--pra-border); vertical-align: top; }
+  .tbl a { color: var(--pra-blue); text-decoration: none; }
+  .muted { opacity: .55; font-size: .74rem; }
+  .none { font-size: .8rem; opacity: .55; padding: 4px 0 8px; }
+
+  @media (max-width: 820px) {
+    details.prod > summary { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 14px 16px; }
+    details.prod > summary .p-head { flex: 1 1 calc(100% - 40px); order: 1; }
+    details.prod > summary .chev { order: 2; }
+    details.prod > summary .p-metric { order: 3; text-align: left; }
+    .prod-body { padding: 4px 14px 16px; }
+    .sec-title { font-size: .86rem; }
+    .flow { padding: 12px 12px 4px; }
+    .kv { grid-template-columns: 1fr; }
+    .kv .k { border-bottom: 0 !important; padding-bottom: 0; }
+    .tbl-wrap { overflow-x: auto; }
+  }
 </style>
 </head>
 <body>
@@ -46,11 +111,9 @@
   <div class="app-shell">
     <div class="app-sidebar" id="appSidebar"></div>
     <div class="app-main">
-      <div class="mobile-sticky-header">
-        <div class="pra-h1">Products</div>
-        <div class="pra-muted" style="font-size:.82rem">Every product you sell, and everything that runs for it: the flows its purchases, unfinished checkouts and refunds start, what each step does, the background jobs, settings, and orders.</div>
-      </div>
-      <div id="productsRoot" style="margin-top:16px"><div class="pra-muted">Loading…</div></div>
+      <div class="pra-h1">Products</div>
+      <div class="pra-muted" style="font-size:.82rem;margin-top:4px">What you sell, and everything that runs for each product. Open a product to see it.</div>
+      <div class="pv-list" id="productsRoot"><div class="pra-muted">Loading…</div></div>
     </div>
   </div>
 </div>
@@ -58,92 +121,104 @@
 <script>
 function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
 const fmt = iso => iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-const STEP_LABELS = {
-  add_to_list: 'Add to list', remove_from_list: 'Remove from list', enroll_automation: 'Start email automation', unenroll_automation: 'Stop email automation',
-  enroll_workflow: 'Start SMS sequence', unenroll_workflow: 'Stop SMS sequence', add_update_contact: 'Update contact', delay: 'Wait',
-  send_email: 'Send email', google_sheet: 'Add sheet row', sheet_upsert: 'Update sheet row', if_then: 'If / then', filter: 'Filter',
-  add_tag: 'Add tag', remove_tag: 'Remove tag', fb_audience_add: 'Add to FB audience', fb_audience_remove: 'Remove from FB audience',
-};
-function refLink(ref) {
-  if (!ref) return '';
-  const href = ref.kind === 'automation' ? `/automation-builder.html?id=${ref.id}` : ref.kind === 'sms' ? `/workflow-detail.html?id=${ref.id}` : null;
-  const name = esc(ref.name || '(missing)');
-  const state = ref.active === false ? ' <span class="pill pill-warn">off</span>' : '';
-  return ': ' + (href ? `<a href="${href}">${name}</a>` : name) + state;
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BOLT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>';
+
+// One flow step -> { kind (colour), label, what (html) }
+function stepInfo(st) {
+  const ref = st.ref;
+  const link = ref ? (ref.kind === 'automation' ? `<a href="/automation-builder.html?id=${ref.id}">${esc(ref.name || '(missing)')}</a>`
+    : ref.kind === 'sms' ? `<a href="/workflow-detail.html?id=${ref.id}">${esc(ref.name || '(missing)')}</a>` : esc(ref.name || '(missing)')) : '';
+  const state = ref && ref.active === false ? ' <span class="pill pill-warn">off</span>' : '';
+  const map = {
+    add_update_contact: ['status', 'Set status', st.statusId ? `${esc(st.statusId)} <span class="muted">(only moves up)</span>` : 'Update contact'],
+    add_to_list: ['list', 'Add to list', link],
+    remove_from_list: ['stop', 'Remove from list', link],
+    enroll_automation: ['email', 'Start emails', link + state],
+    unenroll_automation: ['stop', 'Stop emails', link + state],
+    enroll_workflow: ['sms', 'Start texts', link + state],
+    unenroll_workflow: ['stop', 'Stop texts', link + state],
+    delay: ['other', 'Wait', esc(st.delay || '')],
+  };
+  const [kind, label, what] = map[st.type] || ['other', st.type.replace(/_/g, ' '), link];
+  return { kind, label, what: what + (st.skipped ? ' <span class="pill pill-off">skipped</span>' : '') };
 }
-function stepChip(st) {
-  let text = esc(STEP_LABELS[st.type] || st.type);
-  if (st.type === 'add_update_contact' && st.statusId) text = `Status &rarr; ${esc(st.statusId)}`;
-  if (st.delay) text += ' ' + esc(st.delay);
-  return `<span class="chip${st.skipped ? ' off' : ''}">${text}${refLink(st.ref)}${st.skipped ? ' (skipped)' : ''}</span>`;
+function flowHtml(f, triggerText) {
+  return `<div class="flow">
+    <div class="flow-head"><a href="/flow-builder.html?id=${f.id}">${esc(f.name)}</a><span class="pill ${f.active ? 'pill-on' : 'pill-off'}">${f.active ? 'Active' : 'Off'}</span><a class="edit" href="/flow-builder.html?id=${f.id}">Edit flow</a></div>
+    <ol class="tl">
+      <li class="k-other"><span class="trigger" style="grid-column:1/-1"><span class="dot">${BOLT}</span>${esc(triggerText)}</span></li>
+      ${f.steps.map((st, i) => { const s = stepInfo(st); return `<li class="k-${s.kind}"><span class="num">${i + 1}</span><div><div class="s-label">${esc(s.label)}</div><div class="s-what">${s.what}</div></div><span></span></li>`; }).join('')}
+    </ol>
+  </div>`;
 }
-function flowsHtml(list, emptyText) {
-  if (!list.length) return `<div class="none">${emptyText}</div>`;
-  return list.map(f => `<div class="flow-box">
-    <h4><a href="/flow-builder.html?id=${f.id}" style="color:var(--pra-blue);text-decoration:none">${esc(f.name)}</a> <span class="pill ${f.active ? 'pill-on' : 'pill-off'}">${f.active ? 'Active' : 'Off'}</span></h4>
-    <div class="chain">${f.steps.length ? f.steps.map(stepChip).join('<span class="arrow">&rarr;</span>') : '<span class="none">No steps</span>'}</div>
-  </div>`).join('');
+function sec(key, title, meta, desc, body, open) {
+  return `<details class="sec" data-k="${key}"${open ? ' open' : ''}><summary><span class="sec-title">${title}</span><span class="sec-meta">${meta}${CHEV}</span></summary><div class="sec-body">${desc ? `<div class="sec-desc">${desc}</div>` : ''}${body}</div></details>`;
+}
+function flowSection(key, title, flows, triggerText, desc, emptyText) {
+  const active = flows.filter(f => f.active).length;
+  const meta = flows.length ? `<span class="pill ${active ? 'pill-on' : 'pill-off'}">${active} active</span><span>${flows.reduce((n, f) => n + f.steps.length, 0)} steps</span>` : '<span class="pill pill-bad">no flow</span>';
+  return sec(key, title, meta, desc, flows.length ? flows.map(f => flowHtml(f, triggerText)).join('') : `<div class="none">${emptyText}</div>`);
+}
+function procHtml(b) {
+  const parts = String(b.what).split(' -> ');
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const body = parts.length > 1 ? `<ol>${parts.map(p => `<li>${esc(cap(p.replace(/\.$/, '')))}</li>`).join('')}</ol>` : esc(b.what);
+  return `<details class="proc"><summary>${esc(b.name)}<span class="pill ${b.on ? 'pill-on' : 'pill-off'}">${b.on ? 'On' : 'Off'}</span></summary><div class="proc-body">${body}</div></details>`;
 }
 function productHtml(p) {
   const s = p.stats;
-  return `<div class="pra-panel prod-card">
-    <div class="prod-head">
-      <div class="pra-h2" style="margin:0">${esc(p.name)}</div>
-      <span class="prod-price">$${p.price}</span><span class="prod-anchor">$${p.anchor}</span>
-      <span class="pra-muted" style="font-size:.78rem">SKU ${esc(p.sku)}</span>
-      <a class="pra-btn pra-btn-ghost pra-btn-sm" style="margin-left:auto" href="${esc(p.pages.find(x => /test purchase/i.test(x.label))?.url || '#')}" target="_blank">Run test purchase</a>
-    </div>
-    <div class="stats">
-      <div class="stat"><b>${s.paid}</b><span>Paid orders</span></div>
-      <div class="stat"><b>$${s.revenue}</b><span>Revenue (net of refunds)</span></div>
-      <div class="stat"><b>${s.refunded}</b><span>Refunded</span></div>
-      <div class="stat"><b>${s.started}</b><span>Checkouts not paid</span></div>
-      <div class="stat"><b>${s.unfinishedFired}</b><span>Followed up</span></div>
-      <div class="stat"><b>${s.test}</b><span>Test orders</span></div>
-    </div>
-
-    <div class="sec-title">When someone buys</div>
-    <div class="sec-hint">Flows whose trigger is "Product is purchased" for this product. Edit them in Flows.</div>
-    ${flowsHtml(p.flows.purchased, 'No flow has this trigger yet, so buyers only get the backup login email.')}
-
-    <div class="sec-title">When a checkout isn't finished</div>
-    <div class="sec-hint">Flows whose trigger is "Product checkout is started but not paid". Checked every 15 minutes; fires 1 hour after they start, once per email per week. Their pre-filled checkout link is %HC_CHECKOUT_URL%.</div>
-    ${flowsHtml(p.flows.unfinished, 'No flow has this trigger yet, so unfinished checkouts get no follow-up.')}
-
-    <div class="sec-title">When an order is refunded</div>
-    <div class="sec-hint">Flows whose trigger is "Product is refunded". Refund from the contact's Purchases button (or long-press in the PRA app); refunds made directly in PayPal are picked up once a day.</div>
-    ${flowsHtml(p.flows.refunded, 'No flow has this trigger yet, so a refunded buyer stays on the list and keeps getting emails.')}
-
-    <div class="sec-title">Running in the product's code</div>
-    <div class="sec-hint">The parts that aren't flow steps. Everything they do is listed here.</div>
-    ${p.background.map(b => `<div class="bg-row"><b>${esc(b.name)}</b><span><span class="pill ${b.on ? 'pill-on' : 'pill-off'}">${b.on ? 'On' : 'Off'}</span></span><span>${esc(b.what)}</span></div>`).join('')}
-
-    <div class="sec-title">Settings</div>
-    <div class="kv">
-      <span>Payments</span><span>${esc(p.payments.provider)} · ${p.payments.accountSet ? esc(p.payments.account) : '<span class="pill pill-bad">not set up</span> (Settings &rarr; Financials)'} · <span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span></span>
-      <span>PRA app account</span><span>${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">bridge key missing</span>'} · login link: <a href="${esc(p.app.loginUrl)}" target="_blank">${esc(p.app.loginUrl)}</a></span>
-      ${p.pages.map(pg => `<span>${esc(pg.label)}</span><span>${pg.url.includes('<') ? esc(pg.url) : `<a href="${esc(pg.url)}" target="_blank">${esc(pg.url)}</a>`}</span>`).join('')}
-      <span>Add-ons (order bumps)</span><span>${p.bumps.map(b => `${esc(b.name)} $${b.price} <span class="prod-anchor">$${b.anchor}</span>`).join(' · ')}</span>
-      <span>Email/SMS tokens</span><span>%APP_EMAIL% · %APP_PASSWORD% · %APP_LOGIN_URL% (buyers) · %HC_CHECKOUT_URL% (unfinished checkouts)</span>
-    </div>
-
-    <div class="sec-title">Orders</div>
-    ${p.orders.length ? `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App account</th><th>Flows</th></tr></thead><tbody>
-      ${p.orders.map(o => `<tr>
-        <td>${fmt(o.paidAt)}</td>
-        <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}" style="color:var(--pra-blue)">${esc((o.first || '') + ' ' + (o.last || ''))}</a>` : esc(o.first || '')}<br><span class="pra-muted">${esc(o.email)}</span></td>
-        <td>$${o.total}</td>
-        <td>${o.bumps.map(b => esc(b.name)).join(', ') || '—'}</td>
-        <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><br><span class="pra-muted">${fmt(o.refundedAt)} · ${esc(o.refundedBy || '')}</span>` : o.test ? '<span class="pill pill-warn">Test</span>' : '<span class="pill pill-on">Paid</span>'}</td>
-        <td>${esc(o.app || '—')}</td>
-        <td>${o.enrolledVia === 'flow' ? 'ran' : o.enrolledVia === 'fallback_email' ? '<span class="pill pill-warn">backup email</span>' : '—'}</td>
-      </tr>`).join('')}</tbody></table></div>` : '<div class="none">No orders yet.</div>'}
-
-    <div class="sec-title">Checkouts started but not paid</div>
-    ${p.unfinished.length ? `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Started</th><th>Person</th><th>Cart</th><th>Followed up</th><th>Bought later</th></tr></thead><tbody>
-      ${p.unfinished.map(u => `<tr><td>${fmt(u.at)}</td><td>${esc(u.first || '')}<br><span class="pra-muted">${esc(u.email)}</span></td><td>$${u.total}</td><td>${u.followedUp ? fmt(u.followedUp) : '—'}</td><td>${u.boughtLater ? '<span class="pill pill-on">yes</span>' : '—'}</td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="none">None.</div>'}
+  const settings = `<div class="kv">
+    <div class="k">Payments</div><div>${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : '<span class="pill pill-bad">not set up</span> Settings &rarr; Financials'} &nbsp;<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span></div>
+    <div class="k">PRA app connection</div><div>${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">key missing</span>'}</div>
+    <div class="k">Price</div><div>$${p.price} <span class="muted" style="text-decoration:line-through">$${p.anchor}</span></div>
+    <div class="k">Add-ons</div><div>${p.bumps.map(b => `${esc(b.name)} $${b.price}`).join('<br>')}</div>
+    ${p.pages.map(pg => `<div class="k">${esc(pg.label)}</div><div>${pg.url.includes('<') ? `<span class="muted">${esc(pg.url)}</span>` : `<a href="${esc(pg.url)}" target="_blank">${esc(pg.url.replace(/^https?:\/\//, ''))}</a>`}</div>`).join('')}
+    <div class="k">App login link</div><div><a href="${esc(p.app.loginUrl)}" target="_blank">${esc(p.app.loginUrl.replace(/^https?:\/\//, ''))}</a></div>
+    <div class="k">Email &amp; SMS tokens</div><div><code>%APP_EMAIL%</code><code>%APP_PASSWORD%</code><code>%APP_LOGIN_URL%</code><span class="muted">buyers</span><br><code>%HC_CHECKOUT_URL%</code><span class="muted">unfinished checkouts</span></div>
   </div>`;
+  const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th></tr></thead><tbody>
+    ${p.orders.map(o => `<tr>
+      <td>${fmt(o.paidAt)}</td>
+      <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}">${esc(((o.first || '') + ' ' + (o.last || '')).trim() || o.email)}</a>` : esc(o.first || '')}<div class="muted">${esc(o.email)}</div></td>
+      <td>$${o.total}</td>
+      <td>${o.bumps.map(b => esc(b.name)).join('<br>') || '<span class="muted">none</span>'}</td>
+      <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><div class="muted" style="margin-top:4px">${fmt(o.refundedAt)}${o.refundedBy ? ' · ' + esc(o.refundedBy) : ''}</div>` : o.test ? '<span class="pill pill-warn">Test</span>' : '<span class="pill pill-on">Paid</span>'}${o.enrolledVia === 'fallback_email' ? '<div class="muted" style="margin-top:4px">backup login email</div>' : ''}</td>
+      <td>${o.app === 'ok' ? '<span class="pill pill-on">ready</span>' : o.app ? `<span class="pill pill-warn">${esc(o.app)}</span>` : '<span class="muted">—</span>'}</td>
+    </tr>`).join('')}</tbody></table></div>` : '<div class="none">No orders yet.</div>';
+  const unfinished = p.unfinished.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Started</th><th>Person</th><th>Cart</th><th>Followed up</th><th>Bought later</th></tr></thead><tbody>
+    ${p.unfinished.map(u => `<tr><td>${fmt(u.at)}</td><td>${esc(u.first || '')}<div class="muted">${esc(u.email)}</div></td><td>$${u.total}</td><td>${u.followedUp ? fmt(u.followedUp) : '<span class="muted">—</span>'}</td><td>${u.boughtLater ? '<span class="pill pill-on">yes</span>' : '<span class="muted">—</span>'}</td></tr>`).join('')}
+  </tbody></table></div>` : '<div class="none">None right now.</div>';
+  const testUrl = p.pages.find(x => /test purchase/i.test(x.label))?.url;
+  return `<details class="prod" data-p="${esc(p.sku)}">
+    <summary>
+      <div class="p-head"><div class="p-name">${esc(p.name)}</div><div class="p-sub">$${p.price} &middot; ${p.bumps.length} add-ons &middot; ${esc(p.payments.provider)} ${esc(p.payments.mode.toLowerCase())}</div></div>
+      <div class="p-metric"><b>${s.paid}</b><span>Paid</span></div>
+      <div class="p-metric"><b>$${s.revenue}</b><span>Revenue</span></div>
+      <div class="p-metric hide-sm"><b>${s.refunded}</b><span>Refunded</span></div>
+      <div class="p-metric hide-sm"><b>${s.started}</b><span>Not paid</span></div>
+      ${CHEV}
+    </summary>
+    <div class="prod-body">
+      ${flowSection('buy', 'When someone buys', p.flows.purchased, 'A payment for this product goes through', 'These flows start the moment a payment goes through (after their PRA app account is set up). Edit the steps in Flows.', 'No flow yet, so buyers only get the backup login email.')}
+      ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is %HC_CHECKOUT_URL%.', 'No flow yet, so unfinished checkouts get no follow-up.')}
+      ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button or by long-pressing them in the PRA app's Users & Roles. Refunds made directly in PayPal are picked up once a day. Their app access is turned off as well.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
+      ${sec('code', "Running in the product's code", `<span>${p.background.filter(b => b.on).length} of ${p.background.length} on</span>`, "The parts that aren't flow steps, and exactly what each one does.", p.background.map(procHtml).join(''))}
+      ${sec('settings', 'Settings & links', '', '', settings)}
+      ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, testUrl ? `<a href="${esc(testUrl)}" target="_blank" style="color:var(--pra-blue)">Run a test purchase</a> to see the whole path without paying.` : '', orders)}
+      ${sec('unfinished-list', 'Checkouts started but not paid', `<span>${p.unfinished.length}</span>`, '', unfinished)}
+    </div>
+  </details>`;
+}
+// Open/closed state remembered on this device.
+function rememberOpen(root) {
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem('productsOpen') || '{}'); } catch {}
+  root.querySelectorAll('details[data-p], details[data-k]').forEach(d => {
+    const key = d.dataset.p ? 'p:' + d.dataset.p : 'k:' + d.closest('details[data-p]')?.dataset.p + ':' + d.dataset.k;
+    if (key in st) d.open = st[key];
+    d.addEventListener('toggle', () => { st[key] = d.open; try { localStorage.setItem('productsOpen', JSON.stringify(st)); } catch {} });
+  });
 }
 (async () => {
   await window.crmNavReady;
@@ -152,7 +227,9 @@ function productHtml(p) {
     const r = await fetch('/api/products');
     if (!r.ok) { root.innerHTML = `<div class="pra-muted">${r.status === 403 ? 'Admins only.' : 'Could not load products.'}</div>`; return; }
     const { products } = await r.json();
-    root.innerHTML = products.map(productHtml).join('') || '<div class="pra-muted">No products.</div>';
+    root.innerHTML = products.map(productHtml).join('') || '<div class="pra-muted">No products yet.</div>';
+    if (products.length === 1) root.querySelector('details.prod').open = true;
+    rememberOpen(root);
   } catch { root.innerHTML = '<div class="pra-muted">Could not load products.</div>'; }
 })();
 </script>
