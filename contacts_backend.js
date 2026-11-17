@@ -684,6 +684,18 @@ export async function handleContactsRequest(req, res, url) {
     return sendJson(res, 200, { counts });
   }
   const listMatch = p.match(/^\/api\/lists\/([^/]+)$/);
+  // Rename (double-click the name on Contacts > Email Lists). Contacts hold
+  // list ids, not names, so nothing else needs rewriting.
+  if (listMatch && req.method === "PATCH") {
+    const name = String((await readJsonBody(req)).name || "").trim();
+    if (!name) return sendJson(res, 400, { error: "name is required" });
+    const lists = readJson(LISTS_FILE, []);
+    const list = lists.find(l => l.id === listMatch[1]);
+    if (!list) return sendJson(res, 404, { error: "List not found" });
+    list.name = name;
+    writeJson(LISTS_FILE, lists);
+    return sendJson(res, 200, { ok: true, list });
+  }
   if (listMatch && req.method === "DELETE") {
     const lists = readJson(LISTS_FILE, []);
     writeJson(LISTS_FILE, lists.filter(l => l.id !== listMatch[1]));
@@ -750,6 +762,17 @@ export async function handleContactsRequest(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
   const tagMatch = p.match(/^\/api\/tags\/([^/]+)$/);
+  // Rename (double-click the name on Contacts > Tags) -- contacts hold tag ids.
+  if (tagMatch && req.method === "PATCH") {
+    const name = String((await readJsonBody(req)).name || "").trim();
+    if (!name) return sendJson(res, 400, { error: "name is required" });
+    const tags = readJson(TAGS_FILE, []);
+    const tag = tags.find(t => t.id === tagMatch[1]);
+    if (!tag) return sendJson(res, 404, { error: "Tag not found" });
+    tag.name = name;
+    writeJson(TAGS_FILE, tags);
+    return sendJson(res, 200, { ok: true, tag });
+  }
   if (tagMatch && req.method === "DELETE") {
     const tags = readJson(TAGS_FILE, []);
     writeJson(TAGS_FILE, tags.filter(t => t.id !== tagMatch[1]));
