@@ -619,6 +619,15 @@ export async function handleChallengeRequest(req, res, url) {
       if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
       return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }] });
     }
+    // The PRA app's Admin Panel > User Management lists the products sold
+    // here and what a purchase / refund does in the CRM (read-only).
+    if (p === "/api/hc/bridge/products" && req.method === "GET") {
+      const key = process.env.PRA_APP_BRIDGE_KEY;
+      if (!key || req.headers["x-pra-app-key"] !== key) return sendJson(res, 401, { error: "Bad key" });
+      const o = productOverview();
+      return sendJson(res, 200, { products: [{ sku: o.sku, name: o.name, price: o.price, bumps: o.bumps, pages: o.pages, flows: o.flows, background: o.background, stats: { paid: o.stats.paid, refunded: o.stats.refunded } }],
+        statusNames: Object.fromEntries((readJson("crm_statuses.json", []) || []).map(st => [st.id, st.name || st.label || st.id])) });
+    }
     // The PRA app (Admin Panel long-press -> Refund, and its purchase list)
     // calls these with the shared bridge key.
     if (p === "/api/hc/bridge/orders" || p === "/api/hc/bridge/refund") {
