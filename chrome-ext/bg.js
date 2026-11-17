@@ -8,7 +8,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
   (async () => {
     try {
       const { crmUrl } = await chrome.storage.sync.get({ crmUrl: DEFAULT_CRM });
-      const r = await fetch(crmUrl.replace(/\/+$/, "") + msg.path, { credentials: "include" });
+      const r = await fetch(crmUrl.replace(/\/+$/, "") + msg.path, msg.body ? { method: msg.method || "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(msg.body) } : { credentials: "include" });
       const text = await r.text();
       let json = null;
       try { json = JSON.parse(text); } catch { /* not JSON */ }

@@ -101,3 +101,9 @@
 /* Google Ads: the block is its own column beside the Campaign/Ad group/Ad column, not an overlay. */
 .pra-block.pra-gcol { position: relative !important; top: auto; right: auto !important; bottom: auto; max-width: none; flex: 0 0 auto; align-self: stretch; z-index: 1; }
 .pra-block.pra-gcol.pra-spacer { background: transparent; border-left: 1px solid transparent; }
+/* View picker (gear) */
+.pra-view { display: grid; grid-template-columns: 20px 1fr; grid-template-rows: auto auto; column-gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.pra-view:hover { background: var(--pra-panel-2); }
+.pra-view input { grid-row: 1 / span 2; align-self: center; accent-color: var(--pra-blue); }
+.pra-view .pra-lbl { font-weight: 700; }
+.pra-view .pra-tip { color: var(--pra-dim) !important; font-size: 11.5px; line-height: 1.35; white-space: normal; }

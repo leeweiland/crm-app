@@ -17,6 +17,7 @@ import { getCachedTestContactIds, TAGS_FILE } from "./contacts_backend.js";
 import { getContactByIdFast, getContactsByIdsFast } from "./sqlite_inbox.js";
 import { isYouTubeVideoId, lookupVideoTitles } from "./youtube_backend.js";
 import { runReportJob } from "./report_worker_client.js";
+import { handleExtColumnsSettings } from "./ext_columns_settings.js";
 // With messages + records in Postgres, the reports below read just the rows
 // they count (reports_pg.js) instead of every contact and every message file.
 import * as rpg from "./reports_pg.js";
@@ -960,6 +961,7 @@ export async function handleReportingRequest(req, res, url) {
   if (!p.startsWith("/api/reporting")) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
+  if (p === "/api/reporting/ext-columns/settings") return handleExtColumnsSettings(req, res);
 
   // Every heavy report is computed by report_worker.js in its own process
   // (see the comment above reportOverview) -- the server only relays it.

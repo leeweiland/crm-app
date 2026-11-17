@@ -25,6 +25,9 @@ import { attributionKeyForVisit } from "./reporting_backend.js";
 
 const MAP_TTL_MS = 6 * 3600 * 1000;
 const MAP_FILE = { meta: "crm_ext_meta_ad_map.json", google: "crm_ext_google_ad_map.json" };
+// Low-ticket (Handstand Protocol) orders, written by challenge_backend.js. Read
+// directly rather than imported so this worker never loads the checkout module.
+const CHALLENGE_ORDERS_FILE = "crm_challenge_orders.json";
 
 // ── Spend + ad -> ad set -> campaign, from the platform ──
 async function metaSpendAndMap(startStr, endStr) {
@@ -38,32 +41,39 @@ async function metaSpendAndMap(startStr, endStr) {
     if (!r.ok || d.error) throw new Error(d?.error?.message || `meta_http_${r.status}`);
     return d;
   };
-  const spend = new Map(), parent = new Map();
+  const spend = new Map(), parent = new Map(), liveNames = {};
   const tr = encodeURIComponent(JSON.stringify({ since: startStr, until: endStr }));
-  let url = `https://graph.facebook.com/v21.0/${act}/insights?level=ad&fields=ad_id,adset_id,campaign_id,spend,impressions,clicks,inline_link_clicks&time_range=${tr}&limit=500&access_token=${tok}`;
+  let url = `https://graph.facebook.com/v21.0/${act}/insights?level=ad&fields=ad_id,adset_id,campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks&time_range=${tr}&limit=500&access_token=${tok}`;
   for (let page = 0; url && page < 20; page++) {
     const d = await get(url);
     for (const r of d.data || []) {
       spend.set(String(r.ad_id), { spend: Number(r.spend) || 0, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, linkClicks: Number(r.inline_link_clicks) || 0 });
       parent.set(String(r.ad_id), { adset: String(r.adset_id), campaign: String(r.campaign_id) });
+      if (r.campaign_name) liveNames[String(r.campaign_id)] = r.campaign_name;
     }
     url = d.paging?.next || null;
   }
   // Ads with a lead in range but no delivery in range still need their ad set/campaign.
   const cached = readJson(MAP_FILE.meta, null);
-  let map = cached && Date.now() - cached.at < MAP_TTL_MS ? cached.map : null;
+  let map = cached && cached.names && Date.now() - cached.at < MAP_TTL_MS ? cached.map : null;
+  let names = map ? cached.names : null;
   if (!map) {
     map = {};
-    let u = `https://graph.facebook.com/v21.0/${act}/ads?fields=id,adset_id,campaign_id&limit=500&access_token=${tok}`;
+    names = { campaign: {} };
+    let u = `https://graph.facebook.com/v21.0/${act}/ads?fields=id,adset_id,campaign_id,campaign{name}&limit=500&access_token=${tok}`;
     for (let page = 0; u && page < 20; page++) {
       const d = await get(u);
-      for (const a of d.data || []) map[a.id] = { adset: String(a.adset_id), campaign: String(a.campaign_id) };
+      for (const a of d.data || []) {
+        map[a.id] = { adset: String(a.adset_id), campaign: String(a.campaign_id) };
+        if (a.campaign?.name) names.campaign[String(a.campaign_id)] = a.campaign.name;
+      }
       u = d.paging?.next || null;
     }
-    writeJson(MAP_FILE.meta, { at: Date.now(), map });
+    writeJson(MAP_FILE.meta, { at: Date.now(), map, names });
   }
   for (const [id, p] of Object.entries(map)) if (!parent.has(id)) parent.set(id, p);
-  return { spend, parent };
+  // Campaign names let the extension auto-pick a column view by campaign (Reporting -> Ad Columns).
+  return { spend, parent, names: { campaign: { ...names.campaign, ...liveNames } } };
 }
 
 async function googleSpendAndMap(startStr, endStr) {
@@ -194,8 +204,29 @@ function creditKey(touches, contact, atMs, model) {
   return clickIdKey(contact);
 }
 
-const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "applications", "calls", "enrollments", "revenue", "cash", "customers"];
-const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [] } });
+const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds"];
+const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [] } });
+
+// Low-ticket buyers: each paid (or later refunded) real order in range, credited
+// to the ad in its own checkout link (attr.h_ad_id, stamped by the funnel's
+// tracker) -- that click is what this order came from, whatever the contact's
+// older touches were. Orders without one fall back to the contact's touches.
+function lowTicketConversions(startMs, endMs) {
+  const out = [];
+  for (const o of readJson(CHALLENGE_ORDERS_FILE, [])) {
+    if (o.test || !["paid", "refunded"].includes(o.status) || !o.paidAt) continue;
+    const atMs = new Date(o.paidAt).getTime();
+    if (!(atMs >= startMs && atMs <= endMs)) continue;
+    const a = o.attr || {};
+    const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
+    const forceKey = adId ? `meta-ad:${adId}` : a.fbclid ? "meta-ad:unknown" : (a.gclid || a.gbraid || a.wbraid) ? "google-ad:unknown" : null;
+    const add = o.status === "paid"
+      ? { buyers: 1, frontRevenue: Number(o.total) || 0, bumpBuyers: (o.bumps?.length || o.bundle) ? 1 : 0 }
+      : { refunds: 1 };
+    out.push({ contactId: o.contactId || `order:${o.id}`, atMs, add, list: "buyers", forceKey, order: o });
+  }
+  return out;
+}
 
 export async function reportExtColumns(params = {}) {
   const platform = params.platform === "google" ? "google" : "meta";
@@ -232,8 +263,10 @@ export async function reportExtColumns(params = {}) {
     } catch (e) { console.error("[ext-columns] cash:", e.message); }
   }
 
+  try { conv.push(...lowTicketConversions(startMs, endMs)); } catch (e) { console.error("[ext-columns] low-ticket:", e.message); }
+
   const touches = buildTouches();
-  const needContacts = [...new Set(conv.map(x => x.contactId))];
+  const needContacts = [...new Set(conv.map(x => x.contactId).filter(id => !String(id).startsWith("order:")))];
   const contacts = new Map();
   for (let i = 0; i < needContacts.length; i += 2000) for (const c of getContactsByIds(needContacts.slice(i, i + 2000))) if (c) contacts.set(c.id, c);
 
@@ -242,9 +275,10 @@ export async function reportExtColumns(params = {}) {
   let unknownAd = 0;
   const people = {};
   for (const x of conv) {
-    const contact = contacts.get(x.contactId);
+    // A protocol order whose contact attach failed still counts, under its own name.
+    const contact = contacts.get(x.contactId) || (x.order ? { first: x.order.first, last: x.order.last, email: x.order.email, programType: "online" } : null);
     if (!contact || contact.testContact) continue;
-    const key = creditKey(touches.get(x.contactId), contact, x.atMs, model);
+    const key = x.forceKey || creditKey(touches.get(x.contactId), contact, x.atMs, model);
     if (!key || !key.startsWith(prefix)) continue;
     const adId = key.slice(prefix.length);
     const targets = [totals];
@@ -281,7 +315,7 @@ export async function reportExtColumns(params = {}) {
   totals.spend = 0; totals.impressions = 0; totals.clicks = 0; totals.linkClicks = 0;
   for (const s of (campSpend.size ? campSpend : spend).values()) { totals.spend += s.spend; totals.impressions += s.impressions; totals.clicks += s.clicks; totals.linkClicks += s.linkClicks; }
 
-  const round = (o) => { for (const k of ["spend", "revenue", "cash"]) o[k] = Math.round(o[k] * 100) / 100; return o; };
+  const round = (o) => { for (const k of ["spend", "revenue", "cash", "frontRevenue"]) o[k] = Math.round(o[k] * 100) / 100; return o; };
   const obj = (m) => Object.fromEntries([...m].map(([id, v]) => [id, round(v)]));
   // Parents of every object returned, so the extension's totals row can follow
   // a campaign/ad set selection in Ads Manager.
