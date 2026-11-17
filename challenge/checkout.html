@@ -65,6 +65,9 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
   <label class="bump" data-sku="hips">
     <div class="bump-head"><input type="checkbox" value="hips"><span><span class="yes">Yes!</span> Add the <b>Hip &amp; Low-Back Follow-Along</b> for ${{BUMP_HIPS_PRICE}}: 10 minutes a day so stiff hips and a tight low back stop pulling your handstand into an arch.</span></div>
   </label>
+  <label class="bump" data-sku="bundle">
+    <div class="bump-head"><input type="checkbox" value="bundle"><span><span class="yes">Best deal!</span> Get <b>all 3 add-ons</b> for ${{BUNDLE_PRICE}} instead of ${{BUNDLE_ANCHOR}} and save ${{BUNDLE_SAVE}}: the Wrist Prep Kit, Shoulder Opener and Hip &amp; Low-Back Follow-Along.</span></div>
+  </label>
 
   <div class="card">
     <div class="pay-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
@@ -88,17 +91,24 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 <script>
 const PRICE = {{PRICE}};
 const BUMPS = {{BUMPS_JSON}};
+const BUNDLE = {{BUNDLE_JSON}};
 const $ = s => document.querySelector(s);
 function selected() { return [...document.querySelectorAll('.bump input:checked')].map(i => i.value); }
 function render() {
   const sel = selected();
   let total = PRICE, rows = '';
-  for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="line fine"><span>+ ${b.name}</span><span>$${b.price}</span></div>`; }
+  if (sel.includes(BUNDLE.sku)) { total += BUNDLE.price; rows += `<div class="line fine"><span>+ ${BUNDLE.name}</span><span>$${BUNDLE.price}</span></div>`; }
+  else for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="line fine"><span>+ ${b.name}</span><span>$${b.price}</span></div>`; }
   $('#sum-bumps').innerHTML = rows;
   $('#total').textContent = '$' + total.toFixed(2);
   document.querySelectorAll('.bump').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
 }
-document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change', render));
+// The bundle replaces the three single add-ons: ticking it clears them, and
+// ticking a single one clears the bundle, so nobody pays twice.
+document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change', () => {
+  if (i.checked) document.querySelectorAll('.bump input').forEach(o => { if (o !== i && (i.value === BUNDLE.sku || o.value === BUNDLE.sku)) o.checked = false; });
+  render();
+}));
 render();
 if (EMBED && window.ResizeObserver) new ResizeObserver(() => parent.postMessage({ type: 'hc-height', h: document.documentElement.scrollHeight }, '*')).observe(document.body);
 // Step 1 (sales-page order box) passes a lead token; pre-fill name + email from it.

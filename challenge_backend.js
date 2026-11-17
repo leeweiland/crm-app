@@ -259,10 +259,21 @@ export function makeAppPassword() {
 // ticked, never an amount, so a tampered page can't change what's charged.
 export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: 17, anchor: 97 };
 export const BUMPS = [
-  { sku: "wrist", name: "Wrist Prep Kit", price: 17, anchor: 47 },
-  { sku: "shoulder", name: "Shoulder Opener", price: 27, anchor: 67 },
-  { sku: "hips", name: "Hip & Low-Back Mobility Follow-Along", price: 37, anchor: 79 },
+  { sku: "wrist", name: "Wrist Prep Kit", price: 27, anchor: 47 },
+  { sku: "shoulder", name: "Shoulder Opener", price: 37, anchor: 67 },
+  { sku: "hips", name: "Hip & Low-Back Mobility Follow-Along", price: 47, anchor: 79 },
 ];
+// Gavin's bump 3: all the add-ons together for less (Lee, 2026-11-17). Ticking
+// it buys the three above at one price; the order still records the three
+// skus (plus bundle: true), so delivery, the app bridge and the flows are
+// unchanged. Kept out of BUMPS so nothing that maps bought skus -> BUMPS
+// ever sees a "bundle" sku.
+export const BUNDLE = { sku: "bundle", name: "All 3 Add-Ons Bundle", price: 67, anchor: 111, includes: ["wrist", "shoulder", "hips"] };
+// What was charged for the add-ons on an order: the bundle line, or each bump.
+export function orderBumpLines(order) {
+  if (order?.bundle) return [BUNDLE];
+  return BUMPS.filter(b => (order?.bumps || []).includes(b.sku));
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const money = n => (Math.round(n * 100) / 100).toFixed(2);
@@ -300,8 +311,10 @@ function cleanBumps(list) {
   return BUMPS.filter(b => want.has(b.sku));
 }
 function cartFor(bumpSkus) {
-  const items = [PRODUCT, ...cleanBumps(bumpSkus)];
-  return { items, total: items.reduce((s, i) => s + i.price, 0) };
+  const bundle = Array.isArray(bumpSkus) && bumpSkus.map(String).includes(BUNDLE.sku);
+  const items = bundle ? [PRODUCT, BUNDLE] : [PRODUCT, ...cleanBumps(bumpSkus)];
+  const bumps = bundle ? [...BUNDLE.includes] : items.slice(1).map(i => i.sku);
+  return { items, total: items.reduce((s, i) => s + i.price, 0), bumps, bundle };
 }
 
 // ── Orders file (small, append-mostly) ─────────────────────────────────
@@ -531,7 +544,7 @@ function page(res, file, vars = {}) {
   return true;
 }
 function priceVars() {
-  const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS) };
+  const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE), BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price };
   for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; }
   return v;
 }
@@ -663,11 +676,11 @@ export async function handleChallengeRequest(req, res, url) {
         const first = String(body.first || "").trim().slice(0, 60);
         if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Enter a valid email." });
         if (!first) return sendJson(res, 400, { error: "Enter a first name." });
-        const bumps = cleanBumps(body.bumps).map(b => b.sku);
+        const cart = cartFor(body.bumps), bumps = cart.bumps;
         const order = {
           id: randomUUID(), test: true, testBy: me.email || me.id, paypalOrderId: null, status: "paid",
           email, first, last: String(body.last || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 30),
-          bumps, total: 0, attr: { src: "admin-test" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString(),
+          bumps, ...(cart.bundle ? { bundle: true } : {}), total: 0, attr: { src: "admin-test" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString(),
           access: accessToken(), captureId: null, payerEmail: "",
         };
         const done = await finalizePaidOrder(order);
@@ -742,7 +755,7 @@ export async function handleChallengeRequest(req, res, url) {
       const first = String(body.first || "").trim().slice(0, 60);
       if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
       if (!first) return sendJson(res, 400, { error: "Please enter your first name." });
-      const { items, total } = cartFor(body.bumps);
+      const { items, total, bumps, bundle } = cartFor(body.bumps);
       const ourId = randomUUID();
       const ppOrder = await paypal("POST", "/v2/checkout/orders", {
         intent: "CAPTURE",
@@ -756,7 +769,7 @@ export async function handleChallengeRequest(req, res, url) {
         application_context: { brand_name: "Pacific Rim Athletics", shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
       }, `hc-create-${ourId}`);
       const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
-      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps: items.slice(1).map(i => i.sku), total, attr, createdAt: new Date().toISOString() });
+      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), total, attr, createdAt: new Date().toISOString() });
       return sendJson(res, 200, { id: ppOrder.id });
     }
 
@@ -919,7 +932,7 @@ function productPayload(order, extra = {}) {
 function publicOrder(o) {
   return {
     id: o.id, product: PRODUCT.name, sku: PRODUCT.sku, status: o.status, test: !!o.test, total: money(o.total || 0),
-    bumps: BUMPS.filter(b => (o.bumps || []).includes(b.sku)).map(b => ({ sku: b.sku, name: b.name, price: b.price })),
+    bumps: orderBumpLines(o).map(b => ({ sku: b.sku, name: b.name, price: b.price })),
     email: o.email, first: o.first, last: o.last, paidAt: o.paidAt || null, refundedAt: o.refundedAt || null,
     refundedBy: o.refundedBy || null, refundVia: o.refundVia || null, contactId: o.contactId || null,
     app: o.appBridge?.status || null, appUserId: o.appUserId || null, enrolledVia: o.protocolVia || null,
@@ -933,7 +946,7 @@ function logPurchaseActivity(order, kind) {
   const flag = kind === "refund" ? "refundLoggedAt" : "purchaseLoggedAt";
   if (order[flag]) return;
   try {
-    const bumpNames = BUMPS.filter(b => (order.bumps || []).includes(b.sku)).map(b => `${b.name} ($${b.price})`);
+    const bumpNames = orderBumpLines(order).map(b => `${b.name} ($${b.price})`);
     const lines = [`${PRODUCT.name} ($${PRODUCT.price})`, ...bumpNames.map(b => `+ ${b}`), `Total: $${money(order.total || 0)}${order.test ? " (TEST, no payment)" : ""}`];
     if (kind === "refund") lines.push(`Refunded by ${order.refundedBy || "PayPal"}`);
     logMessage({
@@ -1127,7 +1140,7 @@ function productOverview() {
   try { const a = paypalAccount(); paypalOk = true; paypalLabel = a.label || ""; } catch { /* not set up */ }
   const base = hcPublicBase();
   return {
-    sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: BUMPS, funnel,
+    sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: [...BUMPS, BUNDLE], funnel,
     pages: [
       { label: "Sales page", url: `${base}${BASE}` },
       { label: "Checkout", url: `${base}${BASE}/checkout` },

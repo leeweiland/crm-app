@@ -281,6 +281,7 @@
       <button data-type="sheet_upsert"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="#fff" stroke-width="1.6"/><path d="M3.5 9.5h17M9.5 4.5v15" stroke="#009bff" stroke-width="1.4"/><path d="M14 14.3l1.5 1.5L19.2 12" stroke="#009bff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Find/Update Row in Google Sheet</button>
       <button data-type="enroll_automation"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke="#fff" stroke-width="1.6"/><path d="M4.5 7l7.5 6 7.5-6" stroke="#009bff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Enroll in Email Automation</button>
       <button data-type="enroll_workflow"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16v10H10l-4 3.5V16H4V6Z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="11" r="1" fill="#009bff"/><circle cx="12" cy="11" r="1" fill="#009bff"/><circle cx="15" cy="11" r="1" fill="#009bff"/></svg>Enroll in SMS Sequence</button>
+      <button data-type="start_flow"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="7" height="6" rx="1.5" stroke="#fff" stroke-width="1.6"/><rect x="13.5" y="14" width="7" height="6" rx="1.5" stroke="#fff" stroke-width="1.6"/><path d="M7 10v4.5a2.5 2.5 0 0 0 2.5 2.5h4" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/><path d="M11.5 15l2 2-2 2" stroke="#009bff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Start Another Flow</button>
       <button data-type="unenroll_automation"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke="#fff" stroke-width="1.6"/><path d="M4.5 7l7.5 6 7.5-6" stroke="#009bff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 18.5h6" stroke="#ff6b6b" stroke-width="1.8" stroke-linecap="round"/></svg>Remove from Email Automation</button>
       <button data-type="unenroll_workflow"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16v10H10l-4 3.5V16H4V6Z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="11" r="1" fill="#009bff"/><circle cx="12" cy="11" r="1" fill="#009bff"/><circle cx="15" cy="11" r="1" fill="#009bff"/><path d="M15 18.5h6" stroke="#ff6b6b" stroke-width="1.8" stroke-linecap="round"/></svg>Remove from SMS Sequence</button>
       <button data-type="add_update_contact"><svg viewBox="0 0 24 24" fill="none"><circle cx="10" cy="8.5" r="3.5" stroke="#fff" stroke-width="1.6"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M18 5v6M15 8h6" stroke="#009bff" stroke-width="1.8" stroke-linecap="round"/></svg>Add/Update Contact</button>
@@ -419,6 +420,7 @@ function uid() { return 'st' + Math.random().toString(36).slice(2, 10); }
 const flowId = new URLSearchParams(location.search).get('id');
 let flow = null, runCounts = {};
 let allProducts = [];
+let allFlowsList = [];
 let allLists = [], allTags = [], allStatuses = [], allForms = [], allEventTypes = [], allAutomations = [], allWorkflows = [], allCustomFields = [], sheetsIsConfigured = false, allConversionEvents = [], allAcLists = [], allAcAutomations = [], allAcCustomFields = [], acIsConfigured = false, allFooters = [];
 let saveTimer, editingStepId = null, pendingAddPath = null, pendingAddAfter = null, pendingAddBefore = null;
 
@@ -436,6 +438,7 @@ async function loadRefs() {
   allForms = formsRes.ok ? (await formsRes.json()).forms : [];
   allEventTypes = eventTypesRes.ok ? (await eventTypesRes.json()).eventTypes : [];
   try { const pr = await fetch('/api/products/list'); allProducts = pr.ok ? (await pr.json()).products : []; } catch { allProducts = []; }
+  try { const fr = await fetch('/api/flows'); allFlowsList = fr.ok ? ((await fr.json()).flows || []).map(f => ({ id: f.id, name: f.name, active: f.active })) : []; } catch { allFlowsList = []; }
   allAutomations = (await autosRes.json()).automations;
   allWorkflows = (await wfRes.json()).workflows;
   allCustomFields = (await fieldsRes.json()).fields;
@@ -543,11 +546,15 @@ function stepSummary(step, plain) {
   }
   if (step.type === 'enroll_automation') return `Start email automation: ${escapeHtml(allAutomations.find(a => a.id === c.automationId)?.name || '—')}`;
   if (step.type === 'enroll_workflow') return `Start SMS sequence: ${escapeHtml(allWorkflows.find(w => w.id === c.workflowId)?.name || '—')}`;
+  if (step.type === 'start_flow') { const tf = allFlowsList.find(f => f.id === c.flowId); return `Start flow: ${escapeHtml(tf?.name || '—')}${tf && !tf.active ? ' <span style="color:#f59e0b">(that flow is off)</span>' : ''}`; }
   if (step.type === 'unenroll_automation') return `Stop email automation: ${escapeHtml(allAutomations.find(a => a.id === c.automationId)?.name || '—')}`;
   if (step.type === 'unenroll_workflow') return `Stop SMS sequence: ${escapeHtml(allWorkflows.find(w => w.id === c.workflowId)?.name || '—')}`;
   if (step.type === 'add_update_contact') {
+    // Status and type show their value ("status LOW TICKET"); other fields
+    // usually hold {{tokens}}, so they show just their name.
+    const withValue = { statusId: 1, programType: 1 };
     const names = [
-      ...Object.keys(CONTACT_FIELD_LABELS).filter(k => c[k]).map(k => CONTACT_FIELD_LABELS[k]),
+      ...Object.keys(CONTACT_FIELD_LABELS).filter(k => c[k]).map(k => withValue[k] ? `${CONTACT_FIELD_LABELS[k]} ${c[k]}` : CONTACT_FIELD_LABELS[k]),
       ...Object.keys(c.customFields || {}).map(id => allCustomFields.find(f => f.id === id)?.label || fieldLabel(`customFields.${id}`)),
     ];
     return names.length ? `Update contact: ${escapeHtml(names.join(', '))}` : 'Update contact (no fields set)';
@@ -574,7 +581,7 @@ function stepSummary(step, plain) {
   return '';
 }
 function fmtDripTime(t) { const [h, m] = String(t || '09:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; }
-const TYPE_LABELS = { filter: 'Filter', if_then: 'If / Then', delay: 'Delay', google_sheet: 'Add Row to Google Sheet', sheet_upsert: 'Find/Update Row in Google Sheet', enroll_automation: 'Enroll in Email Automation', enroll_workflow: 'Enroll in SMS Sequence', unenroll_automation: 'Remove from Email Automation', unenroll_workflow: 'Remove from SMS Sequence', add_update_contact: 'Add/Update Contact', send_email: 'Send Email', add_tag: 'Add Tag', remove_tag: 'Remove Tag', add_to_list: 'Add to List', remove_from_list: 'Remove from List', send_conversion_event: 'Send Conversion Event', add_to_ac: 'Add to ActiveCampaign', add_update_contact_ac: 'Add/Update Contact (ActiveCampaign)', youtube_add_to_playlist: 'Add Video to YouTube Playlist', drip: 'Drip', fb_audience_add: 'Add to Facebook Audience', fb_audience_remove: 'Remove from Facebook Audience', cancel_if_no_engagement: 'Cancel Booking if No Engagement' };
+const TYPE_LABELS = { filter: 'Filter', if_then: 'If / Then', delay: 'Delay', google_sheet: 'Add Row to Google Sheet', sheet_upsert: 'Find/Update Row in Google Sheet', enroll_automation: 'Enroll in Email Automation', enroll_workflow: 'Enroll in SMS Sequence', unenroll_automation: 'Remove from Email Automation', unenroll_workflow: 'Remove from SMS Sequence', start_flow: 'Start Another Flow', add_update_contact: 'Add/Update Contact', send_email: 'Send Email', add_tag: 'Add Tag', remove_tag: 'Remove Tag', add_to_list: 'Add to List', remove_from_list: 'Remove from List', send_conversion_event: 'Send Conversion Event', add_to_ac: 'Add to ActiveCampaign', add_update_contact_ac: 'Add/Update Contact (ActiveCampaign)', youtube_add_to_playlist: 'Add Video to YouTube Playlist', drip: 'Drip', fb_audience_add: 'Add to Facebook Audience', fb_audience_remove: 'Remove from Facebook Audience', cancel_if_no_engagement: 'Cancel Booking if No Engagement' };
 // Steps with two exits (yesStepId/noStepId) instead of one nextStepId.
 const BRANCH_TYPES = ['if_then', 'cancel_if_no_engagement'];
 function isBranch(step) { return !!step && BRANCH_TYPES.includes(step.type); }
@@ -1096,6 +1103,7 @@ function defaultConfig(type) {
   };
   if (type === 'enroll_automation' || type === 'unenroll_automation') return { automationId: '' };
   if (type === 'enroll_workflow' || type === 'unenroll_workflow') return { workflowId: '' };
+  if (type === 'start_flow') return { flowId: '' };
   if (type === 'add_update_contact') return { first: '', last: '', email: '', phone: '', programType: '', statusId: '', altEmail: '', altPhone: '', customFields: {} };
   if (type === 'send_email') return { to: '', from: '', subject: '', previewText: '', blocks: [], theme: {}, footerTemplateId: null };
   if (type === 'add_tag' || type === 'remove_tag') return { tagId: '' };
@@ -1786,6 +1794,10 @@ function openStepConfigModal(step, isNew) {
     else { suShowSearch(); document.getElementById('cfgSheetSearch').dispatchEvent(new Event('input')); }
   } else if (step.type === 'enroll_automation' || step.type === 'unenroll_automation') {
     body.innerHTML = `<div class="field"><label class="pra-label">Automation</label><select class="pra-select" id="cfgAutomation">${allAutomations.map(a => `<option value="${a.id}" ${step.config.automationId === a.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}</select></div>`;
+  } else if (step.type === 'start_flow') {
+    const others = allFlowsList.filter(f => f.id !== flow.id);
+    body.innerHTML = `<div class="field"><label class="pra-label">Flow to start</label><select class="pra-select" id="cfgStartFlow">${others.map(f => `<option value="${f.id}" ${step.config.flowId === f.id ? 'selected' : ''}>${escapeHtml(f.name || 'Untitled flow')}${f.active ? '' : ' (off)'}</option>`).join('')}</select></div>
+      <div class="pra-muted" style="font-size:.8rem">Starts that flow for this contact from its first step, as if it had triggered. Its trigger doesn't need to fire. Its {{payload}} fields (First Name, Email...) are filled from the contact. It only starts if that flow is switched on.</div>`;
   } else if (step.type === 'enroll_workflow' || step.type === 'unenroll_workflow') {
     body.innerHTML = `<div class="field"><label class="pra-label">SMS Sequence</label><select class="pra-select" id="cfgWorkflow">${allWorkflows.map(w => `<option value="${w.id}" ${step.config.workflowId === w.id ? 'selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></div>`;
   } else if (step.type === 'add_update_contact') {
@@ -1968,6 +1980,7 @@ function openStepConfigModal(step, isNew) {
     }
     else if (step.type === 'enroll_automation' || step.type === 'unenroll_automation') { step.config.automationId = document.getElementById('cfgAutomation').value; }
     else if (step.type === 'enroll_workflow' || step.type === 'unenroll_workflow') { step.config.workflowId = document.getElementById('cfgWorkflow').value; }
+    else if (step.type === 'start_flow') { step.config.flowId = document.getElementById('cfgStartFlow').value; }
     else if (step.type === 'add_update_contact') {
       step.config.first = getTokenEditorValue(document.getElementById('cfgFirst')).trim();
       step.config.last = getTokenEditorValue(document.getElementById('cfgLast')).trim();

@@ -29,6 +29,7 @@ export const STEP_TYPES = [
   "enroll_automation", "enroll_workflow", "unenroll_automation", "unenroll_workflow", "add_update_contact", "send_email",
   "add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_conversion_event", "add_to_ac", "add_update_contact_ac",
   "youtube_add_to_playlist", "drip", "fb_audience_add", "fb_audience_remove", "cancel_if_no_engagement",
+  "start_flow",
 ];
 // Steps with two exits (yesStepId/noStepId) instead of one nextStepId.
 // cancel_if_no_engagement: yes = kept (engaged), no = cancelled.
@@ -680,6 +681,23 @@ async function advanceFlowRun(run, flow) {
     } else if (step.type === "enroll_workflow") {
       const target = readJson(WORKFLOWS_FILE, []).find(w => w.id === step.config.workflowId);
       if (target && contact) enrollContactInWorkflow(target, contact.id);
+      run.currentStepId = step.nextStepId || null;
+    } else if (step.type === "start_flow") {
+      // Hands the contact to another flow (Lee, 2026-11-17: Handstand buyers
+      // -> wait 7 days -> "1 ONLINE LEAD"). The new run gets a payload built
+      // from the contact through the target's own webhook field map (so its
+      // {{payload.First Name}}-style tokens fill in), plus this run's payload.
+      // Never itself, inactive flows or chains deeper than 3.
+      const target = readJson(FLOWS_FILE, []).find(f => f.id === step.config.flowId);
+      const depth = Number(run.triggerPayload?._flowDepth || 0);
+      if (target && target.active && contact && target.id !== flow.id && depth < 3) {
+        const mapped = {};
+        for (const [key, field] of Object.entries(target.trigger?.config?.fieldMap || {})) mapped[key] = contact[field] ?? "";
+        startFlowRun(target, contact.id, {
+          "First Name": contact.first || "", "Last Name": contact.last || "", Email: contact.email || "", Phone: contact.phone || "",
+          ...mapped, ...(run.triggerPayload || {}), _fromFlow: flow.name || flow.id, _flowDepth: depth + 1,
+        });
+      } else if (!target || !target.active) console.warn("[flows] start_flow: target flow missing or off", step.config.flowId);
       run.currentStepId = step.nextStepId || null;
     } else if (step.type === "unenroll_automation") {
       // Ends their active enrollment, so no further emails from it.
