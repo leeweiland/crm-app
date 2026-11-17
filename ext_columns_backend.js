@@ -28,6 +28,7 @@ const MAP_FILE = { meta: "crm_ext_meta_ad_map.json", google: "crm_ext_google_ad_
 // Low-ticket (Handstand Protocol) orders, written by challenge_backend.js. Read
 // directly rather than imported so this worker never loads the checkout module.
 const CHALLENGE_ORDERS_FILE = "crm_challenge_orders.json";
+const CHALLENGE_LEADS_FILE = "crm_challenge_leads.json"; // step 1 of the $17 order form
 
 // ── Spend + ad -> ad set -> campaign, from the platform ──
 async function metaSpendAndMap(startStr, endStr) {
@@ -204,8 +205,12 @@ function creditKey(touches, contact, atMs, model) {
   return clickIdKey(contact);
 }
 
-const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds"];
-const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [] } });
+const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads"];
+const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } });
+const adKeyFromAttr = (a = {}) => {
+  const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
+  return adId ? `meta-ad:${adId}` : a.fbclid ? "meta-ad:unknown" : (a.gclid || a.gbraid || a.wbraid) ? "google-ad:unknown" : null;
+};
 
 // Low-ticket buyers: each paid (or later refunded) real order in range, credited
 // to the ad in its own checkout link (attr.h_ad_id, stamped by the funnel's
@@ -217,13 +222,23 @@ function lowTicketConversions(startMs, endMs) {
     if (o.test || !["paid", "refunded"].includes(o.status) || !o.paidAt) continue;
     const atMs = new Date(o.paidAt).getTime();
     if (!(atMs >= startMs && atMs <= endMs)) continue;
-    const a = o.attr || {};
-    const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
-    const forceKey = adId ? `meta-ad:${adId}` : a.fbclid ? "meta-ad:unknown" : (a.gclid || a.gbraid || a.wbraid) ? "google-ad:unknown" : null;
+    const forceKey = adKeyFromAttr(o.attr);
     const add = o.status === "paid"
       ? { buyers: 1, frontRevenue: Number(o.total) || 0, bumpBuyers: (o.bumps?.length || o.bundle) ? 1 : 0 }
       : { refunds: 1 };
-    out.push({ contactId: o.contactId || `order:${o.id}`, atMs, add, list: "buyers", forceKey, order: o });
+    out.push({ contactId: o.contactId || `order:${o.id}`, atMs, add, list: "buyers", forceKey, person: o });
+  }
+  // Order-form opt-ins (step 1: name + email), one per person in range.
+  // Unfinished-checkout recovery rows are the CRM re-inviting someone, not an opt-in.
+  const seen = new Set();
+  for (const l of readJson(CHALLENGE_LEADS_FILE, [])) {
+    if (l.recovery || !l.at) continue;
+    const atMs = new Date(l.at).getTime();
+    if (!(atMs >= startMs && atMs <= endMs)) continue;
+    const who = String(l.email || l.contactId || l.token).toLowerCase();
+    if (seen.has(who)) continue;
+    seen.add(who);
+    out.push({ contactId: l.contactId || `lead:${l.token}`, atMs, add: { checkoutLeads: 1 }, list: "checkoutLeads", forceKey: adKeyFromAttr(l.attr), person: l });
   }
   return out;
 }
@@ -266,7 +281,7 @@ export async function reportExtColumns(params = {}) {
   try { conv.push(...lowTicketConversions(startMs, endMs)); } catch (e) { console.error("[ext-columns] low-ticket:", e.message); }
 
   const touches = buildTouches();
-  const needContacts = [...new Set(conv.map(x => x.contactId).filter(id => !String(id).startsWith("order:")))];
+  const needContacts = [...new Set(conv.map(x => x.contactId).filter(id => !/^(order|lead):/.test(String(id))))];
   const contacts = new Map();
   for (let i = 0; i < needContacts.length; i += 2000) for (const c of getContactsByIds(needContacts.slice(i, i + 2000))) if (c) contacts.set(c.id, c);
 
@@ -276,7 +291,7 @@ export async function reportExtColumns(params = {}) {
   const people = {};
   for (const x of conv) {
     // A protocol order whose contact attach failed still counts, under its own name.
-    const contact = contacts.get(x.contactId) || (x.order ? { first: x.order.first, last: x.order.last, email: x.order.email, programType: "online" } : null);
+    const contact = contacts.get(x.contactId) || (x.person ? { first: x.person.first, last: x.person.last, email: x.person.email, programType: "online" } : null);
     if (!contact || contact.testContact) continue;
     const key = x.forceKey || creditKey(touches.get(x.contactId), contact, x.atMs, model);
     if (!key || !key.startsWith(prefix)) continue;

@@ -1,104 +1,110 @@
 // Column settings for the PRA Ads Columns Chrome extension, edited in
-// Reporting -> Ad Columns and read by the extension on every Ads Manager /
-// Google Ads page load. Settings are "views": a named, ordered column list,
-// optionally auto-picked when the campaign you have selected matches a name
-// rule (e.g. "HANDSTAND" -> the low-ticket funnel view). The default view is
-// used when nothing matches or nothing is selected.
+// Reporting -> Ad Columns. One fixed set of columns everywhere (no per-campaign
+// views). Each counting column (Leads, Calls, Enrolled, Revenue...) adds up the
+// data SOURCES ticked for it -- e.g. Revenue = CALLS TRACKING Amount Paid +
+// Handstand Protocol orders. Calculated columns (Cost / lead, ROAS...) follow
+// whatever their inputs add up to.
 //
-// CATALOG is the list the settings page offers. The extension's own
-// chrome-ext/columns.js holds the matching formulas -- keep the keys in step.
+// The extension reads SOURCES/COLUMNS from GET .../settings (field = the number
+// in each /api/reporting/ext-columns row, list = which contact list a click on
+// it opens), so only the calculated formulas live in chrome-ext/columns.js.
 import { readJson, writeJson, sendJson, readJsonBody } from "./auth_backend.js";
 
-export const EXT_COLUMNS_SETTINGS_FILE = "crm_ext_columns_settings.json";
+export const EXT_COLUMNS_CONFIG_FILE = "crm_ext_columns_config.json";
 
-export const CATALOG = [
-  { group: "Leads & calls", cols: [
-    { k: "leads", label: "Leads", tip: "Opt-ins (ONLINE LEAD + GYM LEAD flows)" },
-    { k: "emailsOnline", label: "Online opt-ins", tip: "ONLINE LEAD flow runs" },
-    { k: "emailsGym", label: "Gym opt-ins", tip: "GYM LEAD flow runs" },
-    { k: "cpl", label: "Cost / lead", tip: "Spend / leads" },
-    { k: "calls", label: "Calls", tip: "Online bookings + gym applications" },
-    { k: "bookings", label: "Online bookings", tip: "ONLINE BOOKING flow runs (cancelled ones left out)" },
-    { k: "applications", label: "Gym apps", tip: "GYM APPLICATION flow runs" },
-    { k: "cpcall", label: "Cost / call", tip: "Spend / calls" },
-  ] },
-  { group: "Low-ticket funnel (Handstand Protocol)", cols: [
-    { k: "buyers", label: "Buyers", tip: "Paid protocol orders, credited to the ad in that order's checkout link (refunds left out)" },
-    { k: "cpb", label: "Cost / buyer", tip: "Spend / buyers (Gavin's target: $30-60)" },
-    { k: "frontRevenue", label: "Front-end $", tip: "Order totals including add-ons, refunded orders left out" },
-    { k: "aov", label: "Avg order", tip: "Front-end $ / buyers (target: $50-100+)" },
-    { k: "bumpRate", label: "Add-on %", tip: "Buyers who took at least one add-on (target: 40%)" },
-    { k: "netCpb", label: "Net cost / buyer", tip: "(Spend - front-end $) / buyers. Negative = the front end paid for the ad (target: under $10-20)" },
-    { k: "frontRoas", label: "Front-end ROAS", tip: "Front-end $ / spend" },
-    { k: "clickToBuy", label: "Click → buy", tip: "Buyers / link clicks" },
-    { k: "buyerToCall", label: "Buyer → call", tip: "Calls / buyers" },
-    { k: "refunds", label: "Refunds", tip: "Protocol orders refunded, by purchase date" },
-  ] },
-  { group: "Coaching sales", cols: [
-    { k: "enrollments", label: "Enrolled", tip: "CALLS TRACKING rows marked Enrolled, by Date Of Enrollment" },
-    { k: "cpe", label: "Cost / enroll", tip: "Spend / enrollments" },
-    { k: "revenue", label: "Revenue", tip: "Amount Paid on those enrollments (CALLS TRACKING)" },
-    { k: "roas", label: "ROAS", tip: "Coaching revenue / spend" },
-    { k: "profit", label: "Profit", tip: "Coaching revenue - spend" },
-    { k: "roi", label: "ROI", tip: "(Coaching revenue - spend) / spend" },
-    { k: "leadToCall", label: "Lead → call", tip: "Calls / leads" },
-    { k: "callToClose", label: "Close rate", tip: "Enrollments / calls" },
-  ] },
-  { group: "Whole funnel", cols: [
-    { k: "totalRevenue", label: "Total revenue", tip: "Front-end $ + coaching revenue" },
-    { k: "totalRoas", label: "Total ROAS", tip: "(Front-end $ + coaching revenue) / spend" },
-    { k: "totalProfit", label: "Total profit", tip: "Front-end $ + coaching revenue - spend" },
-  ] },
-  { group: "Cash & platform", cols: [
-    { k: "cash", label: "Cash collected", tip: "Processor payments in range (Financials)" },
-    { k: "customers", label: "Paying customers", tip: "Contacts with a processor payment in range" },
-    { k: "cashRoas", label: "Cash ROAS", tip: "Cash collected / spend" },
-    { k: "clickToLead", label: "Click → lead", tip: "Leads / link clicks" },
-    { k: "spend", label: "Spend", tip: "Spend as the CRM pulled it from the platform" },
-  ] },
+export const SOURCES = {
+  onlineOptins: { label: "Online opt-ins", desc: "ONLINE LEAD flow runs", field: "emailsOnline", list: "leads" },
+  gymOptins: { label: "Gym opt-ins", desc: "GYM LEAD flow runs", field: "emailsGym", list: "leads" },
+  checkoutOptins: { label: "Handstand order-form opt-ins", desc: "Step 1 of the $17 order form (name + email), one per person", field: "checkoutLeads", list: "checkoutLeads" },
+  lowTicketBuyers: { label: "Handstand Protocol buyers", desc: "Paid $17 orders, refunds left out", field: "buyers", list: "buyers" },
+  onlineBookings: { label: "Online bookings", desc: "ONLINE BOOKING flow runs, cancelled ones left out", field: "bookings", list: "calls" },
+  gymApps: { label: "Gym applications", desc: "GYM APPLICATION flow runs", field: "applications", list: "calls" },
+  coachingEnrolled: { label: "CALLS TRACKING enrollments", desc: "Rows marked Enrolled, by Date Of Enrollment", field: "enrollments", list: "enrollments" },
+  coachingRevenue: { label: "CALLS TRACKING Amount Paid", desc: "Amount Paid on rows marked Enrolled", field: "revenue", list: "enrollments" },
+  lowTicketRevenue: { label: "Handstand Protocol orders", desc: "Order totals including add-ons, refunds left out", field: "frontRevenue", list: "buyers" },
+  processorCash: { label: "Processor payments (Financials)", desc: "Every PayPal/Wise/card payment in range. Already includes protocol orders and enrollment payments, so don't combine it with those", field: "cash", list: "cash" },
+  payingCustomers: { label: "Paying customers (Financials)", desc: "Contacts with a processor payment in range", field: "customers", list: "cash" },
+  lowTicketRefunds: { label: "Handstand Protocol refunds", desc: "Orders refunded, by purchase date", field: "refunds", list: "buyers" },
+};
+
+// kind "sum": adds up the ticked sources. kind "calc": formula shown as text.
+// Every attribution: protocol orders and order-form opt-ins are credited to the
+// ad in their own link; everything else to the contact's first/last tracked touch.
+export const COLUMNS = [
+  { k: "leads", label: "Leads", kind: "sum", sources: ["onlineOptins", "gymOptins", "checkoutOptins", "lowTicketBuyers"] },
+  { k: "cpl", label: "Cost / lead", kind: "calc", formula: "Spend ÷ Leads" },
+  { k: "calls", label: "Calls", kind: "sum", sources: ["onlineBookings", "gymApps"] },
+  { k: "cpcall", label: "Cost / call", kind: "calc", formula: "Spend ÷ Calls" },
+  { k: "enrollments", label: "Enrolled", kind: "sum", sources: ["coachingEnrolled", "lowTicketBuyers"] },
+  { k: "cpe", label: "Cost / enroll", kind: "calc", formula: "Spend ÷ Enrolled" },
+  { k: "revenue", label: "Revenue", kind: "sum", sources: ["coachingRevenue", "lowTicketRevenue", "processorCash"] },
+  { k: "roas", label: "ROAS", kind: "calc", formula: "Revenue ÷ Spend" },
+  { k: "profit", label: "Profit", kind: "calc", formula: "Revenue − Spend" },
+  { k: "roi", label: "ROI", kind: "calc", formula: "(Revenue − Spend) ÷ Spend" },
+  { k: "buyers", label: "Buyers", kind: "sum", sources: ["lowTicketBuyers"] },
+  { k: "cpb", label: "Cost / buyer", kind: "calc", formula: "Spend ÷ Buyers" },
+  { k: "netCpb", label: "Net cost / buyer", kind: "calc", formula: "(Spend − Revenue) ÷ Buyers. Negative means the sales paid for the ad" },
+  { k: "aov", label: "Avg order", kind: "calc", formula: "Handstand Protocol orders ÷ Buyers" },
+  { k: "bumpRate", label: "Add-on %", kind: "calc", formula: "Buyers who took at least one add-on ÷ Buyers" },
+  { k: "refunds", label: "Refunds", kind: "sum", sources: ["lowTicketRefunds"] },
+  { k: "cash", label: "Cash collected", kind: "sum", sources: ["processorCash"] },
+  { k: "customers", label: "Paying customers", kind: "sum", sources: ["payingCustomers"] },
+  { k: "cashRoas", label: "Cash ROAS", kind: "calc", formula: "Cash collected ÷ Spend" },
+  { k: "leadToCall", label: "Lead → call", kind: "calc", formula: "Calls ÷ Leads" },
+  { k: "callToClose", label: "Close rate", kind: "calc", formula: "Enrolled ÷ Calls" },
+  { k: "clickToLead", label: "Click → lead", kind: "calc", formula: "Leads ÷ Link clicks" },
+  { k: "clickToBuy", label: "Click → buy", kind: "calc", formula: "Buyers ÷ Link clicks" },
+  { k: "buyerToCall", label: "Buyer → call", kind: "calc", formula: "Calls ÷ Buyers" },
+  { k: "spend", label: "Spend", kind: "calc", formula: "Spend as the CRM pulled it from the platform" },
 ];
-const ALL_KEYS = new Set(CATALOG.flatMap(g => g.cols.map(c => c.k)));
+const COL = Object.fromEntries(COLUMNS.map(c => [c.k, c]));
 
-export const DEFAULT_SETTINGS = {
+export const DEFAULT_CONFIG = {
   model: "first",
-  defaultView: "handstand",
-  views: [
-    { id: "handstand", name: "Handstand $17 funnel", match: "HANDSTAND", cols: ["buyers", "cpb", "frontRevenue", "aov", "bumpRate", "netCpb", "calls", "totalRoas"] },
-    { id: "coaching", name: "Coaching funnel", match: "", cols: ["leads", "cpl", "calls", "cpcall", "enrollments", "revenue", "roas"] },
-  ],
+  cols: ["leads", "cpl", "calls", "cpcall", "buyers", "enrollments", "revenue", "roas"],
+  sources: {
+    leads: ["onlineOptins", "gymOptins", "checkoutOptins"],
+    calls: ["onlineBookings", "gymApps"],
+    enrollments: ["coachingEnrolled"],
+    revenue: ["coachingRevenue", "lowTicketRevenue"],
+    buyers: ["lowTicketBuyers"],
+    refunds: ["lowTicketRefunds"],
+    cash: ["processorCash"],
+    customers: ["payingCustomers"],
+  },
+  labels: {},
 };
 
 function clean(s) {
-  const views = (Array.isArray(s?.views) ? s.views : []).slice(0, 20).map((v, i) => ({
-    id: String(v?.id || `v${Date.now().toString(36)}${i}`).replace(/[^\w-]/g, "").slice(0, 40) || `v${i}`,
-    name: String(v?.name || "Untitled view").trim().slice(0, 60) || "Untitled view",
-    match: String(v?.match || "").trim().slice(0, 200),
-    cols: [...new Set((Array.isArray(v?.cols) ? v.cols : []).map(String).filter(k => ALL_KEYS.has(k)))].slice(0, 20),
-  })).filter(v => v.cols.length);
-  if (!views.length) return structuredClone(DEFAULT_SETTINGS);
-  const ids = new Set(views.map(v => v.id));
-  if (ids.size !== views.length) views.forEach((v, i) => { v.id = `${v.id}_${i}`; });
-  return {
-    model: s?.model === "last" ? "last" : "first",
-    defaultView: views.some(v => v.id === s?.defaultView) ? s.defaultView : views[0].id,
-    views,
-  };
+  const cols = [...new Set((Array.isArray(s?.cols) ? s.cols : []).map(String).filter(k => COL[k]))].slice(0, 20);
+  const sources = {}, labels = {};
+  for (const c of COLUMNS) {
+    if (c.kind !== "sum") continue;
+    const want = Array.isArray(s?.sources?.[c.k]) ? s.sources[c.k] : DEFAULT_CONFIG.sources[c.k] || [];
+    sources[c.k] = c.sources.filter(id => want.includes(id));
+  }
+  for (const [k, v] of Object.entries(s?.labels || {})) {
+    const t = String(v || "").trim().slice(0, 24);
+    if (COL[k] && t && t !== COL[k].label) labels[k] = t;
+  }
+  return { model: s?.model === "last" ? "last" : "first", cols: cols.length ? cols : DEFAULT_CONFIG.cols.slice(), sources, labels };
 }
 
-export function getExtColumnsSettings() {
-  const s = readJson(EXT_COLUMNS_SETTINGS_FILE, null);
-  return s ? clean(s) : structuredClone(DEFAULT_SETTINGS);
+export function getExtColumnsConfig() {
+  return clean(readJson(EXT_COLUMNS_CONFIG_FILE, null) || DEFAULT_CONFIG);
 }
+
+const payload = (cfg) => ({ ...cfg, catalog: { sources: SOURCES, columns: COLUMNS }, defaults: clean(DEFAULT_CONFIG) });
 
 // GET/PUT /api/reporting/ext-columns/settings (caller has already checked login).
 export async function handleExtColumnsSettings(req, res) {
-  if (req.method === "GET") return sendJson(res, 200, { ...getExtColumnsSettings(), catalog: CATALOG, defaults: DEFAULT_SETTINGS });
+  if (req.method === "GET") return sendJson(res, 200, payload(getExtColumnsConfig()));
   if (req.method === "PUT") {
     const body = await readJsonBody(req);
-    if (!Array.isArray(body?.views) || !body.views.length) return sendJson(res, 400, { error: "Need at least one view" });
+    if (!Array.isArray(body?.cols) || !body.cols.length) return sendJson(res, 400, { error: "Pick at least one column" });
     const next = clean(body);
-    writeJson(EXT_COLUMNS_SETTINGS_FILE, { ...next, updatedAt: new Date().toISOString() });
-    return sendJson(res, 200, { ...next, catalog: CATALOG, defaults: DEFAULT_SETTINGS });
+    writeJson(EXT_COLUMNS_CONFIG_FILE, { ...next, updatedAt: new Date().toISOString() });
+    return sendJson(res, 200, payload(next));
   }
   return sendJson(res, 405, { error: "Method not allowed" });
 }

@@ -9,66 +9,57 @@
   const COLS = window.PRA_COLUMNS, FMT = window.PRA_FMT;
   const BY_KEY = Object.fromEntries(COLS.map(c => [c.k, c]));
   const COL_W = 92;
-  const DEFAULTS = { cols: window.PRA_DEFAULT_COLS.slice(), model: "first" };
-  // Column views come from the CRM (Reporting -> Ad Columns): { model, defaultView,
-  // views: [{id, name, match, cols}] }. A view is auto-picked when every selected
-  // campaign's name contains one of its comma-separated match words; otherwise the
-  // default view shows. The gear can pin a view instead (remembered per browser).
-  let crmSettings = null, viewPick = "auto";
-  const settings = {
-    get model() { return crmSettings?.model || "first"; },
-    get cols() { return currentView()?.cols || DEFAULTS.cols; },
-  };
   let data = null, dataKey = null, loading = false, error = null, crmUrl = "https://crm-app-production-eb8f.up.railway.app";
   let ver = 1, range = null, narrowWarned = false;
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const activeCols = () => settings.cols.map(k => BY_KEY[k]).filter(Boolean);
-  function selectedCampaigns() {
-    const sel = A.selection();
-    if (sel.campaigns.length) return sel.campaigns;
-    return [...new Set(sel.adsets.map(id => data?.parents?.adset?.[id]).filter(Boolean))];
+  // Columns come from the CRM (Reporting -> Ad Columns): { model, cols (shown, in
+  // order), sources: { column: [source ids] }, labels, catalog }. A counting column
+  // adds up the sources ticked for it; calculated ones (columns.js) use those sums.
+  let cfg = window.PRA_FALLBACK, active = [];
+  const settings = { get model() { return cfg.model || "first"; }, get cols() { return cfg.cols; } };
+  function rebuildActive() {
+    const meta = Object.fromEntries((cfg.catalog?.columns || []).map(c => [c.k, c]));
+    const srcLabel = (id) => cfg.catalog?.sources?.[id]?.label || id;
+    active = cfg.cols.filter(k => BY_KEY[k]).map(k => {
+      const m = meta[k] || {};
+      const srcs = cfg.sources?.[k] || [];
+      const lists = [...new Set(srcs.map(id => cfg.catalog?.sources?.[id]?.list).filter(Boolean))];
+      return {
+        ...BY_KEY[k],
+        label: cfg.labels?.[k] || m.label || k,
+        tip: m.kind === "sum" ? (srcs.length ? "Adds up: " + srcs.map(srcLabel).join(" + ") : "No data sources ticked") : (m.formula || ""),
+        drill: m.kind === "sum" && lists.length ? lists.join(",") : null,
+      };
+    });
+    ver++;
   }
-  function autoView() {
-    if (!crmSettings) return null;
-    const names = selectedCampaigns().map(id => data?.names?.campaign?.[id]).filter(Boolean).map(n => n.toUpperCase());
-    if (names.length) {
-      for (const v of crmSettings.views) {
-        const words = (v.match || "").split(",").map(w => w.trim().toUpperCase()).filter(Boolean);
-        if (words.length && names.every(n => words.some(w => n.includes(w)))) return v;
-      }
-    }
-    return crmSettings.views.find(v => v.id === crmSettings.defaultView) || crmSettings.views[0];
-  }
-  function currentView() {
-    if (!crmSettings) return null;
-    return (viewPick !== "auto" && crmSettings.views.find(v => v.id === viewPick)) || autoView();
-  }
+  rebuildActive();
+  const activeCols = () => active;
+  // B(k) for one row: the sum of the raw numbers behind the sources ticked for column k.
+  const baseOf = (m) => (k) => (cfg.sources?.[k] || []).reduce((a, id) => a + (Number(m?.[cfg.catalog?.sources?.[id]?.field]) || 0), 0);
   function loadSettings() {
     try {
       chrome.runtime.sendMessage({ type: "crm", path: "/api/reporting/ext-columns/settings" }, (res) => {
         if (chrome.runtime.lastError || !res) return;
-        if (res.status === 200 && res.json?.views?.length) {
+        if (res.status === 200 && res.json?.cols?.length && res.json.catalog) {
           const modelBefore = settings.model;
-          crmSettings = res.json; ver++;
+          cfg = res.json; rebuildActive();
           if (settings.model !== modelBefore) ensureData(false);
         }
       });
     } catch { /* extension reloaded */ }
   }
-  try { chrome.storage.local.get({ praView: "auto" }, (s) => { viewPick = s.praView || "auto"; ver++; }); } catch { /* ignore */ }
   loadSettings();
   // Pick up edits made in the CRM when you come back to this tab (no polling).
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadSettings(); });
-  // Dragging a header label reorders the view on screen and saves it to the CRM.
-  const saveViewCols = (cols) => {
-    const v = currentView();
-    if (!v || !crmSettings) { ver++; return; }
-    v.cols = cols; ver++;
+  // Dragging a header label reorders the columns and saves the order to the CRM.
+  const saveCols = (cols) => {
+    cfg = { ...cfg, cols }; rebuildActive();
     try {
-      chrome.runtime.sendMessage({ type: "crm", path: "/api/reporting/ext-columns/settings", method: "PUT", body: { model: crmSettings.model, defaultView: crmSettings.defaultView, views: crmSettings.views } }, (res) => {
+      chrome.runtime.sendMessage({ type: "crm", path: "/api/reporting/ext-columns/settings", method: "PUT", body: { model: cfg.model, cols, sources: cfg.sources, labels: cfg.labels } }, (res) => {
         if (chrome.runtime.lastError || !res || res.status !== 200) toast("Couldn't save the new column order to the CRM.");
-        else crmSettings = res.json;
+        else { cfg = res.json; rebuildActive(); }
       });
     } catch { /* ignore */ }
   };
@@ -283,10 +274,10 @@
     } catch { loading = false; error = "The extension was reloaded: refresh this page"; ver++; }
   }
 
-  const ZERO = { spend: 0, impressions: 0, clicks: 0, linkClicks: 0, leads: 0, emailsOnline: 0, emailsGym: 0, bookings: 0, applications: 0, calls: 0, enrollments: 0, revenue: 0, cash: 0, customers: 0, buyers: 0, frontRevenue: 0, bumpBuyers: 0, refunds: 0, c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [] } };
+  const ZERO = { spend: 0, impressions: 0, clicks: 0, linkClicks: 0, leads: 0, emailsOnline: 0, emailsGym: 0, bookings: 0, applications: 0, calls: 0, enrollments: 0, revenue: 0, cash: 0, customers: 0, buyers: 0, frontRevenue: 0, bumpBuyers: 0, refunds: 0, checkoutLeads: 0, c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } };
   const NUM_KEYS = Object.keys(ZERO).filter(k => k !== "c");
   function sum(list) {
-    const t = { ...ZERO, c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [] } };
+    const t = { ...ZERO, c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } };
     for (const m of list) {
       for (const k of NUM_KEYS) t[k] += m[k] || 0;
       for (const l of Object.keys(t.c)) for (const id of m.c?.[l] || []) if (!t.c[l].includes(id)) t.c[l].push(id);
@@ -353,11 +344,10 @@
     }
   }
   function valueCell(col, m, ref) {
-    const v = m ? col.get(m) : null;
+    const v = m ? col.get(m, baseOf(m)) : null;
     const txt = m ? FMT(col.fmt, v) : "·";
     let cls = "pra-c";
-    if (m && (col.k === "profit" || col.k === "roi" || col.k === "totalProfit") && v) cls += v > 0 ? " pra-pos" : " pra-neg";
-    if (m && col.lowGood && v != null && Number.isFinite(v)) cls += v <= 0 ? " pra-pos" : " pra-neg";
+    if (m && col.sign && v && Number.isFinite(v)) cls += (col.sign === "high" ? v > 0 : v < 0) ? " pra-pos" : " pra-neg";
     const drill = m && col.drill && v > 0 && ref;
     return `<div class="${cls}" style="width:${COL_W}px">${drill ? `<a class="pra-d" data-d="${col.drill}" data-ref="${esc(ref)}" data-l="${esc(col.label)}">${esc(txt)}</a>` : esc(txt)}</div>`;
   }
@@ -365,8 +355,7 @@
   const ICON_REFRESH = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.2L13 11h7V4z"/></svg>';
 
   function headerHtml() {
-    const vname = currentView()?.name;
-    const tools = `<div class="pra-tools"><button class="pra-btn" data-act="cfg" title="${esc(vname ? "View: " + vname + " (click to switch)" : "Column views")}">${ICON_GEAR}</button><button class="pra-btn" data-act="refresh" title="Refresh CRM numbers">${ICON_REFRESH}</button></div>`;
+    const tools = `<div class="pra-tools"><button class="pra-btn" data-act="cfg" title="Choose columns and their data sources (opens the CRM)">${ICON_GEAR}</button><button class="pra-btn" data-act="refresh" title="Refresh CRM numbers">${ICON_REFRESH}</button></div>`;
     if (error === "login") return tools + `<div class="pra-msg">Not logged in to the CRM. <a data-act="login">Log in</a>, then refresh.</div>`;
     if (error) return tools + `<div class="pra-msg pra-err" title="${esc(error)}">${esc(error)}</div>`;
     const sortHint = PLATFORM === "google" ? "click to sort, drag to reorder" : "drag to reorder";
@@ -449,7 +438,7 @@
     sortSig = sig;
     if (!sortBy || !fresh) { for (const r of all) r.style.order = ""; return; }
     const col = BY_KEY[sortBy.k];
-    const val = (id) => { const m = id ? (data[level]?.[id] || ZERO) : null; const v = m ? col.get(m) : null; return v == null || !Number.isFinite(v) ? null : v; };
+    const val = (id) => { const m = id ? (data[level]?.[id] || ZERO) : null; const v = m ? col.get(m, baseOf(m)) : null; return v == null || !Number.isFinite(v) ? null : v; };
     const ranked = rows.map((r, i) => ({ row: r.host.closest(".particle-table-row"), v: val(r.id), i }))
       .sort((a, b) => (a.v == null) - (b.v == null) || (a.v == null ? a.i - b.i : (a.v - b.v) * sortBy.dir || a.i - b.i));
     ranked.forEach((x, n) => { if (x.row) x.row.style.order = String(n + 1); });
@@ -479,7 +468,7 @@
     const a = e.target.closest("[data-act], .pra-d");
     if (!a) return;
     e.preventDefault();
-    if (a.dataset.act === "cfg") return openConfig();
+    if (a.dataset.act === "cfg") return window.open(crmUrl + "/reporting.html#columns", "_blank");
     if (a.dataset.act === "refresh") { range = findRangeText() || range; loadSettings(); return ensureData(true); }
     if (a.dataset.act === "login") return window.open(crmUrl + "/login.html", "_blank");
     if (a.classList.contains("pra-d")) return openDrill(a, e);
@@ -487,16 +476,17 @@
   function peopleFor(ref, list) {
     const [type, id] = ref.split(":");
     const m = type === "total" ? totalsFor(id) : data?.[type]?.[id];
-    return (m?.c?.[list] || []).map(cid => ({ id: cid, ...(data.people?.[cid] || { n: cid }) }));
+    const ids = [...new Set(String(list).split(",").flatMap(l => m?.c?.[l] || []))];
+    return ids.map(cid => ({ id: cid, link: !/^(order|lead):/.test(cid), ...(data.people?.[cid] || { n: cid }) }));
   }
-  const LIST_TITLE = { leads: "Lead details", calls: "Call details (bookings + applications)", enrollments: "Enrollment details", cash: "Sale details (cash collected)", buyers: "Protocol buyers" };
+
   function openDrill(a, e) {
     closePop();
     const people = peopleFor(a.dataset.ref, a.dataset.d);
     const pop = document.createElement("div");
     pop.className = "pra-pop";
-    pop.innerHTML = `<div class="pra-pop-h">${esc(LIST_TITLE[a.dataset.d] || a.dataset.l)} <span>${people.length}</span><button class="pra-x" data-act="close">×</button></div>
-      <div class="pra-pop-b">${people.map(p => `<a href="${esc(crmUrl)}/contact-detail.html?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><b>${esc(p.n)}</b><span>${esc(p.e || "")}${p.p ? " · " + esc(p.p) : ""}</span></a>`).join("") || "<div class='pra-empty'>No contacts</div>"}</div>
+    pop.innerHTML = `<div class="pra-pop-h">${esc(a.dataset.l)} <span>${people.length}</span><button class="pra-x" data-act="close">×</button></div>
+      <div class="pra-pop-b">${people.map(p => p.link ? `<a href="${esc(crmUrl)}/contact-detail.html?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><b>${esc(p.n)}</b><span>${esc(p.e || "")}${p.p ? " · " + esc(p.p) : ""}</span></a>` : `<a><b>${esc(p.n)}</b><span>${esc(p.e || "")}</span></a>`).join("") || "<div class='pra-empty'>No contacts</div>"}</div>
       <div class="pra-pop-f">${data?.model === "last" ? "Last click" : "First click"} · ${esc(data?.start)} to ${esc(data?.end)}</div>`;
     document.body.appendChild(pop);
     const r = a.getBoundingClientRect();
@@ -520,43 +510,10 @@
     const [moved] = cols.splice(dragFrom, 1);
     cols.splice(to, 0, moved);
     dragFrom = null;
-    saveViewCols(cols);
+    saveCols(cols);
   }
 
-  // ── Configure columns ──
   function closeConfig() { document.querySelectorAll(".pra-modal").forEach(m => m.remove()); }
-  function openConfig() {
-    closeConfig();
-    if (!crmSettings) { toast("Column views haven't loaded from the CRM yet. Check you're logged in, then press refresh."); loadSettings(); return; }
-    const auto = autoView();
-    const m = document.createElement("div");
-    m.className = "pra-modal";
-    const label = (k) => BY_KEY[k]?.label || k;
-    m.innerHTML = `<div class="pra-card">
-      <div class="pra-card-h">CRM column view</div>
-      <div class="pra-sub">Which columns to show here</div>
-      <div class="pra-list">
-        <label class="pra-view"><input type="radio" name="pra-view" value="auto" ${viewPick === "auto" ? "checked" : ""}><span class="pra-lbl">Auto, by campaign</span><span class="pra-tip">Now showing: ${esc(auto?.name || "")}</span></label>
-        ${crmSettings.views.map(v => `<label class="pra-view"><input type="radio" name="pra-view" value="${esc(v.id)}" ${viewPick === v.id ? "checked" : ""}><span class="pra-lbl">${esc(v.name)}</span><span class="pra-tip">${esc(v.cols.map(label).join(" · "))}</span></label>`).join("")}
-      </div>
-      <div class="pra-card-f"><button class="pra-b2" data-act="edit">Edit columns in the CRM</button><span></span><button class="pra-b2" data-act="cancel">Close</button></div>
-    </div>`;
-    m.addEventListener("change", e => {
-      if (e.target.name !== "pra-view") return;
-      viewPick = e.target.value;
-      try { chrome.storage.local.set({ praView: viewPick }); } catch { /* ignore */ }
-      narrowWarned = false; ver++;
-      closeConfig();
-    });
-    m.addEventListener("click", e => {
-      if (e.target === m) return closeConfig();
-      const act = e.target.closest("[data-act]")?.dataset.act;
-      if (act === "cancel") closeConfig();
-      if (act === "edit") { window.open(crmUrl + "/reporting.html#columns", "_blank"); closeConfig(); }
-    });
-    for (const ev of ["mousedown", "click", "keydown", "pointerdown"]) m.addEventListener(ev, e => e.stopPropagation());
-    document.body.appendChild(m);
-  }
 
   function toast(msg) {
     const t = document.createElement("div");

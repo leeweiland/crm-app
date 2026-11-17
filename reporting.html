@@ -108,52 +108,51 @@
   .rep-spin-icon { display: inline-block; animation: rep-spin 0.8s linear infinite; }
 
   /* ── Ad Columns (settings for the PRA Ads Columns extension) ── */
-  .ac-top { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-  .ac-top p { margin: 4px 0 0; max-width: 640px; font-size: .86rem; line-height: 1.5; }
-  .ac-top .ac-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  .ac-status { font-size: .8rem; min-width: 90px; text-align: right; }
+  .ac-top { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .ac-top p { margin: 4px 0 0; max-width: 620px; font-size: .86rem; line-height: 1.5; }
+  .ac-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ac-status { font-size: .8rem; min-width: 96px; text-align: right; }
   .ac-status.dirty { color: #ffc400; }
   .ac-status.ok { color: var(--pra-green); }
-  .ac-layout { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
-  @media (max-width: 900px) { .ac-layout { grid-template-columns: 1fr; } }
-  .ac-views { padding: 10px; }
-  .ac-view { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 10px 12px; cursor: pointer; color: var(--pra-white); font-family: var(--font-primary); margin-bottom: 6px; }
-  .ac-view:hover { background: var(--pra-panel-2); }
-  .ac-view.active { border-color: var(--pra-blue); background: var(--pra-blue-dim); }
-  .ac-view b { display: block; font-size: .92rem; }
-  .ac-view small { display: block; color: var(--pra-dim); font-size: .74rem; margin-top: 3px; line-height: 1.35; }
-  .ac-tag { display: inline-block; font-size: .64rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; background: rgba(57,255,20,.12); color: var(--pra-green); }
-  .ac-new { width: 100%; margin-top: 4px; }
-  .ac-editor { padding: 18px 20px; }
-  .ac-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
-  @media (max-width: 700px) { .ac-fields { grid-template-columns: 1fr; } }
-  .ac-field label { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin-bottom: 6px; font-family: var(--font-secondary); }
-  .ac-field .pra-input { width: 100%; box-sizing: border-box; }
-  .ac-hint { font-size: .76rem; color: var(--pra-dim); margin-top: 5px; line-height: 1.4; }
-  .ac-check { display: flex; align-items: center; gap: 8px; font-size: .86rem; cursor: pointer; margin: 2px 0 16px; }
-  .ac-check input, .ac-col input, .ac-model input { accent-color: var(--pra-blue); width: 16px; height: 16px; }
-  .ac-h { font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); margin: 18px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+  .ac-wrap { max-width: 860px; }
+  .ac-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; font-size: .84rem; }
+  .ac-seg { display: inline-flex; border: 1px solid var(--pra-border); border-radius: 8px; overflow: hidden; }
+  .ac-seg button { all: unset; cursor: pointer; padding: 6px 14px; font-weight: 700; font-size: .8rem; color: var(--pra-dim); }
+  .ac-seg button.on { background: var(--pra-blue-dim); color: var(--pra-blue); }
+  .ac-h { font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); margin: 22px 0 8px; display: flex; align-items: baseline; gap: 10px; }
   .ac-h span { text-transform: none; letter-spacing: 0; font-family: var(--font-primary); font-size: .76rem; }
-  .ac-strip { display: flex; flex-wrap: wrap; gap: 6px; background: #000; border: 1px solid var(--pra-border); border-radius: 10px; padding: 10px; min-height: 46px; }
-  .ac-chip { display: inline-flex; align-items: center; gap: 6px; background: #0b0b0f; border: 1px solid #2c2c36; color: #fff; border-radius: 8px; padding: 7px 8px 7px 10px; font-size: .8rem; font-weight: 700; cursor: grab; user-select: none; text-transform: uppercase; letter-spacing: .03em; }
-  .ac-chip.drag { opacity: .4; }
-  .ac-chip.over { border-color: var(--pra-blue); box-shadow: 0 0 10px var(--pra-blue-glow); }
-  .ac-chip .ac-grip { color: #55555f; letter-spacing: -2px; font-size: .7rem; }
-  .ac-chip button { all: unset; cursor: pointer; color: var(--pra-dim); font-size: 1rem; line-height: 1; padding: 0 2px; }
-  .ac-chip button:hover { color: var(--pra-red); }
-  .ac-empty { color: var(--pra-dim); font-size: .82rem; padding: 6px 4px; }
-  .ac-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-  .ac-group { background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 10px; padding: 10px 12px; }
-  .ac-group-h { font-weight: 700; font-size: .84rem; margin: 2px 0 6px; display: flex; justify-content: space-between; align-items: baseline; }
-  .ac-group-h small { color: var(--pra-dim); font-weight: 400; }
-  .ac-col { display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
-  .ac-col:hover { background: rgba(255,255,255,.04); }
-  .ac-col input { grid-row: 1 / span 2; margin-top: 2px; }
-  .ac-col b { font-size: .84rem; }
-  .ac-col small { color: var(--pra-dim); font-size: .74rem; line-height: 1.35; }
-  .ac-foot { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--pra-border); flex-wrap: wrap; }
-  .ac-model { display: flex; gap: 18px; flex-wrap: wrap; }
-  .ac-model label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: .86rem; }
+  .ac-acc { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 10px; margin-bottom: 6px; transition: border-color .15s; }
+  .ac-acc.open { border-color: rgba(0,155,255,.5); }
+  .ac-acc.over { border-color: var(--pra-blue); box-shadow: 0 0 12px var(--pra-blue-glow); }
+  .ac-acc.drag { opacity: .4; }
+  .ac-row { display: grid; grid-template-columns: 18px 38px minmax(120px, 190px) 1fr 18px; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; user-select: none; }
+  .ac-grip { color: #55555f; letter-spacing: -2px; font-size: .74rem; cursor: grab; text-align: center; }
+  .ac-acc.off .ac-grip { visibility: hidden; }
+  .ac-name { font-weight: 700; font-size: .92rem; }
+  .ac-acc.off .ac-name { color: var(--pra-dim); }
+  .ac-sum { color: var(--pra-dim); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ac-sum b { color: #cfd3da; font-weight: 600; }
+  .ac-chev { color: var(--pra-dim); transition: transform .15s; font-size: .8rem; text-align: center; }
+  .ac-acc.open .ac-chev { transform: rotate(90deg); color: var(--pra-blue); }
+  .ac-sw { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #2a2a33; border: none; cursor: pointer; padding: 0; transition: background .15s; }
+  .ac-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #cfd3da; transition: left .15s; }
+  .ac-sw.on { background: var(--pra-blue); }
+  .ac-sw.on::after { left: 17px; background: #fff; }
+  .ac-body { padding: 4px 14px 16px 82px; display: none; }
+  .ac-acc.open .ac-body { display: block; }
+  @media (max-width: 700px) { .ac-row { grid-template-columns: 14px 38px 1fr 16px; } .ac-sum { display: none; } .ac-body { padding-left: 14px; } }
+  .ac-lbl { display: block; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin: 8px 0 6px; font-family: var(--font-secondary); }
+  .ac-body .pra-input { max-width: 260px; }
+  .ac-src { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; padding: 9px 10px; border: 1px solid var(--pra-border); border-radius: 8px; margin-bottom: 6px; cursor: pointer; background: var(--pra-panel-2); }
+  .ac-src:hover { border-color: #3a3a46; }
+  .ac-src.on { border-color: rgba(0,155,255,.55); background: rgba(0,155,255,.07); }
+  .ac-src input { grid-row: 1 / span 2; margin-top: 2px; accent-color: var(--pra-blue); width: 16px; height: 16px; }
+  .ac-src b { font-size: .86rem; }
+  .ac-src small { color: var(--pra-dim); font-size: .76rem; line-height: 1.4; }
+  .ac-calc { font-size: .86rem; padding: 10px 12px; border-radius: 8px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); }
+  .ac-calc code { font-family: var(--font-primary); color: var(--pra-blue); font-weight: 700; }
+  .ac-warn { color: #ffc400; font-size: .78rem; margin-top: 6px; }
+  .ac-note { font-size: .78rem; color: var(--pra-dim); margin-top: 8px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -324,23 +323,19 @@
       </div>
 
       <div class="tab-panel" id="tab-columns">
-        <div class="ac-top">
-          <div>
-            <div class="pra-h2" style="font-size:1.15rem;font-weight:700">Ad Columns</div>
-            <p class="pra-muted">The CRM columns the PRA Ads Columns extension draws inside Meta Ads Manager and Google Ads. Each view is a set of columns. A view can switch on by itself when the campaign you have selected matches its name rule; otherwise the default view shows. You can also switch views from the gear in Ads Manager.</p>
+        <div class="ac-wrap">
+          <div class="ac-top">
+            <div>
+              <div class="pra-h2" style="font-size:1.15rem;font-weight:700">Ad Columns</div>
+              <p class="pra-muted">The CRM columns the PRA Ads Columns extension shows inside Meta Ads Manager and Google Ads. Open a column to rename it or choose which data it adds up.</p>
+            </div>
+            <div class="ac-actions">
+              <span class="ac-status pra-muted" id="acStatus"></span>
+              <button class="pra-btn pra-btn-ghost pra-btn-sm" id="acReset" type="button">Reset</button>
+              <button class="pra-btn" id="acSave" type="button" disabled>Save</button>
+            </div>
           </div>
-          <div class="ac-actions">
-            <span class="ac-status pra-muted" id="acStatus"></span>
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="acReset" type="button" title="Put back the two starting views">Reset</button>
-            <button class="pra-btn" id="acSave" type="button" disabled>Save</button>
-          </div>
-        </div>
-        <div class="ac-layout">
-          <div class="pra-panel ac-views">
-            <div id="acViewList"></div>
-            <button class="pra-btn pra-btn-ghost pra-btn-sm ac-new" id="acNewView" type="button">+ New view</button>
-          </div>
-          <div class="pra-panel ac-editor" id="acEditor"><div class="pra-muted">Loading&hellip;</div></div>
+          <div id="acRoot"><div class="pra-muted">Loading&hellip;</div></div>
         </div>
       </div>
 
@@ -1241,24 +1236,28 @@ const ATTRIBUTION_DEFAULT_WIDTHS = { el: 340, adGroup: 150, campaign: 150, spend
 const ADS_REPORT_DEFAULT_WIDTHS = { source: 280, adGroup: 150, campaign: 150, spend: 100, revenue: 100, sales: 80, costPerSale: 100, bookings: 130, costPerBooking: 110, leads: 90, costPerLead: 100, visits: 90 };
 
 // ── Ad Columns: settings for the PRA Ads Columns extension ──
-// Stored server-side (/api/reporting/ext-columns/settings) so every browser
-// with the extension shows the same views.
-let acState = null, acCatalog = [], acDefaults = null, acSel = null, acDirty = false, acLoaded = false;
+// One fixed set of columns; each counting column adds up the data sources
+// ticked for it. Stored server-side (/api/reporting/ext-columns/settings) so
+// every browser with the extension shows the same thing.
+let acCfg = null, acCat = null, acDefaults = null, acDirty = false, acLoaded = false;
+const acOpen = new Set();
 const acEsc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const acLabel = (k) => { for (const g of acCatalog) for (const c of g.cols) if (c.k === k) return c.label; return k; };
+const acCol = (k) => acCat.columns.find(c => c.k === k);
+const acName = (k) => acCfg.labels[k] || acCol(k).label;
 async function acLoad(force) {
   if (acLoaded && !force) return;
   try {
     const r = await fetch('/api/reporting/ext-columns/settings');
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-    acCatalog = j.catalog; acDefaults = j.defaults;
-    acState = { model: j.model, defaultView: j.defaultView, views: j.views };
-    acSel = acState.views.find(v => v.id === acSel)?.id || acState.defaultView;
-    acLoaded = true; acSetDirty(false); acRender();
+    acTake(j); acLoaded = true; acSetDirty(false); acRender();
   } catch (e) {
-    document.getElementById('acEditor').innerHTML = '<div style="color:var(--pra-red)">Couldn\'t load column settings: ' + acEsc(e.message) + '</div>';
+    document.getElementById('acRoot').innerHTML = '<div style="color:var(--pra-red)">Couldn\'t load column settings: ' + acEsc(e.message) + '</div>';
   }
+}
+function acTake(j) {
+  acCat = j.catalog; acDefaults = j.defaults;
+  acCfg = { model: j.model, cols: j.cols.slice(), sources: JSON.parse(JSON.stringify(j.sources)), labels: { ...j.labels } };
 }
 function acSetDirty(d, msg) {
   acDirty = d;
@@ -1267,108 +1266,122 @@ function acSetDirty(d, msg) {
   st.className = 'ac-status ' + (d ? 'dirty' : msg ? 'ok' : 'pra-muted');
   st.textContent = d ? 'Unsaved changes' : (msg || '');
 }
-function acView() { return acState.views.find(v => v.id === acSel) || acState.views[0]; }
-function acRender() {
-  document.getElementById('acViewList').innerHTML = acState.views.map(v => `
-    <button class="ac-view${v.id === acSel ? ' active' : ''}" data-v="${acEsc(v.id)}" type="button">
-      <b>${acEsc(v.name)}${v.id === acState.defaultView ? '<span class="ac-tag">Default</span>' : ''}</b>
-      <small>${v.match ? 'Auto when campaign has: ' + acEsc(v.match) : 'No auto rule'}</small>
-      <small>${v.cols.length} columns</small>
-    </button>`).join('');
-  const v = acView();
-  const on = new Set(v.cols);
-  const metaPx = v.cols.length * 92 + 34 + 220;
-  document.getElementById('acEditor').innerHTML = `
-    <div class="ac-fields">
-      <div class="ac-field"><label for="acName">View name</label><input class="pra-input" id="acName" maxlength="60" value="${acEsc(v.name)}"></div>
-      <div class="ac-field"><label for="acMatch">Auto-show when campaign name contains</label><input class="pra-input" id="acMatch" maxlength="200" placeholder="e.g. HANDSTAND" value="${acEsc(v.match)}">
-        <div class="ac-hint">Comma-separate several words. Matches when every selected campaign contains one of them. Leave empty to only show it when picked or as the default.</div></div>
-    </div>
-    <label class="ac-check"><input type="checkbox" id="acDefault" ${v.id === acState.defaultView ? 'checked disabled' : ''}> Default view (shows when no campaign is selected or nothing else matches)</label>
-    <div class="ac-h">Columns shown <span class="pra-muted">${v.cols.length} of 20 · drag to reorder · in Ads Manager, widen the Name column to about ${metaPx}px</span></div>
-    <div class="ac-strip" id="acStrip">${v.cols.map((k, i) => `<span class="ac-chip" draggable="true" data-i="${i}"><span class="ac-grip">⋮⋮</span>${acEsc(acLabel(k))}<button type="button" data-rm="${acEsc(k)}" title="Remove">×</button></span>`).join('') || '<span class="ac-empty">No columns yet. Tick some below.</span>'}</div>
-    <div class="ac-h">Add or remove columns</div>
-    <div class="ac-groups">${acCatalog.map(g => {
-      const n = g.cols.filter(c => on.has(c.k)).length;
-      return `<div class="ac-group"><div class="ac-group-h">${acEsc(g.group)}<small>${n ? n + ' on' : ''}</small></div>${g.cols.map(c => `
-        <label class="ac-col"><input type="checkbox" data-k="${acEsc(c.k)}" ${on.has(c.k) ? 'checked' : ''}><b>${acEsc(c.label)}</b><small>${acEsc(c.tip || '')}</small></label>`).join('')}</div>`;
-    }).join('')}</div>
-    <div class="ac-foot">
-      <div class="ac-model"><span class="pra-muted" style="font-size:.8rem">Attribution, all views:</span>
-        <label><input type="radio" name="acModel" value="first" ${acState.model !== 'last' ? 'checked' : ''}> First click</label>
-        <label><input type="radio" name="acModel" value="last" ${acState.model === 'last' ? 'checked' : ''}> Last click</label></div>
-      <span class="pra-muted" style="font-size:.76rem;flex:1;min-width:220px">Protocol buyers are always credited to the ad in their own checkout link.</span>
-      ${acState.views.length > 1 ? '<button class="pra-btn pra-btn-danger pra-btn-sm" id="acDelete" type="button">Delete view</button>' : ''}
-    </div>`;
+function acSummary(c) {
+  if (c.kind === 'calc') return acEsc(c.formula.split('. ')[0]);
+  const ids = acCfg.sources[c.k] || [];
+  return ids.length ? ids.map(id => '<b>' + acEsc(acCat.sources[id].label) + '</b>').join(' + ') : '<span style="color:#ffc400">No data sources ticked</span>';
 }
-document.getElementById('acViewList').addEventListener('click', e => {
-  const b = e.target.closest('[data-v]'); if (!b) return;
-  acSel = b.dataset.v; acRender();
-});
-document.getElementById('acNewView').addEventListener('click', () => {
-  const id = 'v' + Date.now().toString(36);
-  acState.views.push({ id, name: 'New view', match: '', cols: acView().cols.slice() });
-  acSel = id; acSetDirty(true); acRender();
-  document.getElementById('acName').select();
-});
-document.getElementById('acEditor').addEventListener('input', e => {
-  const v = acView();
-  if (e.target.id === 'acName') v.name = e.target.value;
-  else if (e.target.id === 'acMatch') v.match = e.target.value;
-  else return;
-  acSetDirty(true);
-  const item = document.querySelector(`.ac-view[data-v="${CSS.escape(v.id)}"]`);
-  if (item) { item.querySelector('b').firstChild.textContent = v.name; item.querySelectorAll('small')[0].textContent = v.match ? 'Auto when campaign has: ' + v.match : 'No auto rule'; }
-});
-document.getElementById('acEditor').addEventListener('change', e => {
-  const v = acView();
-  if (e.target.dataset.k) {
-    const k = e.target.dataset.k;
-    if (e.target.checked) { if (v.cols.length >= 20) { e.target.checked = false; return showToast('A view can show at most 20 columns.', true); } v.cols.push(k); }
-    else v.cols = v.cols.filter(x => x !== k);
-  } else if (e.target.id === 'acDefault' && e.target.checked) acState.defaultView = v.id;
-  else if (e.target.name === 'acModel') acState.model = e.target.value;
-  else return;
-  acSetDirty(true); acRender();
-});
-document.getElementById('acEditor').addEventListener('click', e => {
-  const v = acView();
-  if (e.target.dataset.rm) { v.cols = v.cols.filter(x => x !== e.target.dataset.rm); acSetDirty(true); acRender(); }
-  if (e.target.id === 'acDelete') {
-    if (!confirm(`Delete the view "${v.name}"?`)) return;
-    acState.views = acState.views.filter(x => x.id !== v.id);
-    if (acState.defaultView === v.id) acState.defaultView = acState.views[0].id;
-    acSel = acState.defaultView; acSetDirty(true); acRender();
+function acItem(c, shown, idx) {
+  const open = acOpen.has(c.k);
+  let body = `<label class="ac-lbl" for="acL_${c.k}">Column name</label>
+    <input class="pra-input" id="acL_${c.k}" data-label="${c.k}" maxlength="24" placeholder="${acEsc(c.label)}" value="${acEsc(acCfg.labels[c.k] || '')}">`;
+  if (c.kind === 'sum') {
+    const on = new Set(acCfg.sources[c.k] || []);
+    body += `<span class="ac-lbl">Adds up</span>` + c.sources.map(id => {
+      const s = acCat.sources[id];
+      return `<label class="ac-src${on.has(id) ? ' on' : ''}"><input type="checkbox" data-src="${c.k}" value="${id}" ${on.has(id) ? 'checked' : ''}><b>${acEsc(s.label)}</b><small>${acEsc(s.desc)}</small></label>`;
+    }).join('');
+    if (on.has('processorCash') && on.size > 1) body += `<div class="ac-warn">Processor payments already include protocol orders and enrollment payments, so this column will count some money twice.</div>`;
+    if (!on.size) body += `<div class="ac-warn">Tick at least one, or this column will always show 0.</div>`;
+  } else {
+    body += `<span class="ac-lbl">Calculated</span><div class="ac-calc"><code>${acEsc(c.formula.split('. ')[0])}</code>${c.formula.includes('. ') ? '<div class="ac-note">' + acEsc(c.formula.split('. ').slice(1).join('. ')) + '</div>' : ''}</div>
+      <div class="ac-note">It follows whatever the columns it uses add up to. Change those columns' sources to change it.</div>`;
+  }
+  return `<div class="ac-acc${open ? ' open' : ''}${shown ? '' : ' off'}" data-k="${c.k}" ${shown ? `draggable="true" data-i="${idx}"` : ''}>
+    <div class="ac-row" data-toggle="${c.k}">
+      <span class="ac-grip" title="Drag to reorder">⋮⋮</span>
+      <button type="button" class="ac-sw${shown ? ' on' : ''}" data-show="${c.k}" title="${shown ? 'Shown in Ads Manager: click to hide' : 'Hidden: click to show'}" aria-pressed="${shown}"></button>
+      <span class="ac-name">${acEsc(acName(c.k))}</span>
+      <span class="ac-sum">${acSummary(c)}</span>
+      <span class="ac-chev">&#9656;</span>
+    </div>
+    <div class="ac-body">${body}</div>
+  </div>`;
+}
+function acRender() {
+  const shown = acCfg.cols.map(acCol).filter(Boolean);
+  const hidden = acCat.columns.filter(c => !acCfg.cols.includes(c.k));
+  const px = shown.length * 92 + 34 + 220;
+  document.getElementById('acRoot').innerHTML = `
+    <div class="ac-bar"><span class="pra-muted">Credit each lead and sale to the</span>
+      <span class="ac-seg"><button type="button" data-model="first" class="${acCfg.model !== 'last' ? 'on' : ''}">First click</button><button type="button" data-model="last" class="${acCfg.model === 'last' ? 'on' : ''}">Last click</button></span>
+      <span class="pra-muted" style="font-size:.76rem">Protocol orders and order-form opt-ins always go to the ad in their own link.</span></div>
+    <div class="ac-h">Shown in Ads Manager <span class="pra-muted">${shown.length} · drag to reorder · widen Ads Manager's Name column to about ${px}px</span></div>
+    ${shown.map((c, i) => acItem(c, true, i)).join('')}
+    <div class="ac-h">Not shown <span class="pra-muted">${hidden.length}</span></div>
+    ${hidden.map(c => acItem(c, false)).join('')}`;
+}
+const acRoot = document.getElementById('acRoot');
+acRoot.addEventListener('click', e => {
+  const m = e.target.closest('[data-model]');
+  if (m) { acCfg.model = m.dataset.model; acSetDirty(true); return acRender(); }
+  const sw = e.target.closest('[data-show]');
+  if (sw) {
+    const k = sw.dataset.show;
+    if (acCfg.cols.includes(k)) { if (acCfg.cols.length === 1) return showToast('Keep at least one column shown.', true); acCfg.cols = acCfg.cols.filter(x => x !== k); }
+    else { if (acCfg.cols.length >= 20) return showToast('At most 20 columns can show.', true); acCfg.cols.push(k); }
+    acSetDirty(true); return acRender();
+  }
+  const row = e.target.closest('[data-toggle]');
+  if (row && !e.target.closest('.ac-grip')) {
+    const k = row.dataset.toggle;
+    acOpen.has(k) ? acOpen.delete(k) : acOpen.add(k);
+    row.parentElement.classList.toggle('open', acOpen.has(k));
   }
 });
+acRoot.addEventListener('change', e => {
+  const k = e.target.dataset.src;
+  if (!k) return;
+  const ids = new Set(acCfg.sources[k] || []);
+  e.target.checked ? ids.add(e.target.value) : ids.delete(e.target.value);
+  acCfg.sources[k] = acCol(k).sources.filter(id => ids.has(id));
+  acSetDirty(true); acRender();
+});
+acRoot.addEventListener('input', e => {
+  const k = e.target.dataset.label;
+  if (!k) return;
+  const v = e.target.value.trim();
+  if (v && v !== acCol(k).label) acCfg.labels[k] = v; else delete acCfg.labels[k];
+  e.target.closest('.ac-acc').querySelector('.ac-name').textContent = acName(k);
+  acSetDirty(true);
+});
 let acDragFrom = null;
-document.getElementById('acEditor').addEventListener('dragstart', e => { const c = e.target.closest('.ac-chip'); if (!c) return; acDragFrom = Number(c.dataset.i); c.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'ac'); });
-document.getElementById('acEditor').addEventListener('dragover', e => { const c = e.target.closest('.ac-chip'); if (acDragFrom == null || !c) return; e.preventDefault(); document.querySelectorAll('.ac-chip.over').forEach(x => x.classList.remove('over')); c.classList.add('over'); });
-document.getElementById('acEditor').addEventListener('dragend', () => { acDragFrom = null; document.querySelectorAll('.ac-chip').forEach(x => x.classList.remove('drag', 'over')); });
-document.getElementById('acEditor').addEventListener('drop', e => {
-  const c = e.target.closest('.ac-chip'); if (acDragFrom == null || !c) return;
+acRoot.addEventListener('dragstart', e => {
+  const a = e.target.closest('.ac-acc[draggable]');
+  if (!a || e.target.closest('input, .ac-body')) { if (a) e.preventDefault(); return; }
+  acDragFrom = Number(a.dataset.i); a.classList.add('drag');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'ac');
+});
+acRoot.addEventListener('dragover', e => {
+  const a = e.target.closest('.ac-acc[draggable]');
+  if (acDragFrom == null || !a) return;
   e.preventDefault();
-  const v = acView(), [k] = v.cols.splice(acDragFrom, 1);
-  v.cols.splice(Number(c.dataset.i), 0, k);
+  acRoot.querySelectorAll('.ac-acc.over').forEach(x => x.classList.remove('over'));
+  a.classList.add('over');
+});
+acRoot.addEventListener('dragend', () => { acDragFrom = null; acRoot.querySelectorAll('.ac-acc').forEach(x => x.classList.remove('drag', 'over')); });
+acRoot.addEventListener('drop', e => {
+  const a = e.target.closest('.ac-acc[draggable]');
+  if (acDragFrom == null || !a) return;
+  e.preventDefault();
+  const [k] = acCfg.cols.splice(acDragFrom, 1);
+  acCfg.cols.splice(Number(a.dataset.i), 0, k);
   acDragFrom = null; acSetDirty(true); acRender();
 });
 document.getElementById('acSave').addEventListener('click', async () => {
   const btn = document.getElementById('acSave');
-  if (acState.views.some(v => !v.cols.length)) return showToast('Every view needs at least one column.', true);
   btn.disabled = true;
   try {
-    const r = await fetch('/api/reporting/ext-columns/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(acState) });
+    const r = await fetch('/api/reporting/ext-columns/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(acCfg) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-    acState = { model: j.model, defaultView: j.defaultView, views: j.views };
-    if (!acState.views.some(v => v.id === acSel)) acSel = acState.defaultView;
-    acSetDirty(false, 'Saved'); acRender();
-    showToast('Column views saved. Ads Manager picks them up when you switch back to its tab.');
+    acTake(j); acSetDirty(false, 'Saved'); acRender();
+    showToast('Saved. Ads Manager picks it up when you switch back to its tab.');
   } catch (e) { btn.disabled = false; showToast('Save failed: ' + e.message, true); }
 });
 document.getElementById('acReset').addEventListener('click', () => {
-  if (!confirm('Put back the two starting views (Handstand $17 funnel, Coaching funnel)? Unsaved until you press Save.')) return;
-  acState = JSON.parse(JSON.stringify(acDefaults)); acSel = acState.defaultView; acSetDirty(true); acRender();
+  if (!confirm('Put every column, name and data source back to the starting setup? Nothing changes until you press Save.')) return;
+  acTake({ catalog: acCat, defaults: acDefaults, ...acDefaults }); acSetDirty(true); acRender();
 });
 window.addEventListener('beforeunload', e => { if (acDirty) { e.preventDefault(); e.returnValue = ''; } });
 
