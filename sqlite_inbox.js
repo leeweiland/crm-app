@@ -618,6 +618,10 @@ function computeLastPreview(contactId) {
 // changes to consume either path.
 export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ownerFilter, bucket, sortDir, search, limit, offset, currentUserId }) {
   if (!sqliteInboxAvailable()) return null;
+  // A search finds the person whatever the Unresponded/Done/Favorites tab
+  // says (Lee searched an email under Unresponded and got "No matches").
+  // Archived and Hidden stay their own places.
+  if (search && !["archived", "hidden"].includes(bucket)) bucket = "all";
 
   const where = [];
   const params = {};
@@ -651,7 +655,18 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // like Josh can filter the sidebar down to exactly his own leads.
   if (ownerFilter === "unassigned") { where.push("(owner_id IS NULL OR owner_id = '')"); }
   else if (ownerFilter) { where.push("owner_id = :ownerId"); params.ownerId = ownerFilter; }
-  if (search) { where.push("LOWER(display_name) LIKE :search"); params.search = `%${search.toLowerCase()}%`; }
+  // Name, email or phone (Lee, 2026-11-17). Phone compares digits only, so
+  // "312-714" and "3127145613" both find (312) 714-5613.
+  if (search) {
+    const conds = ["LOWER(display_name) LIKE :search", "LOWER(email) LIKE :search"];
+    params.search = `%${search.toLowerCase()}%`;
+    const digits = search.replace(/\D/g, "");
+    if (digits.length >= 4) {
+      conds.push("contact_id IN (SELECT id FROM contacts_idx WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits)");
+      params.digits = `%${digits}%`;
+    }
+    where.push(`(${conds.join(" OR ")})`);
+  }
   // Channel filter changes which message counts as "last" for a row -- only
   // conversations with at least one message on that channel qualify, and
   // the JSON-per-channel snapshot (last_by_channel_json) stands in for
@@ -779,8 +794,10 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   // own search already accepts at this scale, not a new cost introduced
   // here.
   if (search) {
-    where.push("(LOWER(ci.first) LIKE :search OR LOWER(ci.last) LIKE :search OR LOWER(ci.email) LIKE :search)");
+    const digits = search.replace(/\D/g, "");
+    where.push(`(LOWER(ci.first) LIKE :search OR LOWER(ci.last) LIKE :search OR LOWER(ci.email) LIKE :search${digits.length >= 4 ? " OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ci.phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits" : ""})`);
     params.search = `%${search.toLowerCase()}%`;
+    if (digits.length >= 4) params.digits = `%${digits}%`;
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const dir = sortDir === "oldest" ? "ASC" : "DESC";

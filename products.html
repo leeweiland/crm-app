@@ -81,6 +81,24 @@
   .s-what a { color: var(--pra-blue); text-decoration: none; }
   .s-what a:hover { text-decoration: underline; }
 
+  /* Settings cards (retries, backup email) */
+  .setcard { border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 16px; margin: 14px 0 6px; background: rgba(255,255,255,.015); }
+  .set-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+  .set-title { font-weight: 700; font-size: .9rem; }
+  .set-desc { font-size: .78rem; opacity: .65; margin-top: 3px; line-height: 1.5; max-width: 760px; }
+  .set-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: .82rem; }
+  .num-in { width: 70px !important; display: inline-block; padding: 5px 8px !important; margin: 0 4px; }
+  .fl-lbl { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; margin: 10px 0 5px; }
+  .setcard textarea, .setcard input[name="backupEmailSubject"] { width: 100%; box-sizing: border-box; }
+  .saved { font-size: .76rem; color: #5dff3d; }
+  .sw { position: relative; width: 40px; height: 22px; flex-shrink: 0; cursor: pointer; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .sw span { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,.15); transition: background .15s; }
+  .sw span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sw input:checked + span { background: var(--pra-blue); }
+  .sw input:checked + span::before { transform: translateX(18px); }
+  code { font-size: .74rem; background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 5px; }
+
   /* Background processes */
   .proc { border: 1px solid var(--pra-border); border-radius: 10px; margin-bottom: 8px; }
   .proc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: .86rem; font-weight: 600; }
@@ -191,30 +209,64 @@ function funnelHtml(f) {
     return `<div class="fstep">${inner}</div>`;
   }).join('')}</div>`;
 }
-function productHtml(p) {
-  const s = p.stats;
-  const settings = `<div class="kv">
-    <div class="k">Payments</div><div><a href="/settings.html?tab=financials" target="_blank" rel="noopener">${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : 'not set up'}</a> &nbsp;<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span></div>
-    <div class="k">PRA app connection</div><div>${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">key missing</span>'}</div>
+// Purchase: what happens at payment, as a timeline, with the payment and
+// Student App settings in it (Lee, 2026-11-17).
+function purchaseHtml(p) {
+  const T = ' target="_blank" rel="noopener"';
+  const st = p.settings;
+  const steps = [
+    ['list', 'Payment', `<a href="/settings.html?tab=financials"${T}>${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : 'not set up'}</a> <span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span> <span class="muted">captures the payment; PayPal emails the receipt</span>`],
+    ['status', 'Contact', 'Matched by email or phone, or created. The order goes on their <span class="muted">handstandChallenge</span> field.'],
+    ['email', 'Conversation', 'A "Purchased" row is added to their conversation history (and their Purchases button).'],
+    ['sms', 'PRA Student App account', `Account created as a <b>Trainee</b> (or an existing User upgraded; students and staff keep their role), Handstand Protocol + add-ons enrolled, login saved on the contact as <code>%APP_EMAIL%</code> <code>%APP_PASSWORD%</code> <code>%APP_LOGIN_URL%</code>. <a href="${esc(p.app.adminUrl)}"${T}>Open the Student App admin &#8599;</a> ${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">not connected</span>'}`],
+    ['other', 'Then', 'The "When someone buys" flows below run.'],
+  ];
+  const timeline = `<ol class="tl">${steps.map(([k, label, what], i) => `<li class="k-${k}"><span class="num">${i + 1}</span><div><div class="s-label">${esc(label)}</div><div class="s-what">${what}</div></div><span></span></li>`).join('')}</ol>`;
+  const retries = `<div class="setcard" data-form="retries">
+    <div class="set-head"><div><div class="set-title">Student App account retries</div><div class="set-desc">If the Student App can't be reached when someone pays, the CRM tries again every 15 minutes. After the number below, the buy flows run anyway (their login email says it's still being set up), and it keeps trying until the limit.</div></div>
+      <label class="sw"><input type="checkbox" name="appRetriesEnabled" ${st.appRetriesEnabled ? 'checked' : ''}/><span></span></label></div>
+    <div class="set-row"><label>Run the buy flows anyway after <input class="pra-input num-in" type="number" min="1" max="500" name="enrollAnywayAfter" value="${st.enrollAnywayAfter}"/> failed tries</label>
+      <label>Give up after <input class="pra-input num-in" type="number" min="1" max="500" name="maxAttempts" value="${st.maxAttempts}"/> tries <span class="muted">(${Math.round(st.maxAttempts * 15 / 60)} hours)</span></label>
+      <button class="pra-btn pra-btn-sm" type="button" data-save="retries">Save</button><span class="saved"></span></div>
+  </div>`;
+  const details = `<div class="kv" style="margin-top:14px">
     <div class="k">Price</div><div>$${p.price} <span class="muted" style="text-decoration:line-through">$${p.anchor}</span></div>
     <div class="k">Add-ons</div><div>${p.bumps.map(b => `${esc(b.name)} $${b.price}`).join('<br>')}</div>
-    ${p.pages.map(pg => `<div class="k">${esc(pg.label)}</div><div>${pg.url.includes('<') ? `<span class="muted">${esc(pg.url)}</span>` : `<a href="${esc(pg.url)}" target="_blank">${esc(pg.url.replace(/^https?:\/\//, ''))}</a>`}</div>`).join('')}
-    <div class="k">App login link</div><div><a href="${esc(p.app.loginUrl)}" target="_blank">${esc(p.app.loginUrl.replace(/^https?:\/\//, ''))}</a></div>
-    <div class="k">Email &amp; SMS tokens</div><div><code>%APP_EMAIL%</code><code>%APP_PASSWORD%</code><code>%APP_LOGIN_URL%</code><span class="muted">buyers</span><br><code>%HC_CHECKOUT_URL%</code><span class="muted">unfinished checkouts</span></div>
+    ${p.pages.map(pg => `<div class="k">${esc(pg.label)}</div><div>${pg.url.includes('<') ? `<span class="muted">${esc(pg.url)}</span>` : `<a href="${esc(pg.url)}"${T}>${esc(pg.url.replace(/^https?:\/\//, ''))}</a>`}</div>`).join('')}
+    <div class="k">Student App login page</div><div><a href="${esc(p.app.loginUrl)}"${T}>${esc(p.app.loginUrl.replace(/^https?:\/\//, ''))}</a></div>
   </div>`;
+  return timeline + retries + details;
+}
+function backupEmailHtml(p) {
+  const st = p.settings;
+  return `<div class="setcard" data-form="backup">
+    <div class="set-head"><div><div class="set-title">Backup login email</div><div class="set-desc">Sent only when no "When someone buys" flow ran, or the buyer is opted out of marketing email (this one still goes, it's their login). One email with their Student App login.</div></div>
+      <label class="sw"><input type="checkbox" name="backupEmailEnabled" ${st.backupEmailEnabled ? 'checked' : ''}/><span></span></label></div>
+    <label class="fl-lbl">Subject</label><input class="pra-input" name="backupEmailSubject" value="${esc(st.backupEmailSubject)}"/>
+    <label class="fl-lbl">Email (HTML)</label><textarea class="pra-input" name="backupEmailHtml" rows="9" style="font-family:monospace;font-size:.78rem">${esc(st.backupEmailHtml)}</textarea>
+    <div class="muted" style="margin:6px 0 10px">Tokens: <code>%FIRSTNAME%</code> <code>%APP_LOGIN_URL%</code> <code>%APP_EMAIL%</code> <code>%APP_PASSWORD%</code> <code>{{ADDONS}}</code> (a sentence naming the add-ons they bought, or nothing)</div>
+    <div class="set-row"><button class="pra-btn pra-btn-sm" type="button" data-save="backup">Save</button><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-reset="backup">Reset to default</button><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-preview="backup">Preview</button><span class="saved"></span></div>
+    <div class="email-preview" style="display:none"></div>
+  </div>`;
+}
+function productHtml(p) {
+  const s = p.stats;
   const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th></tr></thead><tbody>
     ${p.orders.map(o => `<tr>
       <td>${fmt(o.paidAt)}</td>
       <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}" target="_blank" rel="noopener">${esc(((o.first || '') + ' ' + (o.last || '')).trim() || o.email)}</a>` : esc(o.first || '')}<div class="muted">${esc(o.email)}</div></td>
       <td>$${o.total}</td>
       <td>${o.bumps.map(b => esc(b.name)).join('<br>') || '<span class="muted">none</span>'}</td>
-      <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><div class="muted" style="margin-top:4px">${fmt(o.refundedAt)}${o.refundedBy ? ' · ' + esc(o.refundedBy) : ''}</div>` : o.test ? '<span class="pill pill-warn">Test</span>' : '<span class="pill pill-on">Paid</span>'}${o.enrolledVia === 'fallback_email' ? '<div class="muted" style="margin-top:4px">backup login email</div>' : ''}</td>
+      <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><div class="muted" style="margin-top:4px">${fmt(o.refundedAt)}${o.refundedBy ? ' · ' + esc(o.refundedBy) : ''}</div>` : '<span class="pill pill-on">Paid</span>'}${o.enrolledVia === 'fallback_email' ? '<div class="muted" style="margin-top:4px">backup login email</div>' : ''}</td>
       <td>${o.app === 'ok' ? '<span class="pill pill-on">ready</span>' : o.app ? `<span class="pill pill-warn">${esc(o.app)}</span>` : '<span class="muted">—</span>'}</td>
     </tr>`).join('')}</tbody></table></div>` : '<div class="none">No orders yet.</div>';
   const unfinished = p.unfinished.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Started</th><th>Person</th><th>Cart</th><th>Followed up</th><th>Bought later</th></tr></thead><tbody>
     ${p.unfinished.map(u => `<tr><td>${fmt(u.at)}</td><td>${esc(u.first || '')}<div class="muted">${esc(u.email)}</div></td><td>$${u.total}</td><td>${u.followedUp ? fmt(u.followedUp) : '<span class="muted">—</span>'}</td><td>${u.boughtLater ? '<span class="pill pill-on">yes</span>' : '<span class="muted">—</span>'}</td></tr>`).join('')}
   </tbody></table></div>` : '<div class="none">None right now.</div>';
-  const testUrl = p.pages.find(x => /test purchase/i.test(x.label))?.url;
+  const buyFlows = p.flows.purchased;
+  const buyActive = buyFlows.filter(f => f.active).length;
+  const buyMeta = (buyFlows.length ? `<span class="pill ${buyActive ? 'pill-on' : 'pill-off'}">${buyActive} active</span><span>${buyFlows.reduce((n, f) => n + f.steps.length, 0)} steps</span>` : '<span class="pill pill-bad">no flow</span>');
+  const buyBody = (buyFlows.length ? buyFlows.map(f => flowHtml(f, 'A payment for this product goes through')).join('') : '<div class="none">No flow yet, so buyers only get the backup login email.</div>') + backupEmailHtml(p);
   return `<details class="prod" data-p="${esc(p.sku)}">
     <summary>
       <div class="p-head"><div class="p-name">${esc(p.name)}</div><div class="p-sub">$${p.price} &middot; ${p.bumps.length} add-ons &middot; ${esc(p.payments.provider)} ${esc(p.payments.mode.toLowerCase())}</div></div>
@@ -226,15 +278,48 @@ function productHtml(p) {
     </summary>
     <div class="prod-body">
       ${sec('overview', 'Overview', `<span>${p.funnel[1].n} bought &middot; ${p.funnel[4].n} enrolled</span>`, 'From checkout all the way to enrolled. Applied, booked and enrolled are buyers whose CRM status is there now.', funnelHtml(p.funnel), true)}
-      ${flowSection('buy', 'When someone buys', p.flows.purchased, 'A payment for this product goes through', 'These flows start the moment a payment goes through (after their PRA app account is set up). Edit the steps in Flows.', 'No flow yet, so buyers only get the backup login email.')}
+      ${sec('purchase', 'Purchase', `<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.provider)} ${esc(p.payments.mode)}</span>`, 'What happens the moment a payment goes through, before any flow runs.', purchaseHtml(p))}
+      ${sec('buy', 'When someone buys', buyMeta, 'These flows start once the payment is in and their Student App account is set up. Edit the steps in Flows. The backup login email is below them.', buyBody)}
       ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is %HC_CHECKOUT_URL%.', 'No flow yet, so unfinished checkouts get no follow-up.')}
-      ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button or by long-pressing them in the PRA app's Users & Roles. Refunds made directly in PayPal are picked up once a day. Their app access is turned off as well.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
-      ${sec('code', "Running in the product's code", `<span>${p.background.filter(b => b.on).length} of ${p.background.length} on</span>`, "The parts that aren't flow steps, and exactly what each one does.", p.background.map(procHtml).join(''))}
-      ${sec('settings', 'Settings & links', '', '', settings)}
-      ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, testUrl ? `<a href="${esc(testUrl)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">Run a test purchase</a> to see the whole path without paying.` : '', orders)}
+      ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button, or long-press them in the Student App's Users & Roles. The full amount is refunded in PayPal, it's logged in their conversation, and their Student App access is turned off. Refunds made directly in PayPal are picked up once a day.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
+      ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, '', orders)}
       ${sec('unfinished-list', 'Checkouts started but not paid', `<span>${p.unfinished.length}</span>`, '', unfinished)}
     </div>
   </details>`;
+}
+// Settings forms (Purchase > retries, When someone buys > backup email).
+function wireSettings(root, p) {
+  const post = async (body) => {
+    const r = await fetch('/api/products/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Could not save');
+    p.settings = j.settings;
+    return j;
+  };
+  const flash = (card, text, bad) => { const el = card.querySelector('.saved'); el.textContent = text; el.style.color = bad ? '#f87171' : ''; setTimeout(() => { el.textContent = ''; }, 2500); };
+  root.querySelectorAll('.setcard').forEach(card => {
+    const kind = card.dataset.form;
+    const val = n => card.querySelector(`[name="${n}"]`);
+    const body = () => kind === 'retries'
+      ? { appRetriesEnabled: val('appRetriesEnabled').checked, enrollAnywayAfter: +val('enrollAnywayAfter').value, maxAttempts: +val('maxAttempts').value }
+      : { backupEmailEnabled: val('backupEmailEnabled').checked, backupEmailSubject: val('backupEmailSubject').value, backupEmailHtml: val('backupEmailHtml').value };
+    const save = async () => { try { await post(body()); flash(card, 'Saved'); } catch (e) { flash(card, e.message, true); } };
+    card.querySelector(`[data-save="${kind}"]`).onclick = save;
+    card.querySelector('.sw input').onchange = save;
+    const reset = card.querySelector('[data-reset]');
+    if (reset) reset.onclick = () => { if (!confirm('Put the default subject and email back?')) return; val('backupEmailSubject').value = p.defaults.backupEmailSubject; val('backupEmailHtml').value = p.defaults.backupEmailHtml; save(); };
+    const prev = card.querySelector('[data-preview]');
+    if (prev) prev.onclick = () => {
+      const box = card.querySelector('.email-preview');
+      const open = box.style.display === 'none';
+      box.style.display = open ? '' : 'none';
+      prev.textContent = open ? 'Hide preview' : 'Preview';
+      if (!open) return;
+      const html = val('backupEmailHtml').value.replace(/\{\{ADDONS\}\}/g, ' Your add-ons (Wrist Prep Kit) are in there too.').replace(/%FIRSTNAME%/gi, 'Alex').replace(/%APP_LOGIN_URL%/gi, '#').replace(/%APP_EMAIL%/gi, 'alex@example.com').replace(/%APP_PASSWORD%/gi, 'Brave-Tiger-42');
+      box.innerHTML = `<div class="muted" style="margin-bottom:6px">Subject: ${esc(val('backupEmailSubject').value)}</div><iframe sandbox style="width:100%;height:340px;border:0;border-radius:8px;background:#fff"></iframe>`;
+      box.querySelector('iframe').srcdoc = `<body style="font-family:Arial,sans-serif;font-size:15px;color:#222;padding:16px">${html}</body>`;
+    };
+  });
 }
 // Open/closed state remembered on this device.
 function rememberOpen(root) {
@@ -255,6 +340,7 @@ function rememberOpen(root) {
     const { products } = await r.json();
     root.innerHTML = products.map(productHtml).join('') || '<div class="pra-muted">No products yet.</div>';
     if (products.length === 1) root.querySelector('details.prod').open = true;
+    root.querySelectorAll('details.prod').forEach((el, i) => wireSettings(el, products[i]));
     rememberOpen(root);
   } catch { root.innerHTML = '<div class="pra-muted">Could not load products.</div>'; }
 })();
