@@ -143,7 +143,8 @@ function stepInfo(st) {
   const T = ' target="_blank" rel="noopener"';
   const link = ref ? (ref.kind === 'automation' ? `<a href="/automation-builder.html?id=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>`
     : ref.kind === 'sms' ? `<a href="/workflow-detail.html?id=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>`
-    : ref.kind === 'list' ? `<a href="/contacts.html?list=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>` : esc(ref.name || '(missing)')) : '';
+    : ref.kind === 'list' ? `<a href="/contacts.html?list=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>`
+    : ref.kind === 'flow' ? `<a href="/flow-builder.html?id=${ref.id}"${T}>${esc(ref.name || '(missing)')}</a>` : esc(ref.name || '(missing)')) : '';
   const state = ref && ref.active === false ? ' <span class="pill pill-warn">off</span>' : '';
   const map = {
     add_update_contact: ['status', 'Set status', st.statusId ? `<a href="/contacts.html?status=${encodeURIComponent(st.statusId)}"${T}>${esc(st.statusId)}</a> <span class="muted">(only moves up)</span>` : 'Update contact'],
@@ -154,6 +155,7 @@ function stepInfo(st) {
     enroll_workflow: ['sms', 'Start texts', link + state],
     unenroll_workflow: ['stop', 'Stop texts', link + state],
     delay: ['other', 'Wait', esc(st.delay || '')],
+    start_flow: ['other', 'Start flow', link + state],
   };
   const [kind, label, what] = map[st.type] || ['other', st.type.replace(/_/g, ' '), link];
   return { kind, label, what: what + (st.skipped ? ' <span class="pill pill-off">skipped</span>' : '') };

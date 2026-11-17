@@ -270,10 +270,15 @@ export const BUMPS = [
 // ever sees a "bundle" sku.
 export const BUNDLE = { sku: "bundle", name: "All 3 Add-Ons Bundle", price: 67, anchor: 111, includes: ["wrist", "shoulder", "hips"] };
 // What was charged for the add-ons on an order: the bundle line, or each bump.
+// Orders keep the add-on prices they were charged (order.lines, from
+// 2026-11-17). Older orders predate that and were all at $17/$27/$37.
+const LEGACY_BUMP_PRICES = { wrist: 17, shoulder: 27, hips: 37 };
 export function orderBumpLines(order) {
+  if (Array.isArray(order?.lines)) return order.lines;
   if (order?.bundle) return [BUNDLE];
-  return BUMPS.filter(b => (order?.bumps || []).includes(b.sku));
+  return BUMPS.filter(b => (order?.bumps || []).includes(b.sku)).map(b => ({ ...b, price: LEGACY_BUMP_PRICES[b.sku] ?? b.price }));
 }
+const linesOf = items => items.map(i => ({ sku: i.sku, name: i.name, price: i.price }));
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const money = n => (Math.round(n * 100) / 100).toFixed(2);
@@ -680,7 +685,7 @@ export async function handleChallengeRequest(req, res, url) {
         const order = {
           id: randomUUID(), test: true, testBy: me.email || me.id, paypalOrderId: null, status: "paid",
           email, first, last: String(body.last || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 30),
-          bumps, ...(cart.bundle ? { bundle: true } : {}), total: 0, attr: { src: "admin-test" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString(),
+          bumps, ...(cart.bundle ? { bundle: true } : {}), lines: linesOf(cart.items.slice(1)), total: 0, attr: { src: "admin-test" }, createdAt: new Date().toISOString(), paidAt: new Date().toISOString(),
           access: accessToken(), captureId: null, payerEmail: "",
         };
         const done = await finalizePaidOrder(order);
@@ -769,7 +774,7 @@ export async function handleChallengeRequest(req, res, url) {
         application_context: { brand_name: "Pacific Rim Athletics", shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
       }, `hc-create-${ourId}`);
       const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
-      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), total, attr, createdAt: new Date().toISOString() });
+      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr, createdAt: new Date().toISOString() });
       return sendJson(res, 200, { id: ppOrder.id });
     }
 
@@ -1105,7 +1110,8 @@ function productOverview() {
         const c = st.config || {};
         const ref = c.automationId ? { kind: "automation", id: c.automationId, name: autos.find(a => a.id === c.automationId)?.name, active: autos.find(a => a.id === c.automationId)?.active }
           : c.workflowId ? { kind: "sms", id: c.workflowId, name: wfs.find(w => w.id === c.workflowId)?.name, active: wfs.find(w => w.id === c.workflowId)?.active }
-          : c.listId ? { kind: "list", id: c.listId, name: lists.find(l => l.id === c.listId)?.name } : null;
+          : c.listId ? { kind: "list", id: c.listId, name: lists.find(l => l.id === c.listId)?.name }
+          : c.flowId ? { kind: "flow", id: c.flowId, name: flows.find(x => x.id === c.flowId)?.name, active: flows.find(x => x.id === c.flowId)?.active } : null;
         out.push({ type: st.type, skipped: !!st.skipped, statusId: c.statusId || null, ref, delay: st.type === "delay" ? `${c.amount} ${c.unit}` : null });
         if (st.yesStepId || st.noStepId) { walk(st.yesStepId); walk(st.noStepId); return; }
         id = st.nextStepId;
