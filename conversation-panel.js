@@ -1448,7 +1448,7 @@
           </div>
           <div class="chat-panel-task-btn">
             <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatPurchasesBtn" type="button">Purchases</button>
-            <div class="task-panel" id="purchasesPanel" style="min-width:300px">
+            <div class="task-panel" id="purchasesPanel" style="min-width:280px;left:auto;right:0">
               <div class="task-panel-list" id="purchasesPanelList"></div>
             </div>
           </div>
