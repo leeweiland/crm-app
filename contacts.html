@@ -1675,12 +1675,12 @@ window.addEventListener('resize', () => {
   // table; ?list=<id> opens that list's contacts; ?tab=lists|segments|tags.
   const qp = new URLSearchParams(location.search);
   if (qp.get('status')) document.getElementById('statusFilter').value = qp.get('status');
-  await Promise.all([loadSegments(), loadContacts()]);
   if (qp.get('list')) {
     document.querySelector('.tab-btn[data-tab="lists"]')?.click();
     const l = allLists.find(x => x.id === qp.get('list'));
     if (l) openMembershipPanel('list', l);
   } else if (qp.get('tab')) document.querySelector(`.tab-btn[data-tab="${CSS.escape(qp.get('tab'))}"]`)?.click();
+  await Promise.all([loadSegments(), loadContacts()]);
   loadImportStatus();
   loadDuplicates();
   resizeContactsTablePanel();
