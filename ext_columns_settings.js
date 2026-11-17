@@ -9,6 +9,10 @@
 // in each /api/reporting/ext-columns row, list = which contact list a click on
 // it opens), so only the calculated formulas live in chrome-ext/columns.js.
 import { readJson, writeJson, sendJson, readJsonBody } from "./auth_backend.js";
+import { getAdsSettings } from "./ads_backend.js";
+import { getConversionSettings } from "./conversions_backend.js";
+
+const FLOWS_FILE = "crm_flows.json"; // flows_backend.js -- read directly to keep this module import-light
 
 export const EXT_COLUMNS_CONFIG_FILE = "crm_ext_columns_config.json";
 
@@ -32,30 +36,30 @@ export const SOURCES = {
 // ad in their own link; everything else to the contact's first/last tracked touch.
 export const COLUMNS = [
   { k: "leads", label: "Leads", kind: "sum", sources: ["onlineOptins", "gymOptins", "checkoutOptins", "lowTicketBuyers"] },
-  { k: "cpl", label: "Cost / lead", kind: "calc", formula: "Spend ÷ Leads" },
+  { k: "cpl", label: "Cost / lead", kind: "calc", f: ["spend", "÷", "leads"] },
   { k: "calls", label: "Calls", kind: "sum", sources: ["onlineBookings", "gymApps"] },
-  { k: "cpcall", label: "Cost / call", kind: "calc", formula: "Spend ÷ Calls" },
+  { k: "cpcall", label: "Cost / call", kind: "calc", f: ["spend", "÷", "calls"] },
   { k: "enrollments", label: "Enrolled", kind: "sum", sources: ["coachingEnrolled", "lowTicketBuyers"] },
-  { k: "cpe", label: "Cost / enroll", kind: "calc", formula: "Spend ÷ Enrolled" },
+  { k: "cpe", label: "Cost / enroll", kind: "calc", f: ["spend", "÷", "enrollments"] },
   { k: "revenue", label: "Revenue", kind: "sum", sources: ["coachingRevenue", "lowTicketRevenue", "processorCash"] },
-  { k: "roas", label: "ROAS", kind: "calc", formula: "Revenue ÷ Spend" },
-  { k: "profit", label: "Profit", kind: "calc", formula: "Revenue − Spend" },
-  { k: "roi", label: "ROI", kind: "calc", formula: "(Revenue − Spend) ÷ Spend" },
-  { k: "buyers", label: "Buyers", kind: "sum", sources: ["lowTicketBuyers"] },
-  { k: "cpb", label: "Cost / buyer", kind: "calc", formula: "Spend ÷ Buyers" },
-  { k: "netCpb", label: "Net cost / buyer", kind: "calc", formula: "(Spend − Revenue) ÷ Buyers. Negative means the sales paid for the ad" },
-  { k: "aov", label: "Avg order", kind: "calc", formula: "Handstand Protocol orders ÷ Buyers" },
-  { k: "bumpRate", label: "Add-on %", kind: "calc", formula: "Buyers who took at least one add-on ÷ Buyers" },
+  { k: "roas", label: "ROAS", kind: "calc", f: ["revenue", "÷", "spend"] },
+  { k: "profit", label: "Profit", kind: "calc", f: ["revenue", "−", "spend"] },
+  { k: "roi", label: "ROI", kind: "calc", f: ["(", "revenue", "−", "spend", ")", "÷", "spend"] },
+  { k: "buyers", label: "Low ticket", kind: "sum", sources: ["lowTicketBuyers"] },
+  { k: "cpb", label: "Cost / low ticket", kind: "calc", f: ["spend", "÷", "buyers"] },
+  { k: "netCpb", label: "Net cost / low ticket", kind: "calc", f: ["(", "spend", "−", "revenue", ")", "÷", "buyers"] },
+  { k: "aov", label: "Avg order", kind: "calc", f: ["src:lowTicketRevenue", "÷", "src:lowTicketBuyers"] },
+  { k: "bumpRate", label: "Add-on %", kind: "calc", f: ["orders with an add-on", "÷", "src:lowTicketBuyers"] },
   { k: "refunds", label: "Refunds", kind: "sum", sources: ["lowTicketRefunds"] },
   { k: "cash", label: "Cash collected", kind: "sum", sources: ["processorCash"] },
   { k: "customers", label: "Paying customers", kind: "sum", sources: ["payingCustomers"] },
-  { k: "cashRoas", label: "Cash ROAS", kind: "calc", formula: "Cash collected ÷ Spend" },
-  { k: "leadToCall", label: "Lead → call", kind: "calc", formula: "Calls ÷ Leads" },
-  { k: "callToClose", label: "Close rate", kind: "calc", formula: "Enrolled ÷ Calls" },
-  { k: "clickToLead", label: "Click → lead", kind: "calc", formula: "Leads ÷ Link clicks" },
-  { k: "clickToBuy", label: "Click → buy", kind: "calc", formula: "Buyers ÷ Link clicks" },
-  { k: "buyerToCall", label: "Buyer → call", kind: "calc", formula: "Calls ÷ Buyers" },
-  { k: "spend", label: "Spend", kind: "calc", formula: "Spend as the CRM pulled it from the platform" },
+  { k: "cashRoas", label: "Cash ROAS", kind: "calc", f: ["cash", "÷", "spend"] },
+  { k: "leadToCall", label: "Lead → call", kind: "calc", f: ["calls", "÷", "leads"] },
+  { k: "callToClose", label: "Close rate", kind: "calc", f: ["enrollments", "÷", "calls"] },
+  { k: "clickToLead", label: "Click → lead", kind: "calc", f: ["leads", "÷", "link clicks"] },
+  { k: "clickToBuy", label: "Click → low ticket", kind: "calc", f: ["buyers", "÷", "link clicks"] },
+  { k: "buyerToCall", label: "Low ticket → call", kind: "calc", f: ["calls", "÷", "buyers"] },
+  { k: "spend", label: "Spend", kind: "calc", f: ["spend"] },
 ];
 const COL = Object.fromEntries(COLUMNS.map(c => [c.k, c]));
 
@@ -94,7 +98,44 @@ export function getExtColumnsConfig() {
   return clean(readJson(EXT_COLUMNS_CONFIG_FILE, null) || DEFAULT_CONFIG);
 }
 
-const payload = (cfg) => ({ ...cfg, catalog: { sources: SOURCES, columns: COLUMNS }, defaults: clean(DEFAULT_CONFIG) });
+// What each source actually is, as a name + link the settings page shows: the
+// exact flow (found the same way the report finds it), the CALLS TRACKING
+// sheet, Financials, the ad account.
+function sourceLinks() {
+  const flows = readJson(FLOWS_FILE, []);
+  const byNeedle = (needle) => flows.find(f => (f.name || "").toUpperCase().includes(needle)); // = ads_backend crmEventRuns
+  const byTrigger = (type) => flows.find(f => f.active && (f.trigger?.type || f.triggerType) === type && /HANDSTAND/i.test(f.name || ""))
+    || flows.find(f => (f.trigger?.type || f.triggerType) === type);
+  const flow = (f, fallback) => f ? { name: f.name, url: `/flow-builder.html?id=${encodeURIComponent(f.id)}` } : { name: fallback, url: null };
+  let sheet = null;
+  try { sheet = getAdsSettings().callsSheetId; } catch { /* not configured */ }
+  const calls = { name: "CALLS TRACKING", url: sheet ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheet)}/edit` : null };
+  const fin = { name: "Financials", url: "/settings.html?tab=financials" };
+  const bought = flow(byTrigger("product_purchased"), "Handstand Protocol purchase");
+  let act = "";
+  try { act = String(getConversionSettings().metaAdAccountId || "").replace(/^act_/, ""); } catch { /* not configured */ }
+  return {
+    onlineOptins: flow(byNeedle("ONLINE LEAD"), "ONLINE LEAD"),
+    gymOptins: flow(byNeedle("GYM LEAD"), "GYM LEAD"),
+    checkoutOptins: flow(byTrigger("product_checkout_abandoned"), "Handstand order form"),
+    lowTicketBuyers: bought,
+    lowTicketRevenue: bought,
+    lowTicketRefunds: flow(byTrigger("product_refunded"), "Handstand Protocol refund"),
+    onlineBookings: flow(byNeedle("ONLINE BOOKING"), "ONLINE BOOKING"),
+    gymApps: flow(byNeedle("GYM APPLICATION"), "GYM APPLICATION"),
+    coachingEnrolled: calls,
+    coachingRevenue: calls,
+    processorCash: fin,
+    payingCustomers: fin,
+    spend: { name: "Spend", url: act ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act}` : null },
+  };
+}
+
+const payload = (cfg) => {
+  let links = {};
+  try { links = sourceLinks(); } catch (e) { console.error("[ext-columns] links:", e.message); }
+  return { ...cfg, catalog: { sources: SOURCES, columns: COLUMNS, links }, defaults: clean(DEFAULT_CONFIG) };
+};
 
 // GET/PUT /api/reporting/ext-columns/settings (caller has already checked login).
 export async function handleExtColumnsSettings(req, res) {

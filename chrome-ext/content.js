@@ -28,7 +28,7 @@
       return {
         ...BY_KEY[k],
         label: cfg.labels?.[k] || m.label || k,
-        tip: m.kind === "sum" ? (srcs.length ? "Adds up: " + srcs.map(srcLabel).join(" + ") : "No data sources ticked") : (m.formula || ""),
+        tip: m.kind === "sum" ? (srcs.length ? "Adds up: " + srcs.map(srcLabel).join(" + ") : "No data sources ticked") : (m.f || []).map(t => meta[t]?.label || (t.startsWith("src:") ? srcLabel(t.slice(4)) : t === "spend" ? "Spend" : t)).join(" "),
         drill: m.kind === "sum" && lists.length ? lists.join(",") : null,
       };
     });
