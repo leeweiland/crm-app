@@ -1,0 +1,1468 @@
+{
+ "name": "Bodyweight Strength Protocol",
+ "kind": "program",
+ "goal": "Every major joint checked, and strength where you're tight: the scaffolding for the press handstand, V stand, muscle up, splits, bridge and frog press.",
+ "steps": [
+  {
+   "id": "bs_start",
+   "parentId": null,
+   "isBranchRoot": false,
+   "type": "section",
+   "title": "Start here",
+   "chip": "Do this first"
+  },
+  {
+   "id": "bs_philosophy",
+   "type": "video",
+   "driveFileId": "1p5Y3bBSylF1VTlTQLbLUEKs7NwMKXHzS",
+   "name": "The Powerbatics Philosophy",
+   "moveLabel": "The Powerbatics Philosophy",
+   "moveLabelManual": true,
+   "sound": true,
+   "parentId": "bs_start",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_philosophy_intro",
+   "type": "text",
+   "content": "Watch this once before you start. Tightness is weakness. Strength through the full range. Skills, not workouts.",
+   "parentId": "bs_philosophy",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_how",
+   "type": "text",
+   "title": "How this works",
+   "content": "HOW IT WORKS\n21 moves, every day, one round. Each one is a 60-second hold or 10 reps (the lunges are 100 a leg). About 20 to 30 minutes.\n\nAll 21 are open now. Same moves every day, so your joints actually adapt.\n\nWHAT YOU NEED\nA broomstick or dowel, some floor, and somewhere to hang.",
+   "parentId": "bs_philosophy_intro",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_check",
+   "type": "text",
+   "title": "The joint check",
+   "content": "THE JOINT CHECK\nYour first time through is your joint check. Every move has a PASS standard. Write PASS or NOT YET next to each joint:\n\n• Shoulders: Moves 1 to 5\n• Wrists: Move 6\n• Spine & core: Moves 7 to 10\n• Hips: Moves 11, 12 and 14 to 18\n• Knees: Move 13\n• Ankles & knees: Move 20\n• Whole body: Moves 19 and 21\n\nRetest on Day 7 and Day 21. Your not-yets are your weak links.",
+   "parentId": "bs_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_pinnacle",
+   "type": "text",
+   "title": "The pinnacle moves",
+   "content": "SCAFFOLD MOVES, PINNACLE MOVES\nThese 21 are scaffold moves. They build the pinnacle moves, the skills that prove a body is bulletproof:\n\n• Press handstand: A reflection of hip, shoulder and spine mobility.\n• V stand: Compression strength: abs and hip flexors that can fold you in half.\n• Muscle up: Shoulders strong from a dead hang all the way to the top of the bar.\n• Splits: Hips and legs strong at the very end of their range.\n• Bridge: Spine and shoulders open all the way. If you can't bridge, they're waiting for an injury.\n• Frog press to handstand: Wrists, shoulders and hips working together to press you upside down.\n\nEvery move below tells you which pinnacle it builds.",
+   "parentId": "bs_check",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_start_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "The 21 moves get every joint working. Building toward a press handstand, a bridge or the splits is the next level, and it's different for every body.",
+   "solve": "That's what a free Body Mastery Call is for.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-start",
+   "parentId": "bs_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m01",
+   "parentId": "bs_start",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 1,
+   "title": "Shoulder Dowel Stretch: Straddle",
+   "category": "Shoulders",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Shoulder Dowel Stretch: Straddle"
+  },
+  {
+   "id": "bs_m01_video",
+   "type": "video",
+   "driveFileId": "12-9WmTucfVgySEAer8PEQ0EPRW-VY1tT",
+   "name": "Shoulder Dowel Stretch: Straddle",
+   "moveLabel": "Open the Front of Your Shoulders",
+   "moveLabelManual": true,
+   "sound": true,
+   "parentId": "bs_m01",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m01_how",
+   "type": "text",
+   "content": "HOW\nSit in a straddle, tall. Hold a dowel or broomstick wide, arms straight, and take it overhead and back as far as you can control. Stay in the pocket at the end.\n\nJOINT CHECK: PASS IF\n✓ Arms straight overhead, ears between the arms\n✓ Chest stays tall, no rounding to cheat\n✓ 60s without the elbows bending\n\nDOSE\n1 × 60s hold. Lee talks you through it on the clip.",
+   "parentId": "bs_m01_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m01_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nShoulders that stopped going overhead from desks, phones and benching. Strength right where they're tight.",
+   "parentId": "bs_m01_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m01_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nBridge: Spine and shoulders open all the way. If you can't bridge, they're waiting for an injury.\nPress handstand: A reflection of hip, shoulder and spine mobility.",
+   "parentId": "bs_m01_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m01_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move1",
+   "parentId": "bs_m01_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m02",
+   "parentId": "bs_m01",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 2,
+   "title": "Shoulder Dowel Stretch: Pike Lean",
+   "category": "Shoulders",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Shoulder Dowel Stretch: Pike Lean"
+  },
+  {
+   "id": "bs_m02_video",
+   "type": "video",
+   "driveFileId": "1U_GNyZg6hP6YUD6MUN3PzsPhbLww7QAH",
+   "name": "Shoulder Dowel Stretch: Pike Lean",
+   "moveLabel": "Strength at the End of Your Reach",
+   "moveLabelManual": true,
+   "sound": true,
+   "parentId": "bs_m02",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m02_how",
+   "type": "text",
+   "content": "HOW\nStand, feet together. Hold the dowel behind you, hands wide, and fold into a pike while the dowel comes up and over. Lean into it and hold.\n\nJOINT CHECK: PASS IF\n✓ Arms stay straight\n✓ Dowel comes up past vertical behind you\n✓ No pinching in the front of the shoulder\n\nDOSE\n1 × 60s hold.",
+   "parentId": "bs_m02_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m02_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nThe opposite range: shoulder extension. Where most adults have zero strength.",
+   "parentId": "bs_m02_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m02_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nBridge: Spine and shoulders open all the way. If you can't bridge, they're waiting for an injury.\nMuscle up: Shoulders strong from a dead hang all the way to the top of the bar.",
+   "parentId": "bs_m02_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m02_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move2",
+   "parentId": "bs_m02_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m03",
+   "parentId": "bs_m02",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 3,
+   "title": "Reverse Arm Shoulder Stretch",
+   "category": "Shoulders",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Reverse Arm Shoulder Stretch"
+  },
+  {
+   "id": "bs_m03_video",
+   "type": "video",
+   "driveFileId": "1E_ZfO_KhRgOYGNJy2cwOHhgVo4AhFCeL",
+   "name": "Reverse Arm Shoulder Stretch",
+   "moveLabel": "The Chest and Front-Shoulder Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m03",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m03_how",
+   "type": "text",
+   "content": "HOW\nSit tall, hands on the floor behind you, fingers back. Walk the hands back and slide your hips forward until you feel the front of the shoulders open.\n\nJOINT CHECK: PASS IF\n✓ Chest up, shoulders down away from the ears\n✓ Elbows straight\n✓ No sharp pain in the front of the shoulder\n\nDOSE\n1 × 60s hold.",
+   "parentId": "bs_m03_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m03_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nA tight chest that rounds you forward. Opens the front so the shoulders sit back where they belong.",
+   "parentId": "bs_m03_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m03_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nBridge: Spine and shoulders open all the way. If you can't bridge, they're waiting for an injury.\nMuscle up: Shoulders strong from a dead hang all the way to the top of the bar.",
+   "parentId": "bs_m03_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m03_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move3",
+   "parentId": "bs_m03_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m04",
+   "parentId": "bs_m03",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 4,
+   "title": "Dead Hang",
+   "category": "Shoulders",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Dead Hang"
+  },
+  {
+   "id": "bs_m04_video",
+   "type": "video",
+   "driveFileId": "1FDKOwCj-htl6kyCuebo05Bwe4VzaaO_3",
+   "name": "Dead Hang",
+   "moveLabel": "The Hang Test",
+   "moveLabelManual": true,
+   "parentId": "bs_m04",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m04_how",
+   "type": "text",
+   "content": "HOW\nHang from a bar, overhand grip, arms straight. Let your shoulders go long, breathe, and hold.\n\nJOINT CHECK: PASS IF\n✓ Arms fully straight the whole time\n✓ 60s without letting go\n✓ Shoulders relax up by the ears without pain\n\nDOSE\n1 × 60s hang. Feet down for a breather if you need it, then finish the minute.",
+   "parentId": "bs_m04_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m04_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nShoulders are built to hang. Hanging decompresses the spine and rebuilds grip, elbows and shoulders in one move.",
+   "parentId": "bs_m04_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m04_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nMuscle up: Shoulders strong from a dead hang all the way to the top of the bar.",
+   "parentId": "bs_m04_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m04_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move4",
+   "parentId": "bs_m04_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m05",
+   "parentId": "bs_m04",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 5,
+   "title": "Undergrip Dead Hang",
+   "category": "Shoulders",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Undergrip Dead Hang"
+  },
+  {
+   "id": "bs_m05_video",
+   "type": "video",
+   "driveFileId": "1lQ16exw_2iH_EeuErB1FdX1hKJH9qXgL",
+   "name": "Undergrip Dead Hang",
+   "moveLabel": "The Chin-Up Grip Hang",
+   "moveLabelManual": true,
+   "parentId": "bs_m05",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m05_how",
+   "type": "text",
+   "content": "HOW\nSame hang, palms facing you, hands shoulder width. Arms straight, shoulders long.\n\nJOINT CHECK: PASS IF\n✓ Elbows lock straight\n✓ No pulling in the inner elbow\n✓ 60s\n\nDOSE\n1 × 60s hang.",
+   "parentId": "bs_m05_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m05_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nElbows and the biceps tendon in a long, loaded position. Where a lot of elbow pain starts.",
+   "parentId": "bs_m05_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m05_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nMuscle up: Shoulders strong from a dead hang all the way to the top of the bar.",
+   "parentId": "bs_m05_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m05_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move5",
+   "parentId": "bs_m05_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m06",
+   "parentId": "bs_m05",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 6,
+   "title": "Wrist Rocks",
+   "category": "Wrists",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Wrist Rocks"
+  },
+  {
+   "id": "bs_m06_video",
+   "type": "video",
+   "driveFileId": "1f3LvaWdXf1fB6-pleH0ibR57Qw6PaYsv",
+   "name": "Wrist Rocks",
+   "moveLabel": "How Ready Are Your Wrists?",
+   "moveLabelManual": true,
+   "parentId": "bs_m06",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m06_how",
+   "type": "text",
+   "content": "HOW\nHands on the floor, fingers forward. Rock your shoulders forward over your fingers and back. Then fingers sideways, then fingers back. Slow.\n\nJOINT CHECK: PASS IF\n✓ Palms stay flat as you rock forward\n✓ Fingers grip, not passive\n✓ No pain, just stretch\n\nDOSE\n1 × 60s of slow rocks.",
+   "parentId": "bs_m06_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m06_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nWrists don't need less pressure. They need more, given the right way, so they can carry your bodyweight.",
+   "parentId": "bs_m06_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m06_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nFrog press to handstand: Wrists, shoulders and hips working together to press you upside down.\nPress handstand: A reflection of hip, shoulder and spine mobility.",
+   "parentId": "bs_m06_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m06_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move6",
+   "parentId": "bs_m06_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m07",
+   "parentId": "bs_m06",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 7,
+   "title": "Hollow Body Hold",
+   "category": "Spine & core",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Hollow Body Hold"
+  },
+  {
+   "id": "bs_m07_video",
+   "type": "video",
+   "driveFileId": "1KagLrjltI3L2_vnKdsKk4K6ypVB4MqXl",
+   "name": "Hollow Body Hold",
+   "moveLabel": "The Shape That Protects Your Back",
+   "moveLabelManual": true,
+   "parentId": "bs_m07",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m07_how",
+   "type": "text",
+   "content": "HOW\nOn your back. Press the low back flat. Arms by your ears, legs long, shoulders and feet a few inches off the floor.\n\nJOINT CHECK: PASS IF\n✓ Low back glued to the floor\n✓ Legs straight, toes pointed\n✓ 60s without the back peeling up\n\nDOSE\n1 × 60s hold. Bend the knees or bring the arms down if the back lifts.",
+   "parentId": "bs_m07_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m07_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nYour trunk working as one unit. A strong straight-line core keeps your back out of it.",
+   "parentId": "bs_m07_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m07_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nV stand: Compression strength: abs and hip flexors that can fold you in half.\nPress handstand: A reflection of hip, shoulder and spine mobility.",
+   "parentId": "bs_m07_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m07_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move7",
+   "parentId": "bs_m07_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m08",
+   "parentId": "bs_m07",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 8,
+   "title": "L Hip Lift",
+   "category": "Spine & core",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "L Hip Lift"
+  },
+  {
+   "id": "bs_m08_video",
+   "type": "video",
+   "driveFileId": "1C2ZVZA5lHp7AL-OWPEZLDqAw5vfgjwct",
+   "name": "L Hip Lift",
+   "moveLabel": "The Compression Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m08",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m08_how",
+   "type": "text",
+   "content": "HOW\nSit, legs straight, hands by your hips. Press the floor away and lift your hips. Lower with control.\n\nJOINT CHECK: PASS IF\n✓ Arms straight, shoulders pushing down\n✓ Legs stay straight\n✓ 10 clean reps\n\nDOSE\n1 × 10 reps.",
+   "parentId": "bs_m08_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m08_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHip flexors and abs that can pull you into a fold, plus shoulders that can push you off the floor.",
+   "parentId": "bs_m08_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m08_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nV stand: Compression strength: abs and hip flexors that can fold you in half.\nPress handstand: A reflection of hip, shoulder and spine mobility.",
+   "parentId": "bs_m08_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m08_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move8",
+   "parentId": "bs_m08_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m09",
+   "parentId": "bs_m08",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 9,
+   "title": "Jefferson Curl (bodyweight)",
+   "category": "Spine & core",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Jefferson Curl (bodyweight)"
+  },
+  {
+   "id": "bs_m09_video",
+   "type": "video",
+   "driveFileId": "1zYAJ0zgGdtaeKcOeXm2gd2Oas0nzxxc4",
+   "name": "Jefferson Curl (bodyweight)",
+   "moveLabel": "Strength Through the Whole Spine",
+   "moveLabelManual": true,
+   "parentId": "bs_m09",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m09_how",
+   "type": "text",
+   "content": "HOW\nStand tall. Tuck the chin and roll down one vertebra at a time, all the way into a fold. Roll back up the same way. No weight.\n\nJOINT CHECK: PASS IF\n✓ Rolls down one segment at a time\n✓ Knees straight\n✓ 10 slow reps, no pain\n\nDOSE\n1 × 10 slow reps. Bodyweight only.",
+   "parentId": "bs_m09_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m09_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nA spine that's been held stiff for years. Super tight hamstrings and a stuck low back move together again.",
+   "parentId": "bs_m09_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m09_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nPress handstand: A reflection of hip, shoulder and spine mobility.\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m09_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m09_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move9",
+   "parentId": "bs_m09_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m10",
+   "parentId": "bs_m09",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 10,
+   "title": "Bridge",
+   "category": "Spine & core",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Bridge"
+  },
+  {
+   "id": "bs_m10_video",
+   "type": "video",
+   "driveFileId": "1PYQ2i4qseCPr6cHH-dTeZU9NJtIYuXKL",
+   "name": "Bridge",
+   "moveLabel": "The Bridge Test",
+   "moveLabelManual": true,
+   "parentId": "bs_m10",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m10_how",
+   "type": "text",
+   "content": "HOW\nOn your back, hands by your ears, feet by your hips. Push up into a bridge. Lower slowly. Repeat.\n\nJOINT CHECK: PASS IF\n✓ Arms get straighter each rep\n✓ Shoulders push toward the hands\n✓ 10 reps without pinching the low back\n\nDOSE\n1 × 10 reps, or hold at the top for 60s if reps are easy.",
+   "parentId": "bs_m10_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m10_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nIf you can't do a bridge, your spine and shoulders are waiting for an injury. This rebuilds both.",
+   "parentId": "bs_m10_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m10_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nBridge: Spine and shoulders open all the way. If you can't bridge, they're waiting for an injury.",
+   "parentId": "bs_m10_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m10_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move10",
+   "parentId": "bs_m10_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m11",
+   "parentId": "bs_m10",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 11,
+   "title": "Frog Squat",
+   "category": "Hips",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Frog Squat"
+  },
+  {
+   "id": "bs_m11_video",
+   "type": "video",
+   "driveFileId": "11aAMhGjuGCwN-gCA7qmv0VCxsQwqRGgm",
+   "name": "Frog Squat",
+   "moveLabel": "The Hip Test",
+   "moveLabelManual": true,
+   "sound": true,
+   "parentId": "bs_m11",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m11_how",
+   "type": "text",
+   "content": "HOW\nFeet wider than shoulders, toes out. Sink into a deep squat, fingers wide on the floor, elbows pressing the knees open. Sit tall.\n\nJOINT CHECK: PASS IF\n✓ Heels stay down\n✓ Knees open past the elbows\n✓ 60s without the back rounding\n\nDOSE\n1 × 60s hold. Lee talks you through it on the clip.",
+   "parentId": "bs_m11_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m11_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHips that sat in chairs for decades. Tight hips don't stay in the hips, they show up in the knees and back.",
+   "parentId": "bs_m11_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m11_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nFrog press to handstand: Wrists, shoulders and hips working together to press you upside down.",
+   "parentId": "bs_m11_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m11_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move11",
+   "parentId": "bs_m11_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m12",
+   "parentId": "bs_m11",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 12,
+   "title": "Horse Stance",
+   "category": "Hips",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Horse Stance"
+  },
+  {
+   "id": "bs_m12_video",
+   "type": "video",
+   "driveFileId": "1Qhi7r7ZKiPYKGL4e6Wa4JPGs3f3L1BPf",
+   "name": "Horse Stance",
+   "moveLabel": "60 Seconds That Humble Everyone",
+   "moveLabelManual": true,
+   "parentId": "bs_m12",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m12_how",
+   "type": "text",
+   "content": "HOW\nFeet wide, toes forward. Sink until your thighs are close to parallel. Chest up, arms out. Hold.\n\nJOINT CHECK: PASS IF\n✓ Thighs near parallel\n✓ Knees push out over the toes\n✓ 60s without standing up\n\nDOSE\n1 × 60s hold.",
+   "parentId": "bs_m12_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m12_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHip and leg strength in a wide, open position. We use it in practically every strength routine, all the way to Level 10.",
+   "parentId": "bs_m12_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m12_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nV stand: Compression strength: abs and hip flexors that can fold you in half.\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m12_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m12_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move12",
+   "parentId": "bs_m12_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m13",
+   "parentId": "bs_m12",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 13,
+   "title": "W Sit Squat",
+   "category": "Knees",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "W Sit Squat"
+  },
+  {
+   "id": "bs_m13_video",
+   "type": "video",
+   "driveFileId": "1WIy1aVNHQA_49AblsafkUTINtBTq3vn0",
+   "name": "W Sit Squat",
+   "moveLabel": "The Knee Rotation Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m13",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m13_how",
+   "type": "text",
+   "content": "HOW\nKneel, feet wider than your hips. Sit down between your heels with control. Hold. Use your hands for support at first.\n\nJOINT CHECK: PASS IF\n✓ Sit between the heels, not on them\n✓ No sharp knee pain\n✓ 60s\n\nDOSE\n1 × 60s hold. Prop your hips on a pillow if you can't reach the floor yet.",
+   "parentId": "bs_m13_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m13_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nKnee and hip rotation most people have lost. The W sit is what saved my knees from a really bad landing.",
+   "parentId": "bs_m13_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m13_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m13_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m13_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move13",
+   "parentId": "bs_m13_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m14",
+   "parentId": "bs_m13",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 14,
+   "title": "Kneeling Lunge",
+   "category": "Hips",
+   "timer": {
+    "rounds": 2,
+    "workSeconds": 150,
+    "restSeconds": 15
+   },
+   "moveTitle": "Kneeling Lunge"
+  },
+  {
+   "id": "bs_m14_video",
+   "type": "video",
+   "driveFileId": "1CliBCoJMGf2-c4pXKTDzX0EGu9OohOjW",
+   "name": "Kneeling Lunge",
+   "moveLabel": "100 a Leg",
+   "moveLabelManual": true,
+   "parentId": "bs_m14",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m14_how",
+   "type": "text",
+   "content": "HOW\nHalf kneeling, one knee down. Squeeze the back glute, tuck the pelvis, arms reaching up. Pulse forward into the front of the hip and back. 100, then switch.\n\nJOINT CHECK: PASS IF\n✓ Tailbone tucked the whole time\n✓ Torso tall\n✓ 100 each leg\n\nDOSE\n100 pulses each leg. Yes, 100.",
+   "parentId": "bs_m14_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m14_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHip flexors shortened by sitting. They pull the pelvis forward and make the low back do their job.",
+   "parentId": "bs_m14_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m14_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m14_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m14_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move14",
+   "parentId": "bs_m14_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m15",
+   "parentId": "bs_m14",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 15,
+   "title": "Standing Leg Circles",
+   "category": "Hips",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Standing Leg Circles"
+  },
+  {
+   "id": "bs_m15_video",
+   "type": "video",
+   "driveFileId": "1elm3OujmVztCuoUTyyZDAU7RZUZsEoei",
+   "name": "Standing Leg Circles",
+   "moveLabel": "Hip Control in Every Direction",
+   "moveLabelManual": true,
+   "parentId": "bs_m15",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m15_how",
+   "type": "text",
+   "content": "HOW\nStand tall on one leg. Lift the other knee and draw the biggest slow circle you can with the hip. 10 one way, 10 the other, then switch legs.\n\nJOINT CHECK: PASS IF\n✓ Standing leg stays straight\n✓ Torso doesn't lean to cheat\n✓ 10 each way, each leg\n\nDOSE\n10 circles each direction, each leg.",
+   "parentId": "bs_m15_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m15_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nEvery direction of the hip joint, not just forward and back.",
+   "parentId": "bs_m15_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m15_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.\nPress handstand: A reflection of hip, shoulder and spine mobility.",
+   "parentId": "bs_m15_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m15_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move15",
+   "parentId": "bs_m15_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m16",
+   "parentId": "bs_m15",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 16,
+   "title": "Pigeon Sit",
+   "category": "Hips",
+   "timer": {
+    "rounds": 2,
+    "workSeconds": 60,
+    "restSeconds": 10
+   },
+   "moveTitle": "Pigeon Sit"
+  },
+  {
+   "id": "bs_m16_video",
+   "type": "video",
+   "driveFileId": "1nDU7eF5pyspzXfXwzUkE1f1q8a8w4dVp",
+   "name": "Pigeon Sit",
+   "moveLabel": "The Outer Hip Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m16",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m16_how",
+   "type": "text",
+   "content": "HOW\nFront shin across in front of you, back leg long behind. Sit the hips square and tall, then fold forward over the front leg.\n\nJOINT CHECK: PASS IF\n✓ Hips square, both sides level\n✓ Front knee comfortable\n✓ 60s each side\n\nDOSE\n60s each side.",
+   "parentId": "bs_m16_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m16_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nThe outer hip and glutes, the ones that pull on your low back and knees.",
+   "parentId": "bs_m16_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m16_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m16_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m16_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move16",
+   "parentId": "bs_m16_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m17",
+   "parentId": "bs_m16",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 17,
+   "title": "Twist Stance",
+   "category": "Hips",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Twist Stance"
+  },
+  {
+   "id": "bs_m17_video",
+   "type": "video",
+   "driveFileId": "1dTGX3-928IoyyGsjLSj0cLFxPTWRCN4d",
+   "name": "Twist Stance",
+   "moveLabel": "The Weird Hip Rotation",
+   "moveLabelManual": true,
+   "parentId": "bs_m17",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m17_how",
+   "type": "text",
+   "content": "HOW\nLow kneeling stance, one leg crossed behind the other, hips twisted. Arms out. Sit into it and hold. Switch halfway.\n\nJOINT CHECK: PASS IF\n✓ Both knees bent, hips low\n✓ Chest up\n✓ 30s each side\n\nDOSE\n1 × 60s (30s each side).",
+   "parentId": "bs_m17_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m17_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHip rotation in both directions at once. A weird little move nobody does, which is exactly why it works.",
+   "parentId": "bs_m17_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m17_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.\nV stand: Compression strength: abs and hip flexors that can fold you in half.",
+   "parentId": "bs_m17_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m17_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move17",
+   "parentId": "bs_m17_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m18",
+   "parentId": "bs_m17",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 18,
+   "title": "Standing Figure 4",
+   "category": "Hips",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Standing Figure 4"
+  },
+  {
+   "id": "bs_m18_video",
+   "type": "video",
+   "driveFileId": "1ABgP6AtrNxb5mfJOjEDQ3xS0qRo8xrU9",
+   "name": "Standing Figure 4",
+   "moveLabel": "Balance on One Leg",
+   "moveLabelManual": true,
+   "parentId": "bs_m18",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m18_how",
+   "type": "text",
+   "content": "HOW\nStand on one leg. Cross the other ankle over the standing knee. Sit back like you're sitting in a chair, arms out. Switch halfway.\n\nJOINT CHECK: PASS IF\n✓ Standing heel stays down\n✓ Hips sink below the knee\n✓ 30s each side without falling\n\nDOSE\n1 × 60s (30s each side).",
+   "parentId": "bs_m18_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m18_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nHip rotation plus single-leg balance. Your ankle, knee and hip all have to work together.",
+   "parentId": "bs_m18_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m18_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m18_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m18_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move18",
+   "parentId": "bs_m18_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m19",
+   "parentId": "bs_m18",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 19,
+   "title": "Kong Walk",
+   "category": "Whole body",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Kong Walk"
+  },
+  {
+   "id": "bs_m19_video",
+   "type": "video",
+   "driveFileId": "1uPvh3d42iKUkgPtufrMvFwwJsHu_qYoi",
+   "name": "Kong Walk",
+   "moveLabel": "Move Like an Animal",
+   "moveLabelManual": true,
+   "parentId": "bs_m19",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m19_how",
+   "type": "text",
+   "content": "HOW\nSquat down, hands in front. Hop your hands forward, then jump your feet up between them. Repeat.\n\nJOINT CHECK: PASS IF\n✓ Hands take the weight\n✓ Feet land soft between the hands\n✓ 10 steps\n\nDOSE\n1 × 10 steps.",
+   "parentId": "bs_m19_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m19_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nWrists, shoulders, hips and ankles under load, together. Your body moving as one unit.",
+   "parentId": "bs_m19_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m19_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nFrog press to handstand: Wrists, shoulders and hips working together to press you upside down.",
+   "parentId": "bs_m19_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m19_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Videos aren't coaching. A coach sees in two seconds what you can't feel at all.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move19",
+   "parentId": "bs_m19_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m20",
+   "parentId": "bs_m19",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 20,
+   "title": "Knees Over Toes Squat",
+   "category": "Knees & ankles",
+   "timer": {
+    "rounds": 1,
+    "workSeconds": 60,
+    "restSeconds": 30
+   },
+   "moveTitle": "Knees Over Toes Squat"
+  },
+  {
+   "id": "bs_m20_video",
+   "type": "video",
+   "driveFileId": "1CYJzOirjb_XWLdbSyIHbtHvgXDYtJKKq",
+   "name": "Knees Over Toes Squat",
+   "moveLabel": "The Ankle and Knee Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m20",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m20_how",
+   "type": "text",
+   "content": "HOW\nFeet together. Squat all the way down, knees forward over the toes, heels down. Stand back up. Arms forward for balance.\n\nJOINT CHECK: PASS IF\n✓ Heels stay on the floor\n✓ Knees travel past the toes\n✓ 10 reps without pain\n\nDOSE\n1 × 10 reps. Hold something for balance if you need to.",
+   "parentId": "bs_m20_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m20_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nThe ankles everyone forgets until they're the reason you can't squat. And knees that can bend all the way.",
+   "parentId": "bs_m20_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m20_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nFrog press to handstand: Wrists, shoulders and hips working together to press you upside down.\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m20_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m20_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "Everybody's scaffolding is a little different. Different goals, different weak links.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move20",
+   "parentId": "bs_m20_pinnacle",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m21",
+   "parentId": "bs_m20",
+   "isBranchRoot": false,
+   "type": "day",
+   "dayNumber": 21,
+   "title": "Splits, All Directions",
+   "category": "Whole body",
+   "timer": {
+    "rounds": 3,
+    "workSeconds": 60,
+    "restSeconds": 10
+   },
+   "moveTitle": "Splits, All Directions"
+  },
+  {
+   "id": "bs_m21_video",
+   "type": "video",
+   "driveFileId": "1NSxxwRt2AyFDJFwWKkamUtVhbmT4-8nc",
+   "name": "Splits, All Directions",
+   "moveLabel": "The Pinnacle Check",
+   "moveLabelManual": true,
+   "parentId": "bs_m21",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m21_how",
+   "type": "text",
+   "content": "HOW\nFront splits left, front splits right, middle splits. Slide down as far as you control, hips square, chest tall.\n\nJOINT CHECK: PASS IF\n✓ Hips square in the front splits\n✓ Hands only for support\n✓ Measure hip height from the floor each way\n\nDOSE\n60s each direction. Write down how far your hips are from the floor.",
+   "parentId": "bs_m21_video",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m21_rebuilds",
+   "type": "text",
+   "content": "WHAT IT REBUILDS\nEvery range you just worked, all at once. This is the number that changes when the scaffolding is working.",
+   "parentId": "bs_m21_how",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m21_pinnacle",
+   "type": "text",
+   "content": "THE PINNACLE MOVE IT BUILDS\nSplits: Hips and legs strong at the very end of their range.",
+   "parentId": "bs_m21_rebuilds",
+   "isBranchRoot": true
+  },
+  {
+   "id": "bs_m21_cta",
+   "type": "cta",
+   "problem": "",
+   "agitate": "If one joint keeps scoring not yet, the weak link is usually one joint over.",
+   "solve": "On a free Body Mastery Call we look at where you are, where your weak links are, and what your path looks like.",
+   "buttonText": "Book your free Body Mastery Call",
+   "url": "https://www.pacificrimathletics.com/online",
+   "srcTag": "strength-protocol-move21",
+   "parentId": "bs_m21_pinnacle",
+   "isBranchRoot": true
+  }
+ ],
+ "bumps": {
+  "bsp_knees": {
+   "title": "Knee & Ankle Rebuild",
+   "intro": "Extra knee and ankle work. Add one or two to the end of your 21.",
+   "moves": [
+    {
+     "move": "Knees Over Toes Squat, Hands Free",
+     "clip": "14NK0Ds_2knYiGPeRNMXtTY7jdLhG5HCz",
+     "how": "Feet together, arms forward. Squat all the way down with the knees well past the toes, heels down. Stand up slow.",
+     "diagnosis": [
+      "✕ Heels lift off the floor",
+      "✕ Knees cave inward",
+      "✕ Dropping into the bottom"
+     ],
+     "dose": "1 × 10 slow reps.",
+     "why": "Knees that can bend all the way under load stop being the weak link on stairs."
+    },
+    {
+     "move": "Single-Leg Knees Over Toes Squat",
+     "clip": "1aNDb2i5QCvPawkLktJsEAuLdO4mypSrg",
+     "how": "On one leg, sink down with the knee travelling forward over the toes. Hold something if you need to.",
+     "diagnosis": [
+      "✕ Knee caves in",
+      "✕ Heel lifts",
+      "✕ Hips shift to the side"
+     ],
+     "dose": "5 reps each leg.",
+     "why": "Each knee on its own. Most people find one side is the weak link."
+    },
+    {
+     "move": "Knees Over Toes Bridge",
+     "clip": "193jBVvyL8rgPQzUlIg4nd2DYvn5ASkR9",
+     "how": "On your back, knees bent, feet close. Lift the hips and push the knees forward over the toes.",
+     "diagnosis": [
+      "✕ Low back pinches",
+      "✕ Knees drift apart",
+      "✕ Heels come up"
+     ],
+     "dose": "1 × 10 reps.",
+     "why": "Opens the front of the knee and hip together."
+    },
+    {
+     "move": "W Sit Squat, Deeper",
+     "clip": "1Ggfn5EGtwrArNCKSCapMtV3DtHB0v0-4",
+     "how": "Same as Move 13, but lower and slower. Use your hands less each week.",
+     "diagnosis": [
+      "✕ Sitting on the heels",
+      "✕ Sharp knee pain",
+      "✕ Leaning back to escape"
+     ],
+     "dose": "1 × 60s.",
+     "why": "Knee rotation: the range most adults lost."
+    }
+   ]
+  },
+  "bsp_spine": {
+   "title": "Low-Back & Spine Rebuild",
+   "intro": "Super tight hamstrings, a weak core and a squashed spine are where most back pain lives. This goes after all three.",
+   "moves": [
+    {
+     "move": "Standing Pelvic Tilt",
+     "clip": "1Otk7imJeCe2xrHgt_8EETATOgiyxGoh9",
+     "how": "Stand tall. Slowly tuck the pelvis under, then tip it forward. Small, controlled range.",
+     "diagnosis": [
+      "✕ Knees bending to fake it",
+      "✕ Ribs flaring",
+      "✕ Moving the chest instead of the pelvis"
+     ],
+     "dose": "1 × 10 slow reps.",
+     "why": "Teaches the pelvis to move on its own, so the low back stops doing everything."
+    },
+    {
+     "move": "Standing Pike Hold",
+     "clip": "1rmtWqNnZFSAmV7FoNPDVfQ0YAbPd8gXZ",
+     "how": "Feet together, legs straight. Fold from the hips and let the head hang. Hold.",
+     "diagnosis": [
+      "✕ Knees bend",
+      "✕ Back rounds before the hips fold",
+      "✕ Holding the breath"
+     ],
+     "dose": "1 × 60s.",
+     "why": "Hamstrings long enough that they stop pulling on your back."
+    },
+    {
+     "move": "Bridge, Slow Push",
+     "clip": "1kf0L8V0OfnyElr8uB-HpdiZjwyeQftdC",
+     "how": "Push up into your bridge slowly, hold two breaths at the top, lower slowly.",
+     "diagnosis": [
+      "✕ Elbows bend at the top",
+      "✕ All the bend in the low back",
+      "✕ Dropping down fast"
+     ],
+     "dose": "1 × 5 slow reps.",
+     "why": "Spreads the bend through the whole spine instead of one spot."
+    },
+    {
+     "move": "Torso Circles",
+     "clip": "1PzNTjqm4RKOhTky7vZmsP3mk5iK_9p0z",
+     "how": "Feet wide, arms up. Draw big slow circles with your whole torso. 5 each way.",
+     "diagnosis": [
+      "✕ Hips swaying instead of the spine",
+      "✕ Arms bending",
+      "✕ Rushing"
+     ],
+     "dose": "5 circles each way.",
+     "why": "Every direction of the spine, not just forward and back."
+    }
+   ]
+  },
+  "bsp_neck": {
+   "title": "Upper-Back & Posture Reset",
+   "intro": "For the desk, the phone and the steering wheel. Gets your upper back moving and your head back over your shoulders.",
+   "moves": [
+    {
+     "move": "Dowel Torso Twists",
+     "clip": "1eYoEGc47rQBXN1AQijhfQx3tQZLcFJeN",
+     "how": "Dowel across the shoulders or held wide. Feet planted, turn the ribs left and right. Hips stay facing forward.",
+     "diagnosis": [
+      "✕ Hips turning with the ribs",
+      "✕ Head leading the turn",
+      "✕ Rushing"
+     ],
+     "dose": "1 × 10 each side.",
+     "why": "Upper-back rotation, so the low back stops twisting for it."
+    },
+    {
+     "move": "Kneeling Lat Stretch",
+     "clip": "1HoP5AzYNxjD9xWZOZTjH-69M877KBfG_",
+     "how": "Hands on a ledge or chair, walk back and sink the chest between the arms. Arms straight.",
+     "diagnosis": [
+      "✕ Elbows bend",
+      "✕ Low back sags instead of the armpits opening",
+      "✕ Head pokes forward"
+     ],
+     "dose": "1 × 60s.",
+     "why": "Tight lats are what stop the arms reaching the ears."
+    },
+    {
+     "move": "Wall Walk Bridge",
+     "clip": "1daBwM4Fm90cNDJ1qPR2mR3pAmS8WfgTW",
+     "how": "Back to a wall, reach back and walk your hands down the wall into a bridge, then walk back up.",
+     "diagnosis": [
+      "✕ Going lower than you control",
+      "✕ Knees locking",
+      "✕ Holding the breath"
+     ],
+     "dose": "3 slow walks.",
+     "why": "Opens the whole front of the body from the shoulders down."
+    },
+    {
+     "move": "Floor Reverse Arm Stretch",
+     "clip": "1C4hKV6Xn2G5BCDaAB5lQYkoHz0_w3gsg",
+     "how": "On your stomach or seated, arms behind you, open the chest and lift the arms away from the back.",
+     "diagnosis": [
+      "✕ Shoulders shrug to the ears",
+      "✕ Elbows bend",
+      "✕ Neck cranks back"
+     ],
+     "dose": "1 × 60s.",
+     "why": "Undoes the rounded-forward desk shape."
+    }
+   ]
+  }
+ },
+ "settings": {
+  "dripEnabled": false,
+  "waitAmount": 1,
+  "waitUnit": "days",
+  "lockedText": "Unlocks in {time}",
+  "ctaUrl": "https://www.pacificrimathletics.com/online",
+  "kicker": "Powerbatics",
+  "displayTitle": "Bodyweight Strength Protocol",
+  "dayLabel": "Move",
+  "dayOrder": "asc",
+  "bumpWhyLabel": "What it rebuilds"
+ },
+ "builtFrom": "tmp/strength-protocol/build_template.mjs",
+ "builtAt": "2026-11-18T01:51:39.992Z"
+}

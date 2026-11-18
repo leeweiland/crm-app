@@ -13,7 +13,7 @@ export const STRENGTH_PROTOCOL = createProductFunnel({
   bumps: [
     { sku: "bsp_knees", name: "Knee & Ankle Rebuild", price: 27, anchor: 47 },
     { sku: "bsp_spine", name: "Low-Back & Spine Rebuild", price: 37, anchor: 67 },
-    { sku: "bsp_neck", name: "Neck & Upper-Back Reset", price: 47, anchor: 79 },
+    { sku: "bsp_neck", name: "Upper-Back & Posture Reset", price: 47, anchor: 79 },
   ],
   bundle: { sku: "bsp_bundle", name: "All 3 Add-Ons Bundle", price: 67, anchor: 111, includes: ["bsp_knees", "bsp_spine", "bsp_neck"] },
   base: "/strength-protocol",
