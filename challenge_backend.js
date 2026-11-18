@@ -281,9 +281,9 @@ export function makeAppPassword() {
 // ticked, never an amount, so a tampered page can't change what's charged.
 export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: 17, anchor: 97 };
 export const BUMPS = [
-  { sku: "wrist", name: "Wrist Prep Kit", price: 27, anchor: 47 },
-  { sku: "shoulder", name: "Shoulder Opener", price: 37, anchor: 67 },
-  { sku: "hips", name: "Hip & Low-Back Mobility Follow-Along", price: 47, anchor: 79 },
+  { sku: "wrist", name: "Bulletproof Wrists", price: 27, anchor: 47 },
+  { sku: "shoulder", name: "Open Shoulders", price: 37, anchor: 67 },
+  { sku: "hips", name: "Open Hips", price: 47, anchor: 79 },
 ];
 // Gavin's bump 3: all the add-ons together for less (Lee, 2026-11-17). Ticking
 // it buys the three above at one price; the order still records the three
