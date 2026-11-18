@@ -9,13 +9,13 @@ import { createProductFunnel } from "./product_funnel.js";
 export const STRENGTH_PROTOCOL = createProductFunnel({
   sku: "bsp21",
   name: "Bodyweight Strength Protocol",
-  price: 17, anchor: 97,
+  price: 27, anchor: 97,
   bumps: [
-    { sku: "bsp_knees", name: "Knee & Ankle Rebuild", price: 27, anchor: 47 },
-    { sku: "bsp_spine", name: "Low-Back & Spine Rebuild", price: 37, anchor: 67 },
-    { sku: "bsp_neck", name: "Upper-Back & Posture Reset", price: 47, anchor: 79 },
+    { sku: "bsp_knees", name: "Knee & Ankle Rebuild", price: 37, anchor: 67 },
+    { sku: "bsp_spine", name: "Low-Back & Spine Rebuild", price: 47, anchor: 79 },
+    { sku: "bsp_neck", name: "Upper-Back & Posture Reset", price: 57, anchor: 97 },
   ],
-  bundle: { sku: "bsp_bundle", name: "All 3 Add-Ons Bundle", price: 67, anchor: 111, includes: ["bsp_knees", "bsp_spine", "bsp_neck"] },
+  bundle: { sku: "bsp_bundle", name: "All 3 Add-Ons Bundle", price: 87, anchor: 141, includes: ["bsp_knees", "bsp_spine", "bsp_neck"] },
   base: "/strength-protocol",
   api: "/api/bsp",
   pagesDir: "strength",
