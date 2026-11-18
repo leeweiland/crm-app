@@ -176,6 +176,9 @@ export const DEFAULT_APP_LOGIN_URL = "https://app-production-3c6a1.up.railway.ap
 // falls back to the "Get my link" page, which emails the link to a buyer.
 export const DEFAULT_HC_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-challenge/access";
 export const DEFAULT_HC_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-challenge/checkout";
+// %BSP_ACCESS_URL% / %BSP_CHECKOUT_URL%: the same two links for the Bodyweight Strength Protocol (strength_protocol.js).
+export const DEFAULT_BSP_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol";
+export const DEFAULT_BSP_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol/checkout";
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -203,6 +206,8 @@ export function applyMergeTags(html, contact) {
     .replace(/%HC_ACCESS_URL%/gi, escTok(cf.hcAccessUrl || DEFAULT_HC_ACCESS_URL))
     // Unfinished Handstand Protocol checkout: pre-filled checkout link.
     .replace(/%HC_CHECKOUT_URL%/gi, escTok(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL))
+    .replace(/%BSP_ACCESS_URL%/gi, escTok(cf.bspAccessUrl || DEFAULT_BSP_ACCESS_URL))
+    .replace(/%BSP_CHECKOUT_URL%/gi, escTok(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL))
     .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }
 

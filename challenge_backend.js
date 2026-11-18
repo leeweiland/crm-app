@@ -30,6 +30,8 @@ import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
+// Products after this one (product_funnel.js) share the endpoints below.
+import { registeredFunnels, funnelForSku, funnelForOrder } from "./product_funnel.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PAGES_DIR = join(__dirname, "challenge");
@@ -641,24 +643,31 @@ export async function handleChallengeRequest(req, res, url) {
       const contact = contactId ? getContactById(contactId) : null;
       const email = String(contact?.email || "").toLowerCase();
       const rows = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && (o.contactId === contactId || (email && o.email === email)));
-      return sendJson(res, 200, { canRefund: isAdmin(me), purchases: rows.reverse().map(publicOrder) });
+      const other = registeredFunnels().flatMap(f => f.ordersFor({ contactId, email }).map(f.publicOrder));
+      const all = [...rows.map(publicOrder), ...other].sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || "")));
+      return sendJson(res, 200, { canRefund: isAdmin(me), purchases: all });
     }
     if (p === "/api/hc/refund" && req.method === "POST") {
       const me = getSessionUser(req);
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       const body = await readJsonBody(req).catch(() => ({}));
-      const r = await refundOrder(String(body.orderId || ""), me.email || me.id, "crm");
+      const oid = String(body.orderId || "");
+      const owner = readOrders().some(o => o.id === oid) ? null : funnelForOrder(oid);
+      const r = owner ? await owner.refundOrder(oid, me.email || me.id, "crm") : await refundOrder(oid, me.email || me.id, "crm");
       return sendJson(res, r.ok ? 200 : 400, r);
     }
     if (p === "/api/products" && req.method === "GET") {
       const me = getSessionUser(req);
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
-      return sendJson(res, 200, { products: [productOverview()] });
+      return sendJson(res, 200, { products: [productOverview(), ...registeredFunnels().map(f => f.overview())] });
     }
     if (p === "/api/products/settings" && req.method === "POST") {
       const me = getSessionUser(req);
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       const body = await readJsonBody(req).catch(() => ({}));
+      const other = body.sku && body.sku !== PRODUCT.sku ? funnelForSku(String(body.sku)) : null;
+      if (body.sku && body.sku !== PRODUCT.sku && !other) return sendJson(res, 404, { error: "Unknown product" });
+      if (other) return sendJson(res, 200, { ok: true, settings: other.saveSettings(body) });
       const cur = readJson(HC_SETTINGS_FILE, {});
       for (const k of ["appRetriesEnabled", "backupEmailEnabled"]) if (k in body) cur[k] = !!body[k];
       for (const k of ["maxAttempts", "enrollAnywayAfter"]) if (k in body) cur[k] = Math.max(1, Math.min(500, Number(body[k]) || 1));
@@ -669,15 +678,15 @@ export async function handleChallengeRequest(req, res, url) {
     }
     if (p === "/api/products/list" && req.method === "GET") {
       if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
-      return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }] });
+      return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }, ...registeredFunnels().map(f => ({ sku: f.sku, name: f.name }))] });
     }
     // The PRA app's Admin Panel > User Management lists the products sold
     // here and what a purchase / refund does in the CRM (read-only).
     if (p === "/api/hc/bridge/products" && req.method === "GET") {
       const key = process.env.PRA_APP_BRIDGE_KEY;
       if (!key || req.headers["x-pra-app-key"] !== key) return sendJson(res, 401, { error: "Bad key" });
-      const o = productOverview();
-      return sendJson(res, 200, { products: [{ sku: o.sku, name: o.name, price: o.price, bumps: o.bumps, pages: o.pages, flows: o.flows, background: o.background, stats: { paid: o.stats.paid, refunded: o.stats.refunded } }],
+      const brief = o => ({ sku: o.sku, name: o.name, price: o.price, bumps: o.bumps, pages: o.pages, flows: o.flows, background: o.background, programName: o.programName || "Powerbatics Handstand Protocol", stats: { paid: o.stats.paid, refunded: o.stats.refunded } });
+      return sendJson(res, 200, { products: [brief(productOverview()), ...registeredFunnels().map(f => brief(f.overview()))],
         statusNames: Object.fromEntries((readJson("crm_statuses.json", []) || []).map(st => [st.id, st.name || st.label || st.id])) });
     }
     // The PRA app (Admin Panel long-press -> Refund, and its purchase list)
@@ -688,8 +697,13 @@ export async function handleChallengeRequest(req, res, url) {
       const q = req.method === "POST" ? await readJsonBody(req).catch(() => ({})) : Object.fromEntries(url.searchParams);
       const email = String(q.email || "").trim().toLowerCase(), appUserId = String(q.appUserId || "");
       const mine = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && ((appUserId && o.appUserId === appUserId) || (email && o.email === email)));
-      if (p === "/api/hc/bridge/orders") return sendJson(res, 200, { orders: mine.reverse().map(publicOrder) });
+      const others = registeredFunnels().flatMap(f => f.ordersFor({ email, appUserId }).map(o => ({ f, o })));
+      if (p === "/api/hc/bridge/orders") return sendJson(res, 200, { orders: [...mine.map(publicOrder), ...others.map(({ f, o }) => f.publicOrder(o))].sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || ""))) });
       if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
+      // A refund names its order, or its product (sku), or takes the newest paid Handstand order.
+      const otherHit = q.orderId ? others.find(x => x.o.id === q.orderId) : (q.sku && q.sku !== PRODUCT.sku ? [...others].reverse().find(x => x.f.sku === q.sku && x.o.status === "paid") : null);
+      if (otherHit) { const r = await otherHit.f.refundOrder(otherHit.o.id, String(q.by || "PRA app"), "app"); return sendJson(res, r.ok ? 200 : 400, r); }
+      if (q.sku && q.sku !== PRODUCT.sku) return sendJson(res, 404, { error: "No paid order for that person." });
       const target = q.orderId ? mine.find(o => o.id === q.orderId) : [...mine].reverse().find(o => o.status === "paid");
       if (!target) return sendJson(res, 404, { error: "No paid order for that person." });
       const r = await refundOrder(target.id, String(q.by || "PRA app"), "app");

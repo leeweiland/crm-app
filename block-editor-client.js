@@ -1243,6 +1243,8 @@ window.BlockEditor = (function () {
       { value: '%APP_EMAIL%', label: 'PRA app username' }, { value: '%APP_PASSWORD%', label: 'PRA app password (masked in the CRM)' },
       { value: '%APP_LOGIN_URL%', label: 'PRA app login link' },
       { value: '%HC_ACCESS_URL%', label: 'Handstand Protocol link (no login)' },
+      { value: '%BSP_ACCESS_URL%', label: 'Bodyweight Strength Protocol link (no login)' },
+      { value: '%BSP_CHECKOUT_URL%', label: 'Bodyweight Strength Protocol checkout link (unfinished checkout)' },
       ...(opts.extraPersonalizeOptions || []),
     ];
     let pzRange = null;

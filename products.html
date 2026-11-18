@@ -216,9 +216,9 @@ function purchaseHtml(p) {
   const st = p.settings;
   const steps = [
     ['list', 'Payment', `<a href="/settings.html?tab=financials"${T}>${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : 'not set up'}</a> <span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span> <span class="muted">captures the payment; PayPal emails the receipt</span>`],
-    ['status', 'Contact', 'Matched by email or phone, or created. The order goes on their <span class="muted">handstandChallenge</span> field.'],
+    ['status', 'Contact', 'Matched by email or phone, or created. The order goes on their <span class="muted">${esc(p.contactField || 'handstandChallenge')}</span> field.'],
     ['email', 'Conversation', 'A "Purchased" row is added to their conversation history (and their Purchases button).'],
-    ['sms', 'PRA Student App account', `Account created as a <b>Trainee</b> (or an existing User upgraded; students and staff keep their role), Handstand Protocol + add-ons enrolled, login saved on the contact as <code>%APP_EMAIL%</code> <code>%APP_PASSWORD%</code> <code>%APP_LOGIN_URL%</code>. <a href="${esc(p.app.adminUrl)}"${T}>Open the Student App admin &#8599;</a> ${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">not connected</span>'}`],
+    ['sms', 'PRA Student App account', `Account created as a <b>Trainee</b> (or an existing User upgraded; students and staff keep their role), ${esc(p.programName || 'Handstand Protocol')} + add-ons enrolled, login saved on the contact as <code>%APP_EMAIL%</code> <code>%APP_PASSWORD%</code> <code>%APP_LOGIN_URL%</code>. <a href="${esc(p.app.adminUrl)}"${T}>Open the Student App admin &#8599;</a> ${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">not connected</span>'}`],
     ['other', 'Then', 'The "When someone buys" flows below run.'],
   ];
   const timeline = `<ol class="tl">${steps.map(([k, label, what], i) => `<li class="k-${k}"><span class="num">${i + 1}</span><div><div class="s-label">${esc(label)}</div><div class="s-what">${what}</div></div><span></span></li>`).join('')}</ol>`;
@@ -280,7 +280,7 @@ function productHtml(p) {
       ${sec('overview', 'Overview', `<span>${p.funnel[1].n} bought &middot; ${p.funnel[4].n} enrolled</span>`, 'From checkout all the way to enrolled. Applied, booked and enrolled are buyers whose CRM status is there now.', funnelHtml(p.funnel), true)}
       ${sec('purchase', 'Purchase', `<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.provider)} ${esc(p.payments.mode)}</span>`, 'What happens the moment a payment goes through, before any flow runs.', purchaseHtml(p))}
       ${sec('buy', 'When someone buys', buyMeta, 'These flows start once the payment is in and their Student App account is set up. Edit the steps in Flows. The backup login email is below them.', buyBody)}
-      ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is %HC_CHECKOUT_URL%.', 'No flow yet, so unfinished checkouts get no follow-up.')}
+      ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is ' + (p.checkoutToken || '%HC_CHECKOUT_URL%') + '.', 'No flow yet, so unfinished checkouts get no follow-up.')}
       ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button, or long-press them in the Student App's Users & Roles. The full amount is refunded in PayPal, it's logged in their conversation, and their Student App access is turned off. Refunds made directly in PayPal are picked up once a day.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
       ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, '', orders)}
       ${sec('unfinished-list', 'Checkouts started but not paid', `<span>${p.unfinished.length}</span>`, '', unfinished)}
@@ -290,7 +290,7 @@ function productHtml(p) {
 // Settings forms (Purchase > retries, When someone buys > backup email).
 function wireSettings(root, p) {
   const post = async (body) => {
-    const r = await fetch('/api/products/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('/api/products/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, sku: p.sku }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Could not save');
     p.settings = j.settings;
@@ -315,7 +315,7 @@ function wireSettings(root, p) {
       box.style.display = open ? '' : 'none';
       prev.textContent = open ? 'Hide preview' : 'Preview';
       if (!open) return;
-      const html = val('backupEmailHtml').value.replace(/\{\{ADDONS\}\}/g, ' Your add-ons (Wrist Prep Kit) are in there too.').replace(/%FIRSTNAME%/gi, 'Alex').replace(/%APP_LOGIN_URL%/gi, '#').replace(/%APP_EMAIL%/gi, 'alex@example.com').replace(/%APP_PASSWORD%/gi, 'Brave-Tiger-42');
+      const html = val('backupEmailHtml').value.replace(/\{\{ADDONS\}\}/g, ' Your add-ons (' + ((p.bumps[0] && p.bumps[0].name) || 'an add-on') + ') are in there too.').replace(/%FIRSTNAME%/gi, 'Alex').replace(/%APP_LOGIN_URL%/gi, '#').replace(/%APP_EMAIL%/gi, 'alex@example.com').replace(/%APP_PASSWORD%/gi, 'Brave-Tiger-42');
       box.innerHTML = `<div class="muted" style="margin-bottom:6px">Subject: ${esc(val('backupEmailSubject').value)}</div><iframe sandbox style="width:100%;height:340px;border:0;border-radius:8px;background:#fff"></iframe>`;
       box.querySelector('iframe').srcdoc = `<body style="font-family:Arial,sans-serif;font-size:15px;color:#222;padding:16px">${html}</body>`;
     };
