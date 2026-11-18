@@ -703,11 +703,53 @@ export function createProductFunnel(cfg) {
   const reMedia = new RegExp(`^${BASE}/media/${tok}/([A-Za-z0-9_-]{10,100})$`);
   const reProtocol = new RegExp(`^${API}/protocol/${tok}$`), reLead = new RegExp(`^${API}/lead/${tok}$`);
 
+  // "Get my link": at most one email per address per 2 minutes, 10 asks per IP an hour.
+  const _getLinkByEmail = new Map(), _getLinkByIp = new Map();
+  function getLinkAllowed(ip, email) {
+    const now = Date.now();
+    if (now - (_getLinkByEmail.get(email) || 0) < 120000) return false;
+    const hits = (_getLinkByIp.get(ip) || []).filter(t => now - t < 3600000);
+    if (hits.length >= 10) return false;
+    hits.push(now); _getLinkByIp.set(ip, hits); _getLinkByEmail.set(email, now);
+    if (_getLinkByIp.size > 5000) _getLinkByIp.clear();
+    if (_getLinkByEmail.size > 5000) _getLinkByEmail.clear();
+    return true;
+  }
+  async function sendAccessLinkEmail(order) {
+    const link = accessUrl(order);
+    const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
+<p>Here's your private link to the ${PRODUCT.name}. No login needed. Bookmark it.</p>
+<p><a href="${link}" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open my protocol</a></p>
+<p>Prefer the PRA app? Log in at <a href="${order.appLoginUrl || appLoginUrl()}">the app</a> with ${escapeHtml(order.appEmail || order.email)}.</p>
+<p>Coach Lee</p>`;
+    await sendEmail({
+      to: order.email, subject: `Your ${PRODUCT.name} link`, previewText: "Your private link. No login needed.",
+      blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
+      contactId: order.contactId || null, sourceType: "challenge", sourceId: `${PRODUCT.sku}-getlink`, transactional: true,
+    });
+  }
+
   async function handle(req, res, url) {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     if (!p.startsWith(BASE) && !p.startsWith(`${API}/`)) return false;
     try {
-      if (req.method === "GET" && p === BASE) return page(res, "sales.html", priceVars());
+      if (req.method === "GET" && p === BASE) {
+        if (cfg.salesUrl) { res.writeHead(302, { Location: cfg.salesUrl + (url.search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
+        return page(res, "sales.html", priceVars());
+      }
+      // "Get my link": a buyer who lost the email asks for it again (same as the Handstand funnel).
+      if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", {});
+      if (req.method === "POST" && p === `${API}/get-link`) {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const email = String(body.email || "").trim().toLowerCase();
+        if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
+        const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+        if (!getLinkAllowed(ip, email)) return sendJson(res, 429, { error: "Too many requests. Please try again in a few minutes." });
+        const order = readOrders().filter(o => o.status === "paid" && o.access && (o.email === email || o.payerEmail === email)).pop();
+        if (order) sendAccessLinkEmail(order).catch(e => console.error(TAG, "get-link email failed:", e.message));
+        // Same answer either way, so the form can't be used to test who bought.
+        return sendJson(res, 200, { ok: true });
+      }
       if (req.method === "GET" && p === `${BASE}/checkout`) {
         let clientId = "";
         try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
@@ -716,7 +758,7 @@ export function createProductFunnel(cfg) {
       const access = p.match(reAccess);
       if (req.method === "GET" && access) {
         const order = await memberOrder(access[1]);
-        if (!order) { res.writeHead(302, { Location: BASE, "Cache-Control": "no-store" }); res.end(); return true; }
+        if (!order) { res.writeHead(302, { Location: `${BASE}/access?missing=1`, "Cache-Control": "no-store" }); res.end(); return true; }
         return page(res, "access.html", { ...priceVars(), FIRST: escapeHtml(order.first || ""), TOKEN: order.access });
       }
       const protocolApi = p.match(reProtocol);
@@ -739,7 +781,7 @@ export function createProductFunnel(cfg) {
       if (req.method === "GET" && welcome) {
         const order = await memberOrder(welcome[1]);
         if (!order) { res.writeHead(302, { Location: BASE }); res.end(); return true; }
-        return page(res, "welcome.html", { ...priceVars(), FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, APP_URL: escapeHtml(order.appLoginUrl || appLoginUrl()), TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email) });
+        return page(res, "welcome.html", { ...priceVars(), FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, APP_URL: escapeHtml(order.appLoginUrl || appLoginUrl()), TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email), TOKEN: order.access });
       }
 
       // Admin TEST purchase: the same post-capture path, no PayPal.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order Form | Bodyweight Strength Protocol</title>
+<title>Order Form | Powerbatics Bodyweight Strength Protocol</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@ const EMBED = window.self !== window.top;
 try { const q = new URLSearchParams(location.search); const keep = JSON.parse(sessionStorage.getItem('bsp_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); sessionStorage.setItem('bsp_attr', JSON.stringify(keep)); } catch {}
 if (!EMBED) {
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD',content_name:'Bodyweight Strength Protocol'});
+fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD'});
 }
 </script>
 <style>
@@ -40,9 +40,9 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 <script>if (EMBED) document.body.classList.add('embed');</script>
 <header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></header>
 <main class="of">
-  <h1>Your Bodyweight Strength Protocol</h1>
-  <p class="sub">21 joint-rebuilding moves, every major joint checked. All 21 open the minute you order.</p>
-  <img class="mock" src="/strength/mockup.jpg" alt="The Bodyweight Strength Protocol on phone and tablet" onerror="this.remove()">
+  <h1>Your Powerbatics Bodyweight Strength Protocol</h1>
+  <p class="sub">21 moves a day, about 20 minutes. All 21 open the minute you order.</p>
+  <img class="mock" src="/strength/mockup.jpg" alt="The Powerbatics Bodyweight Strength Protocol on phone and tablet" onerror="this.remove()">
 
   <div class="card">
     <div class="label">YOUR DETAILS</div>
@@ -52,18 +52,18 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 
   <div class="card">
     <div class="label">YOUR ORDER</div>
-    <div class="line"><span>Bodyweight Strength Protocol</span><span><s>${{ANCHOR}}.00</s><b>${{PRICE}}</b></span></div>
-    <div class="line"><span>Joint check + Pinnacle Moves Map</span><span>FREE</span></div>
+    <div class="line"><span>Powerbatics Bodyweight Strength Protocol</span><span><s>${{ANCHOR}}.00</s><b>${{PRICE}}</b></span></div>
+    <div class="line"><span>4 free bonuses</span><span>FREE</span></div>
   </div>
 
   <label class="bump" data-sku="bsp_knees">
-    <div class="bump-head"><input type="checkbox" value="bsp_knees"><span><span class="yes">Yes!</span> Add the <b>Knee &amp; Ankle Rebuild</b> for ${{BUMP_BSP_KNEES_PRICE}}: short daily moves for knees that ache on stairs and ankles that won't let you squat flat-footed.</span></div>
+    <div class="bump-head"><input type="checkbox" value="bsp_knees"><span><span class="yes">Yes!</span> Add the <b>Knee &amp; Ankle Rebuild</b> for ${{BUMP_BSP_KNEES_PRICE}}: four short drills so your knees and ankles can take a deep squat and the stairs again.</span></div>
   </label>
   <label class="bump" data-sku="bsp_spine">
-    <div class="bump-head"><input type="checkbox" value="bsp_spine"><span><span class="yes">Yes!</span> Add the <b>Low-Back &amp; Spine Rebuild</b> for ${{BUMP_BSP_SPINE_PRICE}}: tight hamstrings, a weak core and a squashed spine are where most back pain lives. This goes after all three.</span></div>
+    <div class="bump-head"><input type="checkbox" value="bsp_spine"><span><span class="yes">Yes!</span> Add the <b>Low-Back &amp; Spine Rebuild</b> for ${{BUMP_BSP_SPINE_PRICE}}: follow-alongs that free a stiff, compressed spine so your low back stops locking up after a long day.</span></div>
   </label>
   <label class="bump" data-sku="bsp_neck">
-    <div class="bump-head"><input type="checkbox" value="bsp_neck"><span><span class="yes">Yes!</span> Add the <b>Upper-Back &amp; Posture Reset</b> for ${{BUMP_BSP_NECK_PRICE}}: for the desk, the phone and the steering wheel. Gets your head back over your shoulders and your upper back moving again.</span></div>
+    <div class="bump-head"><input type="checkbox" value="bsp_neck"><span><span class="yes">Yes!</span> Add the <b>Upper-Back &amp; Posture Reset</b> for ${{BUMP_BSP_NECK_PRICE}}: a few minutes a day so a hunched upper back stops pulling your shoulders forward and your head down.</span></div>
   </label>
   <label class="bump" data-sku="bsp_bundle">
     <div class="bump-head"><input type="checkbox" value="bsp_bundle"><span><span class="yes">Best deal!</span> Get <b>all 3 add-ons</b> for ${{BUNDLE_PRICE}} instead of ${{BUNDLE_ANCHOR}} and save ${{BUNDLE_SAVE}}: the Knee &amp; Ankle Rebuild, Low-Back &amp; Spine Rebuild and Upper-Back &amp; Posture Reset.</span></div>
@@ -80,9 +80,9 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 
   <section class="reviews">
     <div class="label" style="text-align:center;margin-top:18px">FROM OUR STUDENTS</div>
-    <div class="card tcard"><img src="/challenge/t_vennie.jpg" alt="Vennie in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Vennie</b>, attorney: 5 hip surgeries, knee surgeries and a spine fusion. Now handstands, human flags and muscle ups.</p></div></div>
-    <div class="card tcard"><img src="/challenge/t_patrick.jpg" alt="Patrick in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Patrick</b>, attorney, 60+: two torn Achilles tendons and shoulder problems. Built muscle ups in his 60s.</p></div></div>
-    <div class="card tcard"><img src="/challenge/t_darren.jpg" alt="Darren in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Darren</b>, former pro basketball player, 50: tight shoulders, stiff hips, cranky knees. Now muscle ups, front levers and human flags.</p></div></div>
+    <div class="card tcard"><img src="/challenge/t_patrick.jpg" alt="Patrick in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Patrick</b>, attorney, 60+: shoulder problems and two torn Achilles tendons. Now: effortless free handstands.</p></div></div>
+    <div class="card tcard"><img src="/challenge/t_vennie.jpg" alt="Vennie in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Vennie</b>, attorney: 5 hip surgeries, knee surgeries and a spine fusion. Went from an L-stand to a handstand.</p></div></div>
+    <div class="card tcard"><img src="/challenge/t_darren.jpg" alt="Darren in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Darren</b>, basketball coach, 50: former pro, tight and stiff. Went from a frog stand to a handstand with slow, controlled strength.</p></div></div>
     <p class="fine center">5,000+ students in 20+ countries.</p>
   </section>
 </main>

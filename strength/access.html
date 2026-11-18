@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your Bodyweight Strength Protocol</title>
+<title>Your Powerbatics Bodyweight Strength Protocol</title>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,24 +45,26 @@ details.d .body { padding: 16px; }
 </style>
 </head>
 <body class="hc">
-<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Bodyweight Strength Protocol</span></header>
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Powerbatics Bodyweight Strength Protocol</span></header>
 <div class="wrap">
   <section class="hero">
     <div class="label">WELCOME, {{FIRST}}</div>
-    <h1 id="headline">Your Bodyweight Strength Protocol</h1>
-    <p class="note">This is your private link. No login needed. Bookmark it. All 21 moves are open.</p>
+    <h1 id="headline">Your protocol</h1>
+    <p class="note">This is your private link. No login needed. Bookmark it.</p>
   </section>
+  <div id="today"><p class="load">Loading your protocol...</p></div>
   <section class="blk" id="startWrap" hidden><div class="label">START HERE</div><div id="start"></div></section>
-  <section class="blk"><div class="label">THE 21 MOVES &middot; EVERY DAY</div><div id="moves"><p class="load">Loading your protocol...</p></div></section>
+  <section class="blk" id="pastWrap" hidden><div class="label">YOUR 21 MOVES</div><div id="past"></div></section>
+  <section class="blk" id="nextWrap" hidden><div class="label">COMING UP</div><div id="next" class="day-list"></div></section>
   <section class="blk" id="bumpWrap" hidden><div class="label">YOUR ADD-ONS</div><div id="bumps"></div></section>
   <section class="blk" id="appWrap" hidden>
     <div class="card app">
-      <p><b>Prefer the PRA app?</b> Your protocol is in there too, with the timer. Log in with <b id="appUser"></b>. Your password is in your welcome email.</p>
+      <p><b>Prefer the PRA app?</b> Your protocol is in there too. Log in with <b id="appUser"></b>. Your password is in your welcome email.</p>
       <a class="cta" id="appLink" href="#" style="font-size:16px;padding:12px 20px">Open the PRA app</a>
     </div>
   </section>
 </div>
-<footer class="hc-foot">Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+<footer class="hc-foot">Lost this link? Get it again at <a href="/strength-protocol/access">the Get my link page</a>. Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -130,20 +132,60 @@ function wireTimer(el) {
   el.querySelector('[data-a=reset]').onclick = () => { clearInterval(iv); iv = null; round = 1; phase = 'work'; left = W; go.textContent = 'Start'; ph.className = 'ph'; ph.textContent = 'READY'; big.textContent = fmt(W); };
 }
 
-function render() {
-  const label = (D.dayLabel || 'Move').toUpperCase();
-  if (D.start && D.start.length) { $('#startWrap').hidden = false; $('#start').innerHTML = `<details class="d" open><summary><span class="n">START</span><span>The joint check: where you start</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`; }
-  const open = D.days.filter(d => !d.locked);
-  $('#moves').innerHTML = open.map((d, i) => `<details class="d"${i === 0 && !(D.start && D.start.length) ? ' open' : ''}><summary><span class="n">${label} ${d.day}</span><span>${esc(d.title)}</span>${d.category ? `<span class="cat">${esc(d.category)}</span>` : ''}</summary><div class="body">${d.steps.map(stepHtml).join('')}</div></details>`).join('') || '<p class="load">Your moves are loading. Please refresh in a minute.</p>';
-  if (D.bumps && D.bumps.length) {
-    $('#bumpWrap').hidden = false;
-    $('#bumps').innerHTML = D.bumps.map(b => `<details class="d"><summary><span class="n">ADD-ON</span><span>${esc(b.title)}</span></summary><div class="body">${b.intro ? `<p style="color:#dcdce3">${esc(b.intro)}</p>` : ''}${b.moves.map(m => `<div class="step">${m.move ? `<div class="cap">${esc(m.move)}</div>` : ''}${m.src ? `<video src="${esc(m.src)}" controls playsinline preload="metadata"></video>` : ''}<div class="txt">${m.how ? `<div class="h">HOW</div>${textHtml(m.how)}` : ''}${m.why ? `<div class="h">WHY</div>${textHtml(m.why)}` : ''}</div></div>`).join('')}</div></details>`).join('');
-  }
-  if (D.app) { $('#appWrap').hidden = false; $('#appUser').textContent = D.app.username; $('#appLink').href = D.app.loginUrl; }
-  document.querySelectorAll('.timer').forEach(wireTimer);
+function untilText(iso) {
+  const ms = Date.parse(iso) - Date.now();
+  if (ms <= 60000) return 'a minute';
+  const m = Math.ceil(ms / 60000), h = Math.round(ms / 3600000), d = Math.round(ms / 86400000);
+  if (m < 60) return `${m} min`;
+  if (h < 36) return `${h} hour${h === 1 ? '' : 's'}`;
+  return `${d} days`;
 }
-fetch('{{API}}/protocol/{{TOKEN}}', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { D = j; render(); })
-  .catch(() => { $('#moves').innerHTML = '<p class="load">Could not load your protocol. Please refresh in a minute.</p>'; });
+function dayBlock(d, open) {
+  return `<details class="d"${open ? ' open' : ''}><summary><span class="n">${esc((D.dayLabel || 'Day').toUpperCase())} ${d.day}</span><span>${esc(d.title)}</span>${d.category ? `<span class="cat">${esc(d.category)}</span>` : ''}</summary><div class="body">${d.steps.map(stepHtml).join('')}</div></details>`;
+}
+
+function render() {
+  // No drip: every move is open. Start here first, then all moves in order.
+  if (!D.days.some(d => d.locked)) {
+    $('#headline').textContent = `All ${D.days.length} moves are open`;
+    $('#today').innerHTML = '';
+    if (D.start.length) { $('#startWrap').hidden = false; $('#start').innerHTML = `<details class="d" open><summary><span class="n">START</span><span>The Powerbatics Philosophy + your Day 1 Joint Check</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`; }
+    $('#pastWrap').hidden = false; $('#past').innerHTML = D.days.map((d, i) => dayBlock(d, false)).join('');
+    renderTail(); return;
+  }
+  const open = D.days.filter(d => !d.locked), locked = D.days.filter(d => d.locked);
+  const today = open[open.length - 1];
+  if (today) {
+    $('#headline').textContent = `Day ${today.day}: ${today.title}`;
+    $('#today').innerHTML = `<div class="card">${today.steps.map(stepHtml).join('')}</div>`;
+  } else { $('#today').innerHTML = ''; }
+  if (D.start.length) {
+    $('#startWrap').hidden = false;
+    $('#start').innerHTML = `<details class="d"${today && today.day === 1 ? ' open' : ''}><summary><span class="n">START</span><span>The Powerbatics Philosophy + your Day 1 Joint Check</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`;
+    // On Day 1 the diagnostic comes first: show Start here above today's drill.
+    if (today && today.day === 1) $('#today').before($('#startWrap'));
+  }
+  const past = open.slice(0, -1).reverse();
+  if (past.length) { $('#pastWrap').hidden = false; $('#past').innerHTML = past.map(d => dayBlock(d, false)).join(''); }
+  if (locked.length) {
+    $('#nextWrap').hidden = false;
+    $('#next').innerHTML = locked.map(d => `<div class="day locked"><span class="n">DAY ${d.day}</span><span>${esc(d.title)}</span><span class="when">${esc((D.lockedText || 'Unlocks in {time}').replace('{time}', untilText(d.unlockAt)))}</span></div>`).join('');
+  }
+  renderTail();
+}
+function renderTail() {
+  if (D.bumps.length) {
+    $('#bumpWrap').hidden = false;
+    $('#bumps').innerHTML = D.bumps.map(b => `<details class="d"><summary><span class="n">ADD-ON</span><span>${esc(b.title)}</span></summary><div class="body">${b.intro ? `<p style="margin:0 0 14px;color:#dcdce3">${esc(b.intro)}</p>` : ''}${b.moves.map(m => `<div class="step">${m.src ? `<div class="cap">${esc(m.move)}</div><video src="${esc(m.src)}" controls playsinline preload="metadata"></video>` : `<h3 style="margin:0 0 6px">${esc(m.move)}</h3>`}<div class="txt" style="margin-top:10px">${m.how ? `<p>${esc(m.how)}</p>` : ''}${m.why ? `<p style="color:var(--muted)">${esc(m.why)}</p>` : ''}</div></div>`).join('')}</div></details>`).join('');
+  }
+  if (D.app && D.app.loginUrl) { $('#appWrap').hidden = false; $('#appUser').textContent = D.app.username || ''; $('#appLink').href = D.app.loginUrl; }
+  document.querySelectorAll('.timer').forEach(wireTimer);
+  // Only one clip plays at a time.
+  document.addEventListener('play', e => { document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); }, true);
+}
+
+fetch('/api/bsp/protocol/{{TOKEN}}', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { D = j; render(); })
+  .catch(() => { $('#today').innerHTML = '<p class="load">Could not load your protocol. Please refresh in a minute.</p>'; });
 </script>
 </body>
 </html>
