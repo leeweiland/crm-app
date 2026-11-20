@@ -1,4 +1,5 @@
 import { getSessionUser, sendJson, readJsonBody, readJson, writeJson, isAdmin } from "./auth_backend.js";
+import { ensureFamilyFields } from "./contacts_backend.js";
 
 // "Mark as Enrolled" popup (enroll-popup.js) -- fires from every place staff
 // can change a contact's status to ENROLLED. The actual sheet write (finding
@@ -49,7 +50,7 @@ export async function handleCallsSheetRequest(req, res, url) {
     const me = getSessionUser(req);
     if (!me) return sendJson(res, 401, { error: "Not logged in" });
     const { programOptions, paymentOptions, notesTemplate } = getEnrollSheetSettings();
-    return sendJson(res, 200, { programOptions, paymentOptions, notesTemplate });
+    return sendJson(res, 200, { programOptions, paymentOptions, notesTemplate, familyFields: ensureFamilyFields() });
   }
 
   if (p === "/api/calls-sheet/settings" && req.method === "GET") {

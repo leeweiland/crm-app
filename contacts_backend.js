@@ -212,6 +212,23 @@ export function getOrCreateCustomField(entityType, label) {
   }
   return field;
 }
+// Family / couple enrollments (enroll-popup.js "Students" names). Fixed ids so
+// the PRA chat-app can read them off a contact without looking fields up:
+// customFields["family-members"] = "Nick Kiriako, Victoria Kiriako" (every
+// student on this enrollment), customFields["family-name"] = "The Kiriakos".
+// Plain text fields, so they show and stay editable in the contact panel.
+export const FAMILY_FIELD_IDS = { members: "family-members", name: "family-name" };
+export function ensureFamilyFields() {
+  const fields = readJson(CUSTOM_FIELDS_FILE, []);
+  let changed = false;
+  for (const [id, label] of [[FAMILY_FIELD_IDS.name, "FAMILY NAME"], [FAMILY_FIELD_IDS.members, "FAMILY MEMBERS"]]) {
+    if (fields.some(f => f.id === id)) continue;
+    fields.push({ id, entityType: "contact", label, type: "text", order: fields.filter(f => f.entityType === "contact").length, createdAt: new Date().toISOString() });
+    changed = true;
+  }
+  if (changed) writeJson(CUSTOM_FIELDS_FILE, fields);
+  return FAMILY_FIELD_IDS;
+}
 export function getOrCreateList(name) {
   const clean = String(name || "").trim();
   if (!clean) return null;

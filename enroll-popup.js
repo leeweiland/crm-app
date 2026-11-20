@@ -54,6 +54,41 @@ window.EnrollPopup = (function () {
     return template.replace("{date}", longDate(enrollmentDateInputValue) || new Date().toLocaleDateString("en-US")).replace("{notes}", notes);
   }
 
+  // "Nick Kiriako, Victoria Kiriako" -> [{first:"Nick",last:"Kiriako"}, ...].
+  // The family's own last name is kept whole even when it's several words
+  // ("De La Cruz"); otherwise the last word is the last name.
+  function parseMemberList(value, familyLast) {
+    const fl = String(familyLast || "").trim();
+    return String(value || "").split(/[,\n;]+/).map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean).map(full => {
+      if (fl && full.toLowerCase().endsWith(" " + fl.toLowerCase())) return { first: full.slice(0, -fl.length - 1).trim(), last: full.slice(-fl.length) };
+      const i = full.lastIndexOf(" ");
+      return i > 0 ? { first: full.slice(0, i), last: full.slice(i + 1) } : { first: full, last: "" };
+    });
+  }
+  // "Johnson" -> "The Johnsons", "Ross" -> "The Rosses"; two last names ->
+  // "The Smiths & Joneses".
+  function familyNameFor(names, fallbackLast) {
+    const plural = (l) => /(s|x|z|ch|sh)$/i.test(l) ? l + "es" : l + "s";
+    const lasts = [...new Map(names.map(n => n.last || fallbackLast || "").filter(Boolean).map(l => [l.toLowerCase(), l])).values()];
+    return lasts.length ? "The " + lasts.map(plural).join(" & ") : "";
+  }
+  function injectStyles() {
+    if (document.getElementById("epFamilyStyles")) return;
+    const st = document.createElement("style");
+    st.id = "epFamilyStyles";
+    st.textContent = `
+      .ep-name-row { display:flex; gap:8px; margin-bottom:8px; align-items:center; }
+      .ep-name-row .pra-input { flex:1; min-width:0; }
+      .ep-name-remove { flex-shrink:0; width:34px; height:34px; border-radius:8px; border:1px solid var(--pra-border); background:transparent; color:var(--pra-dim); font-size:1.2rem; cursor:pointer; }
+      .ep-name-remove:hover { color:#fff; border-color:#ff5c5c; background:rgba(255,92,92,.12); }
+      .ep-add-name { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:12px; border:2px dashed var(--pra-blue); border-radius:10px; background:rgba(0,155,255,.08); color:var(--pra-blue); font:inherit; font-weight:800; font-size:.95rem; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; }
+      .ep-add-name:hover { background:rgba(0,155,255,.18); color:#fff; }
+      .ep-add-plus { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:var(--pra-blue); color:#fff; font-size:1.3rem; line-height:1; }
+      .ep-family-label { font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:8px; }
+    `;
+    document.head.appendChild(st);
+  }
+
   let backdropEl = null;
   function close() { backdropEl?.remove(); backdropEl = null; }
 
@@ -102,6 +137,7 @@ window.EnrollPopup = (function () {
     // away via the toggle).
     const initialKind = (opts.forceKind && KIND_LABELS[opts.forceKind] ? opts.forceKind : null) || (String(contact.status || "").toUpperCase() === "ENROLLED" ? "renewal" : "new");
 
+    injectStyles();
     backdropEl = document.createElement("div");
     // NOT .modal-backdrop -- see crm-design-system.css's own comment on
     // .enroll-modal-backdrop for why (crm-nav.js's global click-outside
@@ -128,6 +164,13 @@ window.EnrollPopup = (function () {
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer"><input type="radio" name="epSheet" value="online" ${initialSheet === "online" ? "checked" : ""}/> Online</label>
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer"><input type="radio" name="epSheet" value="gym" ${initialSheet === "gym" ? "checked" : ""}/> Gym</label>
           </div>
+        </div>
+        <div class="field">
+          <label class="pra-label">Students</label>
+          <div class="ep-family-label" id="epFamilyLabel"></div>
+          <div id="epNames"></div>
+          <button type="button" class="ep-add-name" id="epAddName"><span class="ep-add-plus">+</span> Add names</button>
+          <div class="pra-muted" style="font-size:.74rem;margin-top:6px">Family or couple on one enrollment? Add each person who trains. They each count as a student and get their own levels in the app.</div>
         </div>
         <div class="field">
           <label class="pra-label">Program</label>
@@ -180,6 +223,46 @@ window.EnrollPopup = (function () {
     }));
 
     if (selectedKind === "manual") backdropEl.querySelector("#epFields").style.display = "none";
+
+    // Students on this enrollment. One row = the contact alone (nothing
+    // saved). Two or more = a family/couple: saved to the contact's FAMILY
+    // MEMBERS / FAMILY NAME fields, which the PRA app reads to count each
+    // person, give each their own levels, and set up whoever joins later.
+    const fam = sheetOptions.familyFields || { members: "family-members", name: "family-name" };
+    const savedMembers = parseMemberList(contact.customFields?.[fam.members], contact.last);
+    let nameRows = savedMembers.length ? savedMembers : [{ first: contact.first || "", last: contact.last || "" }];
+    const namesEl = backdropEl.querySelector("#epNames");
+    const familyLabelEl = backdropEl.querySelector("#epFamilyLabel");
+    function filledNames() { return nameRows.map(n => ({ first: n.first.trim(), last: n.last.trim() })).filter(n => n.first); }
+    function updateFamilyLabel() {
+      const names = filledNames();
+      familyLabelEl.textContent = names.length > 1 ? `${familyNameFor(names, contact.last)} · ${names.length} students` : "";
+      familyLabelEl.style.display = names.length > 1 ? "" : "none";
+    }
+    function renderNames() {
+      namesEl.innerHTML = nameRows.map((n, i) => `
+        <div class="ep-name-row" data-i="${i}">
+          <input class="pra-input ep-name-first" placeholder="First name" value="${esc(n.first)}"/>
+          <input class="pra-input ep-name-last" placeholder="Last name" value="${esc(n.last)}"/>
+          ${nameRows.length > 1 ? `<button type="button" class="ep-name-remove" title="Remove">&times;</button>` : ""}
+        </div>`).join("");
+      namesEl.querySelectorAll(".ep-name-row").forEach(row => {
+        const i = +row.dataset.i;
+        row.querySelector(".ep-name-first").addEventListener("input", e => { nameRows[i].first = e.target.value; updateFamilyLabel(); });
+        row.querySelector(".ep-name-last").addEventListener("input", e => { nameRows[i].last = e.target.value; updateFamilyLabel(); });
+        const rm = row.querySelector(".ep-name-remove");
+        if (rm) rm.onclick = () => { nameRows.splice(i, 1); renderNames(); };
+      });
+      updateFamilyLabel();
+    }
+    backdropEl.querySelector("#epAddName").onclick = () => {
+      nameRows.push({ first: "", last: (nameRows[0]?.last || contact.last || "").trim() });
+      renderNames();
+      const inputs = namesEl.querySelectorAll(".ep-name-first");
+      inputs[inputs.length - 1]?.focus();
+    };
+    renderNames();
+
     const programSel = backdropEl.querySelector("#epProgram");
     const endDateEl = backdropEl.querySelector("#epEndDate");
     let endDateTouched = false;
@@ -252,6 +335,16 @@ window.EnrollPopup = (function () {
         enrollEndDate: longDate(endDateEl.value),
         enrollDate: longDate(enrollmentDate),
       };
+      const names = filledNames();
+      if (names.some(n => !n.last)) { msg.textContent = "Every added name needs a last name"; return; }
+      if (names.length > 1) {
+        customFieldsPatch[fam.members] = names.map(n => `${n.first} ${n.last}`).join(", ");
+        customFieldsPatch[fam.name] = familyNameFor(names, contact.last);
+      } else if (savedMembers.length) {
+        // Back down to one person: clear the family so they count once again.
+        customFieldsPatch[fam.members] = "";
+        customFieldsPatch[fam.name] = "";
+      }
       btn.disabled = true; msg.textContent = "Saving...";
       try {
         // programType (top-level, not just the customFields copy above) is
