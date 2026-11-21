@@ -34,7 +34,7 @@
    "parentId": "bs_philosophy_intro",
    "type": "text",
    "title": "Day 1 Joint Check",
-   "content": "Every major joint, 1 round. Write your numbers down."
+   "content": "Your diagnostic. Every major joint, 1 round. It finds the weak links, the imbalances and what is overcompensating for them. Write your numbers down."
   },
   {
    "isBranchRoot": true,
@@ -2125,7 +2125,7 @@
    ]
   }
  },
- "builtAt": "2026-11-18T06:52:23.585Z",
+ "builtAt": "2026-11-21T20:00:34.369Z",
  "builtFrom": "tmp/strength-protocol/build_template_v2.mjs (Handstand template duplicate)",
  "settings": {
   "dripEnabled": false,
