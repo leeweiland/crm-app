@@ -37,6 +37,10 @@ export const STEP_TYPES = [
   // post_certificate_app = make the certificate + post it in their app group
   // (its link lands in {{payload.certificateUrl}}); send_sms = text/MMS.
   "level_check", "post_certificate_app", "send_sms",
+  // level_discount = the level-up clothing discount card (code/percent/store
+  // link set on the step) -> {{payload.discountCode}}, {{payload.discountPercent}},
+  // {{payload.storeUrl}}, {{payload.discountImageUrl}}; posted in their app group too.
+  "level_discount",
 ];
 // Steps with two exits (yesStepId/noStepId) instead of one nextStepId.
 // cancel_if_no_engagement: yes = kept (engaged), no = cancelled.
@@ -841,6 +845,18 @@ async function advanceFlowRun(run, flow) {
         const d = await praAppPost("/api/bridge/certificate", { ...levelEventBody(ctx.payload), postToApp: cfg.postToApp !== false, message: resolveTemplate(cfg.message || "", ctx) });
         run.triggerPayload = { ...(run.triggerPayload || {}), certificateUrl: d.url, levelLabel: d.label || ctx.payload.label || "" };
         run.history.push({ stepId: step.id, at: new Date().toISOString(), note: (d.posted ? "posted in their app group" : d.appUser ? "no app group to post in" : "not in the app -- certificate made only") + " · " + d.url });
+      } catch (e) {
+        if (retryAppStep(run, step, e)) { saveRun(run); return; }
+      }
+      run.currentStepId = step.nextStepId || null;
+    } else if (step.type === "level_discount") {
+      const cfg = step.config || {};
+      run.triggerPayload = { ...(run.triggerPayload || {}), discountCode: String(cfg.code || "").trim(), discountPercent: Number(cfg.percent) || 30, storeUrl: String(cfg.storeUrl || "https://www.pacificrimathletics.com/shop").trim() };
+      const dctx = { ...ctx, payload: run.triggerPayload };
+      try {
+        const d = await praAppPost("/api/bridge/discount-card", { ...levelEventBody(dctx.payload), code: dctx.payload.discountCode, percent: dctx.payload.discountPercent, storeUrl: dctx.payload.storeUrl, postToApp: cfg.postToApp !== false, message: resolveTemplate(cfg.message || "", dctx) });
+        run.triggerPayload.discountImageUrl = d.url;
+        run.history.push({ stepId: step.id, at: new Date().toISOString(), note: `${dctx.payload.discountCode} ${dctx.payload.discountPercent}% · ` + (d.posted ? "posted in their app group" : d.appUser ? "no app group to post in" : "not in the app") + " · " + d.url });
       } catch (e) {
         if (retryAppStep(run, step, e)) { saveRun(run); return; }
       }
@@ -1700,7 +1716,7 @@ export async function handleFlowsRequest(req, res, url) {
     }
     if (type === "level_up") {
       // What the PRA app sends for a level-up, plus what the certificate step adds.
-      return sendJson(res, 200, { samples: [{ first: "Lee", last: "Weiland", program: "Gym", category: "HANDSTAND", from: "9", to: "10", label: "HANDSTAND · LEVEL 10", certificateUrl: "https://app-production-3c6a1.up.railway.app/cert/example.png" }] });
+      return sendJson(res, 200, { samples: [{ first: "Lee", last: "Weiland", program: "Gym", category: "HANDSTAND", from: "9", to: "10", label: "HANDSTAND · LEVEL 10", certificateUrl: "https://app-production-3c6a1.up.railway.app/cert/example.jpg", discountCode: "LEVELUP30", discountPercent: 30, storeUrl: "https://www.pacificrimathletics.com/shop", discountImageUrl: "https://app-production-3c6a1.up.railway.app/cert/example2.jpg" }] });
     }
     return sendJson(res, 200, { samples: [] });
   }
