@@ -436,6 +436,36 @@
       const oneLine = (parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
       // Never shorter than one full line (Android's WebView can under-report scrollHeight).
       ta.style.height = Math.max(ta.scrollHeight + 2, oneLine) + 'px';
+      updateSmsCounter();
+    }
+    // SMS tab character counter (toolbar, right of Summary). Plain GSM text
+    // is 160 chars in one segment / 153 per segment when split; one bullet,
+    // emoji or curly quote switches the whole text to UCS-2 (70 / 67).
+    // Carriers reject past ~10 segments (Twilio 30019) -- red from 11 up.
+    const GSM_CHARS = "@\u00a3$\u00a5\u00e8\u00e9\u00f9\u00ec\u00f2\u00c7\n\u00d8\u00f8\r\u00c5\u00e5\u0394_\u03a6\u0393\u039b\u03a9\u03a0\u03a8\u03a3\u0398\u039e\u00c6\u00e6\u00df\u00c9 !\"#\u00a4%&'()*+,-./0123456789:;<=>?\u00a1ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00c4\u00d6\u00d1\u00dc\u00a7\u00bfabcdefghijklmnopqrstuvwxyz\u00e4\u00f6\u00f1\u00fc\u00e0";
+    const GSM_EXT = "^{}\\[~]|\u20ac";
+    function smsSegments(text) {
+      let gsm = true, units = 0;
+      for (const ch of text) {
+        if (GSM_CHARS.includes(ch)) units += 1;
+        else if (GSM_EXT.includes(ch)) units += 2;
+        else { gsm = false; break; }
+      }
+      if (!gsm) units = text.length; // UTF-16 code units, as carriers count them
+      const one = gsm ? 160 : 70, per = gsm ? 153 : 67;
+      return { units, gsm, segs: units === 0 ? 0 : units <= one ? 1 : Math.ceil(units / per) };
+    }
+    function updateSmsCounter() {
+      const el = container.querySelector('#smsCharCounter');
+      const ta = container.querySelector('#composeBody');
+      if (!el || !ta) return;
+      const { units, gsm, segs } = smsSegments(ta.value);
+      el.textContent = `${units} chars \u00b7 ${segs} seg${segs === 1 ? '' : 's'}`;
+      el.classList.toggle('over', segs > 10);
+      el.classList.toggle('ucs', !gsm && segs <= 10);
+      el.title = segs > 10 ? 'Too long -- carriers reject texts over 10 segments. Split it up.'
+        : !gsm ? 'A bullet, emoji or curly quote is in this text -- each segment only holds 70 characters.'
+        : 'Plain text: 160 characters in one segment, 153 per segment after that. Max 10 segments.';
     }
     container.addEventListener('input', (e) => { if (e.target.id === 'composeBody') fitComposeBody(); });
     (window.visualViewport || window).addEventListener('resize', () => {
@@ -1539,6 +1569,7 @@
                 </span>
                 ${state.aiAssistAvailable ? `<button type="button" data-ch="summary" class="${state.composeView === 'summary' ? 'active' : ''}">Summary</button>` : ''}
               </div>
+              ${state.composeView === 'compose' && state.composeChannel === 'sms' ? `<span class="sms-char-counter" id="smsCharCounter"></span>` : ''}
             </div>
           ` : ''}
           ${state.composeView === 'summary' ? `

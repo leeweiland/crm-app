@@ -853,6 +853,9 @@ body { margin: 0; }
    truly unreachable, it just takes a swipe. flex-shrink:0 on every child
    keeps them at a legible fixed size rather than getting squashed. */
 .compose-toolbar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sms-char-counter { margin-left: auto; flex-shrink: 0; font-size: .72rem; color: var(--pra-gray, #8a8a95); white-space: nowrap; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.sms-char-counter.ucs { color: #f5a623; }
+.sms-char-counter.over { color: #ff5a5a; font-weight: 600; }
 .compose-channel-toggle { display: inline-flex; border: 1px solid var(--pra-border); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
 .compose-channel-toggle button { background: none; border: none; color: var(--pra-dim); font-size: .76rem; font-weight: 700; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
 .compose-channel-toggle button.active { background: var(--pra-blue-dim); color: var(--pra-blue); }
