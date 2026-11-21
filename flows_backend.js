@@ -18,22 +18,54 @@ import { addPeopleToAudience, endWindowAndTrim, normPhone } from "./facebook_bac
 import { getBookingById, cancelBookingById } from "./scheduling_backend.js";
 import { getContactMessages } from "./message_index.js";
 import { describeContactClick } from "./contact_clicks.js";
+import { sendSms } from "./sms_backend.js";
+import { timingSafeEqual } from "crypto";
 
 export const FLOWS_FILE = "crm_flows.json";
 export const RUNS_FILE = "crm_flow_runs.json";
 const OLD_WEBHOOK_CONFIGS_FILE = "crm_webhook_configs.json"; // retired UI, migrated below
 
-export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed", "product_purchased", "product_checkout_abandoned", "product_refunded"];
+export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed", "product_purchased", "product_checkout_abandoned", "product_refunded", "level_up"];
 export const STEP_TYPES = [
   "filter", "if_then", "delay", "google_sheet", "sheet_upsert",
   "enroll_automation", "enroll_workflow", "unenroll_automation", "unenroll_workflow", "add_update_contact", "send_email",
   "add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_conversion_event", "add_to_ac", "add_update_contact_ac",
   "youtube_add_to_playlist", "drip", "fb_audience_add", "fb_audience_remove", "cancel_if_no_engagement",
   "start_flow",
+  // "8 CERTIFICATE" (Lee, 2026-11-21): level_check = is the level still up
+  // after the wait (YES) or did the coach put it back (NO);
+  // post_certificate_app = make the certificate + post it in their app group
+  // (its link lands in {{payload.certificateUrl}}); send_sms = text/MMS.
+  "level_check", "post_certificate_app", "send_sms",
 ];
 // Steps with two exits (yesStepId/noStepId) instead of one nextStepId.
 // cancel_if_no_engagement: yes = kept (engaged), no = cancelled.
-const BRANCH_STEP_TYPES = ["if_then", "cancel_if_no_engagement"];
+const BRANCH_STEP_TYPES = ["if_then", "cancel_if_no_engagement", "level_check"];
+
+// ── PRA app bridge for the level-up certificate steps ──
+const PRA_APP_BASE = () => String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, "");
+async function praAppPost(path, body) {
+  const key = process.env.PRA_APP_BRIDGE_KEY;
+  if (!key) throw new Error("PRA_APP_BRIDGE_KEY not set");
+  const r = await fetch(PRA_APP_BASE() + path, { method: "POST", headers: { "Content-Type": "application/json", "x-pra-app-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `PRA app ${r.status}`);
+  return d;
+}
+// The event the app sent (or, for a builder test run, enough to fake one).
+const levelEventBody = (payload) => ({ eventId: payload.eventId, test: !!payload.test, first: payload.first, last: payload.last, program: payload.program, category: payload.category, level: payload.to });
+// A failed call to the app is retried (2 min apart, 5 tries) instead of
+// dropping someone's certificate because the app was mid-deploy.
+function retryAppStep(run, step, e) {
+  const n = (run.appRetries?.[step.id] || 0) + 1;
+  run.appRetries = { ...(run.appRetries || {}), [step.id]: n };
+  run.history.push({ stepId: step.id, at: new Date().toISOString(), error: e.message, retry: n });
+  console.error(`[flows] ${step.type} failed (try ${n})`, e.message);
+  if (n >= 5) return false;
+  run.history.pop(); // the step re-logs itself when it runs again
+  run.waitUntil = new Date(Date.now() + 2 * 60000).toISOString();
+  return true;
+}
 
 // send_email's Body is still just a flat string (not the block editor's
 // real HTML) -- escape it like real text first, so nothing a lead typed
@@ -428,7 +460,7 @@ function resolveTemplateInHtml(html, ctx) {
 function resolveBlockTokens(block, ctx) {
   if (block.type === "text") return { ...block, html: resolveTemplateInHtml(block.html, ctx) };
   if (block.type === "button") return { ...block, text: resolveTemplate(block.text || "", ctx), link: resolveTemplate(block.link || "", ctx) };
-  if (block.type === "image") return { ...block, link: resolveTemplate(block.link || "", ctx) };
+  if (block.type === "image") return { ...block, src: resolveTemplate(block.src || "", ctx), link: resolveTemplate(block.link || "", ctx) };
   return block;
 }
 
@@ -793,6 +825,37 @@ async function advanceFlowRun(run, flow) {
         }
       }
       run.currentStepId = step.nextStepId || null;
+    } else if (step.type === "level_check") {
+      // YES = still at (or above) the new level, NO = put back (a slip).
+      try {
+        const d = await praAppPost("/api/bridge/level-check", levelEventBody(ctx.payload));
+        run.history.push({ stepId: step.id, at: new Date().toISOString(), note: d.still ? `still ${d.label} (now ${d.current ?? "?"})` : `put back (now ${d.current ?? "blank"}) -- no certificate` });
+        run.currentStepId = (d.still ? step.yesStepId : step.noStepId) || null;
+      } catch (e) {
+        if (retryAppStep(run, step, e)) { saveRun(run); return; }
+        run.currentStepId = step.noStepId || null;
+      }
+    } else if (step.type === "post_certificate_app") {
+      const cfg = step.config || {};
+      try {
+        const d = await praAppPost("/api/bridge/certificate", { ...levelEventBody(ctx.payload), postToApp: cfg.postToApp !== false, message: resolveTemplate(cfg.message || "", ctx) });
+        run.triggerPayload = { ...(run.triggerPayload || {}), certificateUrl: d.url, levelLabel: d.label || ctx.payload.label || "" };
+        run.history.push({ stepId: step.id, at: new Date().toISOString(), note: (d.posted ? "posted in their app group" : d.appUser ? "no app group to post in" : "not in the app -- certificate made only") + " · " + d.url });
+      } catch (e) {
+        if (retryAppStep(run, step, e)) { saveRun(run); return; }
+      }
+      run.currentStepId = step.nextStepId || null;
+    } else if (step.type === "send_sms") {
+      const cfg = step.config || {};
+      const to = resolveTemplate(cfg.to || "{{contact.phone}}", ctx).trim();
+      const body = resolveTemplate(cfg.body || "", ctx).trim();
+      const media = cfg.mediaUrl ? resolveTemplate(cfg.mediaUrl, ctx).trim() : "";
+      if (to && (body || media)) {
+        const r = await withTimeout(sendSms({ to, body, contactId: contact?.id || null, sourceType: "flow_step", sourceId: `${flow.id}:${step.id}`, mediaUrl: /^https?:\/\//.test(media) ? media : undefined }), 20000, "send_sms")
+          .catch(e => ({ ok: false, reason: e.message }));
+        if (r && r.ok === false) run.history.push({ stepId: step.id, at: new Date().toISOString(), error: r.reason || "not sent" });
+      }
+      run.currentStepId = step.nextStepId || null;
     } else if (step.type === "send_conversion_event") {
       if (contact && step.config.eventKey) {
         await pushConversionEvent(step.config.eventKey, contact.id).catch(e => console.error("[flows] conversion push failed", e.message));
@@ -939,6 +1002,8 @@ export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingI
     if (type === "status_changed" && cfg.statusId) matches = cfg.statusId === payload?.status;
     // Products (challenge_backend.js): blank = any product.
     if (type.startsWith("product_") && cfg.productSku) matches = cfg.productSku === payload?.productSku;
+    // Level up: blank = any category.
+    if (type === "level_up" && cfg.category) matches = String(cfg.category).toUpperCase() === String(payload?.category || "").toUpperCase();
     if (matches) { startFlowRun(flow, contactId, payload || {}, bookingId); started++; }
   }
   return started;
@@ -1187,6 +1252,22 @@ function stepCounts(flowId) {
 
 export async function handleFlowsRequest(req, res, url) {
   const p = url.pathname;
+
+  // ── PRA app: a student moved up a level on the Levels sheet ("8 CERTIFICATE").
+  // Key-auth (x-pra-app-key = PRA_APP_BRIDGE_KEY). Finds the contact by the
+  // app account's email/phone and fires the level_up trigger.
+  if (p === "/api/bridge/level-up" && req.method === "POST") {
+    const want = process.env.PRA_APP_BRIDGE_KEY || "", got = String(req.headers["x-pra-app-key"] || "");
+    if (!want || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return sendJson(res, 401, { error: "Bad key" });
+    const ev = await readJsonBody(req);
+    let match = null; try { match = findContactMatchDb(String(ev.email || "").trim().toLowerCase(), String(ev.phone || "")); } catch (e) { console.error("[level-up] contact match", e.message); }
+    const contactId = match?.id || null;
+    if (!contactId) { console.log("[level-up] no CRM contact for", ev.first, ev.last, ev.email || "", ev.phone || ""); return sendJson(res, 200, { ok: true, matched: false }); }
+    const payload = { ...ev, eventId: ev.id, first_name: ev.first, last_name: ev.last };
+    const started = fireFlowTrigger("level_up", { contactId, payload });
+    console.log(`[level-up] ${ev.first} ${ev.last} ${ev.label} -> contact ${contactId}, ${started} flow(s)`);
+    return sendJson(res, 200, { ok: true, matched: true, contactId, started });
+  }
 
   // ── Public: no Zapier in the middle -- point a Framer form's "Send to a
   // URL" action (or anything else) straight at this. Same URL contract as
@@ -1616,6 +1697,10 @@ export async function handleFlowsRequest(req, res, url) {
       // form/booking) -- one blank row so {{payload.status}}/{{payload.
       // prevStatus}} are still pickable tokens in later steps.
       return sendJson(res, 200, { samples: [{ status: "", prevStatus: "" }] });
+    }
+    if (type === "level_up") {
+      // What the PRA app sends for a level-up, plus what the certificate step adds.
+      return sendJson(res, 200, { samples: [{ first: "Lee", last: "Weiland", program: "Gym", category: "HANDSTAND", from: "9", to: "10", label: "HANDSTAND · LEVEL 10", certificateUrl: "https://app-production-3c6a1.up.railway.app/cert/example.png" }] });
     }
     return sendJson(res, 200, { samples: [] });
   }
