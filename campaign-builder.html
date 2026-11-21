@@ -216,7 +216,11 @@
 <script src="/block-editor-client.js"></script>
 <script src="/condition-row-client.js"></script>
 <script>
-const campaignId = new URLSearchParams(location.search).get('id');
+// ?copyOf=<id> comes from middle-clicking Copy on campaigns.html: this tab
+// makes the duplicate itself, then swaps its URL to the copy's ?id= so a
+// reload doesn't create a second copy.
+let campaignId = new URLSearchParams(location.search).get('id');
+const copyOfId = new URLSearchParams(location.search).get('copyOf');
 let campaign = null, editor = null, allLists = [], allTags = [], allSegments = [], allFooters = [];
 let debounceTimer;
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
@@ -704,6 +708,13 @@ async function loadCampaign() {
 }
 
 (async function init() {
+  if (!campaignId && copyOfId) {
+    const r = await fetch(`/api/campaigns/${encodeURIComponent(copyOfId)}/duplicate`, { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.campaign) { document.getElementById('campaignName').value = d.error || 'Could not copy campaign'; return; }
+    campaignId = d.campaign.id;
+    history.replaceState(null, '', '/campaign-builder.html?id=' + campaignId);
+  }
   if (!campaignId) { document.getElementById('campaignName').value = 'No campaign selected'; return; }
   await loadRefs();
   await loadCampaign();
