@@ -867,7 +867,7 @@ async function advanceFlowRun(run, flow) {
       const body = resolveTemplate(cfg.body || "", ctx).trim();
       const media = cfg.mediaUrl ? resolveTemplate(cfg.mediaUrl, ctx).trim() : "";
       if (to && (body || media)) {
-        const r = await withTimeout(sendSms({ to, body, contactId: contact?.id || null, sourceType: "flow_step", sourceId: `${flow.id}:${step.id}`, mediaUrl: /^https?:\/\//.test(media) ? media : undefined }), 20000, "send_sms")
+        const r = await withTimeout(sendSms({ to, body, contactId: contact?.id || null, sourceType: "flow_step", sourceId: `${flow.id}:${step.id}`, mediaUrl: /^(https?:\/\/|\/uploads\/)/.test(media) ? media : undefined }), 20000, "send_sms")
           .catch(e => ({ ok: false, reason: e.message }));
         if (r && r.ok === false) run.history.push({ stepId: step.id, at: new Date().toISOString(), error: r.reason || "not sent" });
       }

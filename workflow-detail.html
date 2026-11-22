@@ -242,6 +242,7 @@
 </div>
 
 <script src="/crm-nav.js"></script>
+<script src="/mms-media.js"></script>
 <script>
 function openModal(id) { document.getElementById(id).classList.add('show'); }
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
@@ -342,6 +343,14 @@ function smsCountText(body) {
 function updateSmsCount(ta) {
   const el = document.querySelector(`[data-sms-count-for="${ta.dataset.bodyFor}"]`);
   if (!el) return;
+  const step = workflow.steps.find(s => s.id === ta.dataset.bodyFor);
+  if (step?.config?.mediaUrl) {
+    // A picture makes it one MMS: up to 1,600 characters, emoji included, one price.
+    const len = [...ta.value].length;
+    el.textContent = `${len} / 1600 characters · picture message (one price)`;
+    el.style.color = len > 1600 ? 'var(--pra-red)' : '';
+    return;
+  }
   const { label, over } = smsCountText(ta.value);
   el.textContent = label;
   el.style.color = over ? 'var(--pra-red)' : '';
@@ -465,6 +474,7 @@ function renderCanvasContent() {
         </select>
         <textarea class="step-body-input" data-body-for="${step.id}" rows="1" placeholder="%FIRSTNAME% ...">${escapeHtml(step.config.body || '')}</textarea>
         <div class="pra-muted" data-sms-count-for="${step.id}" style="font-size:.74rem;margin-top:4px;text-align:right"></div>
+        ${window.MmsMedia ? MmsMedia.pickerHtml(step.config.mediaUrl, `data-media-for="${step.id}"`) : ''}
       ` : ''}
     </div>
     ${i < workflow.steps.length - 1 ? arrowHtml(step) : '<div class="chain-arrow">&darr;</div>'}
@@ -618,6 +628,13 @@ function renderCanvasContent() {
   canvas.querySelectorAll('[data-unit-for]').forEach(sel => sel.addEventListener('change', () => {
     commitDelay(sel.dataset.unitFor, step => { step.delayUnit = sel.value; });
   }));
+  canvas.querySelectorAll('[data-media-for]').forEach(el => MmsMedia.wirePicker(el, (url) => {
+    const step = workflow.steps.find(s => s.id === el.dataset.mediaFor);
+    if (!step) return;
+    step.config = { ...step.config, mediaUrl: url || undefined };
+    saveDebounced();
+    renderCanvas();
+  }));
   canvas.querySelectorAll('[data-body-for]').forEach(textarea => {
     autoGrow(textarea);
     updateSmsCount(textarea);
@@ -625,7 +642,7 @@ function renderCanvasContent() {
     textarea.addEventListener('change', () => {
       const step = workflow.steps.find(s => s.id === textarea.dataset.bodyFor);
       if (!step) return;
-      step.config = { body: textarea.value };
+      step.config = { ...step.config, body: textarea.value };
       saveDebounced();
     });
   });
@@ -942,7 +959,7 @@ canvasWrap.addEventListener('touchstart', (e) => {
   // still arm panning -- touchmove below only commits to it past a small
   // move threshold, so a plain tap (no threshold crossed) still reaches
   // the card's own click handler and opens it as before.
-  if (e.target.closest('.add-step-btn, .ab-zoom-controls, .step-actions, .step-drag-handle, [data-delete], [data-day-for], [data-unit-for], [data-body-for], [data-personalize-for]')) return;
+  if (e.target.closest('.add-step-btn, .ab-zoom-controls, .step-actions, .step-drag-handle, [data-delete], [data-day-for], [data-unit-for], [data-body-for], [data-personalize-for], .mms-picker')) return;
   if (e.touches.length === 1) {
     panning = true; touchMoved = false; canvasWrap.classList.add('panning');
     panStartX = e.touches[0].clientX; panStartY = e.touches[0].clientY; panOrigX = panX; panOrigY = panY;

@@ -870,7 +870,9 @@ body { margin: 0; }
    button and 38x38 icon buttons; shrunk across the board so all four fit
    comfortably together on a phone-width row. */
 .compose-mini-btn { padding: 0; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: .95rem; }
-.compose-send-btn { width: auto; padding: 0 12px; }
+.compose-send-btn { width: 32px; padding: 0; }
+.compose-send-btn svg, #composeAttachBtn svg { display: block; }
+#composeAttachBtn { font-size: .62rem; }
 .compose-mini-btn.reply-mode { color: var(--pra-green); border-color: var(--pra-green); }
 .compose-mini-btn.reply-mode:hover { background: rgba(57,255,20,0.12); }
 .emoji-picker-panel, .gif-picker-panel { width: 300px; max-width: 88vw; }

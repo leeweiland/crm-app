@@ -69,6 +69,8 @@
   // Four-point sparkle -- AI draft buttons next to Send Email/Send SMS.
   const SPARKLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.6 5.4 2.2 7 7.6 7.6-5.4.6-7 2.2-7.6 7.6-.6-5.4-2.2-7-7.6-7.6C9.8 9 11.4 7.4 12 2Z"/><path d="M19 17c.25 1.9.85 2.5 2.75 2.75C19.85 20 19.25 20.6 19 22.5c-.25-1.9-.85-2.5-2.75-2.75C18.15 19.5 18.75 18.9 19 17Z"/></svg>';
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/></svg>';
+  const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 12 20 4l-4.5 16-3.5-6.5L4 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m12 13.5 3.5-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const PAPERCLIP_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CALENDAR_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
   // Same category set chat-app's own emoji picker uses (chat.html's
@@ -459,6 +461,15 @@
       const el = container.querySelector('#smsCharCounter');
       const ta = container.querySelector('#composeBody');
       if (!el || !ta) return;
+      if (state.contactId && state.composePendingMediaByContact[state.contactId]) {
+        // A picture makes it one MMS: up to 1,600 characters, emoji fine, one price.
+        const len = [...ta.value].length;
+        el.textContent = `${len} / 1600 chars \u00b7 picture msg`;
+        el.classList.toggle('over', len > 1600);
+        el.classList.remove('ucs');
+        el.title = 'Picture message: the picture plus up to 1,600 characters (emoji included) go out as one message, one price.';
+        return;
+      }
       const { units, gsm, segs } = smsSegments(ta.value);
       el.textContent = `${units} chars \u00b7 ${segs} seg${segs === 1 ? '' : 's'}`;
       el.classList.toggle('over', segs > 10);
@@ -1330,13 +1341,13 @@
       const subject = state.composeChannel === 'email' ? container.querySelector('#composeSubject')?.value.trim() : undefined;
       const fromUserId = state.composeChannel === 'email' ? container.querySelector('#composeFromUserId')?.value : undefined;
       const btn = container.querySelector('#composeSendBtn');
-      btn.disabled = true; btn.textContent = 'Sending…';
+      btn.disabled = true; btn.textContent = '…';
       // Ticks up while the request is in flight so a genuinely slow (not
       // stuck) send reads as "still working" instead of looking frozen --
       // the exact ambiguity that led to the double-sends this is fixing.
       const startedAt = Date.now();
       const elapsedTimer = setInterval(() => {
-        if (btn.isConnected) btn.textContent = `Sending… (${Math.round((Date.now() - startedAt) / 1000)}s)`;
+        if (btn.isConnected) btn.textContent = `${Math.round((Date.now() - startedAt) / 1000)}s`;
       }, 1000);
       const isReply = state.composeChannel === 'email' && state.composeReplyTo;
       let r = null, d = null, networkError = null;
@@ -1356,7 +1367,7 @@
         clearInterval(elapsedTimer);
         state.sendInFlight = false;
       }
-      btn.disabled = false; btn.textContent = state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send';
+      btn.disabled = false; btn.innerHTML = SEND_ICON;
       if (networkError || !r.ok) { showToast(d?.error || networkError?.message || 'Send failed', true); return; }
       // No "Sent" success toast here -- the message immediately appearing in
       // the thread below is already the confirmation; the toast (fixed
@@ -1579,7 +1590,7 @@
             ${contactId && state.composePendingMediaByContact[contactId] ? `
               <div class="compose-attachment-preview">
                 <img src="${escapeHtml(state.composePendingMediaByContact[contactId])}" alt=""/>
-                <span class="compose-attachment-label">GIF attached${state.composeChannel === 'email' ? ' -- sent as an image in the email' : ''}</span>
+                <span class="compose-attachment-label">${/\.(jpe?g|png|webp)$/i.test(state.composePendingMediaByContact[contactId]) ? 'Picture' : 'GIF'} attached${state.composeChannel === 'email' ? ' -- sent as an image in the email' : ''}</span>
                 <button type="button" id="composeAttachmentRemoveBtn" title="Remove attachment">✕</button>
               </div>
             ` : ''}
@@ -1599,10 +1610,11 @@
                     <div class="gif-grid" id="composeGifGrid"></div>
                   </div>
                 </div>
+                <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeAttachBtn" title="Attach a picture or GIF from your computer">${PAPERCLIP_ICON}</button>
               </div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
-                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn">${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'}</button>
+                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'}">${SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
                   <button type="button" class="pra-btn pra-btn-outline compose-mini-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeScheduleBtn" title="Schedule for later">${CALENDAR_ICON}</button>
                   <div class="task-panel compose-schedule-panel" id="composeSchedulePanel">
@@ -1760,6 +1772,18 @@
           clearTimeout(gifSearchTimer);
           gifSearchTimer = setTimeout(() => loadGifs(e.target.value || ''), 350);
         });
+        const attachBtn = container.querySelector('#composeAttachBtn');
+        if (attachBtn) attachBtn.onclick = async (e) => {
+          e.stopPropagation();
+          if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+          const forContact = contactId;
+          attachBtn.disabled = true;
+          try {
+            const r = await window.MmsMedia.pickAndUpload({ onProgress: (t) => { attachBtn.title = t; attachBtn.textContent = (t.match(/\d+%/) || ['…'])[0]; } });
+            if (r) { state.composePendingMediaByContact[forContact] = r.url; render(); }
+          } catch (err) { showToast(err.message || 'Could not attach that file', true); }
+          finally { if (attachBtn.isConnected) { attachBtn.disabled = false; attachBtn.innerHTML = PAPERCLIP_ICON; attachBtn.title = 'Attach a picture or GIF from your computer'; } }
+        };
         const attachmentRemoveBtn = container.querySelector('#composeAttachmentRemoveBtn');
         if (attachmentRemoveBtn) attachmentRemoveBtn.onclick = () => { delete state.composePendingMediaByContact[contactId]; render(); };
       }

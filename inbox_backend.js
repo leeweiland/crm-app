@@ -17,7 +17,7 @@ import { queryConversationsSqlite, queryEveryContactSqlite, syncContactFields, g
 import { reconcileRecentGmailForContact, sendViaGmail } from "./gmail_backend.js";
 import { syncAcEngagementForContact, syncAcEngagementForRecentContacts, getAcCampaignHtml } from "./ac_sync.js";
 import { sentCategoryForSourceType } from "./ai_agents_backend.js";
-import { getEmailTheme, getEmailSendPreference, getGifApiKey } from "./integrations_backend.js";
+import { getEmailTheme, getEmailSendPreference, getGifApiKey, getPublicBaseUrl } from "./integrations_backend.js";
 import { BOOKINGS_FILE } from "./scheduling_backend.js";
 import { sseClients, broadcastInboxUpdate } from "./inbox_events.js";
 
@@ -56,7 +56,8 @@ async function sendInboxMessage({ contact, channel, subject, body, sender, quote
     // compose bar's picker (on the email tab) rides along the same way,
     // instead of the old "insert the raw URL as text" fallback, which just
     // rendered as a bare link.
-    const gifHtml = mediaUrl ? `<div><img src="${mediaUrl}" alt="" style="max-width:320px"/></div>` : "";
+    const gifSrc = mediaUrl && mediaUrl.startsWith("/") ? getPublicBaseUrl() + mediaUrl : mediaUrl;
+    const gifHtml = mediaUrl ? `<div><img src="${gifSrc}" alt="" style="max-width:320px"/></div>` : "";
     const html = body.replace(/\n/g, "<br/>") + gifHtml;
     const blocks = [{ id: "b1", type: "text", html }];
     const theme = getEmailTheme();

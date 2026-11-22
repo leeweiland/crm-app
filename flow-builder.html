@@ -389,6 +389,7 @@
 
 <script src="/crm-nav.js"></script>
 <script src="/block-editor-client.js"></script>
+<script src="/mms-media.js"></script>
 <script>
 function openModal(id) { document.getElementById(id).classList.add('show'); }
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
@@ -539,7 +540,7 @@ function stepSummary(step, plain) {
   if (step.type === 'level_check') return 'Checks the Levels sheet: still at the new level → STILL UP, coach put it back → PUT BACK';
   if (step.type === 'level_discount') return `${Number(c.percent) || 30}% off clothing, code <b>${escapeHtml(c.code || '—')}</b> · discount image${c.postToApp === false ? '' : ' posted in their app group'} · ${escapeHtml(c.storeUrl || '')}`;
   if (step.type === 'post_certificate_app') return `Make their certificate${c.postToApp === false ? '' : ' and post it in their app group'}${c.message ? ': "' + escapeHtml(String(c.message).slice(0, 70)) + (String(c.message).length > 70 ? '…' : '') + '"' : ''}`;
-  if (step.type === 'send_sms') return `Text ${escapeHtml(c.to || '{{contact.phone}}')}${c.mediaUrl ? (/discount/.test(c.mediaUrl) ? ' with the discount image' : ' with the certificate image') : ''}: "${escapeHtml(String(c.body || '').slice(0, 70))}${String(c.body || '').length > 70 ? '…' : ''}"`;
+  if (step.type === 'send_sms') return `Text ${escapeHtml(c.to || '{{contact.phone}}')}${c.mediaUrl ? (/discount/.test(c.mediaUrl) ? ' with the discount image' : /certificate/.test(c.mediaUrl) ? ' with the certificate image' : ' with a picture') : ''}: "${escapeHtml(String(c.body || '').slice(0, 70))}${String(c.body || '').length > 70 ? '…' : ''}"`;
   if (step.type === 'cancel_if_no_engagement') {
     const sig = c.signals || {};
     const names = [sig.emailOpen !== false && 'email open', sig.smsClick !== false && 'text link click', sig.emailReply !== false && 'email reply', sig.smsReply !== false && 'text reply'].filter(Boolean);
@@ -1518,7 +1519,20 @@ function openStepConfigModal(step, isNew) {
         <option value="" ${!step.config.mediaUrl ? 'selected' : ''}>None</option>
         <option value="{{payload.certificateUrl}}" ${step.config.mediaUrl === '{{payload.certificateUrl}}' ? 'selected' : ''}>The certificate (from "Post Certificate to App")</option>
         <option value="{{payload.discountImageUrl}}" ${step.config.mediaUrl === '{{payload.discountImageUrl}}' ? 'selected' : ''}>The discount image (from "Level-Up Discount")</option>
-      </select></div>`;
+        <option value="__upload__" ${step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? 'selected' : ''}>A picture or GIF I upload</option>
+      </select>
+      <input type="hidden" id="cfgSmsUploadUrl" value="${escapeHtml(step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? step.config.mediaUrl : '')}"/>
+      <div id="cfgSmsUploadWrap"></div>
+      <div class="pra-muted" style="font-size:.74rem;margin-top:4px">With a picture it goes out as one picture message: up to 1,600 characters, emoji included, one price. GIFs are shrunk to a phone-size copy under 1MB.</div></div>`;
+    const drawSmsUpload = () => {
+      const wrap = document.getElementById('cfgSmsUploadWrap'), sel = document.getElementById('cfgSmsCert'), hid = document.getElementById('cfgSmsUploadUrl');
+      if (!wrap || !window.MmsMedia) return;
+      wrap.innerHTML = sel.value === '__upload__' ? MmsMedia.pickerHtml(hid.value) : '';
+      const picker = wrap.querySelector('.mms-picker');
+      if (picker) MmsMedia.wirePicker(picker, (url) => { hid.value = url; if (!url) sel.value = ''; drawSmsUpload(); });
+    };
+    document.getElementById('cfgSmsCert').addEventListener('change', drawSmsUpload);
+    drawSmsUpload();
   } else if (step.type === 'delay') {
     body.innerHTML = `
       <div class="field-row">
@@ -1995,7 +2009,7 @@ function openStepConfigModal(step, isNew) {
     else if (step.type === 'level_check') { step.config = {}; }
     else if (step.type === 'level_discount') { step.config = { code: document.getElementById('cfgDiscCode').value.trim().toUpperCase(), percent: Math.max(1, Math.min(100, Number(document.getElementById('cfgDiscPct').value) || 30)), storeUrl: document.getElementById('cfgDiscStore').value.trim(), postToApp: document.getElementById('cfgDiscPost').checked, message: document.getElementById('cfgDiscMessage').value }; }
     else if (step.type === 'post_certificate_app') { step.config = { postToApp: document.getElementById('cfgCertPost').checked, message: document.getElementById('cfgCertMessage').value }; }
-    else if (step.type === 'send_sms') { step.config = { to: document.getElementById('cfgSmsTo').value.trim() || '{{contact.phone}}', body: document.getElementById('cfgSmsBody').value, mediaUrl: document.getElementById('cfgSmsCert').value }; }
+    else if (step.type === 'send_sms') { step.config = { to: document.getElementById('cfgSmsTo').value.trim() || '{{contact.phone}}', body: document.getElementById('cfgSmsBody').value, mediaUrl: document.getElementById('cfgSmsCert').value === '__upload__' ? document.getElementById('cfgSmsUploadUrl').value : document.getElementById('cfgSmsCert').value }; }
     else if (step.type === 'cancel_if_no_engagement') {
       const on = id => document.getElementById(id).checked;
       step.config = {

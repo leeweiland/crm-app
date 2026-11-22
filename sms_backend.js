@@ -89,6 +89,10 @@ function findContactByPhone(phone) { return findContactByPhoneDigits(phone); }
 // sendEmail() -- imported directly by workflows_backend.js and (later)
 // automations_backend.js's future SMS step, not called over HTTP.
 export async function sendSms({ to, body, contactId, sourceType, sourceId, mediaUrl }) {
+  // A picture uploaded to this CRM (paperclip / flow + sequence picture
+  // pickers, mms-media.js) is stored as a root-relative /uploads/... path;
+  // Twilio has to fetch it, so it needs this app's public origin.
+  if (mediaUrl && mediaUrl.startsWith("/")) mediaUrl = getPublicBaseUrl() + mediaUrl;
   const contact = contactId ? getContact(contactId) : null;
   if (contact?.smsOptOut) return { ok: false, reason: "opted_out" };
 
