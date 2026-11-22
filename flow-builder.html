@@ -1440,7 +1440,7 @@ function openStepConfigModal(step, isNew) {
       }
       const valSel = document.getElementById('cfgValue');
       if (fieldSel.value === 'status') valSel.innerHTML = allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${c.value === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
-      else if (fieldSel.value === 'programType') valSel.innerHTML = ['online', 'gym'].map(v => `<option value="${v}" ${c.value === v ? 'selected' : ''}>${v === 'online' ? 'Online' : 'Gym'}</option>`).join('');
+      else if (fieldSel.value === 'programType') valSel.innerHTML = ['online', 'gym', 'school'].map(v => `<option value="${v}" ${c.value === v ? 'selected' : ''}>${v.charAt(0).toUpperCase() + v.slice(1)}</option>`).join('');
       else if (formField) valSel.innerHTML = formField.options.map(o => `<option value="${escapeHtml(o)}" ${c.value === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
       else valSel.innerHTML = allTags.map(t => `<option value="${t.id}" ${c.value === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
     }
@@ -1869,7 +1869,7 @@ function openStepConfigModal(step, isNew) {
       <div class="field-row"><div class="field"><label class="pra-label">First name</label><div class="token-input-wrap">${tokenEditorHtml(c.first || '', { placeholder: '{{payload.First Name}}', attrs: 'id="cfgFirst"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div><div class="field"><label class="pra-label">Last name</label><div class="token-input-wrap">${tokenEditorHtml(c.last || '', { placeholder: '{{payload.Last Name}}', attrs: 'id="cfgLast"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div></div>
       <div class="field-row"><div class="field"><label class="pra-label">Email</label><div class="token-input-wrap">${tokenEditorHtml(c.email || '', { placeholder: '{{payload.Email}}', attrs: 'id="cfgEmail"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div><div class="field"><label class="pra-label">Phone</label><div class="token-input-wrap">${tokenEditorHtml(c.phone || '', { placeholder: '{{payload.Phone}}', attrs: 'id="cfgPhone"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div></div>
       <div class="field-row">
-        <div class="field"><label class="pra-label">Type</label><div class="token-input-wrap">${tokenEditorHtml(c.programType || '', { placeholder: 'ONLINE or GYM', attrs: 'id="cfgProgramType"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
+        <div class="field"><label class="pra-label">Type</label><div class="token-input-wrap">${tokenEditorHtml(c.programType || '', { placeholder: 'ONLINE, GYM or SCHOOL', attrs: 'id="cfgProgramType"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
         <div class="field"><label class="pra-label">Status</label><select class="pra-select" id="cfgAucStatus">${statusOptions}</select>
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;text-transform:none;font-weight:400;letter-spacing:0;font-size:.78rem;margin-top:6px"><input type="checkbox" id="cfgAucStatusForward" ${c.statusOnlyForward ? 'checked' : ''}/> Only move status forward (never back down the status order)</label>
         </div>
