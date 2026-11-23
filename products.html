@@ -216,7 +216,7 @@ function purchaseHtml(p) {
   const st = p.settings;
   const steps = [
     ['list', 'Payment', `<a href="/settings.html?tab=financials"${T}>${esc(p.payments.provider)} &middot; ${p.payments.accountSet ? esc(p.payments.account) : 'not set up'}</a> <span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.mode)}</span> <span class="muted">captures the payment; PayPal emails the receipt</span>`],
-    ['status', 'Contact', 'Matched by email or phone, or created. The order goes on their <span class="muted">${esc(p.contactField || 'handstandChallenge')}</span> field.'],
+    ['status', 'Contact', `Matched by email or phone, or created. The order goes on their <span class="muted">${esc(p.contactField || 'handstandChallenge')}</span> field.`],
     ['email', 'Conversation', 'A "Purchased" row is added to their conversation history (and their Purchases button).'],
     ['sms', 'PRA Student App account', `Account created as a <b>Trainee</b> (or an existing User upgraded; students and staff keep their role), ${esc(p.programName || 'Handstand Protocol')} + add-ons enrolled, login saved on the contact as <code>%APP_EMAIL%</code> <code>%APP_PASSWORD%</code> <code>%APP_LOGIN_URL%</code>. <a href="${esc(p.app.adminUrl)}"${T}>Open the Student App admin &#8599;</a> ${p.app.bridgeKeySet ? '<span class="pill pill-on">connected</span>' : '<span class="pill pill-bad">not connected</span>'}`],
     ['other', 'Then', 'The "When someone buys" flows below run.'],
