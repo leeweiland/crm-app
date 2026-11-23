@@ -26,7 +26,6 @@ async function _getStatusOptions() {
 const _PROGRAM_TYPE_OPTIONS = [
   { value: 'online', label: 'online', badge: true },
   { value: 'gym', label: 'gym', badge: true },
-  { value: 'school', label: 'school', badge: true },
 ];
 const _OPT_OUT_OPTIONS = [
   { value: false, label: 'Not opted out' },

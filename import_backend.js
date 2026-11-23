@@ -481,7 +481,7 @@ export function mergeCloseCustomFields(contact, closeCustom) {
     // by entityType.
     if (label === "TYPE") {
       const v = (Array.isArray(value) ? value[0] : value || "").toString().trim().toLowerCase();
-      if (v === "online" || v === "gym" || v === "school") contact.programType = v;
+      if (v === "online" || v === "gym") contact.programType = v;
     }
   });
 }

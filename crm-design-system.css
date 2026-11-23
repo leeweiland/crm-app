@@ -203,7 +203,6 @@ body { margin: 0; }
 .pra-badge-user { background: rgba(255,255,255,0.12); color: #fff; }
 .pra-badge-online { background: rgba(0,155,255,0.15); color: #009bff; border-color: rgba(0,155,255,0.35); }
 .pra-badge-gym { background: rgba(0,155,255,0.15); color: var(--pra-blue); }
-.pra-badge-school { background: rgba(255,204,77,0.12); color: #ffcc4d; border-color: rgba(255,204,77,0.35); }
 
 /* Contact-local time chip (contact-time.js) -- sits inline next to a phone
    number. text-transform/letter-spacing reset so it also reads correctly when

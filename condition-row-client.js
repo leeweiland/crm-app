@@ -41,7 +41,7 @@ window.ConditionRowBuilder = (function () {
     return `
       <option value="status">Status</option>
       <option value="ownerId">Assigned to</option>
-      <option value="programType">Type (Online/Gym/School)</option>
+      <option value="programType">Type (Online/Gym)</option>
       <option value="smsOptOut">SMS Opt-Out</option>
       <option value="phone">Phone number</option>
       <option value="smsErrored">Has an errored SMS</option>
@@ -152,7 +152,7 @@ window.ConditionRowBuilder = (function () {
     // falling through to the single-value <select>.
     if (MULTI_VALUE_OPS.includes(op) && (ARRAY_FIELDS.includes(field) || SCALAR_MULTI_FIELDS.includes(field))) return `<span data-cond-value-multi></span>`; // filled in by refreshValue() below
     if (field === 'type') return `<select class="pra-select" data-cond-value><option value="lead">Lead</option><option value="contact">Contact</option></select>`; // legacy field, kept only so a pre-existing saved segment still renders correctly
-    if (field === 'programType') return `<select class="pra-select" data-cond-value><option value="online">Online</option><option value="gym">Gym</option><option value="school">School</option></select>`;
+    if (field === 'programType') return `<select class="pra-select" data-cond-value><option value="online">Online</option><option value="gym">Gym</option></select>`;
     if (op === 'within_last_days' || op === 'not_within_last_days') return `<input class="pra-input" type="number" min="1" data-cond-value placeholder="# of days, e.g. 30 (36500 = ever)"/>`;
     if (op === 'older_than_days') return `<input class="pra-input" type="number" min="1" data-cond-value placeholder="# of days, e.g. 14"/>`;
     if (['gt', 'gte', 'lt', 'lte'].includes(op)) return `<input class="pra-input" type="number" data-cond-value placeholder="e.g. 60000"/>`;
