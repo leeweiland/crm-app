@@ -1889,7 +1889,9 @@ function renderOverlayCustomFields() {
     if (!fields.length) continue;
     fields.forEach(f => used.add(f.id));
     // Short fields first (two columns), long answers after (full width).
-    fields = [...fields.filter(f => !OV_LONG_RE.test(lbl(f))), ...fields.filter(f => OV_LONG_RE.test(lbl(f)))];
+    // (Applied date always leads the Application card.)
+    const firstRe = /^APPLIED WHEN/i;
+    fields = [...fields.filter(f => firstRe.test(lbl(f))), ...fields.filter(f => !firstRe.test(lbl(f)) && !OV_LONG_RE.test(lbl(f))), ...fields.filter(f => OV_LONG_RE.test(lbl(f)))];
     const grid = `<div class="ov-grid">${fields.map(f => {
       const val = escapeHtml(overlayContact.customFields?.[f.id] || '');
       return OV_LONG_RE.test(lbl(f))
