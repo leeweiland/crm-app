@@ -1523,7 +1523,7 @@ function openStepConfigModal(step, isNew) {
       </select>
       <input type="hidden" id="cfgSmsUploadUrl" value="${escapeHtml(step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? step.config.mediaUrl : '')}"/>
       <div id="cfgSmsUploadWrap"></div>
-      <div class="pra-muted" style="font-size:.74rem;margin-top:4px">With a picture it goes out as one picture message: up to 1,600 characters, emoji included, one price. GIFs are shrunk to a phone-size copy under 1MB.</div></div>`;
+      <div class="pra-muted" style="font-size:.74rem;margin-top:4px">With a picture it goes out as one picture message: up to 1,600 characters, emoji included, one price. GIFs are shrunk to a phone-size copy under 300KB so they still animate on phones.</div></div>`;
     const drawSmsUpload = () => {
       const wrap = document.getElementById('cfgSmsUploadWrap'), sel = document.getElementById('cfgSmsCert'), hid = document.getElementById('cfgSmsUploadUrl');
       if (!wrap || !window.MmsMedia) return;

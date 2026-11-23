@@ -6,12 +6,15 @@
 // Twilio), or null if nothing was picked.
 //
 // Why the copy: Twilio refuses media over 5MB, and AT&T/Verizon/T-Mobile only
-// reliably deliver about 1MB -- most of our GIFs are 3-12MB. GIFs are shrunk
+// reliably deliver about 1MB, and above ~300KB they drop GIF animation (one still frame arrives). GIFs are shrunk
 // here in the browser (ImageDecoder + vendor/gifenc.esm.js), never on the
 // server, so a big GIF can't stall the live CRM. Photos become a JPEG of at
 // most 1280px. The original file is never changed.
 (function () {
-  const TARGET = 900 * 1024;      // GIF copy budget (bytes)
+  // 290KB, not ~1MB: a 2026-11-22 live test showed an 830KB GIF arrive on
+  // a phone as one still frame (the carrier shrinks oversized MMS images and
+  // drops the animation); a 298KB one animated.
+  const TARGET = 290 * 1024;      // GIF copy budget (bytes)
   const PHOTO_MAX_SIDE = 1280;
   let gifencPromise = null;
   const loadGifenc = () => (gifencPromise ||= import('/vendor/gifenc.esm.js'));
