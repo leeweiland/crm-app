@@ -345,6 +345,16 @@ function cartFor(bumpSkus) {
 
 // ── Orders file (small, append-mostly) ─────────────────────────────────
 function readOrders() { return readJson(CHALLENGE_ORDERS_FILE, []); }
+// Ad tags (h_ad_id/fbclid/utm) can be missing on an order or a recovery link
+// when the buyer reached checkout by a path that dropped the query string
+// (Framer page links, an unfinished-checkout email). Fall back to the newest
+// earlier step-1 lead for the same email that did carry them.
+const hasAdTags = a => !!(a && (a.h_ad_id || a.utm_content || a.fbclid || a.gclid));
+function withLeadAttr(email, attr) {
+  if (hasAdTags(attr)) return attr || {};
+  const prev = readJson(CHALLENGE_LEADS_FILE, []).filter(l => l.email === email && hasAdTags(l.attr)).pop();
+  return prev ? { ...prev.attr, ...(attr || {}) } : (attr || {});
+}
 function saveOrder(order) {
   const all = readOrders();
   const i = all.findIndex(o => o.id === order.id);
@@ -843,7 +853,7 @@ export async function handleChallengeRequest(req, res, url) {
         // works for both the PayPal button and the guest debit/credit card form.
         application_context: { brand_name: "Pacific Rim Athletics", shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
       }, `hc-create-${ourId}`);
-      const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
+      const attr = withLeadAttr(email, body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {});
       saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr, createdAt: new Date().toISOString() });
       return sendJson(res, 200, { id: ppOrder.id });
     }
@@ -1146,7 +1156,7 @@ export async function runUnfinishedCheckouts() {
       if (!token) {
         token = accessToken();
         const ls = readJson(CHALLENGE_LEADS_FILE, []);
-        ls.push({ token, first: c.first || "", email: c.email, attr: { src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
+        ls.push({ token, first: c.first || "", email: c.email, attr: { ...withLeadAttr(c.email, {}), src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
         writeJson(CHALLENGE_LEADS_FILE, ls.slice(-20000));
       }
       const checkoutUrl = `${hcPublicBase()}${BASE}/checkout?lt=${token}`;

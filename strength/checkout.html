@@ -11,7 +11,7 @@
 <script>
 // Embedded in the Framer order-form page: Framer owns the pixel + redirect; this frame reports height and the paid result.
 const EMBED = window.self !== window.top;
-try { const q = new URLSearchParams(location.search); const keep = JSON.parse(sessionStorage.getItem('bsp_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); sessionStorage.setItem('bsp_attr', JSON.stringify(keep)); } catch {}
+try { const q = new URLSearchParams(location.search); const keep = JSON.parse(localStorage.getItem('bsp_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); localStorage.setItem('bsp_attr', JSON.stringify(keep)); } catch {}
 if (!EMBED) {
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD'});
@@ -112,8 +112,8 @@ document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change
 render();
 if (EMBED && window.ResizeObserver) new ResizeObserver(() => parent.postMessage({ type: 'bsp-height', h: document.documentElement.scrollHeight }, '*')).observe(document.body);
 // Step 1 (sales-page order box) passes a lead token; pre-fill name + email from it.
-try { const lt = new URLSearchParams(location.search).get('lt'); if (/^[a-f0-9]{32}$/.test(lt || '')) fetch('{{API}}/lead/' + lt).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; if (!$('#first').value) $('#first').value = j.first || ''; if (!$('#email').value) $('#email').value = j.email || ''; try { const a = JSON.parse(sessionStorage.getItem('bsp_attr') || '{}'); sessionStorage.setItem('bsp_attr', JSON.stringify({ ...(j.attr || {}), ...a })); } catch {} }); } catch {}
-function attr() { try { return JSON.parse(sessionStorage.getItem('bsp_attr') || '{}'); } catch { return {}; } }
+try { const lt = new URLSearchParams(location.search).get('lt'); if (/^[a-f0-9]{32}$/.test(lt || '')) fetch('{{API}}/lead/' + lt).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; if (!$('#first').value) $('#first').value = j.first || ''; if (!$('#email').value) $('#email').value = j.email || ''; try { const a = JSON.parse(localStorage.getItem('bsp_attr') || '{}'); localStorage.setItem('bsp_attr', JSON.stringify({ ...(j.attr || {}), ...a })); } catch {} }); } catch {}
+function attr() { try { return JSON.parse(localStorage.getItem('bsp_attr') || '{}'); } catch { return {}; } }
 function showErr(m) { const e = $('#err'); e.textContent = m; e.hidden = !m; }
 function valid() {
   const first = $('#first').value.trim(), email = $('#email').value.trim();

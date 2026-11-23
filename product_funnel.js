@@ -581,7 +581,7 @@ export function createProductFunnel(cfg) {
         if (!token) {
           token = accessToken();
           const ls = readJson(LEADS_FILE, []);
-          ls.push({ token, first: c.first || "", email: c.email, attr: { src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
+          ls.push({ token, first: c.first || "", email: c.email, attr: { ...withLeadAttr(c.email, {}), src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
           writeJson(LEADS_FILE, ls.slice(-20000));
         }
         const checkoutUrl = `${publicBase()}${BASE}/checkout?lt=${token}`;
@@ -698,6 +698,14 @@ export function createProductFunnel(cfg) {
     return v;
   }
   const cleanAttr = a => a && typeof a === "object" ? Object.fromEntries(Object.entries(a).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
+  // Missing ad tags on an order fall back to the newest earlier step-1 lead for
+  // the same email that carried them (see withLeadAttr in challenge_backend.js).
+  const hasAdTags = a => !!(a && (a.h_ad_id || a.utm_content || a.fbclid || a.gclid));
+  const withLeadAttr = (email, attr) => {
+    if (hasAdTags(attr)) return attr || {};
+    const prev = readJson(LEADS_FILE, []).filter(l => l.email === email && hasAdTags(l.attr)).pop();
+    return prev ? { ...prev.attr, ...(attr || {}) } : (attr || {});
+  };
   const tok = "([a-f0-9]{32})";
   const reAccess = new RegExp(`^${BASE}/access/${tok}$`), reWelcome = new RegExp(`^${BASE}/welcome/${tok}$`);
   const reMedia = new RegExp(`^${BASE}/media/${tok}/([A-Za-z0-9_-]{10,100})$`);
@@ -860,7 +868,7 @@ export function createProductFunnel(cfg) {
           }],
           application_context: { brand_name: "Pacific Rim Athletics", shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
         }, `${cfg.sku}-create-${ourId}`);
-        saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr: cleanAttr(body.attr), createdAt: new Date().toISOString() });
+        saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr: withLeadAttr(email, cleanAttr(body.attr)), createdAt: new Date().toISOString() });
         return sendJson(res, 200, { id: ppOrder.id });
       }
       if (req.method === "POST" && p === `${API}/capture`) {
