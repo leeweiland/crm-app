@@ -388,7 +388,7 @@ export function createProductFunnel(cfg) {
       .replace(/%APP_EMAIL%/gi, escapeHtml(o.email))
       .replace(/%APP_PASSWORD%/gi, pwLine);
     await sendEmail({
-      to: o.email, subject: st.backupEmailSubject, previewText: `Your PRA app login for the ${PRODUCT.name}`,
+      to: o.email, subject: st.backupEmailSubject, previewText: `Your ${PRODUCT.name} is open`,
       blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
       contactId: o.contactId || null, sourceType: "challenge", sourceId: `${cfg.sku}-login`, transactional: true, appPassword: o.appPassword || undefined,
     });

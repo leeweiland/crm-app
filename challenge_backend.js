@@ -61,11 +61,10 @@ const BRIDGE_TIMEOUT_MS = 10000;
 const BRIDGE_ENROLL_ANYWAY_AFTER = 8;
 const BRIDGE_MAX_ATTEMPTS = 96;
 const HC_SETTINGS_FILE = "crm_hc_settings.json";
-export const DEFAULT_BACKUP_SUBJECT = "You're in: your Powerbatics Handstand Protocol login";
+export const DEFAULT_BACKUP_SUBJECT = "You're in: your Powerbatics Handstand Protocol";
 export const DEFAULT_BACKUP_HTML = `<p>Hey %FIRSTNAME%,</p>
-<p>You're in. Your Powerbatics Handstand Protocol lives in the PRA app.{{ADDONS}}</p>
-<p><a href="%APP_LOGIN_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open Day 1</a></p>
-<div style="border:1px solid #d9e6f2;background:#f5f9fd;border-radius:8px;padding:14px 16px;margin:16px 0">Your login<br>Username: <b>%APP_EMAIL%</b><br>Password: <b>%APP_PASSWORD%</b></div>
+<p>You're in.{{ADDONS}}</p>
+<p><a href="%HC_ACCESS_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open Day 1</a></p>
 <p>Start with the Day 1 diagnostic. Write your numbers down so Day 21 means something.</p>
 <p>Talk soon,<br>Coach Lee</p>`;
 export function hcSettings() {
@@ -987,7 +986,7 @@ async function sendLoginFallbackEmail(order) {
     .replace(/%APP_EMAIL%/gi, escapeHtml(o.email))
     .replace(/%APP_PASSWORD%/gi, pwLine);
   await sendEmail({
-    to: o.email, subject: cfg.backupEmailSubject, previewText: "Your PRA app login for the Powerbatics Handstand Protocol",
+    to: o.email, subject: cfg.backupEmailSubject, previewText: "Day 1 of the Powerbatics Handstand Protocol is open",
     blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
     contactId: o.contactId || null, sourceType: "challenge", sourceId: "hc21-login", transactional: true, appPassword: o.appPassword || undefined,
   });

@@ -28,11 +28,10 @@ export const STRENGTH_PROTOCOL = createProductFunnel({
   bookUrl: "https://www.pacificrimathletics.com/strength-protocol-welcome?src=strength-protocol",
   // The sales page lives on Framer (a duplicate of /handstand-challenge); the CRM base URL redirects there.
   salesUrl: "https://www.pacificrimathletics.com/strength-protocol",
-  backupSubject: "You're in: your Bodyweight Strength Protocol login",
+  backupSubject: "You're in: your Bodyweight Strength Protocol",
   backupHtml: `<p>Hey %FIRSTNAME%,</p>
-<p>You're in. Your Bodyweight Strength Protocol lives in the PRA app. All 21 moves are open right now.{{ADDONS}}</p>
-<p><a href="%APP_LOGIN_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open the protocol</a></p>
-<div style="border:1px solid #d9e6f2;background:#f5f9fd;border-radius:8px;padding:14px 16px;margin:16px 0">Your login<br>Username: <b>%APP_EMAIL%</b><br>Password: <b>%APP_PASSWORD%</b></div>
+<p>You're in. All 21 moves are open right now.{{ADDONS}}</p>
+<p><a href="%BSP_ACCESS_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open the protocol</a></p>
 <p>Start with the joint check. Write your numbers down so you can see what changes.</p>
 <p>Talk soon,<br>Coach Lee</p>`,
 });
