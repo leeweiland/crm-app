@@ -127,7 +127,7 @@ function renderFlowsTable() {
     <tr>
       <td class="clickable"><a href="/flow-builder.html?id=${f.id}" data-rename-id="${f.id}" style="color:var(--pra-blue);text-decoration:none">${escapeHtml(f.name)}</a></td>
       <td class="pra-muted">${escapeHtml(triggerLabel(f))}</td>
-      <td><button class="active-toggle${f.active ? ' on' : ''}" data-id="${f.id}" data-active="${f.active}"></button></td>
+      <td><button class="active-toggle${f.active ? ' on' : ''}" data-id="${f.id}" data-active="${f.active}" title="${f.active ? 'On, click to turn this flow off' : 'Off, click to turn this flow on'}"></button></td>
       <td>${f.totalRuns}${f.activeRuns ? ` <span class="pra-muted">(${f.activeRuns} active)</span>` : ''}</td>
       <td class="pra-muted">${fmtDate(f.updatedAt)}</td>
       <td style="white-space:nowrap">

@@ -3,6 +3,11 @@
 // appendUserAgent). Set before anything else so the nav filter below and
 // the bell/push block at the bottom of this file can read it.
 window.crmAppMode = /PRAInboxApp/.test(navigator.userAgent);
+// Hover (computer) / long-press (phone, Inbox app) any icon to see its label.
+if (!document.getElementById('pra-icon-tips-js')) {
+  const s = document.createElement('script'); s.id = 'pra-icon-tips-js'; s.src = '/icon-tips.js?v=1';
+  (document.head || document.documentElement).appendChild(s);
+}
 
 // Shared sidebar nav — injected into any page with an empty <div id="appSidebar">,
 // same "one shared script, injected per page" pattern chat-app uses for chat-header.js.
