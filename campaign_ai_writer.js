@@ -11,8 +11,6 @@ import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, TS_BRIDGE_USER_ID } from "./auth_backend.js";
 import { CAMPAIGNS_FILE, rollupStats } from "./campaigns_backend.js";
 import { LISTS_FILE, SEGMENTS_FILE } from "./contacts_backend.js";
-import { MESSAGES_PG, recentInboundMessages, sourcesForProviderIds } from "./messages_db.js";
-import { inboundMessageText } from "./ai_agents_backend.js";
 import { retrieveFromCache } from "./data/retrieval.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -128,22 +126,11 @@ function campaignText(c) { return (c.blocks || []).map(b => b.type === "image" ?
 function pct(n, d) { return d ? `${((n / d) * 100).toFixed(1)}%` : "n/a"; }
 function ctaLinks(c) { return [...(c.blocks || []).map(b => b.html || "").join(" ").matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].map(m => `${htmlToText(m[2])} -> ${m[1]}`); }
 
-// Email replies to campaigns, tied back through In-Reply-To -> SES id.
+// Email replies per campaign are NOT read here: matching In-Reply-To across
+// recent inbound email took minutes on prod Postgres (scattered rows, 128MB
+// shared_buffers) and tripped the 15s main-thread statement timeout.
 function campaignReplies() {
-  if (!MESSAGES_PG) return { byCampaign: new Map(), note: "Reply attribution unavailable (messages not on Postgres)." };
-  const inbound = recentInboundMessages({ channel: "email", limit: 1500 });
-  const withRef = inbound.filter(m => m.inReplyTo);
-  const idOf = m => (String(m.inReplyTo).match(/<([^<>\s]+)>/)?.[1] || String(m.inReplyTo)).split("@")[0];
-  const sources = sourcesForProviderIds([...new Set(withRef.map(idOf))]);
-  const byCampaign = new Map();
-  for (const m of withRef) {
-    const s = sources.get(idOf(m));
-    if (!s || s.sourceType !== "campaign") continue;
-    if (!byCampaign.has(s.sourceId)) byCampaign.set(s.sourceId, []);
-    byCampaign.get(s.sourceId).push({ at: m.createdAt, text: inboundMessageText(m).replace(/\s+/g, " ").slice(0, 280) });
-  }
-  const oldest = inbound.length ? inbound[inbound.length - 1].createdAt : null;
-  return { byCampaign, note: `Replies matched from the newest ${inbound.length} inbound emails (back to ${String(oldest || "").slice(0, 10)}); older campaigns' replies aren't counted.` };
+  return { byCampaign: new Map(), note: "Email replies per campaign were not read (too slow to query live on prod), so qualified replies are not in this analysis." };
 }
 
 async function retrieveSafe(path, query, topN, filter) {
@@ -171,13 +158,11 @@ async function buildResearch(audienceKeys) {
     else out.gaps.push(`No sent campaign targets only "${list.name}" -- nothing to copy as the ${aud.label} template.`);
     const line = c => {
       const st = c.stats?.sent ? c.stats : rollupStats(c.id);
-      const rep = replies.byCampaign.get(c.id)?.length || 0;
-      return `${c.sentAt.slice(0, 10)} | "${c.subject}" (campaign "${c.name}") | lists: ${(c.recipients?.listIds || []).map(listName).join("+")} | segment: ${segName(c.recipients?.segmentId)} | sent ${st.sent} | open ${pct(st.opened, st.sent)} | click ${pct(st.clicked, st.sent)} (${st.clicked}) | email replies ${rep}`;
+      return `${c.sentAt.slice(0, 10)} | "${c.subject}" (campaign "${c.name}") | lists: ${(c.recipients?.listIds || []).map(listName).join("+")} | segment: ${segName(c.recipients?.segmentId)} | sent ${st.sent} | open ${pct(st.opened, st.sent)} | click ${pct(st.clicked, st.sent)} (${st.clicked})`;
     };
     const last5 = reached.slice(0, 5).map(c => `### ${line(c)}\nPreview text: ${c.previewText || "(none)"}\nCTA links: ${ctaLinks(c).join(" ; ") || "none"}\n${campaignText(c)}`).join("\n\n");
     const older = reached.slice(5, 60).map(line).join("\n");
-    const replyLines = reached.slice(0, 40).flatMap(c => (replies.byCampaign.get(c.id) || []).slice(0, 4).map(r => `- reply to "${c.subject}" (${String(r.at).slice(0, 10)}): ${r.text}`)).slice(0, 40).join("\n");
-    out.sections.push(`## ${aud.label} AUDIENCE (list "${list.name}")\nTemplate the draft will be copied from: ${template ? `"${template.name}" sent ${template.sentAt.slice(0, 10)}, CTA link ${ctaLinks(template).join(" ; ")}` : "NONE"}\n\n### LAST 5 EMAILS THIS LIST RECEIVED (newest first, full text)\n${last5 || "none"}\n\n### OLDER CAMPAIGNS TO THIS LIST (performance)\n${older || "none"}\n\n### REAL REPLIES TO RECENT CAMPAIGNS (voice of customer)\n${replyLines || "none matched"}`);
+    out.sections.push(`## ${aud.label} AUDIENCE (list "${list.name}")\nTemplate the draft will be copied from: ${template ? `"${template.name}" sent ${template.sentAt.slice(0, 10)}, CTA link ${ctaLinks(template).join(" ; ")}` : "NONE"}\n\n### LAST 5 EMAILS THIS LIST RECEIVED (newest first, full text)\n${last5 || "none"}\n\n### OLDER CAMPAIGNS TO THIS LIST (performance)\n${older || "none"}`);
 
     const voiceQ = key === "online"
       ? "Lee Weiland email to adults about strength, handstands, skill, stalled progress, injuries, feeling capable again, online coaching"
@@ -194,7 +179,7 @@ async function buildResearch(audienceKeys) {
     else out.sections.push(`## REAL CLOSED-SALE CONVERSATIONS (buyer evidence, retrieved for ${aud.label} -- may mix online and gym)\n${buyers.map(c => `--- ${c.source} ---\n${String(c.text).slice(0, 1400)}`).join("\n\n")}`);
   }
   out.gaps.push(replies.note);
-  out.gaps.push("Purchases, applications and bookings are not attributed to individual campaigns in the CRM -- only sends, opens, clicks and email replies are.");
+  out.gaps.push("Purchases, applications and bookings are not attributed to individual campaigns in the CRM -- only sends, opens and clicks are.");
   return out;
 }
 

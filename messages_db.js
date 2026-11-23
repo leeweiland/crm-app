@@ -156,13 +156,6 @@ export function getMessageByProviderId(providerMessageId) {
   if (!providerMessageId) return null;
   return rowToMessage(q(`SELECT ${SELECT_COLS} FROM messages WHERE provider_message_id = $1 ORDER BY seq DESC LIMIT 1`, [providerMessageId])[0]);
 }
-// provider id -> which campaign/automation sent it (one indexed query; used by
-// the Campaign AI Writer to tie email replies back to the campaign replied to).
-export function sourcesForProviderIds(providerIds) {
-  if (!providerIds?.length) return new Map();
-  return new Map(q(`SELECT provider_message_id, source_type, source_id FROM messages WHERE provider_message_id = ANY($1) AND direction = 'outbound'`, [providerIds])
-    .map(r => [r.provider_message_id, { sourceType: r.source_type, sourceId: r.source_id }]));
-}
 export function providerIdsExisting(providerIds) {
   if (!providerIds?.length) return new Set();
   return new Set(q(`SELECT DISTINCT provider_message_id FROM messages WHERE provider_message_id = ANY($1)`, [providerIds]).map(r => r.provider_message_id));
