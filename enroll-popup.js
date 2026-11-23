@@ -193,6 +193,10 @@ window.EnrollPopup = (function () {
           <input class="pra-input" id="epStartDate" type="date" value="${today}"/>
         </div>
         <div class="field">
+          <label class="pra-label">Bonus Months</label>
+          <input class="pra-input" id="epBonusMonths" type="number" min="0" max="24" step="1" value="0"/>
+        </div>
+        <div class="field">
           <label class="pra-label">End Date</label>
           <input class="pra-input" id="epEndDate" type="date"/>
         </div>
@@ -274,11 +278,22 @@ window.EnrollPopup = (function () {
       if (programOptions[sheet].includes(prev)) programSel.value = prev;
       applyEndDateSuggestion();
     }
+    // Bonus Months push the End Date out by that many months on top of the
+    // program length; a hand-typed End Date shifts by the change too.
+    const bonusEl = backdropEl.querySelector("#epBonusMonths");
+    const bonusMonths = () => Math.max(0, Math.min(24, Math.trunc(Number(bonusEl.value) || 0)));
+    let appliedBonus = 0;
     function applyEndDateSuggestion() {
       if (endDateTouched) return;
       const months = suggestedMonths(programSel.value);
-      endDateEl.value = months ? addMonths(backdropEl.querySelector("#epStartDate").value || today, months) : "";
+      appliedBonus = bonusMonths();
+      endDateEl.value = months ? addMonths(backdropEl.querySelector("#epStartDate").value || today, months + appliedBonus) : "";
     }
+    bonusEl.addEventListener("input", () => {
+      const next = bonusMonths();
+      if (endDateTouched && endDateEl.value && next !== appliedBonus) { endDateEl.value = addMonths(endDateEl.value, next - appliedBonus); appliedBonus = next; }
+      else applyEndDateSuggestion();
+    });
     backdropEl.querySelectorAll('input[name="epSheet"]').forEach(r => r.onchange = renderProgramOptions);
     programSel.addEventListener("change", applyEndDateSuggestion);
     backdropEl.querySelector("#epStartDate").addEventListener("change", applyEndDateSuggestion);
@@ -311,7 +326,8 @@ window.EnrollPopup = (function () {
         } catch { btn.disabled = false; msg.textContent = "Could not reach the server"; }
         return;
       }
-      const notes = backdropEl.querySelector("#epNotes").value.trim();
+      const bonus = selectedKind === "manual" ? 0 : bonusMonths();
+      const notes = [backdropEl.querySelector("#epNotes").value.trim(), bonus ? `+${bonus} bonus month${bonus === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
       const enrollmentDate = backdropEl.querySelector("#epEnrollDate").value;
       // Everything the sheet-write flow step needs, captured as customFields
       // BEFORE the status PATCH below -- that PATCH is what actually fires
@@ -334,6 +350,7 @@ window.EnrollPopup = (function () {
         enrollStartDate: longDate(backdropEl.querySelector("#epStartDate").value),
         enrollEndDate: longDate(endDateEl.value),
         enrollDate: longDate(enrollmentDate),
+        enrollBonusMonths: String(bonus),
       };
       const names = filledNames();
       if (names.some(n => !n.last)) { msg.textContent = "Every added name needs a last name"; return; }

@@ -125,6 +125,9 @@ export function sqliteInboxAvailable() {
   if (!existingCols.has("renew_by_ms")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_by_ms INTEGER`);
   if (!existingCols.has("renew_ack")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_ack INTEGER DEFAULT 0`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_renew ON conversations(renew_by_ms)`);
+  // All Contacts LEFT JOINs conversations on contact_id; without this every
+  // listed contact scanned the whole table (status filters hung the Inbox).
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_conv_contact ON conversations(contact_id)`);
   // Deliberately separate from `done`/unread_count -- viewing a thread and
   // responding to it are two different things (see inbox.html's
   // selectConversation comment): opening it should clear the per-row
@@ -174,6 +177,7 @@ export function sqliteInboxAvailable() {
     CREATE INDEX IF NOT EXISTS idx_ci_last ON contacts_idx(last);
     CREATE INDEX IF NOT EXISTS idx_ci_email ON contacts_idx(email);
     CREATE INDEX IF NOT EXISTS idx_ci_created_at ON contacts_idx(created_at);
+    CREATE INDEX IF NOT EXISTS idx_ci_status_created ON contacts_idx(status, created_at);
   `);
   return true;
 }

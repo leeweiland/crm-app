@@ -344,12 +344,17 @@ const sheetNum = (v) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, ""
 function callsCloses(rows, dateHeader) {
   const hdr = (rows[0] || []).map(c => String(c).trim().toLowerCase());
   const di = hdr.indexOf(dateHeader), ri = hdr.indexOf("result"), ai = hdr.indexOf("amount paid");
+  // A sale lands on its Date Of Enrollment. The applied/call date is only the
+  // fallback for old rows with no enrollment date: dating by it put Tim
+  // Fischbach's 11/22 sale on 11/21 and skipped every enrolled row with a
+  // blank Applied Date ($7,700 of gym sales since August).
+  const ei = hdr.indexOf("date of enrollment");
   if (di < 0 || ri < 0 || ai < 0) throw new Error(`CALLS TRACKING tab is missing a "${dateHeader}", "Result" or "Amount Paid" column`);
   const out = [];
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!/^enrolled/i.test(String(r[ri] || "").trim())) continue;
-    const d = parseSheetDate(r[di]);
+    const d = (ei >= 0 ? parseSheetDate(r[ei]) : null) || parseSheetDate(r[di]);
     if (d) out.push({ d, amt: sheetNum(r[ai]) });
   }
   return out;
