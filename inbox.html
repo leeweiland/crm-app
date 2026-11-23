@@ -329,13 +329,13 @@
           <div class="chat-sidebar-search"><input class="pra-input" id="convoSearchInput" placeholder="Search name, email or phone…"/></div>
           <div class="chat-sidebar-filters">
             <select class="pra-select" id="convoFilterSelect">
+              <option value="everyContact">All Contacts</option>
               <option value="all">All</option>
               <option value="unresponded" selected>Unresponded</option>
               <option value="done">Done</option>
               <option value="favorites">Favorites</option>
               <option value="archived">Archived</option>
               <option value="hidden">Hidden</option>
-              <option value="everyContact">All Contacts</option>
             </select>
             <select class="pra-select" id="convoChannelSelect">
               <option value="">Email &amp; SMS</option>
@@ -513,7 +513,9 @@ let recentlyConfirmedDone = new Map();
 let composeView = 'compose', aiAssistAvailable = false; // composeView: 'compose' | 'summary'
 let composeReplyTo = null; // set by an email bubble's Reply button; { subject, quotedHtml, quotedMeta } | null
 let currentUser = null, teamUsers = [];
-let convoFilter = 'unresponded', convoSort = 'newest', convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
+// The All Contacts/All/Unresponded/... dropdown reopens on the last choice (Lee 2026-11-23).
+const CONVO_FILTER_KEY = 'inbox.convoFilter';
+let convoFilter = (() => { try { const v = localStorage.getItem(CONVO_FILTER_KEY); return ['everyContact','all','unresponded','done','favorites','archived','hidden'].includes(v) ? v : 'unresponded'; } catch { return 'unresponded'; } })(), convoSort = 'newest', convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
 // Multi-select -- ctrl/cmd+click toggles a row, shift+click selects the
 // range since the last-clicked row (selectAnchorKey), then right-click
 // opens the SAME context menu but acting on every selected row instead of
@@ -1233,7 +1235,8 @@ document.getElementById('convoSearchInput').addEventListener('input', (e) => {
   clearTimeout(convoSearchDebounce);
   convoSearchDebounce = setTimeout(loadConversations, 250);
 });
-document.getElementById('convoFilterSelect').addEventListener('change', (e) => { convoFilter = e.target.value; loadConversations(); });
+document.getElementById('convoFilterSelect').value = convoFilter;
+document.getElementById('convoFilterSelect').addEventListener('change', (e) => { convoFilter = e.target.value; try { localStorage.setItem(CONVO_FILTER_KEY, convoFilter); } catch {} loadConversations(); });
 document.getElementById('convoSortSelect').addEventListener('change', (e) => { convoSort = e.target.value; loadConversations(); });
 document.getElementById('convoChannelSelect').addEventListener('change', (e) => { convoChannel = e.target.value; loadConversations(); });
 document.getElementById('convoStatusSelect').addEventListener('change', (e) => { convoStatus = e.target.value; loadConversations(); });

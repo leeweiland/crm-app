@@ -799,7 +799,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   // here.
   if (search) {
     const digits = search.replace(/\D/g, "");
-    where.push(`(LOWER(ci.first) LIKE :search OR LOWER(ci.last) LIKE :search OR LOWER(ci.email) LIKE :search${digits.length >= 4 ? " OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ci.phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits" : ""})`);
+    where.push(`(LOWER(COALESCE(ci.first,'') || ' ' || COALESCE(ci.last,'')) LIKE :search OR LOWER(ci.email) LIKE :search${digits.length >= 4 ? " OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ci.phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits" : ""})`);
     params.search = `%${search.toLowerCase()}%`;
     if (digits.length >= 4) params.digits = `%${digits}%`;
   }
