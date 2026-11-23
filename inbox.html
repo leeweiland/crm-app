@@ -468,7 +468,7 @@
       </section>
       <div id="ovCfTop"></div>
       <section class="ov-sec">
-        <div class="ov-sec-head">Tags &amp; lists</div>
+        <div class="ov-sec-head">Tags &amp; technical details</div>
         <div class="ov-sub-label" style="display:flex;align-items:center;gap:8px;margin-top:0">Tags <span id="ovTagsToggleSlot"></span></div>
         <div id="ovTagsWrap"></div>
         <div class="search-add" id="ovAddTagBox"></div>
@@ -479,8 +479,8 @@
         <div class="ov-sub-label" style="display:flex;align-items:center;gap:8px">Lists <span id="ovListsToggleSlot"></span></div>
         <div id="ovListsWrap"></div>
         <div class="search-add" id="ovAddListBox"></div>
+        <div id="ovCustomFieldsWrap" style="margin-top:14px"></div>
       </section>
-      <div id="ovCustomFieldsWrap"></div>
     </div>
   </div>
 </div>
@@ -1864,15 +1864,17 @@ function renderOverlayLists() {
     renderOverlayLists();
   });
 }
-// Custom fields sorted into labeled groups by their label (anything new
-// lands in "Other"). Program + Personal sit right under Contact info; the
-// long application answers get auto-growing boxes further down.
+// Custom fields in Lee's categories (2026-11-23): Program (type), Enrollment /
+// renewals / travel (dates), Application (applied date, personal details,
+// answers -- long answers get auto-growing boxes), Income; everything else
+// (Blast, anything new) goes in Tags & technical details at the bottom.
+const OV_LONG_RE = /^(CAREER|CURRENT SITUATION\??|GOALS|INJURIES|READY TODAY\??|READYINESS LEVEL|READINESS LEVEL|WHAT HAVE THEY TRIED\??|WHAT HELP DO THEY WANT\??|PERSONALITY TYPE|STRESS)$/i;
 const OV_CF_GROUPS = [
-  { title: 'Program', wrap: 'ovCfTop', re: /^(TYPE|START DATE|END DATE|BLAST|APPLIED WHEN\??|WILL SCHEDULE)$/i },
-  { title: 'Personal', wrap: 'ovCfTop', re: /^(BIRTHDAY|AGE|HEIGHT|WEIGHT|AGE, HEIGHT, WEIGHT, ETC\.?|T SHIRT SIZE|FOOD RESTRICTIONS|FAMILY NAME|FAMILY MEMBERS)$/i },
-  { title: 'Application answers', wrap: 'ovCustomFieldsWrap', long: true, re: /^(CAREER|CURRENT SITUATION\??|GOALS|INJURIES|READY TODAY\??|READYINESS LEVEL|READINESS LEVEL|WHAT HAVE THEY TRIED\??|WHAT HELP DO THEY WANT\??|PERSONALITY TYPE|STRESS)$/i },
-  { title: 'Income', wrap: 'ovCustomFieldsWrap', re: /INCOME/i },
-  { title: 'Other', wrap: 'ovCustomFieldsWrap', re: /.*/ },
+  { title: 'Program', wrap: 'ovCfTop', re: /^TYPE$/i },
+  { title: 'Enrollment, renewals, travel', wrap: 'ovCfTop', re: /^(START DATE|END DATE)$|ENROLL|RENEW|TRAVEL|RETREAT/i },
+  { title: 'Application', wrap: 'ovCfTop', re: /^(APPLIED WHEN\??|WILL SCHEDULE|BIRTHDAY|AGE|HEIGHT|WEIGHT|AGE, HEIGHT, WEIGHT, ETC\.?|T SHIRT SIZE|FOOD RESTRICTIONS|FAMILY NAME|FAMILY MEMBERS)$/i, alsoLong: true },
+  { title: 'Income', wrap: 'ovCfTop', re: /INCOME/i },
+  { title: '', wrap: 'ovCustomFieldsWrap', re: /.*/ }, // technical: no card of its own, sits inside Tags & technical details
 ];
 function ovAutoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 320) + 'px'; }
 function renderOverlayCustomFields() {
@@ -1882,15 +1884,19 @@ function renderOverlayCustomFields() {
   const used = new Set();
   const html = { ovCfTop: '', ovCustomFieldsWrap: '' };
   for (const g of OV_CF_GROUPS) {
-    const fields = overlayFields.filter(f => !used.has(f.id) && g.re.test(String(f.label || '').trim()));
+    const lbl = (f) => String(f.label || '').trim();
+    let fields = overlayFields.filter(f => !used.has(f.id) && (g.re.test(lbl(f)) || (g.alsoLong && OV_LONG_RE.test(lbl(f)))));
     if (!fields.length) continue;
     fields.forEach(f => used.add(f.id));
-    html[g.wrap] += `<section class="ov-sec"><div class="ov-sec-head">${escapeHtml(g.title)}</div><div class="ov-grid">${fields.map(f => {
+    // Short fields first (two columns), long answers after (full width).
+    fields = [...fields.filter(f => !OV_LONG_RE.test(lbl(f))), ...fields.filter(f => OV_LONG_RE.test(lbl(f)))];
+    const grid = `<div class="ov-grid">${fields.map(f => {
       const val = escapeHtml(overlayContact.customFields?.[f.id] || '');
-      return g.long
+      return OV_LONG_RE.test(lbl(f))
         ? `<div class="field full"><label class="pra-label">${escapeHtml(f.label)}</label><textarea class="pra-input ov-custom-field-input ov-long" rows="1" data-field="${f.id}">${val}</textarea></div>`
         : `<div class="field"><label class="pra-label">${escapeHtml(f.label)}</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}"/></div>`;
-    }).join('')}</div></section>`;
+    }).join('')}</div>`;
+    html[g.wrap] += g.title ? `<section class="ov-sec"><div class="ov-sec-head">${escapeHtml(g.title)}</div>${grid}</section>` : grid;
   }
   Object.entries(html).forEach(([k, h]) => { wraps[k].innerHTML = h; });
   const inputs = document.querySelectorAll('#contactOverlayModal .ov-custom-field-input');
