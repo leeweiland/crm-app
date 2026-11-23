@@ -214,16 +214,50 @@ async function buildResearch(audienceKeys) {
   return out;
 }
 
+// Streamed (long thinking + web search runs past Node fetch's 5-minute
+// header timeout on a non-streamed call); events are folded back into the
+// same content blocks a non-streamed response would carry.
+async function streamMessage(body) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ ...body, stream: true }),
+  });
+  if (!r.ok) throw new Error(`Claude ${r.status}: ${(await r.text()).slice(0, 400)}`);
+  const content = [], partial = {};
+  let stop = null, usage = {}, buf = "";
+  const dec = new TextDecoder();
+  const handle = (ev) => {
+    if (ev.type === "message_start") usage = { ...ev.message.usage };
+    else if (ev.type === "content_block_start") { content[ev.index] = { ...ev.content_block }; partial[ev.index] = ""; }
+    else if (ev.type === "content_block_delta") {
+      const b = content[ev.index], d = ev.delta;
+      if (d.type === "text_delta") b.text = (b.text || "") + d.text;
+      else if (d.type === "thinking_delta") b.thinking = (b.thinking || "") + d.thinking;
+      else if (d.type === "signature_delta") b.signature = (b.signature || "") + d.signature;
+      else if (d.type === "input_json_delta") partial[ev.index] += d.partial_json;
+    } else if (ev.type === "content_block_stop") {
+      const b = content[ev.index];
+      if (partial[ev.index]) { try { b.input = JSON.parse(partial[ev.index]); } catch {} }
+    } else if (ev.type === "message_delta") { stop = ev.delta?.stop_reason ?? stop; usage = { ...usage, ...ev.usage }; }
+    else if (ev.type === "error") throw new Error(`Claude stream error: ${JSON.stringify(ev.error).slice(0, 300)}`);
+  };
+  for await (const chunk of r.body) {
+    buf += dec.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const frame = buf.slice(0, i); buf = buf.slice(i + 2);
+      const data = frame.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("");
+      if (data) handle(JSON.parse(data));
+    }
+  }
+  return { content: content.filter(Boolean), stop_reason: stop, usage };
+}
+
 async function claude(body) {
   let messages = body.messages;
   for (let turn = 0; turn < 4; turn++) {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ ...body, messages }),
-    });
-    if (!r.ok) throw new Error(`Claude ${r.status}: ${(await r.text()).slice(0, 400)}`);
-    const data = await r.json();
+    const data = await streamMessage({ ...body, messages });
     // Server tools (web search) can pause a long turn; continue it as-is.
     if (data.stop_reason === "pause_turn") { messages = [...messages, { role: "assistant", content: data.content }]; continue; }
     if (data.stop_reason === "refusal") throw new Error("Claude declined this request");
@@ -297,7 +331,7 @@ async function runJob(job, prompt, audienceKeys) {
 
     job.stage = "Strategist: web research on the copywriters + pitching 10 hooks per audience";
     const s1 = await claude({
-      model: MODEL, max_tokens: 16000, output_config: { effort: "high" },
+      model: MODEL, max_tokens: 64000, output_config: { effort: "high" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }],
       system: `You are the strategist for Lee Weiland's email campaigns (Pacific Rim Athletics: Powerbatics online coaching, and the Anchorage, Alaska gym). Today is ${today} in Anchorage. Follow Lee's instructions. Do the web research on the named copywriters, then study the research pack, then pitch 10 hooks per audience (${labels}) and choose one each. Only treat as evidence what is in the research pack or what you found on the web. Do NOT write the emails -- a writer does that from your brief. Finish with ONLY one JSON object (no prose around it, no code fence) shaped like:\n${HOOK_SCHEMA(usable)}`,
       messages: [{ role: "user", content: `# LEE'S INSTRUCTIONS\n${prompt}\n\n${pack}` }],
@@ -315,7 +349,7 @@ async function runJob(job, prompt, audienceKeys) {
     }
     const formulas = archive().filter(p => /WRITING FORMULAS|LEE QUOTES/.test(p.title)).map(p => `--- ${p.title} ---\n${cap(p.text, 8000)}`).join("\n\n");
     const s2 = await claude({
-      model: MODEL, max_tokens: 16000, output_config: { effort: "high" },
+      model: MODEL, max_tokens: 64000, output_config: { effort: "high" },
       system: `You write as Lee Weiland -- his emails, his voice -- for Pacific Rim Athletics. Today is ${today} in Anchorage. Follow Lee's instructions exactly (word count, one CTA, no invented claims). Write the ${labels} email(s) from the strategist's chosen hook and brief. Make it sound like the archive pieces, not like marketing copy. The CTA link is fixed to the template's existing link; write CTA words in the style of the last 5 emails. Reply with ONLY one JSON object (no prose, no code fence) shaped like:\n${DRAFT_SCHEMA(usable)}`,
       messages: [{ role: "user", content: `# LEE'S INSTRUCTIONS\n${prompt}\n\n# STRATEGIST'S PLAN\n${JSON.stringify(Object.fromEntries(usable.map(k => [k, { chosenHook: plan[k].hooks?.[plan[k].chosen], brief: plan[k].brief }])), null, 1)}\n\nEXPERT BRIEF:\n${plan.expertBrief || ""}\n\n# LAST 5 EMAILS EACH LIST GOT (don't repeat them; match current offer and CTA wording)\n${usable.map(k => `## ${AUDIENCES[k].label}\n${research.last5[k]}`).join("\n\n")}\n\n# LEE'S VOICE\n${voice.join("\n\n")}\n\n${formulas}` }],
     });
