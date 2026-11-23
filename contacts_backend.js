@@ -8,7 +8,7 @@ import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
 import { fireWorkflowTrigger, checkConversionGoal } from "./workflows_backend.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { applyStatusOptOut } from "./compliance_backend.js";
-import { removeConversationSummary, deleteContactMessageFile } from "./message_index.js";
+import { removeConversationSummary, deleteContactMessageFile, getContactMessages } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { mergeStaffActivity } from "./staff_activity.js";
 import { estimateIncomeForContact, syncIncomeToPanelCopy } from "./income_estimate.js";
@@ -289,6 +289,48 @@ export async function handleContactsRequest(req, res, url) {
     p.startsWith("/api/tags") || p.startsWith("/api/segments") || p.startsWith("/api/custom-fields");
   if (!owned) return false;
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
+
+  // Status history (Lee, 2026-11-23): every status this contact has had, in
+  // order, for the little flow panel next to the status dropdown. Exact
+  // changes are logged since 2026-09-15 (status_change activity rows); the
+  // steps before the first logged change are pieced together from their
+  // history -- first seen, booked calls, sales -- and marked as such.
+  const histMatch = req.method === "GET" && p.match(/^\/api\/contacts\/([^/]+)\/status-history$/);
+  if (histMatch) {
+    const contact = getContactById(decodeURIComponent(histMatch[1]));
+    if (!contact) return sendJson(res, 404, { error: "Contact not found" });
+    let msgs = [];
+    try { msgs = getContactMessages(contact.id) || []; } catch (e) { console.error("[status-history]", e.message); }
+    const ms = (v) => { const t = Date.parse(v || ""); return Number.isFinite(t) ? t : null; };
+    const recorded = msgs.filter(m => m.sourceType === "status_change").map(m => {
+      const txt = String(m.bodyPreview || m.subject || "").replace(/^Status changed:\s*/, "");
+      const [from, to] = txt.split("→").map(x => (x || "").trim());
+      const by = String(m.body || "").replace(/^Changed by\s*/, "").trim();
+      return { at: m.createdAt, ms: ms(m.createdAt), from: from === "(none)" ? "" : from, status: to === "(none)" ? "" : to, detail: by ? `Changed by ${by}` : "" };
+    }).filter(e => e.ms != null).sort((a, b) => a.ms - b.ms);
+    const firstRecorded = recorded.length ? recorded[0].ms : Infinity;
+    const inferred = [];
+    const seenMs = ms(contact.firstSeenAt) ?? ms(contact.createdAt);
+    const firstClick = msgs.find(m => m.sourceType === "hyros_import" && /^First ad click/i.test(m.subject || ""));
+    const firstForm = msgs.filter(m => m.sourceType === "form").sort((a, b) => (ms(a.createdAt) || 0) - (ms(b.createdAt) || 0))[0];
+    if (seenMs != null) inferred.push({ at: new Date(seenMs).toISOString(), ms: seenMs, status: "LEAD", detail: firstClick ? firstClick.subject : (firstForm ? `Form: ${firstForm.subject || "opt-in"}` : "First seen") });
+    for (const m of msgs) {
+      const t = ms(m.createdAt); if (t == null) continue;
+      const subj = String(m.subject || "");
+      if (m.sourceType === "booking" || (m.sourceType === "hyros_import" && /^Booked Call/i.test(subj))) inferred.push({ at: m.createdAt, ms: t, status: "BOOKED", detail: subj || "Booked a call" });
+      else if (m.sourceType === "hyros_import" && /^Sale:/i.test(subj)) {
+        const amt = Number((subj.match(/\$\s*([\d,.]+)/) || [])[1]?.replace(/,/g, "")) || 0;
+        inferred.push({ at: m.createdAt, ms: t, status: amt && amt < 1000 ? "LOW TICKET" : "ENROLLED", detail: subj.replace(/^Sale:\s*/i, "Sale: ") });
+      }
+    }
+    let steps = [...inferred.filter(e => e.ms < firstRecorded).map(e => ({ ...e, inferred: true })), ...recorded].sort((a, b) => a.ms - b.ms);
+    // Same status twice in a row = one step (keeps the first time it happened).
+    steps = steps.filter((e, i) => !i || e.status !== steps[i - 1].status);
+    // Set by a flow or import without a logged change: show where they are now.
+    if (contact.status && (!steps.length || steps[steps.length - 1].status !== contact.status)) steps.push({ at: null, ms: null, status: contact.status, detail: "Current status", current: true });
+    if (steps.length) steps[steps.length - 1].current = true;
+    return sendJson(res, 200, { status: contact.status || "", loggedSince: "2026-09-15", steps: steps.map(({ ms: _ms, ...e }) => e) });
+  }
 
   // One-time data-fix, meant to be triggered once (from an already-logged-
   // in admin's own browser tab) and then deleted. The status "BAD FIT /

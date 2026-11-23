@@ -1446,7 +1446,7 @@
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
               zoomLinkHtml(config.currentUser),
             ].filter(Boolean).join(' · ')}</div>
-            <div class="cph-right"><select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
+            <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-left">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
             <div class="cph-right">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
@@ -1882,6 +1882,8 @@
           });
         }
       }
+      const histBtn = container.querySelector('#chatStatusHistoryBtn');
+      if (histBtn) histBtn.onclick = () => window.StatusHistory.toggle(histBtn, contactId);
       const statusSel = container.querySelector('#chatStatusSelect');
       if (statusSel) {
         function openChatEnrollPopup(forceKind) {
@@ -1924,6 +1926,11 @@
           showToast('Status updated');
           e.target.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle(status) : '');
           const c = getContact(); if (c) c.status = status;
+          // Blacklisting opts them out of email + SMS server-side; show it now.
+          if (status === 'BLACKLIST') {
+            if (c) { c.emailOptOut = true; c.smsOptOut = true; }
+            container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.textContent = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'} Opted Out`; });
+          }
           config.onStatusChanged?.(contactId, status);
           fetch('/api/contacts/' + contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
             .then(r => { if (!r.ok) throw new Error(); })

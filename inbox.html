@@ -419,23 +419,28 @@
      it and moving on. -->
 <div class="modal-backdrop" id="contactOverlayModal">
   <div class="pra-panel modal-box" style="max-width:520px;max-height:88vh;max-height:88dvh;overflow-y:auto">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px">
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px">
+    <!-- Name gets the whole first line (it used to be squeezed down to an
+         initial by the buttons beside it on a phone); Open Full Page / Close
+         sit to its right when there's room, else on their own line. -->
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px;gap:10px">
+      <div style="flex:1 1 240px;min-width:0">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span id="ovTypeBadge"></span>
-          <div class="pra-h2" id="contactOverlayName" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Contact</div>
+          <div class="pra-h2" id="contactOverlayName" style="min-width:0;overflow-wrap:anywhere">Contact</div>
           <span id="ovCreatedPill" style="flex-shrink:0"></span>
           <span id="ovRenewPill" style="flex-shrink:0"></span>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
           <select class="status-pill-select" id="ovStatus"></select>
-          <span id="ovOptOutBadges" style="display:flex;gap:6px"></span>
-          <button class="pra-btn pra-btn-outline pra-btn-sm" id="ovGenSummaryImageBtn" type="button">Generate Summary Image</button>
+          <button type="button" class="sh-btn" id="ovStatusHistoryBtn" title="Status history" aria-label="Status history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>
+          <span id="ovOptOutBadges" style="display:flex;gap:6px;flex-wrap:wrap"></span>
         </div>
       </div>
-      <span class="save-state" id="ovSaveState"></span>
-      <a class="pra-btn pra-btn-ghost pra-btn-sm" id="ovFullPageLink" href="#">Open Full Page</a>
-      <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" onclick="closeContactOverlay()">Close</button>
+      <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+        <span class="save-state" id="ovSaveState"></span>
+        <a class="pra-btn pra-btn-ghost pra-btn-sm" id="ovFullPageLink" href="#">Open Full Page</a>
+        <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" onclick="closeContactOverlay()">Close</button>
+      </div>
     </div>
     <div class="field-row">
       <div class="field"><label class="pra-label">First name</label><input class="pra-input" id="ovFirst"/></div>
@@ -577,7 +582,8 @@ const STATUS_GLOW = {
 // sizes to its widest OPTION ("FOLLOW UP (They have a Task / Date set)"),
 // not the selected one, so CSS width:auto alone still renders it as a wide
 // bar regardless of which status is actually showing.
-function statusSelectWidthRule(status) { return `width:${(status || 'Change status...').length + 8}ch`; }
+// Sized to the selected status, not the longest one in the list (Lee, 2026-11-23: was +8ch of empty space).
+function statusSelectWidthRule(status) { return 'field-sizing:content;width:auto;max-width:100%'; }
 const RENEW_COLOR = { orange: '#ff9f1c', pink: '#ff4fa3' };
 function fmtRenewDate(iso) {
   const [y, m, d] = String(iso).split('-').map(Number);
@@ -1558,27 +1564,21 @@ async function openContactOverlay(contactId) {
   document.getElementById('ovCreatedPill').innerHTML = window.ConversationPanel.createdPillHtml(overlayContact);
   document.getElementById('ovRenewPill').innerHTML = overlayContact.renewal ? `<span class="renew-pill renew-${overlayContact.renewal.level}">Renew by ${fmtRenewDate(overlayContact.renewal.endDate)}</span>` : '';
   document.getElementById('ovTypeBadge').innerHTML = overlayContact.programType ? `<span class="pra-badge pra-badge-${overlayContact.programType}">${escapeHtml(overlayContact.programType)}</span>` : '';
-  // Same dedicated-tab pattern as contact-detail.html/conversation-panel.js's
-  // own button -- generation runs on gpt-image-2 and regularly takes
-  // 60-90s, so this opens summary-image.html (its own fetch) instead of
-  // blocking this popup.
-  document.getElementById('ovGenSummaryImageBtn').onclick = () => {
-    const name = (`${overlayContact.first} ${overlayContact.last}`.trim()) || 'Contact';
-    window.open('/summary-image.html?contactId=' + encodeURIComponent(contactId) + '&name=' + encodeURIComponent(name), '_blank');
-  };
+  // (No Generate Summary Image here -- Lee, 2026-11-23; it's on the full contact page.)
+  document.getElementById('ovStatusHistoryBtn').onclick = (e) => window.StatusHistory && window.StatusHistory.toggle(e.currentTarget, contactId);
   const statusSel = document.getElementById('ovStatus');
   statusSel.innerHTML = '<option value=""></option>' + allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${overlayContact.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
-  statusSel.setAttribute('style', `margin-top:6px;${avatarStyle(overlayContact.status)};${statusSelectWidthRule(overlayContact.status)}`);
+  statusSel.setAttribute('style', `${avatarStyle(overlayContact.status)};${statusSelectWidthRule(overlayContact.status)}`);
   function openOverlayEnrollPopup(forceKind) {
     const prevStatus = overlayContact.status;
     statusSel.value = prevStatus || '';
-    statusSel.setAttribute('style', `margin-top:6px;${avatarStyle(prevStatus)};${statusSelectWidthRule(prevStatus)}`);
+    statusSel.setAttribute('style', `${avatarStyle(prevStatus)};${statusSelectWidthRule(prevStatus)}`);
     window.EnrollPopup.open(contactId, {
       forceKind,
       onCommitted: () => {
         overlayContact.status = 'ENROLLED';
         statusSel.value = 'ENROLLED';
-        statusSel.setAttribute('style', `margin-top:6px;${avatarStyle('ENROLLED')};${statusSelectWidthRule('ENROLLED')}`);
+        statusSel.setAttribute('style', `${avatarStyle('ENROLLED')};${statusSelectWidthRule('ENROLLED')}`);
         showToast('Saved');
         loadRefs().then(() => loadConversations()).catch(() => {});
       },
@@ -1595,11 +1595,11 @@ async function openContactOverlay(contactId) {
     if (newStatus.toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openOverlayEnrollPopup(); return; }
     if (newStatus.toUpperCase() === 'ON HOLD' && window.HoldPopup) {
       const prev = overlayContact.status; statusSel.value = prev || '';
-      statusSel.setAttribute('style', `margin-top:6px;${avatarStyle(prev)};${statusSelectWidthRule(prev)}`);
-      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', `margin-top:6px;${avatarStyle('ON HOLD')};${statusSelectWidthRule('ON HOLD')}`); } });
+      statusSel.setAttribute('style', `${avatarStyle(prev)};${statusSelectWidthRule(prev)}`);
+      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', `${avatarStyle('ON HOLD')};${statusSelectWidthRule('ON HOLD')}`); } });
       return;
     }
-    statusSel.setAttribute('style', `margin-top:6px;${avatarStyle(newStatus)};${statusSelectWidthRule(newStatus)}`);
+    statusSel.setAttribute('style', `${avatarStyle(newStatus)};${statusSelectWidthRule(newStatus)}`);
     overlaySaver.flush();
   };
   // Re-picking Enrolled on an already-Enrolled contact reopens the popup
@@ -1672,6 +1672,7 @@ const overlaySaver = PRAContactAutosave.create({
 function autoSaveOverlay() { return overlaySaver.flush(); }
 // Every way of dismissing the overlay saves first (in the background -- never blocks closing).
 function closeContactOverlay() {
+  if (window.StatusHistory) window.StatusHistory.close();
   overlaySaver.flush();
   closeModal('contactOverlayModal');
 }
@@ -1813,7 +1814,7 @@ function renderOverlayCustomFields() {
 function renderOverlayOptOutBadges() {
   const emailOptOut = document.getElementById('ovEmailOptOut').checked;
   const smsOptOut = document.getElementById('ovSmsOptOut').checked;
-  const badge = (label) => `<span class="pra-badge" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55">${label}</span>`;
+  const badge = (label) => `<span class="pra-badge" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55;white-space:nowrap">${label}</span>`;
   document.getElementById('ovOptOutBadges').innerHTML =
     (emailOptOut ? badge('EMAIL OPT-OUT') : '') + (smsOptOut ? badge('SMS OPT-OUT') : '');
 }

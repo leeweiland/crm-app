@@ -736,6 +736,15 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   }
 
   const bookedContactIds = upcomingBookedContactIds();
+  // Opt-outs for this page's contacts (the chat header's Email/SMS Opt Out
+  // pills read them from here -- without them every contact showed opted in).
+  const optOuts = new Map();
+  const pageIds = rows.map(r => r.contact_id).filter(Boolean);
+  if (pageIds.length) {
+    const ph = pageIds.map((_, i) => `:id${i}`).join(",");
+    const idParams = Object.fromEntries(pageIds.map((id, i) => [`id${i}`, id]));
+    for (const o of db.prepare(`SELECT id, email_opt_out, sms_opt_out FROM contacts_idx WHERE id IN (${ph})`).all(idParams)) optOuts.set(o.id, o);
+  }
   const conversations = rows.map(r => {
     let last = null;
     if (channel) {
@@ -747,7 +756,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     return {
       key: r.key, contactId: r.contact_id, renewal,
       hasUpcomingBooking: !!r.contact_id && bookedContactIds.has(r.contact_id),
-      contact: r.contact_id ? { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal } : null,
+      contact: r.contact_id ? { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, emailOptOut: !!optOuts.get(r.contact_id)?.email_opt_out, smsOptOut: !!optOuts.get(r.contact_id)?.sms_opt_out } : null,
       displayName: r.display_name,
       lastChannel: last?.channel || r.last_channel, lastDirection: last?.direction || r.last_direction,
       lastPreview: last?.bodyPreview || last?.subject || r.last_preview,
@@ -816,6 +825,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   const safeOffset = Math.max(0, Math.trunc(offset) || 0);
   const rows = db.prepare(`
     SELECT ci.id as contact_id, ci.first, ci.last, ci.email, ci.phone, ci.status, ci.program_type, ci.owner_id, ci.first_seen_at,
+           ci.email_opt_out, ci.sms_opt_out,
            c.key, c.last_channel, c.last_direction, c.last_preview, c.last_at_ms, c.last_inbound_at_ms, c.last_message_id,
            c.unread_count, c.last_seen_by_json, c.pinned, c.starred, c.archived, c.done, c.last_status, c.last_opened,
            c.renew_by_ms, c.renew_ack, c.hidden
@@ -834,7 +844,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
     return {
       key: r.key || r.contact_id, contactId: r.contact_id, renewal,
       hasUpcomingBooking: bookedContactIds.has(r.contact_id),
-      contact: { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal },
+      contact: { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, emailOptOut: !!r.email_opt_out, smsOptOut: !!r.sms_opt_out },
       displayName: `${r.first || ""} ${r.last || ""}`.trim(),
       lastChannel: r.last_channel, lastDirection: r.last_direction,
       lastPreview: r.last_preview,

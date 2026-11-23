@@ -8,6 +8,11 @@ if (!document.getElementById('pra-icon-tips-js')) {
   const s = document.createElement('script'); s.id = 'pra-icon-tips-js'; s.src = '/icon-tips.js?v=1';
   (document.head || document.documentElement).appendChild(s);
 }
+// Status history panel (clock button next to a contact's status dropdown).
+if (!document.getElementById('pra-status-history-js')) {
+  const s = document.createElement('script'); s.id = 'pra-status-history-js'; s.src = '/status-history.js?v=1';
+  (document.head || document.documentElement).appendChild(s);
+}
 
 // Shared sidebar nav — injected into any page with an empty <div id="appSidebar">,
 // same "one shared script, injected per page" pattern chat-app uses for chat-header.js.

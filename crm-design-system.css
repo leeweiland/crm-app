@@ -700,7 +700,8 @@ body { margin: 0; }
 .chat-panel-header .cph-left:empty { min-height: 1px; }
 .chat-panel-header .cph-right { grid-column: 2; min-width: 0; max-width: min(50vw, 260px); display: flex; justify-content: stretch; }
 .chat-panel-header .cph-right:empty { display: none; }
-.chat-panel-header .chat-optout-line { white-space: nowrap; }
+.chat-panel-header .chat-optout-line { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-panel-header .chat-optout-line .chat-optout-pill { margin-left: 0; white-space: nowrap; font-size: .6rem; padding: 1px 7px; }
 .chat-panel-header .chat-optout-line .chat-optout-pill:first-child { margin-left: 0; } /* flush left with the email/time lines */
 /* Status, assigned and Mark Done: same size, same font, not bold, filling
    the right column so they line up as one stack. */
@@ -709,12 +710,17 @@ body { margin: 0; }
 .chat-panel-header .cph-right .owner-field-label,
 .chat-panel-header .cph-right .mobile-select-anchor {
   field-sizing: content; /* a <select> sizes to its SELECTED value, not its longest option */
-  flex: 1 1 auto; width: 100%; min-width: 0; box-sizing: border-box;
+  flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; box-sizing: border-box;
   font-family: var(--font-primary); font-size: .74rem; font-weight: 400; line-height: 1.25;
   padding: 4px 22px 4px 9px; border-radius: 7px; text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chat-panel-header .cph-right .mobile-select-wrap { display: contents; }
+/* Each control as wide as its own text, right-aligned (Lee, 2026-11-23: the
+   phone layout stretched them all to the widest one). */
+.chat-panel-header .cph-right { justify-content: flex-end; align-items: center; gap: 6px; }
+.chat-panel-header .cph-right .mobile-select-anchor { flex: 0 1 auto !important; width: auto !important; max-width: 100%; }
+.chat-panel-header .cph-right .sh-btn { flex: 0 0 24px; width: 24px; height: 24px; padding: 0; }
 .chat-panel-header .cph-right .mobile-select-anchor { padding: 0 !important; }
 .chat-panel-header .cph-right .mobile-select-trigger { padding: 4px 18px 4px 9px; font-size: .74rem; line-height: 1.25; gap: 4px; }
 .chat-panel-header .cph-right .mobile-select-trigger-caret { font-size: .6em; }
