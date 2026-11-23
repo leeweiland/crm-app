@@ -10,16 +10,16 @@
   .sh-btn:hover, .sh-btn.open { color: var(--pra-white); border-color: var(--pra-blue); }
   .sh-btn svg { width: 15px; height: 15px; }
   .sh-panel { position: fixed; z-index: 2000; width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; box-sizing: border-box;
-    background: var(--pra-panel, #121418); border: 1px solid var(--pra-border); border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,.6); padding: 12px 14px 10px; }
+    background: var(--pra-panel, #121418); border: 1px solid var(--pra-border); border-radius: 12px; font-family: var(--font-primary, sans-serif); color: var(--pra-white); box-shadow: 0 10px 34px rgba(0,0,0,.6); padding: 12px 14px 10px; }
   .sh-title { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-white); margin-bottom: 10px; }
   .sh-steps { position: relative; }
   .sh-step { position: relative; display: flex; gap: 11px; padding-bottom: 12px; }
   .sh-step:not(:last-child)::before { content: ''; position: absolute; left: 12px; top: 26px; bottom: 0; width: 2px; background: var(--pra-border); }
   .sh-num { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 800;
     border: 2px solid var(--sh-c, var(--pra-dim)); color: var(--sh-c, var(--pra-dim)); background: var(--pra-black-soft, #0b0c0f); box-sizing: border-box; }
-  .sh-step.current .sh-num { background: var(--sh-c, var(--pra-blue)); color: #0b0c0f; box-shadow: 0 0 10px var(--sh-c, transparent); }
+  .sh-step.current .sh-num { background: color-mix(in srgb, var(--sh-c, #009bff) 75%, #fff); color: #0b0c0f; box-shadow: 0 0 10px var(--sh-c, transparent); }
   .sh-body { min-width: 0; padding-top: 2px; }
-  .sh-status { font-weight: 800; font-size: .82rem; letter-spacing: .03em; color: var(--sh-c, var(--pra-white)); text-transform: uppercase; }
+  .sh-status { font-weight: 800; font-size: .82rem; letter-spacing: .03em; color: var(--pra-white); color: color-mix(in srgb, var(--sh-c, #fff) 65%, #fff); text-transform: uppercase; }
   .sh-when { font-size: .72rem; color: var(--pra-dim); margin-top: 1px; }
   .sh-detail { font-size: .72rem; color: var(--pra-dim); margin-top: 2px; overflow-wrap: anywhere; }
   .sh-step.inferred .sh-num { border-style: dashed; }
