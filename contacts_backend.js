@@ -581,6 +581,19 @@ export async function handleContactsRequest(req, res, url) {
           contact.customFields = { ...(contact.customFields || {}), ...patch };
         }
         if (contact.status !== prevStatus) applyStatusOptOut(contact);
+        // Enrolled popup sale (enrollment / renewal / travel): keep every term,
+        // not just the latest -- the enroll* custom fields get overwritten each
+        // time (Lee, 2026-11-23). "manual" = resuming from hold, not a sale.
+        const cfp = body.customFieldsPatch;
+        if (cfp && typeof cfp.enrollKind === "string" && cfp.enrollKind && cfp.enrollKind !== "manual" && (cfp.enrollStartDate || cfp.enrollEndDate)) {
+          const entry = {
+            kind: cfp.enrollKind, programType: cfp.enrollProgramType || "", program: cfp.enrollProgram || "",
+            start: cfp.enrollStartDate || "", end: cfp.enrollEndDate || "", enrolledOn: cfp.enrollDate || "",
+            amount: cfp.enrollAmountPaid || "", payment: cfp.enrollPayment || "", bonusMonths: cfp.enrollBonusMonths || "",
+            by: me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || ""), at: new Date().toISOString(), source: "popup",
+          };
+          contact.enrollmentHistory = [...(Array.isArray(contact.enrollmentHistory) ? contact.enrollmentHistory : []), entry];
+        }
         contact.updatedAt = new Date().toISOString();
         return contact;
       });

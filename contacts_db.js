@@ -60,6 +60,7 @@ const EXTRA_KEYS = [
   "hyrosIps", "hyrosPhones", "altEmails", "altPhones", "mergedHyrosLeadIds",
   "address", "hyrosOriginLead", "clickIds", "firstClickIds", "visitedPaths",
   "emailSuppressedAt", "emailSuppressedReason", "testContact",
+  "enrollmentHistory", // [{ kind, programType, program, start, end, enrolledOn, amount, payment, bonusMonths, by, at, source }] -- every term, oldest first (2026-11-23)
 ];
 
 // Postgres row -> the exact same plain-object shape readJson(CONTACTS_FILE)
