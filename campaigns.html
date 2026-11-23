@@ -6,6 +6,12 @@
 <title>Email Campaigns — CRM</title>
 <link rel="stylesheet" href="/crm-design-system.css"/>
 <style>
+  .ai-card { margin-bottom: 14px; }
+  .ai-card h3 { margin: 0 0 8px; font-size: 1rem; }
+  .ai-pre { white-space: pre-wrap; font-size: .84rem; line-height: 1.5; }
+  .ai-email { background: #fff; color: #111; border-radius: 8px; padding: 16px 18px; font-size: .9rem; line-height: 1.5; margin-top: 10px; }
+  .ai-email a { color: rgb(0,155,255); }
+  .ai-subjects li { margin: 2px 0; }
   /* The shared .app-main caps at max-width:1400px, sized for prose/settings
      pages -- this page is a wide data table that benefits from using the
      full window instead of forcing an internal horizontal scroll on
@@ -77,6 +83,7 @@
       <div class="tabs">
         <button class="tab-btn active" data-tab="campaigns">Campaigns</button>
         <button class="tab-btn" data-tab="external">Templates</button>
+        <button class="tab-btn" data-tab="ai">AI Writer</button>
       </div>
       <div class="tab-panel active" id="tab-campaigns">
         <div class="pra-panel" id="campaignsTablePanel" style="overflow-y:auto;overflow-x:hidden">
@@ -108,6 +115,27 @@
             <tbody id="externalCampaignsBody"><tr><td colspan="6" class="pra-muted">Loading…</td></tr></tbody>
           </table>
         </div>
+      </div>
+      <div class="tab-panel" id="tab-ai">
+        <div class="pra-panel">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <div style="font-weight:700;flex:1">Prompt</div>
+            <span class="pra-muted" id="aiPromptStatus" style="font-size:.78rem"></span>
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="aiPromptReset">Reset to default</button>
+          </div>
+          <textarea class="pra-input" id="aiPrompt" spellcheck="false" style="width:100%;min-height:340px;font-size:.82rem;line-height:1.45;resize:vertical"></textarea>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+            <select class="pra-input" id="aiAudience" style="max-width:180px">
+              <option value="both">Online + Gym</option>
+              <option value="online">Online only</option>
+              <option value="gym">Gym only</option>
+            </select>
+            <button class="pra-btn" id="aiGenerateBtn">Generate drafts</button>
+            <span class="pra-muted" id="aiRunStatus" style="font-size:.82rem"></span>
+          </div>
+          <div class="pra-muted" style="font-size:.76rem;margin-top:8px">Copies the newest campaign sent only to the 1 ONLINE / 1 GYM list (footer, segment, sender, theme) and swaps in the new subject, preview and body. Saved as a draft. Nothing is sent.</div>
+        </div>
+        <div id="aiResult" style="margin-top:16px"></div>
       </div>
     </div>
   </div>
@@ -394,10 +422,84 @@ async function loadExternalCampaigns() {
     }
   });
 }
+// ── AI Writer tab ────────────────────────────────────────────────────────
+let aiLoaded = false, aiSaveTimer = null, aiPollTimer = null;
+const AI_LABEL = { online: 'ONLINE', gym: 'GYM' };
+function aiRenderResult(run) {
+  const el = document.getElementById('aiResult');
+  if (!run) { el.innerHTML = ''; return; }
+  const cards = Object.entries(run.audiences || {}).map(([k, a]) => a.error ? `<div class="pra-panel ai-card"><h3>${AI_LABEL[k]}</h3><div class="pra-muted">${escapeHtml(a.error)}</div></div>` : `
+    <div class="pra-panel ai-card">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1">${AI_LABEL[k]} draft</h3><a class="pra-btn pra-btn-sm" href="/campaign-builder.html?id=${a.campaignId}">Open draft</a></div>
+      <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">Template: ${escapeHtml(a.templateName || '')}</div>
+      <div><b>Angle:</b> ${escapeHtml(a.angle || '')}</div>
+      <div style="margin-top:8px"><b>Subjects</b> (first one is in the draft)</div>
+      <ol class="ai-subjects">${(a.subjects || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+      <div><b>Preview:</b> ${escapeHtml(a.previewText || '')}</div>
+      <div class="ai-email">${(a.paragraphs || []).map(p => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`).join('')}<p style="margin:0 0 12px"><b><a>${escapeHtml(a.ctaText || '')}</a></b></p>${a.afterCta ? `<p style="margin:0">${escapeHtml(a.afterCta)}</p>` : ''}</div>
+      ${(a.anglesConsidered || []).length ? `<details style="margin-top:10px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">Angles considered</summary><ol class="ai-pre">${a.anglesConsidered.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol></details>` : ''}
+    </div>`).join('');
+  el.innerHTML = `
+    <div class="pra-panel ai-card"><h3>Evidence note</h3><div class="pra-muted" style="font-size:.76rem;margin-bottom:6px">${run.finishedAt ? 'Generated ' + fmtDate(run.finishedAt) : ''}</div><div class="ai-pre">${escapeHtml(run.evidenceNote || '')}</div></div>
+    ${cards}
+    <div class="pra-panel ai-card"><h3>Missing information</h3><div class="ai-pre">${escapeHtml(run.missingInfo || '')}</div>${(run.gaps || []).length ? `<div class="pra-muted ai-pre" style="margin-top:8px;font-size:.78rem">${run.gaps.map(g => '• ' + escapeHtml(g)).join('<br>')}</div>` : ''}</div>`;
+}
+function aiSetRunning(job) {
+  const btn = document.getElementById('aiGenerateBtn');
+  btn.disabled = !!job;
+  btn.textContent = job ? 'Generating…' : 'Generate drafts';
+  if (job) document.getElementById('aiRunStatus').textContent = `${job.stage}… ${Math.round((Date.now() - new Date(job.startedAt).getTime()) / 1000)}s`;
+}
+function aiPoll(jobId) {
+  clearTimeout(aiPollTimer);
+  aiPollTimer = setTimeout(async () => {
+    const r = await fetch('/api/campaign-ai/jobs/' + jobId, { cache: 'no-store' }).catch(() => null);
+    const d = r && r.ok ? await r.json() : null;
+    if (!d) { aiSetRunning(null); document.getElementById('aiRunStatus').textContent = 'Lost track of the job (server restarted?).'; return; }
+    if (d.job.status === 'running') { aiSetRunning(d.job); aiPoll(jobId); return; }
+    aiSetRunning(null);
+    if (d.job.status === 'error') { document.getElementById('aiRunStatus').textContent = 'Error: ' + d.job.error; return; }
+    document.getElementById('aiRunStatus').textContent = 'Done -- drafts saved.';
+    aiRenderResult(d.job.result);
+    loadCampaigns();
+  }, 2000);
+}
+async function aiSavePrompt() {
+  const r = await fetch('/api/campaign-ai/prompt', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: document.getElementById('aiPrompt').value }) });
+  document.getElementById('aiPromptStatus').textContent = r.ok ? 'Saved' : 'Could not save';
+}
+async function loadAiWriter() {
+  const r = await fetch('/api/campaign-ai/state', { cache: 'no-store' });
+  if (!r.ok) { document.getElementById('aiResult').innerHTML = '<div class="pra-muted">Could not load the AI Writer.</div>'; return; }
+  const d = await r.json();
+  const ta = document.getElementById('aiPrompt');
+  ta.value = d.prompt;
+  document.getElementById('aiPromptStatus').textContent = d.isDefault ? 'Default prompt' : 'Saved';
+  aiRenderResult(d.lastRun);
+  if (d.running) { aiSetRunning(d.running); aiPoll(d.running.id); }
+  ta.addEventListener('input', () => { document.getElementById('aiPromptStatus').textContent = 'Editing…'; clearTimeout(aiSaveTimer); aiSaveTimer = setTimeout(aiSavePrompt, 800); });
+}
+document.getElementById('aiPromptReset').onclick = async () => {
+  if (!confirm('Replace the prompt with the default?')) return;
+  const r = await fetch('/api/campaign-ai/prompt', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: '' }) });
+  const d = await r.json();
+  document.getElementById('aiPrompt').value = d.prompt;
+  document.getElementById('aiPromptStatus').textContent = 'Default prompt';
+};
+document.getElementById('aiGenerateBtn').onclick = async () => {
+  clearTimeout(aiSaveTimer);
+  document.getElementById('aiRunStatus').textContent = 'Starting…';
+  const r = await fetch('/api/campaign-ai/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: document.getElementById('aiPrompt').value, audience: document.getElementById('aiAudience').value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { document.getElementById('aiRunStatus').textContent = d.error || 'Could not start.'; return; }
+  aiSetRunning({ stage: 'Starting', startedAt: new Date().toISOString() });
+  aiPoll(d.jobId);
+};
 document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
   if (btn.dataset.tab === 'external' && !externalLoaded) { externalLoaded = true; loadExternalCampaigns(); }
+  if (btn.dataset.tab === 'ai' && !aiLoaded) { aiLoaded = true; loadAiWriter(); }
   if (btn.dataset.tab === 'campaigns') praResizeTablePanel('campaignsTablePanel', 'campaignsPagination');
 });
 window.addEventListener('resize', () => praResizeTablePanel('campaignsTablePanel', 'campaignsPagination'));

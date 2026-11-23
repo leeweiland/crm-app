@@ -11,6 +11,7 @@ import { handlePushRequest } from "./crm_push.js";
 import { handleFailedSendsRequest } from "./failed_sends.js";
 import { handleEmailRequest } from "./email_backend.js";
 import { handleCampaignsRequest } from "./campaigns_backend.js";
+import { handleCampaignAiRequest } from "./campaign_ai_writer.js";
 import { handleAutomationsRequest } from "./automations_backend.js";
 import { handleSmsRequest } from "./sms_backend.js";
 import { handleWebhookRelayRequest, handleBulkDrainTriggerRequest } from "./webhook_relay_backend.js";
@@ -218,6 +219,7 @@ createServer(async (req, res) => {
   if (await handlePushRequest(req, res, url)) return;
   if (await handleFailedSendsRequest(req, res, url)) return;
   if (await handleEmailRequest(req, res, url)) return;
+  if (await handleCampaignAiRequest(req, res, url)) return;
   if (await handleCampaignsRequest(req, res, url)) return;
   if (await handleAutomationsRequest(req, res, url)) return;
   if (await handleSmsRequest(req, res, url)) return;
