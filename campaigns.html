@@ -432,15 +432,17 @@ function aiRenderResult(run) {
     <div class="pra-panel ai-card">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1">${AI_LABEL[k]} draft</h3><a class="pra-btn pra-btn-sm" href="/campaign-builder.html?id=${a.campaignId}">Open draft</a></div>
       <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">Template: ${escapeHtml(a.templateName || '')}</div>
-      <div><b>Angle:</b> ${escapeHtml(a.angle || '')}</div>
+      <div><b>Hook:</b> ${escapeHtml(a.angle || '')}</div>
+      ${a.brief ? `<details style="margin-top:6px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">Writer's brief</summary><div class="ai-pre">${escapeHtml(a.brief)}</div></details>` : ''}
       <div style="margin-top:8px"><b>Subjects</b> (first one is in the draft)</div>
       <ol class="ai-subjects">${(a.subjects || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
       <div><b>Preview:</b> ${escapeHtml(a.previewText || '')}</div>
       <div class="ai-email">${(a.paragraphs || []).map(p => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`).join('')}<p style="margin:0 0 12px"><b><a>${escapeHtml(a.ctaText || '')}</a></b></p>${a.afterCta ? `<p style="margin:0">${escapeHtml(a.afterCta)}</p>` : ''}</div>
-      ${(a.anglesConsidered || []).length ? `<details style="margin-top:10px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">Angles considered</summary><ol class="ai-pre">${a.anglesConsidered.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol></details>` : ''}
+      ${(a.anglesConsidered || []).length ? `<details style="margin-top:10px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">All hooks pitched (★ = chosen)</summary><ol class="ai-pre">${a.anglesConsidered.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol></details>` : ''}
     </div>`).join('');
   el.innerHTML = `
     <div class="pra-panel ai-card"><h3>Evidence note</h3><div class="pra-muted" style="font-size:.76rem;margin-bottom:6px">${run.finishedAt ? 'Generated ' + fmtDate(run.finishedAt) : ''}</div><div class="ai-pre">${escapeHtml(run.evidenceNote || '')}</div></div>
+    ${run.expertBrief ? `<div class="pra-panel ai-card"><h3>Copywriting research</h3><div class="ai-pre">${escapeHtml(run.expertBrief)}</div>${(run.webSources || []).length ? `<details style="margin-top:8px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">Web sources read (${run.webSources.length})</summary><div class="ai-pre" style="font-size:.76rem">${run.webSources.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">${escapeHtml(u)}</a>`).join('<br>')}</div></details>` : ''}</div>` : ''}
     ${cards}
     <div class="pra-panel ai-card"><h3>Missing information</h3><div class="ai-pre">${escapeHtml(run.missingInfo || '')}</div>${(run.gaps || []).length ? `<div class="pra-muted ai-pre" style="margin-top:8px;font-size:.78rem">${run.gaps.map(g => '• ' + escapeHtml(g)).join('<br>')}</div>` : ''}</div>`;
 }
