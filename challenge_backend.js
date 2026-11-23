@@ -554,7 +554,7 @@ function attachLeadContact(lead) {
   if (existing) return existing.id;
   const contact = {
     id: randomUUID(), type: "lead", accountName: "", first: lead.first, last: "", email: lead.email, phone: "",
-    status: "", tags: [], listIds: [], customFields: { handstandChallenge: `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
+    status: "", tags: [], listIds: [], customFields: { handstandChallenge: lead.partial ? `Typed email in the order box ${lead.at.slice(0, 10)} (didn't click the button)` : `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
     source: "handstand-challenge", ownerId: null, emailOptOut: false, smsOptOut: false,
     externalIds: { acContactId: null, closeLeadId: null }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
@@ -792,6 +792,29 @@ export async function handleChallengeRequest(req, res, url) {
       leads.push(lead);
       writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));
       return sendJson(res, 200, { token: lead.token });
+    }
+    // Partial step 1: the order box sends the email as soon as it's typed and
+    // the visitor leaves the field or the page, even if they never click the
+    // button. Saved as a step-1 lead row (partial: true), so the Unfinished
+    // checkout check follows it up like any other started checkout. One row
+    // per email per 24h; a later name fills in the blank first name.
+    if (req.method === "POST" && p === "/api/hc/partial") {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      const first = String(body.first || "").trim().slice(0, 60);
+      if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
+      const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
+      const leads = readJson(CHALLENGE_LEADS_FILE, []);
+      const recent = leads.find(l => l.email === email && !l.recovery && Date.now() - Date.parse(l.at) < 86400000);
+      if (recent) {
+        if (first && !recent.first) { recent.first = first; writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000)); }
+        return sendJson(res, 200, { ok: true });
+      }
+      const lead = { token: accessToken(), first, email, attr, at: new Date().toISOString(), partial: true };
+      try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] partial contact failed:", e.message); }
+      leads.push(lead);
+      writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));
+      return sendJson(res, 200, { ok: true });
     }
     const leadGet = p.match(/^\/api\/hc\/lead\/([a-f0-9]{32})$/);
     if (req.method === "GET" && leadGet) {
@@ -1211,7 +1234,7 @@ function productOverview() {
       { name: "Purchase", what: "PayPal payment captured -> contact matched/created (custom field handstandChallenge) -> purchase row in the conversation -> PRA app account through the app bridge (login saved on the contact as %APP_EMAIL% / %APP_PASSWORD% / %APP_LOGIN_URL%) -> the Product is purchased flows run.", on: true },
       { name: "Student App account retries", what: `If the PRA Student App can't be reached, retried every 15 minutes (up to ${hcSettings().maxAttempts} tries); after ${hcSettings().enrollAnywayAfter} failed tries the flows run anyway with a 'still being set up' login note.`, on: hcSettings().appRetriesEnabled },
       { name: "Backup login email", what: "Sent only when no Product is purchased flow ran or the buyer is opted out of email: one email with the app login.", on: hcSettings().backupEmailEnabled },
-      { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as %HC_CHECKOUT_URL%, a row in the conversation, then the Checkout is unfinished flows run (once per email per week).`, on: true },
+      { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started (or an email typed into the sales-page order box without clicking the button) over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as %HC_CHECKOUT_URL%, a row in the conversation, then the Checkout is unfinished flows run (once per email per week).`, on: true },
     ],
     stats: {
       paid: count(o => o.status === "paid" && !o.test), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
