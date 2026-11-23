@@ -58,10 +58,11 @@ Capable adults who want strength, skill and sustainable training. Lead with one 
 
 5. GYM EMAIL
 
-Anchorage families with kids and teens, plus adults. ONE concrete, family-friendly topic from what we teach: handstands, tumbling, ninja strength, aerial arts, parkour, confidence earned by learning a skill. High-curiosity subject that clearly connects to the email -- never "transformation", "potential" or "something exciting". Keep kids, teens and adults welcome without listing every audience; if it's for parents, write to parents.
+The gym trains kids, teens AND adults. Picture three people opening this email: a parent, a 20-something, and a 50-year-old guy. It has to land for every one of them -- family friendly, and about something anyone can do or want. Pick ONE concrete topic from what we teach: handstands, tumbling, ninja strength, aerial arts, parkour, confidence earned by learning a skill. Don't write it only to parents about their kids, and don't list every audience in every paragraph. High-curiosity subject that clearly connects to the email -- never "transformation", "potential" or "something exciting".
 
 6. WRITING
 
+- Second person: write to "you" the whole way through. The reader is the one in the story -- "you" kick up, "you" look down. Not "a kid", "people" or "students".
 - My voice: reuse my real phrases, rhythm, ellipses and one-line paragraphs from the archive pieces. Direct, conversational, opinionated, a little blunt, never corporate.
 - Problem -> Agitate -> Solve as a natural story, never named.
 - 100-170 words. Short paragraphs. Concrete words. One central idea.
@@ -271,7 +272,7 @@ async function claude(body) {
 }
 
 const HOOK_SCHEMA = (keys) => JSON.stringify({
-  evidenceNote: "string -- what worked, what the last 5 covered, why these hooks; label EVIDENCE vs INFERENCE",
+  evidenceNote: "string -- SHORT and scannable: three labeled sections ('What worked:', 'Last 5 covered:', 'Why these hooks:'), each 2-4 lines starting with '- ', each line under 20 words, tagged (evidence) or (inference)",
   expertBrief: "string -- the copywriting principles that matter for these emails, each with its source (author + URL)",
   missingInfo: "string",
   ...Object.fromEntries(keys.map(k => [k, {
@@ -302,7 +303,7 @@ function createDraftFromTemplate(key, draft, template, notes) {
   const now = new Date().toISOString();
   const subject = draft.subjects?.[0] || "";
   const campaign = {
-    id: randomUUID(), name: `${AUDIENCES[key].label} ${subject} (AI draft)`, status: "draft",
+    id: randomUUID(), name: `${AUDIENCES[key].label} ${subject}`, status: "draft",
     subject, previewText: draft.previewText || "",
     blocks: [{ id: randomUUID(), type: "text", html: bodyHtml(draft, template), style: JSON.parse(JSON.stringify(firstText?.style || {})) }],
     theme: JSON.parse(JSON.stringify(template.theme || {})), footerTemplateId: template.footerTemplateId ?? null,
@@ -350,7 +351,7 @@ async function runJob(job, prompt, audienceKeys) {
     const formulas = archive().filter(p => /WRITING FORMULAS|LEE QUOTES/.test(p.title)).map(p => `--- ${p.title} ---\n${cap(p.text, 8000)}`).join("\n\n");
     const s2 = await claude({
       model: MODEL, max_tokens: 64000, output_config: { effort: "high" },
-      system: `You write as Lee Weiland -- his emails, his voice -- for Pacific Rim Athletics. Today is ${today} in Anchorage. Follow Lee's instructions exactly (word count, one CTA, no invented claims). Write the ${labels} email(s) from the strategist's chosen hook and brief. Make it sound like the archive pieces, not like marketing copy. The CTA link is fixed to the template's existing link; write CTA words in the style of the last 5 emails. Reply with ONLY one JSON object (no prose, no code fence) shaped like:\n${DRAFT_SCHEMA(usable)}`,
+      system: `You write as Lee Weiland -- his emails, his voice -- for Pacific Rim Athletics. Today is ${today} in Anchorage. Follow Lee's instructions exactly (second person "you" throughout, word count, one CTA, no invented claims; the GYM email must land for a parent, a 20-something and a 50-year-old alike). Write the ${labels} email(s) from the strategist's chosen hook and brief. Make it sound like the archive pieces, not like marketing copy. The CTA link is fixed to the template's existing link; write CTA words in the style of the last 5 emails. Reply with ONLY one JSON object (no prose, no code fence) shaped like:\n${DRAFT_SCHEMA(usable)}`,
       messages: [{ role: "user", content: `# LEE'S INSTRUCTIONS\n${prompt}\n\n# STRATEGIST'S PLAN\n${JSON.stringify(Object.fromEntries(usable.map(k => [k, { chosenHook: plan[k].hooks?.[plan[k].chosen], brief: plan[k].brief }])), null, 1)}\n\nEXPERT BRIEF:\n${plan.expertBrief || ""}\n\n# LAST 5 EMAILS EACH LIST GOT (don't repeat them; match current offer and CTA wording)\n${usable.map(k => `## ${AUDIENCES[k].label}\n${research.last5[k]}`).join("\n\n")}\n\n# LEE'S VOICE\n${voice.join("\n\n")}\n\n${formulas}` }],
     });
     const out = s2.json;
