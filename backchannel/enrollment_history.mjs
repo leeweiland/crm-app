@@ -71,6 +71,8 @@ function buildPlan(contacts, rows) {
     if (em && sheetEmails.has(em)) (byEmail.get(em) || byEmail.set(em, []).get(em)).push(c);
     if (ph.length === 10 && sheetPhones.has(ph)) (byPhone.get(ph) || byPhone.set(ph, []).get(ph)).push(c);
   }
+  const namesByKey = new Map();
+  for (const r of rows) { const k = r.email || "p:" + r.phone; const f = String(r.first || "").trim().toLowerCase().slice(0, 3); if (f) (namesByKey.get(k) || namesByKey.set(k, new Set()).get(k)).add(f); }
   const terms = new Map(); // contactId -> [term]
   const unmatched = [];
   for (const r of rows) {
@@ -80,6 +82,15 @@ function buildPlan(contacts, rows) {
     let hits = byEmail.get(r.email);
     if (!hits?.length) { const ph = byPhone.get(r.phone); hits = ph?.length === 1 ? ph : null; }
     if (!hits) { unmatched.push(`${r.first} ${r.last} (${r.tab} row ${r.row})`); continue; }
+    // A shared family email (rows under 2+ different first names): the row
+    // belongs to the contact with that first name. Otherwise nicknames etc.
+    // don't matter -- the email/phone is the match.
+    const fn = (x) => String(x || "").trim().toLowerCase().slice(0, 3);
+    if ((namesByKey.get(r.email || "p:" + r.phone)?.size || 0) > 1) {
+      const named = hits.filter(c => !fn(c.first) || !fn(r.first) || fn(c.first) === fn(r.first));
+      if (!named.length) { unmatched.push(`${r.first} ${r.last} (${r.tab} row ${r.row}, shared email, name differs)`); continue; }
+      hits = named;
+    }
     for (const c of hits) {
       byId.set(c.id, c);
       const list = terms.get(c.id) || terms.set(c.id, []).get(c.id);
@@ -89,9 +100,17 @@ function buildPlan(contacts, rows) {
     }
   }
   const changes = [];
+  let mergedDupes = 0;
   for (const [id, list] of terms) {
     const c = byId.get(id);
     list.sort((a, b) => (a.startMs ?? a.endMs) - (b.startMs ?? b.endMs));
+    // A row starting within 45 days of the one before it is that same term
+    // entered again (a corrected end date, or listed on both tabs), not a
+    // renewal: keep the later row -- it's the correction.
+    for (let i = list.length - 1; i > 0; i--) {
+      const a = list[i - 1], b = list[i];
+      if (a.startMs != null && b.startMs != null && b.startMs - a.startMs <= 45 * 86400000) { list.splice(i - 1, 1); mergedDupes++; }
+    }
     const sheetEntries = list.map((t, i) => ({
       kind: i === 0 ? "enrollment" : "renewal",
       programType: t.tab.startsWith("GYM") ? "gym" : "online",
@@ -114,7 +133,7 @@ function buildPlan(contacts, rows) {
     if (JSON.stringify(merged) === JSON.stringify(c.enrollmentHistory || [])) continue;
     changes.push({ id, name: `${c.first || ""} ${c.last || ""}`.trim(), terms: merged.length, history: merged });
   }
-  return { matched: terms.size, changes, unmatched };
+  return { matched: terms.size, changes, unmatched, mergedDupes };
 }
 
 const t0 = Date.now();
@@ -131,9 +150,9 @@ const contacts = (await contactsPool.query(
 console.log(`contacts loaded: ${contacts.length}`);
 const plan = buildPlan(contacts, rows);
 const multi = plan.changes.filter(c => c.terms > 1).length;
-console.log(`contacts matched ${plan.matched} | to update ${plan.changes.length} (${multi} with 2+ terms) | sheet rows matching no contact ${plan.unmatched.length}`);
+console.log(`contacts matched ${plan.matched} | to update ${plan.changes.length} (${multi} with 2+ terms) | duplicate rows merged ${plan.mergedDupes} | sheet rows matching no contact ${plan.unmatched.length}`);
 if (!APPLY) {
-  for (const ch of plan.changes.filter(c => c.terms > 1).slice(0, 4)) console.log(ch.name, JSON.stringify(ch.history.map(e => `${e.kind} ${e.start}->${e.end}${e.amount ? " $" + e.amount : ""}`)));
+  for (const ch of plan.changes.filter(c => c.terms > 1).slice(0, 12)) console.log(ch.name, JSON.stringify(ch.history.map(e => `${e.kind} ${e.start}->${e.end}${e.amount ? " $" + e.amount : ""}`)));
   console.log("DRY RUN -- nothing written.");
   await closeContactsPg(); process.exit(0);
 }
@@ -143,6 +162,12 @@ for (let i = 0; i < plan.changes.length; i += 200) {
   edited = edited.concat(await patchContactsPg(chunk.map(ch => ({ id: ch.id, extra: { enrollmentHistory: ch.history } }))));
 }
 console.log(`postgres updated: ${edited.length} contacts (app notified)`);
+// The contact page / popup read the sqlite copy first: keep it in step.
+try {
+  const sq = await import(pathToFileURL(path.join(process.env.APP_DIR || "/app", "sqlite_inbox.js")).href);
+  for (const c of edited) sq.syncContactFields(c.id, c);
+  console.log(`sqlite synced for ${edited.length} contacts`);
+} catch (e) { console.error("sqlite sync failed:", e.message); }
 fs.writeFileSync(REPORT, JSON.stringify({ ranAt: new Date().toISOString(), sheetRows: rows.length, matched: plan.matched, updated: edited.length, unmatchedRows: plan.unmatched, changes: plan.changes.map(c => ({ id: c.id, name: c.name, terms: c.terms })) }, null, 2));
 console.log(`done in ${Date.now() - t0}ms -- report: ${REPORT}`);
 await closeContactsPg();
