@@ -242,12 +242,12 @@ async function runJob(job, prompt, audienceKeys) {
     const usable = audienceKeys.filter(k => research.templates[k]);
     if (!usable.length) throw new Error(research.gaps.join(" "));
     job.stage = `Writing with ${MODEL}`;
-    const system = `You write email campaigns for Lee Weiland (Pacific Rim Athletics: Powerbatics online coaching, and the Anchorage gym). You are given Lee's own instructions and a research pack pulled from his CRM today (${new Date().toISOString().slice(0, 10)}). Only treat as evidence what is in the research pack; for copywriting references use what you know of those authors' principles and say so if relevant. Write only the audiences the tool asks for: ${usable.map(k => AUDIENCES[k].label).join(" and ")}. The CTA link is fixed to the template's existing link, so write CTA words that fit it. Return everything through the save_campaign_drafts tool.`;
+    const system = `You write email campaigns for Lee Weiland (Pacific Rim Athletics: Powerbatics online coaching, and the Anchorage gym). You are given Lee's own instructions and a research pack pulled from his CRM today (${new Date().toISOString().slice(0, 10)}). Only treat as evidence what is in the research pack; for copywriting references use what you know of those authors' principles and say so if relevant. Write only the audiences the tool asks for: ${usable.map(k => AUDIENCES[k].label).join(" and ")}. The CTA link is fixed to the template's existing link, so write CTA words that fit it. Do your thinking silently, then respond with exactly one call to the save_campaign_drafts tool containing everything -- no text reply.`;
     const user = `# LEE'S INSTRUCTIONS\n${prompt}\n\n# RESEARCH PACK\n${research.sections.join("\n\n")}\n\n# KNOWN GAPS IN THE DATA\n${research.gaps.map(g => `- ${g}`).join("\n")}`;
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 8000, system, tools: [toolFor(usable)], tool_choice: { type: "tool", name: "save_campaign_drafts" }, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 8000, system, tools: [toolFor(usable)], tool_choice: { type: "auto" }, messages: [{ role: "user", content: user }] }),
     });
     if (!r.ok) throw new Error(`Claude ${r.status}: ${(await r.text()).slice(0, 400)}`);
     const data = await r.json();
