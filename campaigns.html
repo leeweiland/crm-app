@@ -6,15 +6,6 @@
 <title>Email Campaigns — CRM</title>
 <link rel="stylesheet" href="/crm-design-system.css"/>
 <style>
-  .ai-card { margin-bottom: 14px; }
-  .ai-card h3 { margin: 0 0 8px; font-size: 1rem; }
-  .ai-pre { white-space: pre-wrap; font-size: .84rem; line-height: 1.5; }
-  .ai-email { background: #fff; color: #111; border-radius: 8px; padding: 16px 18px; font-size: .9rem; line-height: 1.5; margin-top: 10px; }
-  .ai-email a { color: rgb(0,155,255); }
-  .ai-subjects li { margin: 2px 0; }
-  .ai-fold > summary { cursor: pointer; font-weight: 700; font-size: .95rem; list-style: none; }
-  .ai-fold > summary::before { content: '▸ '; color: var(--pra-dim); }
-  .ai-fold[open] > summary::before { content: '▾ '; }
   /* The shared .app-main caps at max-width:1400px, sized for prose/settings
      pages -- this page is a wide data table that benefits from using the
      full window instead of forcing an internal horizontal scroll on
@@ -136,9 +127,7 @@
             <button class="pra-btn" id="aiGenerateBtn">Generate drafts</button>
             <span class="pra-muted" id="aiRunStatus" style="font-size:.82rem"></span>
           </div>
-          <div class="pra-muted" style="font-size:.76rem;margin-top:8px">Copies the newest campaign sent only to the 1 ONLINE / 1 GYM list (footer, segment, sender, theme) and swaps in the new subject, preview and body. Saved as a draft. Nothing is sent.</div>
         </div>
-        <div id="aiResult" style="margin-top:16px"></div>
       </div>
     </div>
   </div>
@@ -428,29 +417,6 @@ async function loadExternalCampaigns() {
 // ── AI Writer tab ────────────────────────────────────────────────────────
 let aiLoaded = false, aiSaveTimer = null, aiPollTimer = null;
 const AI_LABEL = { online: 'ONLINE', gym: 'GYM' };
-function aiRenderResult(run) {
-  const el = document.getElementById('aiResult');
-  if (!run) { el.innerHTML = ''; return; }
-  const cards = Object.entries(run.audiences || {}).map(([k, a]) => a.error ? `<div class="pra-panel ai-card"><h3>${AI_LABEL[k]}</h3><div class="pra-muted">${escapeHtml(a.error)}</div></div>` : `
-    <div class="pra-panel ai-card">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1">${AI_LABEL[k]} draft</h3><a class="pra-btn pra-btn-sm" href="/campaign-builder.html?id=${a.campaignId}">Open draft</a></div>
-      <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">Template: ${escapeHtml(a.templateName || '')}</div>
-      <div><b>Hook:</b> ${escapeHtml(a.angle || '')}</div>
-      ${a.brief ? `<details style="margin-top:6px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">Writer's brief</summary><div class="ai-pre">${escapeHtml(a.brief)}</div></details>` : ''}
-      <div style="margin-top:8px"><b>Subjects</b> (first one is in the draft)</div>
-      <ol class="ai-subjects">${(a.subjects || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
-      <div><b>Preview:</b> ${escapeHtml(a.previewText || '')}</div>
-      <div class="ai-email">${(a.paragraphs || []).map(p => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`).join('')}<p style="margin:0 0 12px"><b><a>${escapeHtml(a.ctaText || '')}</a></b></p>${a.afterCta ? `<p style="margin:0">${escapeHtml(a.afterCta)}</p>` : ''}</div>
-      ${(a.anglesConsidered || []).length ? `<details style="margin-top:10px"><summary class="pra-muted" style="cursor:pointer;font-size:.8rem">All hooks pitched (★ = chosen)</summary><ol class="ai-pre">${a.anglesConsidered.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol></details>` : ''}
-    </div>`).join('');
-  const fold = (title, inner) => `<details class="pra-panel ai-card ai-fold"><summary>${title}</summary><div style="margin-top:10px">${inner}</div></details>`;
-  el.innerHTML = `
-    <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">${run.finishedAt ? 'Generated ' + fmtDate(run.finishedAt) : ''}</div>
-    ${cards}
-    ${run.evidenceNote ? fold('Evidence note', `<div class="ai-pre">${escapeHtml(run.evidenceNote)}</div>`) : ''}
-    ${run.expertBrief ? fold('Copywriting research', `<div class="ai-pre">${escapeHtml(run.expertBrief)}</div>${(run.webSources || []).length ? `<div class="pra-muted" style="font-size:.8rem;margin-top:10px">Web sources read (${run.webSources.length})</div><div class="ai-pre" style="font-size:.76rem">${run.webSources.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">${escapeHtml(u)}</a>`).join('<br>')}</div>` : ''}`) : ''}
-    ${fold('Missing information', `<div class="ai-pre">${escapeHtml(run.missingInfo || '')}</div>${(run.gaps || []).length ? `<div class="pra-muted ai-pre" style="margin-top:8px;font-size:.78rem">${run.gaps.map(g => '• ' + escapeHtml(g)).join('<br>')}</div>` : ''}`)}`;
-}
 function aiSetRunning(job) {
   const btn = document.getElementById('aiGenerateBtn');
   btn.disabled = !!job;
@@ -466,8 +432,7 @@ function aiPoll(jobId) {
     if (d.job.status === 'running') { aiSetRunning(d.job); aiPoll(jobId); return; }
     aiSetRunning(null);
     if (d.job.status === 'error') { document.getElementById('aiRunStatus').textContent = 'Error: ' + d.job.error; return; }
-    document.getElementById('aiRunStatus').textContent = 'Done -- drafts saved.';
-    aiRenderResult(d.job.result);
+    document.getElementById('aiRunStatus').textContent = 'Done -- drafts saved in Campaigns.';
     loadCampaigns();
   }, 2000);
 }
@@ -477,12 +442,11 @@ async function aiSavePrompt() {
 }
 async function loadAiWriter() {
   const r = await fetch('/api/campaign-ai/state', { cache: 'no-store' });
-  if (!r.ok) { document.getElementById('aiResult').innerHTML = '<div class="pra-muted">Could not load the AI Writer.</div>'; return; }
+  if (!r.ok) { document.getElementById('aiRunStatus').textContent = 'Could not load the AI Writer.'; return; }
   const d = await r.json();
   const ta = document.getElementById('aiPrompt');
   ta.value = d.prompt;
   document.getElementById('aiPromptStatus').textContent = d.isDefault ? 'Default prompt' : 'Saved';
-  aiRenderResult(d.lastRun);
   if (d.running) { aiSetRunning(d.running); aiPoll(d.running.id); }
   ta.addEventListener('input', () => { document.getElementById('aiPromptStatus').textContent = 'Editing…'; clearTimeout(aiSaveTimer); aiSaveTimer = setTimeout(aiSavePrompt, 800); });
 }
