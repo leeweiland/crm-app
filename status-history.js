@@ -5,10 +5,10 @@
 (function () {
   if (window.StatusHistory) return;
   const css = `
-  .sh-btn { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 7px; border: 1px solid var(--pra-border); background: transparent; color: var(--pra-dim);
+  .sh-btn { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 7px; border: 1px solid var(--pra-border); background: transparent; color: var(--pra-dim);
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
   .sh-btn:hover, .sh-btn.open { color: var(--pra-white); border-color: var(--pra-blue); }
-  .sh-btn svg { width: 15px; height: 15px; }
+  .sh-btn svg { width: 18px; height: 18px; }
   .sh-panel { position: fixed; z-index: 2000; width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; box-sizing: border-box;
     background: var(--pra-panel, #121418); border: 1px solid var(--pra-border); border-radius: 12px; font-family: var(--font-primary, sans-serif); color: var(--pra-white); box-shadow: 0 10px 34px rgba(0,0,0,.6); padding: 12px 14px 10px; }
   .sh-title { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-white); margin-bottom: 10px; }

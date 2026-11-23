@@ -700,8 +700,20 @@ body { margin: 0; }
 .chat-panel-header .cph-left:empty { min-height: 1px; }
 .chat-panel-header .cph-right { grid-column: 2; min-width: 0; max-width: min(50vw, 260px); display: flex; justify-content: stretch; }
 .chat-panel-header .cph-right:empty { display: none; }
-.chat-panel-header .chat-optout-line { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; }
-.chat-panel-header .chat-optout-line .chat-optout-pill { margin-left: 0; white-space: nowrap; font-size: .6rem; padding: 1px 7px; }
+.chat-panel-header .chat-optout-line { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chat-panel-header .chat-optout-line .chat-optout-pill { margin-left: 0; white-space: nowrap; font-size: .58rem; line-height: 1.08; padding: 3px 7px; border-radius: 8px; text-align: center; }
+/* Contact popup: sticky chat header on top, details scroll underneath. */
+#contactOverlayModal .ov-box { max-width: 780px; width: 100%; height: 88vh; height: 88dvh; max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+#contactOverlayModal .ov-top { flex: none; position: relative; z-index: 3; background: var(--pra-black-soft); }
+#contactOverlayModal .ov-top .chat-back-btn { display: none !important; }
+#contactOverlayModal .ov-top .ov-back-btn { display: block; }
+#contactOverlayModal .ov-fallback-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--pra-border); }
+#contactOverlayModal .ov-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 24px; }
+@media (max-width: 900px) {
+  #contactOverlayModal { padding: 0; padding-top: env(safe-area-inset-top); background: var(--pra-black-soft); }
+  #contactOverlayModal .ov-box { max-width: none; width: 100vw; height: 100%; border-radius: 0; border: 0; box-shadow: none; }
+  #contactOverlayModal .ov-scroll { padding: 14px 16px 24px; }
+}
 .chat-panel-header .chat-optout-line .chat-optout-pill:first-child { margin-left: 0; } /* flush left with the email/time lines */
 /* Status, assigned and Mark Done: same size, same font, not bold, filling
    the right column so they line up as one stack. */
@@ -710,17 +722,19 @@ body { margin: 0; }
 .chat-panel-header .cph-right .owner-field-label,
 .chat-panel-header .cph-right .mobile-select-anchor {
   field-sizing: content; /* a <select> sizes to its SELECTED value, not its longest option */
-  flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; box-sizing: border-box;
+  flex: 1 1 auto; width: 100%; min-width: 0; box-sizing: border-box;
   font-family: var(--font-primary); font-size: .74rem; font-weight: 400; line-height: 1.25;
   padding: 4px 22px 4px 9px; border-radius: 7px; text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chat-panel-header .cph-right .mobile-select-wrap { display: contents; }
-/* Each control as wide as its own text, right-aligned (Lee, 2026-11-23: the
-   phone layout stretched them all to the widest one). */
-.chat-panel-header .cph-right { justify-content: flex-end; align-items: center; gap: 6px; }
-.chat-panel-header .cph-right .mobile-select-anchor { flex: 0 1 auto !important; width: auto !important; max-width: 100%; }
-.chat-panel-header .cph-right .sh-btn { flex: 0 0 24px; width: 24px; height: 24px; padding: 0; }
+/* Status history button: hangs off the left of the status dropdown so the
+   status / assigned / Mark Done stack keeps one shared width and edge. */
+.chat-panel-header .cph-status { position: relative; }
+.chat-panel-header .cph-status .sh-btn { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); width: 30px; height: 30px; flex: none; padding: 0; }
+.chat-panel-header .cph-status .sh-btn svg { width: 18px; height: 18px; }
+/* Contact popup back arrow (sits where the chat's own back arrow is). */
+.ov-back-btn { grid-area: back; align-self: flex-start; background: none; border: none; color: var(--pra-white); font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 0 2px 0 0; }
 .chat-panel-header .cph-right .mobile-select-anchor { padding: 0 !important; }
 .chat-panel-header .cph-right .mobile-select-trigger { padding: 4px 18px 4px 9px; font-size: .74rem; line-height: 1.25; gap: 4px; }
 .chat-panel-header .cph-right .mobile-select-trigger-caret { font-size: .6em; }

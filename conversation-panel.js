@@ -288,7 +288,8 @@
   // not buried in the full contact form.
   function optOutTogglesHtml(contact) {
     if (!contact) return '';
-    const pill = (field, label, isOut) => `<span class="chat-optout-pill${isOut ? ' out' : ''}" data-optout-field="${field}" title="Click to ${isOut ? 'remove the' : 'set an'} opt-out">${label} ${isOut ? 'Opted Out' : 'Opt Out'}</span>`;
+    // Three short lines ("Email / Opted / Out") so the pair stays narrow (Lee, 2026-11-23).
+    const pill = (field, label, isOut) => `<span class="chat-optout-pill${isOut ? ' out' : ''}" data-optout-field="${field}" title="Click to ${isOut ? 'remove the' : 'set an'} opt-out">${label}<br>${isOut ? 'Opted' : 'Opt'}<br>Out</span>`;
     return pill('emailOptOut', 'Email', !!contact.emailOptOut) + pill('smsOptOut', 'SMS', !!contact.smsOptOut);
   }
   // Always the LOGGED-IN user's own Zoom link, never the assigned coach's or
@@ -1929,7 +1930,7 @@
           // Blacklisting opts them out of email + SMS server-side; show it now.
           if (status === 'BLACKLIST') {
             if (c) { c.emailOptOut = true; c.smsOptOut = true; }
-            container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.textContent = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'} Opted Out`; });
+            container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.innerHTML = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'}<br>Opted<br>Out`; });
           }
           config.onStatusChanged?.(contactId, status);
           fetch('/api/contacts/' + contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
@@ -2088,7 +2089,7 @@
         if (pill) {
           const label = data.field === 'emailOptOut' ? 'Email' : 'SMS';
           pill.classList.toggle('out', !!data.value);
-          pill.textContent = `${label} ${data.value ? 'Opted Out' : 'Opt Out'}`;
+          pill.innerHTML = `${label}<br>${data.value ? 'Opted' : 'Opt'}<br>Out`;
           pill.title = `Click to ${data.value ? 'remove the' : 'set an'} opt-out`;
         }
       }

@@ -418,39 +418,28 @@
      Click the dimmed backdrop (outside the box) to dismiss, same as reading
      it and moving on. -->
 <div class="modal-backdrop" id="contactOverlayModal">
-  <div class="pra-panel modal-box" style="max-width:520px;max-height:88vh;max-height:88dvh;overflow-y:auto">
-    <!-- Name gets the whole first line (it used to be squeezed down to an
-         initial by the buttons beside it on a phone); Open Full Page / Close
-         sit to its right when there's room, else on their own line. -->
-    <div style="display:flex;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px;gap:10px">
-      <div style="flex:1 1 240px;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span id="ovTypeBadge"></span>
-          <div class="pra-h2" id="contactOverlayName" style="min-width:0;overflow-wrap:anywhere">Contact</div>
-          <span id="ovCreatedPill" style="flex-shrink:0"></span>
-          <span id="ovRenewPill" style="flex-shrink:0"></span>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <select class="status-pill-select" id="ovStatus"></select>
-          <button type="button" class="sh-btn" id="ovStatusHistoryBtn" title="Status history" aria-label="Status history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>
-          <span id="ovOptOutBadges" style="display:flex;gap:6px;flex-wrap:wrap"></span>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
-        <span class="save-state" id="ovSaveState"></span>
-        <a class="pra-btn pra-btn-ghost pra-btn-sm" id="ovFullPageLink" href="#">Open Full Page</a>
-        <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" onclick="closeContactOverlay()">Close</button>
+  <!-- Contact popup (Lee, 2026-11-23): the top is the chat panel's OWN header,
+       actions row and email stats (moved in while the popup is open, put back
+       when it closes -- see ovPullChatTop), so it matches the chat exactly and
+       every control in it keeps working. Tags/lists/fields scroll underneath.
+       Phones/app: full screen. Computers: a wide popup. -->
+  <div class="pra-panel modal-box ov-box">
+    <div class="ov-top" id="ovTop">
+      <!-- Fallback head, only when there's no chat open for this contact. -->
+      <div class="ov-fallback-head" id="ovFallbackHead">
+        <button type="button" class="ov-back-btn" onclick="closeContactOverlay()" title="Back" aria-label="Back">&larr;</button>
+        <span id="ovTypeBadge"></span>
+        <div class="pra-h2" id="contactOverlayName" style="min-width:0;overflow-wrap:anywhere">Contact</div>
+        <span id="ovCreatedPill" style="flex-shrink:0"></span>
+        <span id="ovRenewPill" style="flex-shrink:0"></span>
+        <select class="status-pill-select" id="ovStatus"></select>
+        <button type="button" class="sh-btn" id="ovStatusHistoryBtn" title="Status history" aria-label="Status history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>
+        <span id="ovOptOutBadges" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+        <a id="ovFullPageLink" href="#" hidden></a>
       </div>
     </div>
-    <div class="field-row">
-      <div class="field"><label class="pra-label">First name</label><input class="pra-input" id="ovFirst"/></div>
-      <div class="field"><label class="pra-label">Last name</label><input class="pra-input" id="ovLast"/></div>
-    </div>
-    <div class="field"><label class="pra-label">Account / Company</label><input class="pra-input" id="ovAccount"/></div>
-    <div class="field-row">
-      <div class="field"><label class="pra-label">Email</label><input class="pra-input" type="email" id="ovEmail"/></div>
-      <div class="field"><label class="pra-label">Phone<span id="ovPhoneTime"></span></label><input class="pra-input" id="ovPhone"/></div>
-    </div>
+    <div class="ov-scroll">
+      <span class="save-state" id="ovSaveState" style="float:right"></span>
     <div class="ov-sub-label" style="display:flex;align-items:center;gap:8px">Tags <span id="ovTagsToggleSlot"></span></div>
     <div id="ovTagsWrap"></div>
     <div class="search-add" id="ovAddTagBox"></div>
@@ -466,6 +455,17 @@
       <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="ovSmsOptOut"/> SMS opt-out</label>
     </div>
     <div id="ovCustomFieldsWrap"></div>
+      <div class="ov-sub-label">Contact info</div>
+    <div class="field-row">
+      <div class="field"><label class="pra-label">First name</label><input class="pra-input" id="ovFirst"/></div>
+      <div class="field"><label class="pra-label">Last name</label><input class="pra-input" id="ovLast"/></div>
+    </div>
+    <div class="field"><label class="pra-label">Account / Company</label><input class="pra-input" id="ovAccount"/></div>
+    <div class="field-row">
+      <div class="field"><label class="pra-label">Email</label><input class="pra-input" type="email" id="ovEmail"/></div>
+      <div class="field"><label class="pra-label">Phone<span id="ovPhoneTime"></span></label><input class="pra-input" id="ovPhone"/></div>
+    </div>
+    </div>
   </div>
 </div>
 
@@ -1548,6 +1548,8 @@ let overlayThreadItems = [];
 // panel.js's own loadThread guard.
 let overlayRequestId = 0;
 async function openContactOverlay(contactId) {
+  // The name in the (moved-in) header opens this same popup: already open.
+  if (document.getElementById('contactOverlayModal').classList.contains('show') && overlayContact?.id === contactId) return;
   overlaySaver.flush(); // any unsaved edit on the contact shown last goes out before the form is repopulated
   const myRequestId = ++overlayRequestId;
   const [tagsRes, listsRes, fieldsRes, contactRes, threadRes] = await Promise.all([
@@ -1620,6 +1622,12 @@ async function openContactOverlay(contactId) {
   renderOverlayHyrosUrls();
   renderOverlayCustomFields();
   overlaySaver.reset(overlayContact.id); // baseline = what the server holds; edits diff against this
+  // Top = the chat's own header when this contact's chat is the one open.
+  document.getElementById('ovFallbackHead').style.display = '';
+  if (selectedConvo?.contactId === contactId && ovPullChatTop()) {
+    clearInterval(ovChatTopTimer);
+    ovChatTopTimer = setInterval(() => { if (document.getElementById('contactOverlayModal').classList.contains('show')) ovPullChatTop(); }, 400);
+  }
   openModal('contactOverlayModal');
 }
 // No Save button -- edits save themselves (contact-autosave.js), same as
@@ -1675,7 +1683,46 @@ function closeContactOverlay() {
   if (window.StatusHistory) window.StatusHistory.close();
   overlaySaver.flush();
   closeModal('contactOverlayModal');
+  ovReturnChatTop();
 }
+// The popup's top = the open chat's own header, actions row and email stats,
+// moved in (not copied, so every button keeps its handlers) and moved back on
+// close. If the chat re-renders while the popup is open, the fresh ones are
+// pulled in instead.
+let ovChatTopTimer = null;
+function ovChatPanelEl() { return document.getElementById('chatPanel'); }
+function ovPullChatTop() {
+  const panel = ovChatPanelEl(), top = document.getElementById('ovTop');
+  if (!panel) return false;
+  const fresh = [...panel.children].filter(n => n.matches('.chat-panel-header, .chat-panel-actions, .track-summary'));
+  if (!fresh.length) return false;
+  top.querySelectorAll(':scope > .chat-panel-header, :scope > .chat-panel-actions, :scope > .track-summary').forEach(n => n.remove());
+  fresh.forEach(n => top.appendChild(n));
+  const hdr = top.querySelector('.chat-panel-header');
+  if (hdr && !hdr.querySelector('.ov-back-btn')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ov-back-btn'; b.title = 'Back'; b.setAttribute('aria-label', 'Back'); b.innerHTML = '&larr;';
+    b.onclick = closeContactOverlay;
+    hdr.insertBefore(b, hdr.firstChild);
+  }
+  document.getElementById('ovFallbackHead').style.display = 'none';
+  return true;
+}
+function ovReturnChatTop() {
+  clearInterval(ovChatTopTimer); ovChatTopTimer = null;
+  const panel = ovChatPanelEl(), top = document.getElementById('ovTop');
+  const mine = [...top.querySelectorAll(':scope > .chat-panel-header, :scope > .chat-panel-actions, :scope > .track-summary')];
+  if (!mine.length) return;
+  mine.forEach(n => n.querySelectorAll('.ov-back-btn').forEach(b => b.remove()));
+  const reRendered = panel && [...panel.children].some(n => n.matches('.chat-panel-header'));
+  if (!panel || reRendered) { mine.forEach(n => n.remove()); return; }
+  const first = panel.firstElementChild;
+  mine.forEach(n => panel.insertBefore(n, first));
+}
+// Closed some other way (site-wide outside-click, back gesture): still put the header back.
+new MutationObserver(() => {
+  if (!document.getElementById('contactOverlayModal').classList.contains('show')) ovReturnChatTop();
+}).observe(document.getElementById('contactOverlayModal'), { attributes: true, attributeFilter: ['class'] });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.getElementById('contactOverlayModal').classList.contains('show')) closeContactOverlay();
 });
