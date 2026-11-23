@@ -788,6 +788,8 @@ async function advanceFlowRun(run, flow) {
                 .map(c => { const i = hdr.indexOf(String(c.header).trim().toLowerCase()); return i >= 0 ? { range: `'${upsertTab}'!${columnLetter(i + 1)}${sheetRow}`, values: [[c.value]] } : null; })
                 .filter(Boolean);
               if (writes.length) await batchUpdateSheetCells(cfg.spreadsheetId, writes, accessToken);
+            } else if (cfg.updateOnly) {
+              // "Only update an existing row": no match = nothing written (never a new row).
             } else {
               const byLowerHeader = {};
               resolvedCols.forEach(c => { byLowerHeader[String(c.header).trim().toLowerCase()] = c.value; });

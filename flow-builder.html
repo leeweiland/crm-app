@@ -553,7 +553,7 @@ function stepSummary(step, plain) {
     if (c.alwaysAppend) return `Add a new row to ${sheetRef(c, plain)}${notConfigured}`;
     // "matched by Email, then Phone, then First + Last" -- the order rows are looked up in.
     const matchBy = (c.matchGroups || []).map(g => (g.fields || []).map(f => f.header).filter(Boolean).join(' + ')).filter(Boolean);
-    return `Update their row in ${sheetRef(c, plain)}${matchBy.length ? ` (found by ${escapeHtml(matchBy.join(', then '))}; adds a row if none)` : ''}${notConfigured}`;
+    return `Update their row in ${sheetRef(c, plain)}${matchBy.length ? ` (found by ${escapeHtml(matchBy.join(', then '))}; ${c.updateOnly ? 'skipped if none' : 'adds a row if none'})` : ''}${notConfigured}`;
   }
   if (step.type === 'enroll_automation') return `Start email automation: ${escapeHtml(allAutomations.find(a => a.id === c.automationId)?.name || '—')}`;
   if (step.type === 'enroll_workflow') return `Start SMS sequence: ${escapeHtml(allWorkflows.find(w => w.id === c.workflowId)?.name || '—')}`;
@@ -1701,6 +1701,10 @@ function openStepConfigModal(step, isNew) {
         <input type="checkbox" id="cfgSuAlwaysAppend" ${step.config.alwaysAppend ? 'checked' : ''}/>
         <span style="font-weight:400">Always add a new row (never find/update an existing one) <span class="pra-muted" style="font-weight:400">— for a running log where every run is its own event, e.g. a renewal or travel sale</span></span>
       </label>
+      <label class="field" style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer">
+        <input type="checkbox" id="cfgSuUpdateOnly" ${step.config.updateOnly ? 'checked' : ''}/>
+        <span style="font-weight:400">Only update an existing row (never add one) <span class="pra-muted" style="font-weight:400">— e.g. moving an end date on a sales log</span></span>
+      </label>
       <div id="suMatchGroupsWrap">
         <div class="pra-label" style="margin:14px 0 8px">Match this contact to a row by <span class="pra-muted" style="text-transform:none;font-weight:400">— matches if ANY rule below is fully satisfied (all its fields together); the most recently added matching row wins</span></div>
         <div id="suMatchGroups"></div>
@@ -2031,6 +2035,7 @@ function openStepConfigModal(step, isNew) {
       step.config.spreadsheetName = sheetPicked.name;
       step.config.sheetName = sheetPicked.tab || '';
       step.config.alwaysAppend = document.getElementById('cfgSuAlwaysAppend').checked;
+      step.config.updateOnly = document.getElementById('cfgSuUpdateOnly').checked;
       step.config.matchGroups = [...document.querySelectorAll('#suMatchGroups [data-match-group]')].map(groupEl => ({
         fields: [...groupEl.querySelectorAll('[data-match-field]')].map(fieldEl => ({
           contactField: fieldEl.querySelector('[data-match-contact-field]').value,

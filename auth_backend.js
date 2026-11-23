@@ -1253,7 +1253,8 @@ function praAppBridgeUser(req) {
   if (!want || !got || got.length !== want.length) return null;
   if (!timingSafeEqual(Buffer.from(got), Buffer.from(want))) return null;
   const path = String(req.url || "").split("?")[0];
-  const ok = (req.method === "GET" && path === "/api/contacts") || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path));
+  // POST /api/tasks: the app's "Put on hold" adds the resume/reconnect task (Lee, 2026-11-22).
+  const ok = (req.method === "GET" && path === "/api/contacts") || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
   return ok ? PRA_APP_USER : null;
 }
 // Thumbnail Studio's "YT Email" tab preps a campaign DRAFT for each new

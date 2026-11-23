@@ -94,6 +94,10 @@ async function openInlineEditMenu({ x, y, field, contactId, currentValue, onSave
         window.EnrollPopup.open(contactId, { onCommitted: () => onSaved && onSaved(opt.value) });
         return;
       }
+      if (field === 'status' && String(opt.value).toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+        window.HoldPopup.open(contactId, { onCommitted: () => onSaved && onSaved(opt.value) });
+        return;
+      }
       // Optimistic -- a contact PATCH costs ~5s on the server (rewrites the
       // whole contacts file; see contact-autosave.js's own comment on this
       // same cost), which used to mean nothing here -- the cell/badge --

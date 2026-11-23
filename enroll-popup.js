@@ -128,6 +128,8 @@ window.EnrollPopup = (function () {
       contact = contactRes.contact;
       sheetOptions = loadedOptions;
     } catch { toast("Could not load the contact to record the enrollment", true); return; }
+    // ON HOLD contact picked as Enrolled = resume from hold, not a new sale.
+    if (String(contact.status || '').toUpperCase() === 'ON HOLD' && window.HoldPopup) { window.HoldPopup.openResume(contact, opts); return; }
     const { programOptions, paymentOptions, notesTemplate } = sheetOptions;
 
     const initialSheet = contact.programType === "gym" ? "gym" : "online"; // defaults to online when unset -- both stay one click away

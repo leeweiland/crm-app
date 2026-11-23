@@ -1912,6 +1912,11 @@
           // that never happens (cancelled, clicked away), this select is
           // already showing the right thing -- there's nothing to undo.
           if (String(status).toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openChatEnrollPopup(); return; }
+          if (String(status).toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+            statusSel.value = prevStatus || '';
+            window.HoldPopup.open(contactId, { onCommitted: () => { showToast('Status updated'); statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle('ON HOLD') : ''); const c = getContact(); if (c) c.status = 'ON HOLD'; config.onStatusChanged?.(contactId, 'ON HOLD'); } });
+            return;
+          }
           // Optimistic, same reasoning as inline-edit.js's own status-change
           // fix -- a contact PATCH costs ~5s on the server, which used to
           // mean the glow style and onStatusChanged both sat waiting on that
