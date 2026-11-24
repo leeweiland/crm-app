@@ -701,7 +701,7 @@ body { margin: 0; }
 .chat-panel-header .cph-right { grid-column: 2; min-width: 0; max-width: min(50vw, 260px); display: flex; justify-content: stretch; }
 .chat-panel-header .cph-right:empty { display: none; }
 .chat-panel-header .chat-optout-line { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.chat-panel-header .chat-optout-line .chat-optout-pill { margin-left: 0; white-space: nowrap; font-size: .58rem; line-height: 1.08; padding: 3px 7px; border-radius: 8px; text-align: center; }
+.chat-panel-header .chat-optout-line .chat-optout-pill { margin-left: 0; white-space: nowrap; font-size: .6rem; line-height: 1.2; padding: 2px 6px; border-radius: 8px; text-align: center; }
 /* Contact popup: sticky chat header on top, details scroll underneath. */
 #contactOverlayModal .ov-box { max-width: 780px; width: 100%; height: 88vh; height: 88dvh; max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 #contactOverlayModal .ov-top { flex: none; position: relative; z-index: 3; background: var(--pra-black-soft); }
@@ -974,6 +974,16 @@ body { margin: 0; }
    their popups toward the LEFT, so a 280px popup next to the right edge of
    a phone isn't cut off. */
 .chat-panel-actions #bookingPanel, .chat-panel-actions #schedulePanel { left: auto; right: 0; }
+/* The booked-call panel's anchor has no button of its own (the green booking
+   line in the header opens it). */
+.chat-panel-actions .chat-booking-anchor { flex: 0 0 0; width: 0; margin-left: -8px; }
+/* Phones/app: Tasks, Notes, Purchases, Calls, Schedule always on one row. */
+@media (max-width: 600px) {
+  .chat-panel-actions { flex-wrap: nowrap; gap: 5px; padding: 0 12px 10px; }
+  .chat-panel-actions .chat-panel-task-btn:not(.chat-booking-anchor) { flex: 1 1 auto; min-width: 0; }
+  .chat-panel-actions .chat-panel-task-btn > .pra-btn { width: 100%; padding: 6px 4px; font-size: .72rem; letter-spacing: 0; white-space: nowrap; }
+  .chat-panel-actions .chat-booking-anchor { margin-left: -5px; }
+}
 /* Anchored under the Tasks button, not a full modal -- lists existing
    tasks (edit/delete) plus a quick-add form. Closes on click-out or
    Cancel, never needs its own scroll to be usable on a phone screen. */

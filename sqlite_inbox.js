@@ -703,7 +703,12 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // pinned+last_inbound_at_ms part and only needs a (cheap, small-group)
   // temp sort for that last tie-break column, not a full-table one.
   const dir = sortDir === "oldest" ? "ASC" : "DESC";
-  const orderSql = `ORDER BY pinned DESC, last_inbound_at_ms ${dir}, last_at_ms ${dir}`;
+  // A search ignores pins and puts name matches first, each by recency, so
+  // "anthony" shows the most recently active Anthony on top (Lee, 2026-11-24).
+  // Search result sets are small, so the extra sort term costs nothing.
+  const orderSql = search
+    ? `ORDER BY (LOWER(display_name) LIKE :search) DESC, last_inbound_at_ms ${dir}, last_at_ms ${dir}`
+    : `ORDER BY pinned DESC, last_inbound_at_ms ${dir}, last_at_ms ${dir}`;
 
   const total = db.prepare(`SELECT COUNT(*) as n FROM conversations ${whereSql}`).get(params).n;
   // LIMIT/OFFSET as bound params (rather than literal ints) defeats SQLite's

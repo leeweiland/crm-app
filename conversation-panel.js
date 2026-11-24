@@ -288,8 +288,8 @@
   // not buried in the full contact form.
   function optOutTogglesHtml(contact) {
     if (!contact) return '';
-    // Three short lines ("Email / Opted / Out") so the pair stays narrow (Lee, 2026-11-23).
-    const pill = (field, label, isOut) => `<span class="chat-optout-pill${isOut ? ' out' : ''}" data-optout-field="${field}" title="Click to ${isOut ? 'remove the' : 'set an'} opt-out">${label}<br>${isOut ? 'Opted' : 'Opt'}<br>Out</span>`;
+    // One line each, small enough that both fit beside Mark Done on a phone (Lee, 2026-11-24).
+    const pill = (field, label, isOut) => `<span class="chat-optout-pill${isOut ? ' out' : ''}" data-optout-field="${field}" title="Click to ${isOut ? 'remove the' : 'set an'} opt-out">${label} ${isOut ? 'Opted' : 'Opt'} Out</span>`;
     return pill('emailOptOut', 'Email', !!contact.emailOptOut) + pill('smsOptOut', 'SMS', !!contact.smsOptOut);
   }
   // Always the LOGGED-IN user's own Zoom link, never the assigned coach's or
@@ -1501,15 +1501,14 @@
             </div>
           </div>
           ${contactId ? `
-          <div class="chat-panel-task-btn">
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatBookingBtn" type="button" title="${state.upcomingBooking ? 'Booked call — click to view/cancel' : 'No upcoming booked call'}" style="${state.upcomingBooking ? 'color:#22c55e;text-shadow:0 0 6px rgba(34,197,94,.65);border-color:#22c55e' : ''}">${CALENDAR_ICON}</button>
+          <div class="chat-panel-task-btn chat-booking-anchor">
             <div class="task-panel" id="bookingPanel">
               <div class="task-panel-list" id="bookingPanelList"></div>
             </div>
           </div>
           ` : ''}
           <div class="chat-panel-task-btn">
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatScheduleBtn" type="button" title="Schedule a meeting">${CALENDAR_ICON}</button>
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatScheduleBtn" type="button" title="Schedule a meeting">Schedule</button>
             <div class="task-panel" id="schedulePanel">
               <div class="task-panel-list" id="schedulePanelList"></div>
               <div class="task-panel-add">
@@ -1930,7 +1929,7 @@
           // Blacklisting opts them out of email + SMS server-side; show it now.
           if (status === 'BLACKLIST') {
             if (c) { c.emailOptOut = true; c.smsOptOut = true; }
-            container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.innerHTML = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'}<br>Opted<br>Out`; });
+            container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.textContent = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'} Opted Out`; });
           }
           config.onStatusChanged?.(contactId, status);
           fetch('/api/contacts/' + contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
@@ -2089,7 +2088,7 @@
         if (pill) {
           const label = data.field === 'emailOptOut' ? 'Email' : 'SMS';
           pill.classList.toggle('out', !!data.value);
-          pill.innerHTML = `${label}<br>${data.value ? 'Opted' : 'Opt'}<br>Out`;
+          pill.textContent = `${label} ${data.value ? 'Opted' : 'Opt'} Out`;
           pill.title = `Click to ${data.value ? 'remove the' : 'set an'} opt-out`;
         }
       }
