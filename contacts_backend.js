@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { notifyAppStatus } from "./app_status_bridge.js";
+import { notifyAppStatus, notifyAppNoMedia } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues } from "./contacts_db.js";
 import { renewalForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
@@ -567,9 +567,9 @@ export async function handleContactsRequest(req, res, url) {
         if (!cur || (body.ownerId ?? null) !== (cur.ownerId ?? null)) return sendJson(res, 403, { error: "Only admins can change contact assignment" });
       }
       const allowed = ["type", "programType", "accountName", "first", "last", "email", "phone", "status", "tags", "listIds", "customFields", "ownerId", "emailOptOut", "smsOptOut", "testContact"];
-      let prevListIds, prevTags, prevStatus;
+      let prevListIds, prevTags, prevStatus, prevNoMedia;
       const updated = updateContactByField("id", contactMatch[1], (contact) => {
-        prevListIds = [...contact.listIds]; prevTags = [...contact.tags]; prevStatus = contact.status;
+        prevListIds = [...contact.listIds]; prevTags = [...contact.tags]; prevStatus = contact.status; prevNoMedia = contact.customFields?.noMedia || "";
         for (const k of allowed) if (k in body && !(k === "ownerId" && !isAdmin(me))) contact[k] = body[k]; // (guard above already refuses a real reassignment; this makes it hold even against a stale owner lookup)
         // customFieldsPatch: merge just these fields into what is stored NOW, so a
         // panel that only edited END DATE can't overwrite a different custom field
@@ -593,6 +593,17 @@ export async function handleContactsRequest(req, res, url) {
             by: me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || ""), at: new Date().toISOString(), source: "popup",
           };
           contact.enrollmentHistory = [...(Array.isArray(contact.enrollmentHistory) ? contact.enrollmentHistory : []), entry];
+        }
+        // Hold popup: every hold goes in the history too (orange block); the
+        // resume closes the open one (Lee, 2026-11-24).
+        if (cfp && cfp.holdActive === "yes" && cfp.holdStartDate) {
+          contact.enrollmentHistory = [...(Array.isArray(contact.enrollmentHistory) ? contact.enrollmentHistory : []), {
+            kind: "hold", start: cfp.holdStartDate, end: cfp.holdResumeDate || cfp.holdReconnectDate || "",
+            reason: cfp.holdKind === "reconnect" ? "reconnect date" : "", by: me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || ""), at: new Date().toISOString(), source: "popup",
+          }];
+        } else if (cfp && cfp.holdResumedOn && Array.isArray(contact.enrollmentHistory)) {
+          const open = [...contact.enrollmentHistory].reverse().find(e => e.kind === "hold" && e.source === "popup");
+          if (open) { open.end = cfp.holdResumedOn; open.resumed = true; }
         }
         contact.updatedAt = new Date().toISOString();
         return contact;
@@ -628,6 +639,7 @@ export async function handleContactsRequest(req, res, url) {
       // never recursively re-trigger a status_changed flow. Don't "fix" that
       // asymmetry by adding the same call there -- it would reopen exactly
       // the cross-flow trigger cycle this boundary exists to prevent.
+      notifyAppNoMedia(updated, prevNoMedia);
       if (updated.status !== prevStatus) {
         notifyAppStatus(updated, prevStatus);
         checkConversionGoal("lead_status_change", updated.id, updated.status);

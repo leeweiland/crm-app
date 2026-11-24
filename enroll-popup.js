@@ -162,9 +162,10 @@ window.EnrollPopup = (function () {
         <div id="epFields">
         <div class="field">
           <label class="pra-label">Sheet</label>
-          <div style="display:flex;gap:16px">
+          <div style="display:flex;gap:16px;align-items:center">
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer"><input type="radio" name="epSheet" value="online" ${initialSheet === "online" ? "checked" : ""}/> Online</label>
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer"><input type="radio" name="epSheet" value="gym" ${initialSheet === "gym" ? "checked" : ""}/> Gym</label>
+            <label style="display:flex;align-items:center;gap:5px;font-weight:400;cursor:pointer;margin-left:auto;font-size:.76rem;color:var(--pra-dim)" title="No photos or videos of them shared anywhere"><input type="checkbox" id="epNoMedia" ${String(contact.customFields?.noMedia || "") === "yes" ? "checked" : ""}/> No media</label>
           </div>
         </div>
         <div class="field">
@@ -311,6 +312,37 @@ window.EnrollPopup = (function () {
       if (selectedKind === "manual") { close(); return; } // nothing was filled in -- no need to confirm
       if (confirm(`Are you sure you don't want to ${verb}?`)) close();
     }
+    // No media: checking it asks first -- most students who say no to media
+    // haven't heard why it matters (Lee, 2026-11-24).
+    const noMediaEl = backdropEl.querySelector("#epNoMedia");
+    noMediaEl.addEventListener("change", () => {
+      if (!noMediaEl.checked) return;
+      noMediaEl.checked = false;
+      const box = document.createElement("div");
+      box.className = "modal-backdrop";
+      box.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)";
+      box.innerHTML = `<div class="pra-card" style="max-width:440px;width:calc(100% - 32px);padding:20px;border:1px solid #ff9f1c66">
+        <div style="font-weight:800;font-size:1rem;margin-bottom:10px">Mark ${esc(contact.first || "them")} as No Media?</div>
+        <div style="font-size:.86rem;line-height:1.5;color:var(--pra-white)">
+          <p style="margin:0 0 8px">Did you have a thorough conversation with them about media?</p>
+          <ul style="margin:0 0 8px 18px;padding:0">
+            <li>They're only ever shown in a good light.</li>
+            <li>Their progress is what motivates and inspires other students who are where they started.</li>
+            <li>No Media means no photos or videos of them anywhere, their name shows as first name + last initial, and their video feed is turned off in the app.</li>
+          </ul>
+          <p style="margin:0">Are you absolutely certain?</p>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button class="pra-btn" data-a="keep" style="flex:1">Keep media on</button>
+          <button class="pra-btn pra-btn-ghost" data-a="yes" style="flex:1;color:#ffb44d;border-color:#ff9f1c88">Yes, I'm certain</button>
+        </div></div>`;
+      box.addEventListener("click", (e) => {
+        const a = e.target?.dataset?.a;
+        if (e.target === box || a === "keep") box.remove();
+        else if (a === "yes") { noMediaEl.checked = true; box.remove(); }
+      });
+      document.body.appendChild(box);
+    });
     backdropEl.querySelector("#epCancelBtn").onclick = requestClose;
     backdropEl.addEventListener("click", (e) => { if (e.target === backdropEl) requestClose(); });
     backdropEl.querySelector("#epSaveBtn").onclick = async () => {
@@ -353,6 +385,9 @@ window.EnrollPopup = (function () {
         enrollEndDate: longDate(endDateEl.value),
         enrollDate: longDate(enrollmentDate),
         enrollBonusMonths: String(bonus),
+        // not a field definition of its own -- a flag the chat app reads (name
+        // shown as First L., video feed off, Levels NO MEDIA tab)
+        noMedia: backdropEl.querySelector("#epNoMedia").checked ? "yes" : "",
       };
       const names = filledNames();
       if (names.some(n => !n.last)) { msg.textContent = "Every added name needs a last name"; return; }

@@ -269,11 +269,21 @@
   textarea.ov-long { resize: vertical; min-height: 40px; line-height: 1.4; overflow: hidden; }
   .ov-terms { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
   .ov-term { border: 1px solid var(--pra-border); border-left: 3px solid var(--pra-border); border-radius: 9px; padding: 8px 11px; }
-  .ov-term.latest { border-left-color: var(--pra-blue); }
+  /* Block colors (Lee 2026-11-24): first block green, renewals blue, holds orange, travel purple */
+  .ov-term.ov-t-enrollment { border-left-color: #22c55e; }
+  .ov-term.ov-t-renewal { border-left-color: var(--pra-blue); }
+  .ov-term.ov-t-hold { border-left-color: #ff9f1c; }
+  .ov-term.ov-t-travel { border-left-color: #a78bfa; }
+  .ov-term.ov-t-payment { border-left-color: #6b7280; }
+  .ov-term.current { box-shadow: inset 0 0 0 1px rgba(255,255,255,.10); }
   .ov-term-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ov-term-kind { font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 9px; background: rgba(0,155,255,.14); color: #4db8ff; }
-  .ov-term-kind.ov-kind-renewal { background: rgba(34,197,94,.14); color: #4ade80; }
-  .ov-term-kind.ov-kind-travel { background: rgba(255,159,28,.14); color: #ffb44d; }
+  .ov-term-kind.ov-kind-enrollment { background: rgba(34,197,94,.14); color: #4ade80; }
+  .ov-term-kind.ov-kind-hold { background: rgba(255,159,28,.16); color: #ffb44d; }
+  .ov-term-kind.ov-kind-travel { background: rgba(167,139,250,.16); color: #c4b5fd; }
+  .ov-term-kind.ov-kind-payment { background: rgba(107,114,128,.2); color: #b4b9c2; }
+  .ov-term-now { font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-white); opacity: .7; }
+  label.pra-label.ov-end-hold { color: #ffb44d; }
   .ov-term-meta { font-size: .72rem; color: var(--pra-dim); }
   .ov-term-dates { font-size: .86rem; font-weight: 700; color: var(--pra-white); margin-top: 4px; }
   .ov-term-sub { font-size: .72rem; color: var(--pra-dim); margin-top: 2px; }
@@ -1597,6 +1607,19 @@ async function openContactOverlay(contactId) {
   const statusSel = document.getElementById('ovStatus');
   statusSel.innerHTML = '<option value=""></option>' + allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${overlayContact.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
   statusSel.setAttribute('style', `${avatarStyle(overlayContact.status)};${statusSelectWidthRule(overlayContact.status)}`);
+  // After an Enroll / Hold / Resume save: pull the contact's dates + history
+  // back so the Enrollment card (blocks, END DATE (HOLD) label) is current.
+  async function ovRefreshEnrollCard() {
+    try {
+      const r = await fetch(`/api/contacts/${contactId}`); if (!r.ok) return;
+      const fresh = await r.json(); const c = fresh.contact || fresh;
+      if (!overlayContact || overlayContact.id !== contactId) return;
+      overlayContact.customFields = c.customFields || overlayContact.customFields;
+      overlayContact.enrollmentHistory = c.enrollmentHistory || overlayContact.enrollmentHistory;
+      if (c.status) overlayContact.status = c.status;
+      renderOverlayCustomFields();
+    } catch {}
+  }
   function openOverlayEnrollPopup(forceKind) {
     const prevStatus = overlayContact.status;
     statusSel.value = prevStatus || '';
@@ -1608,6 +1631,7 @@ async function openContactOverlay(contactId) {
         statusSel.value = 'ENROLLED';
         statusSel.setAttribute('style', `${avatarStyle('ENROLLED')};${statusSelectWidthRule('ENROLLED')}`);
         showToast('Saved');
+        ovRefreshEnrollCard();
         loadRefs().then(() => loadConversations()).catch(() => {});
       },
     });
@@ -1624,7 +1648,7 @@ async function openContactOverlay(contactId) {
     if (newStatus.toUpperCase() === 'ON HOLD' && window.HoldPopup) {
       const prev = overlayContact.status; statusSel.value = prev || '';
       statusSel.setAttribute('style', `${avatarStyle(prev)};${statusSelectWidthRule(prev)}`);
-      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', `${avatarStyle('ON HOLD')};${statusSelectWidthRule('ON HOLD')}`); } });
+      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', `${avatarStyle('ON HOLD')};${statusSelectWidthRule('ON HOLD')}`); ovRefreshEnrollCard(); } });
       return;
     }
     statusSel.setAttribute('style', `${avatarStyle(newStatus)};${statusSelectWidthRule(newStatus)}`);
@@ -1893,14 +1917,24 @@ function ovEnrollHistoryHtml() {
   if (!hist.length) return '';
   const d = (v) => { if (!v) return ''; const t = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + 'T12:00:00' : v); return isNaN(t) ? String(v) : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
   const money = (v) => { const n = Number(String(v || '').replace(/[^0-9.]/g, '')); return n ? '$' + n.toLocaleString('en-US') : ''; };
-  const rows = [...hist].reverse().map((e, i) => {
-    const kind = String(e.kind || 'enrollment').toLowerCase();
-    const meta = [e.programType ? String(e.programType).toUpperCase() : '', e.program || ''].filter(Boolean).join(' · ');
+  const ms = (v) => { if (!v) return NaN; const t = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + 'T12:00:00' : v); return t.getTime(); };
+  const now = Date.now();
+  // First block = the enrollment (green) even when a popup entry recorded it as something else.
+  const firstBlock = hist.find(e => /^(enrollment|renewal)$/i.test(e.kind || 'enrollment'));
+  const rows = [...hist].reverse().map((e) => {
+    let kind = String(e.kind || 'enrollment').toLowerCase();
+    if (e === firstBlock) kind = 'enrollment';
+    else if (kind === 'enrollment') kind = 'renewal';
+    const meta = [e.programType ? String(e.programType).toUpperCase() : '', e.program || '', e.reason || ''].filter(Boolean).join(' · ');
     const paid = [money(e.amount), e.payment || ''].filter(Boolean).join(' · ');
-    const who = e.source === 'sheet' ? 'from the BUYERS sheet' : (e.by ? `recorded by ${e.by}` : '');
-    return `<div class="ov-term${i === 0 ? ' latest' : ''}">
-      <div class="ov-term-top"><span class="ov-term-kind ov-kind-${escapeHtml(kind)}">${escapeHtml(kind)}</span>${meta ? `<span class="ov-term-meta">${escapeHtml(meta)}</span>` : ''}</div>
-      <div class="ov-term-dates">${escapeHtml(d(e.start) || '?')} &rarr; ${escapeHtml(d(e.end) || '?')}</div>
+    const who = e.source === 'sheet' ? 'from the BUYERS sheet' : e.source === 'tracker' ? 'from the coach trackers' : (e.by ? `recorded by ${e.by}` : '');
+    const s = ms(e.start), en = ms(e.end);
+    const current = s <= now && (isNaN(en) || now <= en) && kind !== 'payment' && kind !== 'travel';
+    const start = d(e.start) ? (e.startEstimated ? '~' : '') + d(e.start) : '?';
+    const end = d(e.end) || (kind === 'hold' ? 'open' : '?');
+    return `<div class="ov-term ov-t-${escapeHtml(kind)}${current ? ' current' : ''}">
+      <div class="ov-term-top"><span class="ov-term-kind ov-kind-${escapeHtml(kind)}">${escapeHtml(kind)}</span>${current ? '<span class="ov-term-now">now</span>' : ''}${meta ? `<span class="ov-term-meta">${escapeHtml(meta)}</span>` : ''}</div>
+      <div class="ov-term-dates"${e.startEstimated ? ' title="Start date estimated from the program length"' : ''}>${escapeHtml(start)}${kind === 'payment' ? '' : ` &rarr; ${escapeHtml(end)}`}</div>
       ${paid || who ? `<div class="ov-term-sub">${escapeHtml([paid, who].filter(Boolean).join(' · '))}</div>` : ''}
     </div>`;
   }).join('');
@@ -1927,7 +1961,9 @@ function renderOverlayCustomFields() {
       const val = escapeHtml(overlayContact.customFields?.[f.id] || '');
       return OV_LONG_RE.test(lbl(f))
         ? `<div class="field full"><label class="pra-label">${escapeHtml(f.label)}</label><textarea class="pra-input ov-custom-field-input ov-long" rows="1" data-field="${f.id}">${val}</textarea></div>`
-        : `<div class="field"><label class="pra-label">${escapeHtml(f.label)}</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}"/></div>`;
+        : (/^END DATE$/i.test(lbl(f)) && String(overlayContact.status || '').toUpperCase() === 'ON HOLD')
+          ? `<div class="field"><label class="pra-label ov-end-hold">END DATE (HOLD)</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}" title="On hold${overlayContact.customFields?.holdStartDate ? ' since ' + escapeHtml(overlayContact.customFields.holdStartDate) : ''} -- end date already moved out by the hold"/></div>`
+          : `<div class="field"><label class="pra-label">${escapeHtml(f.label)}</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}"/></div>`;
     }).join('')}</div>`;
     html[g.wrap] += g.title ? `<section class="ov-sec"><div class="ov-sec-head">${escapeHtml(g.title)}</div>${histHtml}${grid}</section>` : grid;
   }
