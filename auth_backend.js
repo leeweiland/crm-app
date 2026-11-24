@@ -1256,7 +1256,7 @@ function praAppBridgeUser(req) {
   // POST /api/tasks: the app's "Put on hold" adds the resume/reconnect task (Lee, 2026-11-22).
   // GET one contact + the custom-field definitions: the app's admin "Details"
   // panel is this CRM contact card, read and edited live (Lee, 2026-11-24).
-  const ok = (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
+  const ok = (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
   return ok ? PRA_APP_USER : null;
 }
 // Thumbnail Studio's "YT Email" tab preps a campaign DRAFT for each new
