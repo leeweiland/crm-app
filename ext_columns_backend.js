@@ -205,7 +205,7 @@ function creditKey(touches, contact, atMs, model) {
   return clickIdKey(contact);
 }
 
-const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads"];
+const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "gymBookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads"];
 const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } });
 const adKeyFromAttr = (a = {}) => {
   const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
@@ -274,9 +274,23 @@ export async function reportExtColumns(params = {}) {
   const conv = [];
   for (const e of crmEventRuns(startMs, endMs)) {
     if (!e.contactId) continue;
+    if (e.kind !== "emails" && e.program === "online") continue; // online calls come from the bookings themselves (below)
     const add = { leads: 0 };
     if (e.kind === "emails") { add.leads = 1; add[e.program === "gym" ? "emailsGym" : "emailsOnline"] = 1; conv.push({ contactId: e.contactId, atMs: e.atMs, add, list: "leads" }); }
-    else { add[e.program === "gym" ? "applications" : "bookings"] = 1; add.calls = 1; delete add.leads; conv.push({ contactId: e.contactId, atMs: e.atMs, add, list: "calls", forceKey: protoKey(e.contactId, e.atMs) }); }
+    else { conv.push({ contactId: e.contactId, atMs: e.atMs, add: { applications: 1 }, list: "calls", forceKey: protoKey(e.contactId, e.atMs) }); } // gym application form
+  }
+  // Calls = bookings on ANY CRM calendar, cancelled ones left out -- read from the
+  // bookings themselves, so a new calendar dropped into Framer counts from its first
+  // booking with no automation or naming involved. A calendar whose name/slug says
+  // "gym" is a gym call; every other calendar is an online call.
+  const gymCalendar = new Set(readJson("crm_event_types.json", []).filter(t => /gym/i.test(`${t.name} ${t.slug}`)).map(t => t.id));
+  for (const b of readJson("crm_bookings.json", [])) {
+    // No eventTypeId = a backfilled history record (potential_/hyros_call_backfill_2026-10-09), not a calendar booking.
+    if (!b.contactId || !b.eventTypeId || b.status === "cancelled" || !b.createdAt) continue;
+    const atMs = new Date(b.createdAt).getTime();
+    if (!(atMs >= startMs && atMs <= endMs)) continue;
+    const gym = gymCalendar.has(b.eventTypeId);
+    conv.push({ contactId: b.contactId, atMs, add: { [gym ? "gymBookings" : "bookings"]: 1, calls: 1 }, list: "calls", forceKey: protoKey(b.contactId, atMs) });
   }
   let enrollError = null;
   try {

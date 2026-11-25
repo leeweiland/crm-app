@@ -37,12 +37,12 @@ window.PRA_COLUMNS = [
 window.PRA_FALLBACK = {
   model: "first",
   cols: ["leads", "cpl", "calls", "cpcall", "enrollments", "revenue", "roas"],
-  sources: { leads: ["onlineOptins", "gymOptins"], calls: ["onlineBookings", "gymApps"], enrollments: ["coachingEnrolled"], revenue: ["coachingRevenue"] },
+  sources: { leads: ["onlineOptins", "gymOptins"], calls: ["onlineBookings", "gymBookings"], enrollments: ["coachingEnrolled"], revenue: ["coachingRevenue"] },
   labels: {},
   catalog: {
     sources: {
       onlineOptins: { field: "emailsOnline", list: "leads" }, gymOptins: { field: "emailsGym", list: "leads" },
-      onlineBookings: { field: "bookings", list: "calls" }, gymApps: { field: "applications", list: "calls" },
+      onlineBookings: { field: "bookings", list: "calls" }, gymBookings: { field: "gymBookings", list: "calls" }, gymApps: { field: "applications", list: "calls" },
       coachingEnrolled: { field: "enrollments", list: "enrollments" }, coachingRevenue: { field: "revenue", list: "enrollments" },
     },
     columns: [
