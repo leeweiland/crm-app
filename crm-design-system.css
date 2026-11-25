@@ -1085,3 +1085,8 @@ body { margin: 0; }
    "should not be there"). The reply still goes out threaded with their
    email quoted underneath, like any normal email reply. */
 .compose-quote-preview { display: none; }
+
+/* Chat header name = a clear button that opens the contact details (Lee, 2026-11-24) */
+.chat-panel-header a.chat-panel-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #383842; border-radius: 9px; background: rgba(255,255,255,.04); transition: border-color .15s, background .15s; }
+.chat-panel-header a.chat-panel-name:hover, .chat-panel-header a.chat-panel-name:focus-visible { color: var(--pra-white); text-decoration: none; border-color: var(--pra-blue); background: rgba(0,155,255,.10); }
+.chat-panel-header a.chat-panel-name .cpn-chev { font-size: 1.1em; line-height: 1; color: var(--pra-dim); }

@@ -1432,7 +1432,7 @@
           ${config.onBack ? `<button class="chat-back-btn" id="chatBackBtn" title="Back to chats">&larr;</button>` : ''}
           <span class="chat-panel-name-row">
             <span class="pra-badge pra-badge-${contact?.programType || ''}" id="chatPanelTypeBadge" title="Click to change">${contact?.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
-            <a class="chat-panel-name" id="chatPanelNameLink">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}</a>
+            <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
           </span>
           <div class="chat-panel-sub">
             <div class="cph-full">${[
