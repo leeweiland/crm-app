@@ -261,6 +261,19 @@ export async function handleTrackingRequest(req, res, url) {
     // of finding out the hard way once traffic grows.
     appendJsonRecordFast(PAGE_VISITS_FILE, { contactId: cid || null, visitorId: parsed.vid || null, path: parsed.path || "", el, search, ip, location, at: new Date().toISOString() });
 
+    // Backstop for bookings: the calendar redirects to a thank-you page with
+    // ?email=... on the URL. If this browser is still anonymous there, the
+    // booking didn't link it (e.g. the embed loaded before track.js set crm_vid),
+    // so link it now -- otherwise the ad click that brought them in counts for
+    // nobody (2026-11-15: an ONLINE WARM click -> booking 4 min later, uncredited).
+    if (!cid && parsed.vid && /thank-you/i.test(parsed.path || "")) {
+      try {
+        const email = String(new URLSearchParams(search).get("email") || "").trim().toLowerCase();
+        const match = email.includes("@") ? findContactMatchDb(email, null) : null;
+        if (match) claimVisitorHistory(parsed.vid, match.id);
+      } catch (e) { console.error("[track] thank-you claim:", e.message); }
+    }
+
     res.writeHead(204, { "Access-Control-Allow-Origin": "*" }); res.end();
     return true;
   }

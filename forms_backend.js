@@ -90,8 +90,15 @@ const FORMS_WIDGET_JS = `(function(){
   // redirect.
   function withVid(url){
     var m = document.cookie.match(/(?:^|; )crm_vid=([^;]*)/);
-    if (!m) return url;
-    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'vid=' + m[1];
+    var vid = m && m[1];
+    // First visit: this embed can run before track.js has set crm_vid, and the
+    // booking/submission then can't be linked to the ad click that brought the
+    // visitor in. Set it here instead -- track.js reuses an existing crm_vid.
+    if (!vid) {
+      vid = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : (function(){ var s = ''; for (var i = 0; i < 32; i++) s += Math.floor(Math.random()*16).toString(16); return s; })();
+      document.cookie = 'crm_vid=' + vid + '; max-age=31536000; path=/; SameSite=Lax';
+    }
+    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'vid=' + vid;
   }
   function injectStyles(){
     if (document.getElementById('form-widget-styles')) return;

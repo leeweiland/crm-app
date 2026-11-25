@@ -355,7 +355,7 @@
   const ICON_REFRESH = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.2L13 11h7V4z"/></svg>';
 
   function headerHtml() {
-    const tools = `<div class="pra-tools"><button class="pra-btn" data-act="cfg" title="Choose columns and their data sources (opens the CRM)">${ICON_GEAR}</button><button class="pra-btn" data-act="refresh" title="Refresh CRM numbers">${ICON_REFRESH}</button></div>`;
+    const tools = `<div class="pra-tools"><button class="pra-btn" data-act="cfg" title="Columns, order, names and first/last click">${ICON_GEAR}</button><button class="pra-btn" data-act="refresh" title="Refresh CRM numbers">${ICON_REFRESH}</button></div>`;
     if (error === "login") return tools + `<div class="pra-msg">Not logged in to the CRM. <a data-act="login">Log in</a>, then refresh.</div>`;
     if (error) return tools + `<div class="pra-msg pra-err" title="${esc(error)}">${esc(error)}</div>`;
     const sortHint = PLATFORM === "google" ? "click to sort, drag to reorder" : "drag to reorder";
@@ -468,7 +468,7 @@
     const a = e.target.closest("[data-act], .pra-d");
     if (!a) return;
     e.preventDefault();
-    if (a.dataset.act === "cfg") return window.open(crmUrl + "/reporting.html#columns", "_blank");
+    if (a.dataset.act === "cfg") return openConfig();
     if (a.dataset.act === "refresh") { range = findRangeText() || range; loadSettings(); return ensureData(true); }
     if (a.dataset.act === "login") return window.open(crmUrl + "/login.html", "_blank");
     if (a.classList.contains("pra-d")) return openDrill(a, e);
@@ -514,6 +514,69 @@
   }
 
   function closeConfig() { document.querySelectorAll(".pra-modal").forEach(m => m.remove()); }
+
+  // ── Settings panel (gear): first/last click, which columns show, their order, their names ──
+  // Saves to the CRM (same settings as Reporting -> Ad Columns), so Meta and Google
+  // both follow it. Which data sources each counting column adds up stays in the CRM.
+  function openConfig() {
+    closeConfig();
+    const catalog = (cfg.catalog?.columns || []).filter(c => BY_KEY[c.k]);
+    if (!catalog.length) { toast("Column settings haven't loaded from the CRM yet. Check you're logged in, then press refresh."); loadSettings(); return; }
+    const byK = Object.fromEntries(catalog.map(c => [c.k, c]));
+    const srcLabel = (id) => cfg.catalog?.sources?.[id]?.label || id;
+    const tipOf = (c) => c.kind === "sum" ? ((cfg.sources?.[c.k] || []).map(srcLabel).join(" + ") || "No data sources ticked") : (c.f || []).map(t => byK[t]?.label || (t.startsWith("src:") ? srcLabel(t.slice(4)) : t === "spend" ? "Spend" : t)).join(" ");
+    const order = [...cfg.cols.filter(k => byK[k]), ...catalog.map(c => c.k).filter(k => !cfg.cols.includes(k))];
+    const row = (k) => { const c = byK[k]; return `<div class="pra-opt" draggable="true" data-k="${esc(k)}"><span class="pra-grip">⋮⋮</span><input type="checkbox" ${cfg.cols.includes(k) ? "checked" : ""}><input class="pra-name" type="text" maxlength="24" value="${esc(cfg.labels?.[k] || c.label)}" data-default="${esc(c.label)}"><span class="pra-tip" title="${esc(tipOf(c))}">${esc(tipOf(c))}</span></div>`; };
+    const m = document.createElement("div");
+    m.className = "pra-modal";
+    m.innerHTML = `<div class="pra-card">
+      <div class="pra-card-h">CRM columns</div>
+      <div class="pra-sub">Credit each email, call and sale to</div>
+      <div class="pra-models">
+        <label><input type="radio" name="pra-model" value="first" ${settings.model !== "last" ? "checked" : ""}><span>First click</span></label>
+        <label><input type="radio" name="pra-model" value="last" ${settings.model === "last" ? "checked" : ""}><span>Last click</span></label>
+      </div>
+      <div class="pra-sub">Columns: tick to show, drag to reorder, click a name to rename</div>
+      <div class="pra-list">${order.map(row).join("")}</div>
+      <div class="pra-card-f"><button class="pra-b2" data-act="sources">Data sources (CRM)</button><span></span><button class="pra-b2" data-act="cancel">Cancel</button><button class="pra-b1" data-act="save">Save</button></div>
+    </div>`;
+    const list = m.querySelector(".pra-list");
+    let dragEl = null;
+    list.addEventListener("dragstart", e => { if (e.target.closest(".pra-name")) { e.preventDefault(); return; } dragEl = e.target.closest(".pra-opt"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "pra-opt"); });
+    list.addEventListener("dragover", e => {
+      const over = e.target.closest(".pra-opt");
+      if (!dragEl || !over || over === dragEl) return;
+      e.preventDefault();
+      const r = over.getBoundingClientRect();
+      list.insertBefore(dragEl, e.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+    });
+    list.addEventListener("dragend", () => { dragEl = null; });
+    m.addEventListener("click", e => {
+      if (e.target === m) return closeConfig();
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (act === "cancel") closeConfig();
+      if (act === "sources") window.open(crmUrl + "/reporting.html#columns", "_blank");
+      if (act === "save") {
+        const cols = [], labels = { ...(cfg.labels || {}) };
+        for (const o of list.querySelectorAll(".pra-opt")) {
+          const k = o.dataset.k, name = o.querySelector(".pra-name");
+          if (o.querySelector("input[type=checkbox]").checked) cols.push(k);
+          const v = name.value.trim();
+          if (v && v !== name.dataset.default) labels[k] = v; else delete labels[k];
+        }
+        if (!cols.length) { toast("Tick at least one column."); return; }
+        const model = m.querySelector("input[name=pra-model]:checked")?.value === "last" ? "last" : "first";
+        const btn = e.target.closest("[data-act]");
+        btn.textContent = "Saving…";
+        chrome.runtime.sendMessage({ type: "crm", path: "/api/reporting/ext-columns/settings", method: "PUT", body: { model, cols, sources: cfg.sources, labels } }, (res) => {
+          if (chrome.runtime.lastError || !res || res.status !== 200) { btn.textContent = "Save"; toast("Couldn't save to the CRM: " + (res?.json?.error || res?.status || "not reachable")); return; }
+          cfg = res.json; rebuildActive(); narrowWarned = false; closeConfig(); ensureData(false);
+        });
+      }
+    });
+    for (const ev of ["mousedown", "click", "keydown", "keyup", "keypress", "pointerdown", "input", "wheel"]) m.addEventListener(ev, e => e.stopPropagation());
+    document.body.appendChild(m);
+  }
 
   function toast(msg) {
     const t = document.createElement("div");
