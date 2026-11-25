@@ -46,7 +46,7 @@ window.PRA_FALLBACK = {
       coachingEnrolled: { field: "enrollments", list: "enrollments" }, coachingRevenue: { field: "revenue", list: "enrollments" },
     },
     columns: [
-      { k: "leads", label: "Leads", kind: "sum" }, { k: "cpl", label: "Cost / lead", kind: "calc" },
+      { k: "leads", label: "Emails", kind: "sum" }, { k: "cpl", label: "Cost / email", kind: "calc" },
       { k: "calls", label: "Calls", kind: "sum" }, { k: "cpcall", label: "Cost / call", kind: "calc" },
       { k: "enrollments", label: "Enrolled", kind: "sum" }, { k: "revenue", label: "Revenue", kind: "sum" }, { k: "roas", label: "ROAS", kind: "calc" },
     ],

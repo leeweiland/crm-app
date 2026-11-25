@@ -35,8 +35,8 @@ export const SOURCES = {
 // Every attribution: protocol orders and order-form opt-ins are credited to the
 // ad in their own link; everything else to the contact's first/last tracked touch.
 export const COLUMNS = [
-  { k: "leads", label: "Leads", kind: "sum", sources: ["onlineOptins", "gymOptins", "checkoutOptins", "lowTicketBuyers"] },
-  { k: "cpl", label: "Cost / lead", kind: "calc", f: ["spend", "÷", "leads"] },
+  { k: "leads", label: "Emails", kind: "sum", sources: ["onlineOptins", "gymOptins", "checkoutOptins", "lowTicketBuyers"] },
+  { k: "cpl", label: "Cost / email", kind: "calc", f: ["spend", "÷", "leads"] },
   { k: "calls", label: "Calls", kind: "sum", sources: ["onlineBookings", "gymApps"] },
   { k: "cpcall", label: "Cost / call", kind: "calc", f: ["spend", "÷", "calls"] },
   { k: "enrollments", label: "Enrolled", kind: "sum", sources: ["coachingEnrolled", "lowTicketBuyers"] },
@@ -54,9 +54,9 @@ export const COLUMNS = [
   { k: "cash", label: "Cash collected", kind: "sum", sources: ["processorCash"] },
   { k: "customers", label: "Paying customers", kind: "sum", sources: ["payingCustomers"] },
   { k: "cashRoas", label: "Cash ROAS", kind: "calc", f: ["cash", "÷", "spend"] },
-  { k: "leadToCall", label: "Lead → call", kind: "calc", f: ["calls", "÷", "leads"] },
+  { k: "leadToCall", label: "Email → call", kind: "calc", f: ["calls", "÷", "leads"] },
   { k: "callToClose", label: "Close rate", kind: "calc", f: ["enrollments", "÷", "calls"] },
-  { k: "clickToLead", label: "Click → lead", kind: "calc", f: ["leads", "÷", "link clicks"] },
+  { k: "clickToLead", label: "Click → email", kind: "calc", f: ["leads", "÷", "link clicks"] },
   { k: "clickToBuy", label: "Click → low ticket", kind: "calc", f: ["buyers", "÷", "link clicks"] },
   { k: "buyerToCall", label: "Low ticket → call", kind: "calc", f: ["calls", "÷", "buyers"] },
   { k: "spend", label: "Spend", kind: "calc", f: ["spend"] },

@@ -253,20 +253,37 @@ export async function reportExtColumns(params = {}) {
   const endMs = anchorageMidnightUTC(endStr).getTime() + 86400000 - 1;
   const prefix = platform === "meta" ? "meta-ad:" : "google-ad:";
 
+  // A call or enrollment by someone who bought a protocol first goes to the ad in
+  // that order's link (ad -> $17 order -> call), whatever their older touches were --
+  // otherwise a buyer who'd opted in years ago credited the call to that old ad.
+  const protoByContact = new Map();
+  for (const o of readJson(CHALLENGE_ORDERS_FILE, [])) {
+    if (o.test || o.status !== "paid" || !o.paidAt || !o.contactId) continue;
+    const key = adKeyFromAttr(o.attr);
+    if (!key || key.endsWith(":unknown")) continue;
+    if (!protoByContact.has(o.contactId)) protoByContact.set(o.contactId, []);
+    protoByContact.get(o.contactId).push({ atMs: new Date(o.paidAt).getTime(), key });
+  }
+  const protoKey = (contactId, atMs) => {
+    let k = null;
+    for (const o of protoByContact.get(contactId) || []) if (o.atMs <= atMs + 5 * 60000 && (!k || o.atMs > k.atMs)) k = o;
+    return k?.key || null;
+  };
+
   // Conversions: [{contactId, atMs, add: {metric: n}, list, amount}]
   const conv = [];
   for (const e of crmEventRuns(startMs, endMs)) {
     if (!e.contactId) continue;
     const add = { leads: 0 };
     if (e.kind === "emails") { add.leads = 1; add[e.program === "gym" ? "emailsGym" : "emailsOnline"] = 1; conv.push({ contactId: e.contactId, atMs: e.atMs, add, list: "leads" }); }
-    else { add[e.program === "gym" ? "applications" : "bookings"] = 1; add.calls = 1; delete add.leads; conv.push({ contactId: e.contactId, atMs: e.atMs, add, list: "calls" }); }
+    else { add[e.program === "gym" ? "applications" : "bookings"] = 1; add.calls = 1; delete add.leads; conv.push({ contactId: e.contactId, atMs: e.atMs, add, list: "calls", forceKey: protoKey(e.contactId, e.atMs) }); }
   }
   let enrollError = null;
   try {
     for (const en of await enrollmentsInRange(startStr, endStr)) {
       const c = findContactMatchDb(en.email, en.phone);
       if (!c) continue;
-      conv.push({ contactId: c.id, atMs: anchorageMidnightUTC(en.day).getTime() + 12 * 3600000, add: { enrollments: 1, revenue: en.amount }, list: "enrollments" });
+      conv.push({ contactId: c.id, atMs: anchorageMidnightUTC(en.day).getTime() + 12 * 3600000, add: { enrollments: 1, revenue: en.amount }, list: "enrollments", forceKey: protoKey(c.id, anchorageMidnightUTC(en.day).getTime() + 86400000) });
     }
   } catch (e) { enrollError = e.message; }
   if (financialsDbAvailable()) {

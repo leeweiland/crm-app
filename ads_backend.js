@@ -280,11 +280,15 @@ function matchedBookingCancelled(run, bookingsByContact) {
 export function crmEventRuns(startMs, endMs) {
   const flows = readJson(FLOWS_FILE, []);
   const runs = readJson(RUNS_FILE, []);
-  const findFlowId = (needle) => flows.find(f => (f.name || "").toUpperCase().includes(needle))?.id || null;
-  const defs = CRM_EVENTS.map(d => ({ ...d, flowId: findFlowId(d.needle) })).filter(d => d.flowId);
-  const onlineBookingFlowId = defs.find(d => d.needle === "ONLINE BOOKING")?.flowId;
+  // EVERY flow whose name holds the needle, not just the first: "3 ONLINE BOOKING &
+  // APPLICATION" (the newer online calendar, where Handstand buyers book) was
+  // silently left out of calls while only "3 ONLINE BOOKING" matched (fixed 2026-11-25).
+  const flowsFor = (needle) => flows.filter(f => (f.name || "").toUpperCase().includes(needle)).map(f => f.id);
+  const byFlow = new Map();
+  for (const d of CRM_EVENTS) for (const id of flowsFor(d.needle)) if (!byFlow.has(id)) byFlow.set(id, d);
+  const onlineBookingFlowIds = new Set(flowsFor("ONLINE BOOKING"));
   const bookingsByContact = new Map();
-  if (onlineBookingFlowId) {
+  if (onlineBookingFlowIds.size) {
     for (const b of readJson(BOOKINGS_FILE, [])) {
       if (!bookingsByContact.has(b.contactId)) bookingsByContact.set(b.contactId, []);
       bookingsByContact.get(b.contactId).push(b);
@@ -294,11 +298,10 @@ export function crmEventRuns(startMs, endMs) {
   for (const run of runs) {
     const enteredMs = new Date(run.enteredAt).getTime();
     if (enteredMs < startMs || enteredMs > endMs) continue;
-    for (const d of defs) {
-      if (run.flowId !== d.flowId) continue;
-      if (run.flowId === onlineBookingFlowId && matchedBookingCancelled(run, bookingsByContact)) continue;
-      out.push({ contactId: run.contactId || null, event: d.event, program: d.program, kind: d.kind, atMs: enteredMs });
-    }
+    const d = byFlow.get(run.flowId);
+    if (!d) continue;
+    if (onlineBookingFlowIds.has(run.flowId) && matchedBookingCancelled(run, bookingsByContact)) continue;
+    out.push({ contactId: run.contactId || null, event: d.event, program: d.program, kind: d.kind, atMs: enteredMs });
   }
   return out;
 }
