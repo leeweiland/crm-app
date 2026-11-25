@@ -1090,3 +1090,7 @@ body { margin: 0; }
 .chat-panel-header a.chat-panel-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #383842; border-radius: 9px; background: rgba(255,255,255,.04); transition: border-color .15s, background .15s; }
 .chat-panel-header a.chat-panel-name:hover, .chat-panel-header a.chat-panel-name:focus-visible { color: var(--pra-white); text-decoration: none; border-color: var(--pra-blue); background: rgba(0,155,255,.10); }
 .chat-panel-header a.chat-panel-name .cpn-chev { font-size: 1.1em; line-height: 1; color: var(--pra-dim); }
+/* ...with a blue glow + bright chevron (Lee, 2026-11-24) */
+.chat-panel-header a.chat-panel-name { padding: 4px 12px; gap: 7px; border: 1.5px solid #009bff; border-radius: 10px; background: rgba(0,155,255,.14); box-shadow: 0 0 10px 1px rgba(0,155,255,.55); }
+.chat-panel-header a.chat-panel-name:hover, .chat-panel-header a.chat-panel-name:focus-visible { background: rgba(0,155,255,.24); box-shadow: 0 0 16px 3px rgba(0,155,255,.75); border-color: #009bff; }
+.chat-panel-header a.chat-panel-name .cpn-chev { font-size: 1.35em; font-weight: 800; color: #7fd0ff; text-shadow: 0 0 6px rgba(0,155,255,.9); }
