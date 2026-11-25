@@ -1256,8 +1256,13 @@ function praAppBridgeUser(req) {
   // POST /api/tasks: the app's "Put on hold" adds the resume/reconnect task (Lee, 2026-11-22).
   // GET one contact + the custom-field definitions: the app's admin "Details"
   // panel is this CRM contact card, read and edited live (Lee, 2026-11-24).
-  const ok = (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
-  return ok ? PRA_APP_USER : null;
+  // GET /api/calls-sheet/options: the Enrolled popup's program / payment lists
+  // (the app's Details panel opens this same popup, 2026-11-24).
+  const ok = (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || path === "/api/calls-sheet/options" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
+  if (!ok) return null;
+  // Which app admin did it (x-pra-app-actor), so "recorded by" shows their name.
+  const actor = String(req.headers["x-pra-app-actor"] || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);
+  return actor ? { ...PRA_APP_USER, first: actor, last: "" } : PRA_APP_USER;
 }
 // Thumbnail Studio's "YT Email" tab preps a campaign DRAFT for each new
 // long-form video (THUMBNAIL_STUDIO_BRIDGE_KEY, on crm-app and in

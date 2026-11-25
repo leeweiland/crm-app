@@ -10,6 +10,9 @@
 // ENROLLED with enrollKind "manual" so no new sale is recorded; the
 // "10 OFF HOLD" flow puts the buyers sheet back to ENROLLED.
 window.HoldPopup = (function () {
+  // The PRA app's admin Details panel loads this same file and points it at
+  // its CRM proxy (window.PRA_CRM_API_BASE); in the CRM it's just "".
+  const crmApi = (p, o) => fetch((window.PRA_CRM_API_BASE || "") + p, o);
   const END_DATE_FIELD = "d49b092b-3054-4d5c-b7fa-d4ac32e9df3b"; // the END DATE custom field
   let backdropEl = null;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -39,7 +42,7 @@ window.HoldPopup = (function () {
     return backdropEl;
   }
   async function loadContact(contactId) {
-    const r = await fetch(`/api/contacts/${contactId}`); if (!r.ok) throw new Error();
+    const r = await crmApi(`/api/contacts/${contactId}`); if (!r.ok) throw new Error();
     return (await r.json()).contact;
   }
 
@@ -89,9 +92,9 @@ window.HoldPopup = (function () {
       if (end) { cfp.enrollEndDate = longDate(end); cfp[END_DATE_FIELD] = longDate(end); }
       btn.disabled = true; msg.textContent = "Saving...";
       try {
-        const r = await fetch(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ON HOLD", customFieldsPatch: cfp }) });
+        const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ON HOLD", customFieldsPatch: cfp }) });
         if (!r.ok) throw new Error();
-        await fetch("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        await crmApi("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
           contactId, type: "task", dueAt: new Date(date + "T09:00:00").toISOString(),
           title: k === "resume" ? `${name(contact)} resumes training today (on hold since ${longDate(start)}) -- set status back to Enrolled` : `Reconnect with ${name(contact)} about resuming training (on hold since ${longDate(start)})`,
         }) }).catch(() => {});
@@ -119,7 +122,7 @@ window.HoldPopup = (function () {
       const btn = el.querySelector("#hpResume"), msg = el.querySelector("#hpMsg");
       btn.disabled = true; msg.textContent = "Saving...";
       try {
-        const r = await fetch(`/api/contacts/${contact.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", customFieldsPatch: { enrollKind: "manual", holdResumedOn: longDate(todayInput()) } }) });
+        const r = await crmApi(`/api/contacts/${contact.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", customFieldsPatch: { enrollKind: "manual", holdResumedOn: longDate(todayInput()) } }) });
         if (!r.ok) throw new Error();
         toast("Resumed -- Enrolled");
         opts.onCommitted && opts.onCommitted("manual");

@@ -7,12 +7,15 @@
 // change, not something this popup talks to directly. Browser global, same
 // convention as call-popup.js.
 window.EnrollPopup = (function () {
+  // The PRA app's admin Details panel loads this same file and points it at
+  // its CRM proxy (window.PRA_CRM_API_BASE); in the CRM it's just "".
+  const crmApi = (p, o) => fetch((window.PRA_CRM_API_BASE || "") + p, o);
   // The one source of truth for these lists is calls_sheet_backend.js (which
   // also re-validates against them on save) -- fetched once and cached, so
   // this file never risks drifting from what the server actually accepts.
   let optionsPromise = null;
   function loadOptions() {
-    if (!optionsPromise) optionsPromise = fetch("/api/calls-sheet/options").then(r => r.json()).catch(() => ({ programOptions: { online: [], gym: [] }, paymentOptions: [] }));
+    if (!optionsPromise) optionsPromise = crmApi("/api/calls-sheet/options").then(r => r.json()).catch(() => ({ programOptions: { online: [], gym: [] }, paymentOptions: [] }));
     return optionsPromise;
   }
 
@@ -122,7 +125,7 @@ window.EnrollPopup = (function () {
     let contact, sheetOptions;
     try {
       const [contactRes, loadedOptions] = await Promise.all([
-        fetch(`/api/contacts/${contactId}`).then(r => { if (!r.ok) throw new Error(); return r.json(); }),
+        crmApi(`/api/contacts/${contactId}`).then(r => { if (!r.ok) throw new Error(); return r.json(); }),
         loadOptions(),
       ]);
       contact = contactRes.contact;
@@ -352,7 +355,7 @@ window.EnrollPopup = (function () {
       if (selectedKind === "manual") {
         btn.disabled = true; msg.textContent = "Saving...";
         try {
-          const r = await fetch(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", customFieldsPatch: { enrollKind: "manual" } }) });
+          const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", customFieldsPatch: { enrollKind: "manual" } }) });
           if (!r.ok) { btn.disabled = false; msg.textContent = "Could not save"; return; }
           toast("Marked as Enrolled");
           opts.onCommitted && opts.onCommitted("manual");
@@ -407,7 +410,7 @@ window.EnrollPopup = (function () {
         // writing it here too, the flow would silently route based on
         // whatever (or nothing) was already there instead of what was just
         // picked in this popup.
-        const r = await fetch(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", programType: customFieldsPatch.enrollProgramType, customFieldsPatch }) });
+        const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", programType: customFieldsPatch.enrollProgramType, customFieldsPatch }) });
         if (!r.ok) { btn.disabled = false; msg.textContent = "Could not save"; return; }
         toast(selectedKind === "renewal" ? "Renewal recorded -- adding it to the sheet now" : selectedKind === "travel" ? "Travel booking recorded -- adding it to the sheet now" : "Enrolled -- recording the sale in the sheet now");
         opts.onCommitted && opts.onCommitted(selectedKind);
