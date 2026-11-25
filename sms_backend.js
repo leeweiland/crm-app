@@ -52,7 +52,10 @@ function getTwilioClient() {
 // Twilio as if it were domestic.
 export function normalizePhoneToE164(phone) {
   const raw = String(phone || "").trim();
-  if (raw.startsWith("+")) return raw;
+  // "+"-prefixed numbers keep their country code but lose display formatting
+  // ("+1 719-477-3473" -> "+17194773473"); 11,970 contacts were stored that
+  // way and every text to them failed the +1\d{10} check as "international".
+  if (raw.startsWith("+")) return "+" + raw.slice(1).replace(/\D/g, "");
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 10 && /^[2-9]/.test(digits)) return "+1" + digits;
   if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
