@@ -181,7 +181,11 @@
     // all: sms_backend.js sent it to Twilio but never saved it on the
     // logged row, so even a successfully-delivered MMS showed as a blank
     // bubble here.
-    const mediaHtml = item.mediaUrl ? `<img class="sms-bubble-media" src="${escapeHtml(item.mediaUrl)}" alt=""/>` : '';
+    // A voice note (or any audio a contact sends) plays in our own player.
+    const isAudio = item.mediaUrl && /\.(mp3|m4a|ogg|wav|amr)(\?|$)/i.test(item.mediaUrl);
+    const mediaHtml = !item.mediaUrl ? '' : isAudio
+      ? (window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src: item.mediaUrl, peaksUrl: /^\/uploads\/[\w-]+\.mp3$/.test(item.mediaUrl) ? item.mediaUrl.replace(/\.mp3$/, '.json') : '' }) : `<audio controls src="${escapeHtml(item.mediaUrl)}"></audio>`)
+      : `<img class="sms-bubble-media" src="${escapeHtml(item.mediaUrl)}" alt=""/>`;
     const textHtml = (item.body || item.bodyPreview) ? escapeHtml(item.body || item.bodyPreview) : '';
     return `
       <div class="bubble-row ${item.direction}">
@@ -1098,15 +1102,22 @@
       try {
         const blob = await window.PRAVoiceNote.stop();
         if (!blob) throw new Error('Nothing was recorded');
-        const text = await window.PRAVoiceNote.transcribe(blob, '/api/inbox/transcribe');
-        if (!text) throw new Error('No words were heard in that voice note');
+        // The actual recording goes up (converted to MP3 only) with its
+        // waveform; it comes back with the transcript, and both are sent
+        // together -- transcript as the text, the recording attached.
+        const meta = encodeURIComponent(JSON.stringify({ duration: blob.duration || 0, peaks: window.PRAVoiceNote.peaks(blob.levels, 48) }));
+        const r = await fetch('/api/inbox/voice-note', { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm', 'X-Voice-Meta': meta }, body: blob });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) throw new Error(d.error || 'Could not send the voice note');
         if (state.contactId !== forContact) throw new Error('Switched conversations -- voice note not sent');
         vnBusy = false;
         vnSyncUi();
         const bodyEl = container.querySelector('#composeBody');
         if (!bodyEl) throw new Error('Could not send');
+        const text = d.text || 'Voice note';
         bodyEl.value = text;
         state.composeDraftByContact[forContact] = text;
+        state.composePendingMediaByContact[forContact] = d.url;
         await sendComposeMessage();
       } catch (e) {
         showToast((e && e.message) || 'Could not send the voice note', true);

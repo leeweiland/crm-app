@@ -5,6 +5,8 @@ import { readJsonBody, sendJson, getSessionUser, DATA_DIR } from "./auth_backend
 
 const UPLOADS_DIR = join(DATA_DIR, "uploads");
 const MIME_TO_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
+// Served-only types (voice notes: the recording + its waveform file).
+const SERVE_EXTRA = { mp3: "audio/mpeg", json: "application/json" };
 
 export async function handleUploadsRequest(req, res, url) {
   const p = url.pathname;
@@ -16,7 +18,7 @@ export async function handleUploadsRequest(req, res, url) {
     const filePath = join(UPLOADS_DIR, fileMatch[1]);
     if (!existsSync(filePath)) { res.writeHead(404); res.end("Not found"); return true; }
     const ext = fileMatch[1].split(".").pop();
-    const mime = Object.entries(MIME_TO_EXT).find(([, e]) => e === ext)?.[0] || "application/octet-stream";
+    const mime = Object.entries(MIME_TO_EXT).find(([, e]) => e === ext)?.[0] || SERVE_EXTRA[ext] || "application/octet-stream";
     res.writeHead(200, { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable" });
     res.end(readFileSync(filePath));
     return true;

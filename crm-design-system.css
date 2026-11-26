@@ -1167,3 +1167,8 @@ body { margin: 0; }
 .compose-row .compose-left-actions, .compose-row .compose-send-group { align-self: flex-end; align-items: flex-end; }
 .compose-row .compose-mini-btn { height: 37px; width: 35px; }
 .compose-row #composeScheduleBtn svg, .compose-row .compose-send-btn svg { width: 18px; height: 18px; display: block; }
+/* Voice note inside a text bubble: the bubble is wide enough for the player. */
+.bubble-content:has(.vp) { max-width: 85%; }
+.sms-bubble:has(.vp) { min-width: min(240px, 100%); }
+.sms-bubble .vp { min-width: 0; width: 100%; max-width: 280px; }
+.sms-bubble .vp + * { margin-top: 6px; }

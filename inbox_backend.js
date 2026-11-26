@@ -1,7 +1,13 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
 import { searchYouTube } from "./content_library.js";
-import { transcribeRequestAudio } from "./transcribe.js";
+import { transcribeRequestAudio, readRequestAudio, transcribeAudioBuffer } from "./transcribe.js";
+import ffmpegPath from "ffmpeg-static";
+import { execFile } from "child_process";
+import { writeFileSync as fsWrite, readFileSync as fsRead, unlinkSync as fsUnlink, existsSync as fsExists, mkdirSync as fsMkdir } from "fs";
+import { join as pathJoin } from "path";
+import { tmpdir } from "os";
+import { DATA_DIR } from "./auth_backend.js";
 import { findContactMatch } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb, filterContacts } from "./contacts_db.js";
 import { MESSAGE_LOG_FILE, logMessage, contactIdsForMessageIds } from "./message_log.js";
@@ -60,7 +66,10 @@ async function sendInboxMessage({ contact, channel, subject, body, sender, quote
     // instead of the old "insert the raw URL as text" fallback, which just
     // rendered as a bare link.
     const gifSrc = mediaUrl && mediaUrl.startsWith("/") ? getPublicBaseUrl() + mediaUrl : mediaUrl;
-    const gifHtml = mediaUrl ? `<div><img src="${gifSrc}" alt="" style="max-width:320px"/></div>` : "";
+    // A voice note can't play inside an email -- it goes as a link to the recording.
+    const gifHtml = !mediaUrl ? "" : /\.(mp3|m4a|ogg|wav)$/i.test(mediaUrl)
+      ? `<p><a href="${gifSrc}" style="display:inline-block;padding:10px 16px;border-radius:20px;background:#009bff;color:#fff;text-decoration:none;font-weight:bold">&#9654; Listen to the voice note</a></p>`
+      : `<div><img src="${gifSrc}" alt="" style="max-width:320px"/></div>`;
     const html = body.replace(/\n/g, "<br/>") + gifHtml;
     const blocks = [{ id: "b1", type: "text", html }];
     const theme = getEmailTheme();
@@ -184,7 +193,7 @@ function withContact(item, contactsById) {
 // rather than a live call feed.
 export async function handleInboxRequest(req, res, url) {
   const p = url.pathname;
-  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/transcribe" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
+  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/transcribe" || p === "/api/inbox/voice-note" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
   if (!owned) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -232,6 +241,38 @@ export async function handleInboxRequest(req, res, url) {
       return sendJson(res, 200, { gifs, sent });
     } catch (e) {
       return sendJson(res, 200, { gifs: [], error: e.message });
+    }
+  }
+
+  // Reply box mic (Lee, 2026-11-26): the person's OWN recording + its
+  // transcript. The recording is only converted to MP3 (plays on every
+  // phone, and is what texts can carry as a picture-message attachment) and
+  // saved as a public /uploads file with its waveform beside it; the panel
+  // then sends the transcript with that file attached.
+  if (p === "/api/inbox/voice-note" && req.method === "POST") {
+    try {
+      let meta = {};
+      try { meta = JSON.parse(decodeURIComponent(String(req.headers["x-voice-meta"] || "")) || "{}"); } catch {}
+      const ct = String(req.headers["content-type"] || "audio/webm").split(";")[0].trim();
+      const raw = await readRequestAudio(req);
+      if (!raw.length) return sendJson(res, 400, { error: "No audio was received" });
+      let text = "";
+      try { text = await transcribeAudioBuffer(raw, ct); } catch (e) { console.error("[voice note transcribe]", e.message); }
+      const id = randomUUID();
+      const tin = pathJoin(tmpdir(), `vn-${id}.${/mp4|m4a|aac/.test(ct) ? "m4a" : /ogg/.test(ct) ? "ogg" : "webm"}`);
+      const dir = pathJoin(DATA_DIR, "uploads");
+      if (!fsExists(dir)) fsMkdir(dir, { recursive: true });
+      const out = pathJoin(dir, `${id}.mp3`);
+      try {
+        fsWrite(tin, raw);
+        await new Promise((ok, bad) => execFile(ffmpegPath, ["-y", "-i", tin, "-vn", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "48k", out], { timeout: 120000 }, (err) => err ? bad(err) : ok()));
+      } finally { try { fsUnlink(tin); } catch {} }
+      const peaks = Array.isArray(meta.peaks) ? meta.peaks.slice(0, 64).map(x => Math.round(Math.max(0, Math.min(1, Number(x) || 0)) * 100) / 100) : [];
+      fsWrite(pathJoin(dir, `${id}.json`), JSON.stringify({ peaks, duration: Math.round(Number(meta.duration) || 0) }));
+      return sendJson(res, 200, { text, url: `/uploads/${id}.mp3` });
+    } catch (e) {
+      console.error("[voice note]", e.message);
+      return sendJson(res, 500, { error: "Could not process the voice note" });
     }
   }
 
