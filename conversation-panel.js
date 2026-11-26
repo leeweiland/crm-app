@@ -1060,6 +1060,9 @@
     // ── Voice note (Lee, 2026-11-26): the mic records right away; trash =
     // delete, Send = transcribe + send it on this channel (SMS or email).
     let vnBusy = false, vnSec = 0;
+    // Loaded up front so the first mic tap starts recording (and the level
+    // meter) straight from the tap -- phones only allow audio from a tap.
+    if (!window.PRAVoiceNote && !document.querySelector('script[src="/voice-note.js"]')) { const sc = document.createElement('script'); sc.src = '/voice-note.js'; document.head.appendChild(sc); }
     const vnActive = () => vnBusy || !!(window.PRAVoiceNote && window.PRAVoiceNote.isRecording());
     function vnSyncUi(label) {
       const bar = container.querySelector('#composeBar');
