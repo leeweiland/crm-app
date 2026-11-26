@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
 import { searchYouTube } from "./content_library.js";
+import { transcribeRequestAudio } from "./transcribe.js";
 import { findContactMatch } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb, filterContacts } from "./contacts_db.js";
 import { MESSAGE_LOG_FILE, logMessage, contactIdsForMessageIds } from "./message_log.js";
@@ -183,7 +184,7 @@ function withContact(item, contactsById) {
 // rather than a live call feed.
 export async function handleInboxRequest(req, res, url) {
   const p = url.pathname;
-  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
+  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/transcribe" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
   if (!owned) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -232,6 +233,12 @@ export async function handleInboxRequest(req, res, url) {
     } catch (e) {
       return sendJson(res, 200, { gifs: [], error: e.message });
     }
+  }
+
+  // Reply box mic: voice note -> text (the panel then sends it).
+  if (p === "/api/inbox/transcribe" && req.method === "POST") {
+    try { return sendJson(res, 200, { text: await transcribeRequestAudio(req) }); }
+    catch (e) { console.error("[transcribe]", e.message); return sendJson(res, 500, { error: e.message }); }
   }
 
   // Reply box keyboard's Videos tab: long-form YouTube from all 3 channels

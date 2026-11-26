@@ -1144,3 +1144,16 @@ body { margin: 0; }
 .chat-panel-header a.chat-panel-name { padding: 4px 12px; gap: 7px; border: 1.5px solid #009bff; border-radius: 10px; background: rgba(0,155,255,.14); box-shadow: 0 0 10px 1px rgba(0,155,255,.55); }
 .chat-panel-header a.chat-panel-name:hover, .chat-panel-header a.chat-panel-name:focus-visible { background: rgba(0,155,255,.24); box-shadow: 0 0 16px 3px rgba(0,155,255,.75); border-color: #009bff; }
 .chat-panel-header a.chat-panel-name .cpn-chev { font-size: 1.35em; font-weight: 800; color: #7fd0ff; text-shadow: 0 0 6px rgba(0,155,255,.9); }
+
+/* ── Voice note in the reply bar (Lee, 2026-11-26) ── */
+.compose-vn-bar { display: none; flex: 1; align-items: center; gap: 10px; min-height: 38px; padding: 0 6px; min-width: 0; border: 1px solid var(--pra-border); border-radius: 10px; }
+#composeBar.vn-rec .compose-vn-bar { display: flex; }
+#composeBar.vn-rec #composeBody, #composeBar.vn-rec .compose-left-actions, #composeBar.vn-rec #composeVoiceBtn { display: none !important; }
+.compose-vn-bar .vn-trash { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,92,92,.12); color: #ff5c5c; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
+.compose-vn-bar .vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; flex-shrink: 0; animation: crmVnPulse 1s ease-in-out infinite; }
+@keyframes crmVnPulse { 50% { opacity: .25; } }
+.compose-vn-bar .vn-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.compose-vn-bar .vn-label { color: var(--pra-dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#composeBar.vn-busy .vn-dot { animation: none; background: var(--pra-blue); }
+#composeBar.vn-busy .vn-trash { opacity: .4; pointer-events: none; }
+#composeVoiceBtn svg { display: block; }

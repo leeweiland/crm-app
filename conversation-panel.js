@@ -1057,6 +1057,62 @@
     // indication of what it's reacting to -- there's no visual threading on
     // plain SMS the way there is in a real chat UI.
     let reactingToText = '';
+    // ── Voice note (Lee, 2026-11-26): the mic records right away; trash =
+    // delete, Send = transcribe + send it on this channel (SMS or email).
+    let vnBusy = false, vnSec = 0;
+    const vnActive = () => vnBusy || !!(window.PRAVoiceNote && window.PRAVoiceNote.isRecording());
+    function vnSyncUi(label) {
+      const bar = container.querySelector('#composeBar');
+      if (!bar) return;
+      bar.classList.toggle('vn-rec', vnActive());
+      bar.classList.toggle('vn-busy', vnBusy);
+      const t = container.querySelector('#composeVnTime'); if (t && window.PRAVoiceNote) t.textContent = window.PRAVoiceNote.fmt(vnSec);
+      const l = container.querySelector('#composeVnLabel'); if (l) l.textContent = label || (vnBusy ? 'Converting to text…' : 'Recording…');
+    }
+    async function startVoiceNote() {
+      if (vnActive() || !state.contactId) return;
+      if (mkWhich) closeComposeMk(false);
+      if (!window.PRAVoiceNote) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/voice-note.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+      vnSec = 0;
+      try {
+        await window.PRAVoiceNote.start(sec => { vnSec = sec; vnSyncUi(); });
+        vnSyncUi();
+      } catch (e) {
+        vnSyncUi();
+        showToast(e && e.name === 'NotAllowedError' ? 'Allow microphone access to record voice notes' : ((e && e.message) || 'Could not start recording'), true);
+      }
+    }
+    function cancelVoiceNote() {
+      if (vnBusy) return;
+      window.PRAVoiceNote?.cancel();
+      vnSyncUi();
+    }
+    async function sendVoiceNote() {
+      if (vnBusy) return;
+      vnBusy = true;
+      const forContact = state.contactId;
+      vnSyncUi();
+      try {
+        const blob = await window.PRAVoiceNote.stop();
+        if (!blob) throw new Error('Nothing was recorded');
+        const text = await window.PRAVoiceNote.transcribe(blob, '/api/inbox/transcribe');
+        if (!text) throw new Error('No words were heard in that voice note');
+        if (state.contactId !== forContact) throw new Error('Switched conversations -- voice note not sent');
+        vnBusy = false;
+        vnSyncUi();
+        const bodyEl = container.querySelector('#composeBody');
+        if (!bodyEl) throw new Error('Could not send');
+        bodyEl.value = text;
+        state.composeDraftByContact[forContact] = text;
+        await sendComposeMessage();
+      } catch (e) {
+        showToast((e && e.message) || 'Could not send the voice note', true);
+      } finally {
+        vnBusy = false;
+        vnSyncUi();
+      }
+    }
+
     // ── Composer keyboard (Lee, 2026-11-26, like WhatsApp) ──
     // One sticker button opens one panel: Emoji / GIF / Videos (long-form
     // YouTube from all 3 channels) / Saved (canned responses) / Attach,
@@ -1786,8 +1842,10 @@
                   </div>
                 </div>
               </div>
+              <div class="compose-vn-bar" id="composeVnBar"><button type="button" class="vn-trash" id="composeVnTrash" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="vn-dot"></span><span class="vn-time" id="composeVnTime">0:00</span><span class="vn-label" id="composeVnLabel">Recording…</span></div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
+                <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
                 <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'}">${SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
                   <button type="button" class="pra-btn pra-btn-outline compose-mini-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeScheduleBtn" title="Schedule for later">${CALENDAR_ICON}</button>
@@ -1933,7 +1991,10 @@
         // THIS contact -- see composeDraftByContact's own comment for why.
         const bodyEl = container.querySelector('#composeBody');
         if (bodyEl && contactId) bodyEl.addEventListener('input', () => { state.composeDraftByContact[contactId] = bodyEl.value; });
-        const sendBtn = container.querySelector('#composeSendBtn'); if (sendBtn) sendBtn.onclick = sendComposeMessage;
+        const sendBtn = container.querySelector('#composeSendBtn'); if (sendBtn) sendBtn.onclick = () => (vnActive() ? sendVoiceNote() : sendComposeMessage());
+        const voiceBtn = container.querySelector('#composeVoiceBtn'); if (voiceBtn) voiceBtn.onclick = (e) => { e.stopPropagation(); startVoiceNote(); };
+        const vnTrash = container.querySelector('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };
+        vnSyncUi(); // a re-render mid-recording keeps the recording bar up
         const scheduleBtn = container.querySelector('#composeScheduleBtn');
         if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); _toggleComposeSchedulePanel(); };
         const mkBtn = container.querySelector('#composeMkBtn');
