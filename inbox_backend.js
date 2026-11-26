@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
+import { searchYouTube } from "./content_library.js";
 import { findContactMatch } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb, filterContacts } from "./contacts_db.js";
 import { MESSAGE_LOG_FILE, logMessage, contactIdsForMessageIds } from "./message_log.js";
@@ -29,6 +30,7 @@ function escapeHtmlBasic(s) { return String(s || "").replace(/&/g, "&amp;").repl
 // scheduledAt/status, so sendDueScheduledMessages() below can fire it
 // through the exact same path a live Send would use.
 export const SCHEDULED_MESSAGES_FILE = "crm_scheduled_messages.json";
+const GIF_USAGE_FILE = "crm_gif_usage.json";
 
 // Same "mark the whole thread handled" effect as the /done endpoint below,
 // pulled out so the scheduled-send job can apply it server-side after a
@@ -181,7 +183,7 @@ function withContact(item, contactsById) {
 // rather than a live call feed.
 export async function handleInboxRequest(req, res, url) {
   const p = url.pathname;
-  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
+  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
   if (!owned) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -219,10 +221,25 @@ export async function handleInboxRequest(req, res, url) {
         preview: g.images?.fixed_width?.url || g.images?.original?.url,
         full: g.images?.original?.url,
       })).filter(g => g.preview && g.full);
-      return sendJson(res, 200, { gifs });
+      // No search yet: the GIFs this team already sent come first.
+      let sent = [];
+      if (!q) {
+        const usage = readJson(GIF_USAGE_FILE, {});
+        sent = Object.entries(usage).sort((a, b) => (b[1].n - a[1].n) || String(b[1].last).localeCompare(String(a[1].last))).slice(0, 24)
+          .map(([u]) => ({ preview: u.replace(/\/giphy\.gif$/, "/200w.gif"), full: u }));
+      }
+      return sendJson(res, 200, { gifs, sent });
     } catch (e) {
       return sendJson(res, 200, { gifs: [], error: e.message });
     }
+  }
+
+  // Reply box keyboard's Videos tab: long-form YouTube from all 3 channels
+  // (newest first, or a title search). See content_library.js.
+  if (p === "/api/inbox/content" && req.method === "GET") {
+    const q = (url.searchParams.get("q") || "").trim();
+    try { return sendJson(res, 200, { youtube: await searchYouTube(q, q ? 60 : 40) }); }
+    catch (e) { return sendJson(res, 200, { youtube: [], error: e.message }); }
   }
 
   // A user's own sent/received SMS+email -- messages they personally sent
@@ -691,6 +708,10 @@ export async function handleInboxRequest(req, res, url) {
     // real and sendable -- a real MMS/picture message legitimately has no
     // text either. Every other send still needs real text.
     if (!mediaUrl && (!body || !body.trim())) return sendJson(res, 400, { error: "Message is required" });
+    // Count Giphy GIFs sent, for the GIF tab's "Sent before" row.
+    if (mediaUrl && /^https:\/\/media\d*\.giphy\.com\//.test(mediaUrl)) {
+      try { const usage = readJson(GIF_USAGE_FILE, {}); const k = mediaUrl.split("?")[0]; usage[k] = { n: (usage[k]?.n || 0) + 1, last: new Date().toISOString() }; writeJson(GIF_USAGE_FILE, usage); } catch {}
+    }
     // Sending "as" a teammate (compose panel's From dropdown, email only) --
     // admin only (enforced here too, not just by hiding the dropdown
     // client-side), and only trusts fromUserId enough to look up a REAL

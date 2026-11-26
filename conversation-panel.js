@@ -352,11 +352,12 @@
         if (bookingPanel?.classList.contains('open') && !bookingPanel.contains(e.target) && e.target.id !== 'chatBookingBtn' && !e.target.closest('#chatBookingBtn')) inst._toggleBookingPanel(false);
         const composeSchedulePanel = root.querySelector('#composeSchedulePanel');
         if (composeSchedulePanel?.classList.contains('open') && !composeSchedulePanel.contains(e.target) && e.target.id !== 'composeScheduleBtn' && !e.target.closest('#composeScheduleBtn')) inst._toggleComposeSchedulePanel(false);
-        const composeEmojiPanel = root.querySelector('#composeEmojiPanel');
-        const mkDocked = !!e.target.closest('#composeBar.mk-dock');
-        if (composeEmojiPanel?.classList.contains('open') && !mkDocked && !composeEmojiPanel.contains(e.target) && e.target.id !== 'composeEmojiBtn' && !e.target.closest('#composeEmojiBtn') && e.target.id !== 'msgReactMoreBtn') inst._toggleComposeEmojiPanel(false);
-        const composeGifPanel = root.querySelector('#composeGifPanel');
-        if (composeGifPanel?.classList.contains('open') && !mkDocked && !composeGifPanel.contains(e.target) && e.target.id !== 'composeGifBtn' && !e.target.closest('#composeGifBtn')) inst._toggleComposeGifPanel(false);
+        // Emoji/GIF/videos/saved keyboard: taps inside it (or anywhere in the
+        // reply bar while it's docked on a phone) keep it up. Re-rendered
+        // rows are no longer in the page, so they don't count as "outside".
+        const composeMkPanel = root.querySelector('#composeMkPanel');
+        if (composeMkPanel?.classList.contains('open') && e.target.isConnected && !composeMkPanel.contains(e.target)
+          && !e.target.closest('#composeMkBtn') && e.target.id !== 'msgReactMoreBtn' && !e.target.closest('#composeBar.mk-dock')) inst._closeComposeMk(false);
         const msgReactPanel = root.querySelector('#msgReactPanel');
         if (msgReactPanel?.classList.contains('open') && !msgReactPanel.contains(e.target)) inst._toggleMsgReactPanel(false);
         const composePasteMenu = root.querySelector('#composePasteMenu');
@@ -408,7 +409,7 @@
       anchorRaf = requestAnimationFrame(step);
     }
     container.addEventListener('focusin', (e) => {
-      if (e.target.id === 'composeBody' && mkWhich) closeMediaKb();
+      if (e.target.id === 'composeBody' && mkWhich && container.querySelector('#composeBar.mk-dock')) closeComposeMk(false);
       if (!isPhone() || !e.target.closest('.compose-bar')) return;
       if (!container.classList.contains('compose-focused')) { fullViewportH = viewportH(); keyboardSeen = false; holdThreadPosition(); }
       container.classList.add('compose-focused');
@@ -1056,33 +1057,38 @@
     // indication of what it's reacting to -- there's no visual threading on
     // plain SMS the way there is in a real chat UI.
     let reactingToText = '';
-    let emojiTabsWired = false;
-    function renderEmojiGrid(activeCat) {
+    // ── Composer keyboard (Lee, 2026-11-26, like WhatsApp) ──
+    // One sticker button opens one panel: Emoji / GIF / Videos (long-form
+    // YouTube from all 3 channels) / Saved (canned responses) / Attach,
+    // tabs along the bottom. Desktop: a large popup. Phone: slides up in
+    // place of the phone keyboard under the reply box (#composeBar.mk-dock)
+    // and the sticker button turns into a keyboard button.
+    let mkWhich = null;          // open tab, or null
+    let mkLastTab = 'emoji';
+    let mkEmojiCat = null;
+    let mkGifQuery = '', mkVideoQuery = null, mkSavedQuery = '';
+    const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 12.6V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5.6L20 12.6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.6 20v-3.4a4 4 0 0 1 4-4H20" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="9.6" r="1.05" fill="#009bff"/><circle cx="14" cy="9.6" r="1.05" fill="#009bff"/><path d="M8.2 13.1c.9 1.1 2.1 1.6 3.4 1.5" stroke="#009bff" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
+    function renderEmojiGrid() {
       const tabsEl = container.querySelector('#composeEmojiTabs');
       const gridEl = container.querySelector('#composeEmojiGrid');
       if (!tabsEl || !gridEl) return;
-      const names = Object.keys(EMOJI_CATEGORIES);
-      const active = activeCat && EMOJI_CATEGORIES[activeCat] ? activeCat : names[0];
-      tabsEl.innerHTML = names.map(name =>
-        `<span class="emoji-tab${name === active ? ' active' : ''}" data-cat="${name}" title="${name}">${EMOJI_CATEGORIES[name][0]}</span>`
-      ).join('');
-      gridEl.innerHTML = EMOJI_CATEGORIES[active].map(e => `<span>${e}</span>`).join('');
-      tabsEl.querySelectorAll('.emoji-tab').forEach(tab => tab.onclick = () => renderEmojiGrid(tab.dataset.cat));
-      gridEl.querySelectorAll('span').forEach(span => span.onclick = () => onEmojiPicked(span.textContent));
+      const recents = mkRecentEmojis();
+      const cats = (recents.length ? [['Recent', MK_CLOCK_SVG, recents]] : [])
+        .concat(Object.entries(EMOJI_CATEGORIES).map(([n, list]) => [n, list[0], list]));
+      if (!mkEmojiCat || !cats.some(c => c[0] === mkEmojiCat)) mkEmojiCat = cats[0][0];
+      tabsEl.innerHTML = cats.map(([n, icon]) => `<span class="emoji-tab${n === mkEmojiCat ? ' active' : ''}" data-cat="${escapeHtml(n)}" title="${escapeHtml(n)}">${icon}</span>`).join('');
+      gridEl.innerHTML = cats.find(c => c[0] === mkEmojiCat)[2].map(e => `<span class="mk-emoji">${e}</span>`).join('');
     }
     function onEmojiPicked(emoji) {
-      // Captured before closing -- _toggleComposeEmojiPanel(false) itself
-      // resets emojiPickMode back to 'insert' (its generic close-from-
-      // anywhere behavior, e.g. a click outside), so checking the mode
-      // after closing always read the just-reset default instead of
-      // whatever this actual pick was for.
-      const mode = emojiPickMode;
-      if (mode === 'react') { _toggleComposeEmojiPanel(false); sendQuickReaction(emoji); return; }
-      // Stays open for the next emoji, like WhatsApp; on a phone with the
-      // emoji keyboard up the reply box stays unfocused so the phone
-      // keyboard doesn't pop over it.
+      if (emojiPickMode === 'react') { closeComposeMk(false); sendQuickReaction(emoji); return; }
+      // Stays open for the next emoji, like WhatsApp; on a phone the reply
+      // box stays unfocused so the phone keyboard doesn't pop over it.
       const bodyEl = container.querySelector('#composeBody');
       if (bodyEl) insertAtCursor(bodyEl, emoji, !!container.querySelector('#composeBar.mk-dock'));
+      try { localStorage.setItem('crm-emoji-recent', JSON.stringify([emoji, ...mkRecentEmojis().filter(x => x !== emoji)].slice(0, 32))); } catch {}
     }
     function insertAtCursor(el, text, noFocus) {
       const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? el.value.length;
@@ -1091,27 +1097,6 @@
       el.selectionStart = el.selectionEnd = start + text.length;
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    function _toggleComposeEmojiPanel(forceOpen) {
-      const panel = container.querySelector('#composeEmojiPanel');
-      const btn = container.querySelector('#composeEmojiBtn');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) _toggleComposeGifPanel(false); // mutually exclusive -- only one picker open at a time
-      panel.classList.toggle('open', opening);
-      const reacting = opening && emojiPickMode === 'react';
-      panel.classList.toggle('mk-react', reacting);
-      if (opening) { renderEmojiGrid(); if (!emojiTabsWired) emojiTabsWired = true; mkPlace(panel, btn, 'emoji', !reacting); }
-      else emojiPickMode = 'insert'; // closing any other way (outside click, Esc) cancels a pending reaction pick
-      mkSync();
-    }
-    // ── Emoji + GIF keyboard (Lee, 2026-11-26, like WhatsApp) ──
-    // Desktop: a wide fixed-size popup with Emoji / GIF tabs at the bottom.
-    // Phone: it slides up in place of the phone keyboard, under the reply
-    // box (#composeBar.mk-dock), and the smiley button turns into a
-    // keyboard button that brings the phone keyboard back.
-    let mkWhich = null; // 'emoji' | 'gif' | null -- which keyboard panel is up
-    let mkGifQuery = '';
-    const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
     function mkRememberKeyboard(h) {
       h = Number(h) || 0;
       if (h > 150 && h < 700) { try { localStorage.setItem('crm-kb-h', String(Math.round(h))); } catch {} }
@@ -1124,11 +1109,19 @@
       try { h = Number(localStorage.getItem('crm-kb-h')) || 0; } catch {}
       return Math.max(250, Math.min(h || 300, Math.round(window.innerHeight * 0.5)));
     }
-    function mkPlace(panel, btn, which, canDock) {
+    function openComposeMk(tab, { react = false } = {}) {
+      const panel = container.querySelector('#composeMkPanel');
       const bar = container.querySelector('#composeBar');
-      container.querySelectorAll('.mk-tab').forEach(b => b.classList.toggle('active', b.dataset.mk === which));
-      if (canDock) mkWhich = which;
-      if (canDock && isPhone() && bar) {
+      const btn = container.querySelector('#composeMkBtn');
+      if (!panel || !bar) return;
+      if (!react) emojiPickMode = 'insert';
+      panel.dataset.tab = tab;
+      panel.classList.add('open');
+      panel.classList.toggle('mk-react', react);
+      mkWhich = tab;
+      if (!react && tab !== 'attach') mkLastTab = tab;
+      panel.querySelectorAll('.mk-tab').forEach(b => b.classList.toggle('active', b.dataset.mk === tab));
+      if (!react && isPhone()) {
         const th = container.querySelector('#chatThread');
         const fromBottom = th ? th.scrollHeight - th.scrollTop - th.clientHeight : 0;
         ['left', 'top', 'maxHeight', 'visibility'].forEach(k => { panel.style[k] = ''; });
@@ -1136,34 +1129,137 @@
         bar.classList.add('mk-dock');
         container.classList.add('compose-focused');
         const a = document.activeElement;
-        if (a && bar.contains(a) && (a.id === 'composeBody' || a.id === 'composeGifSearch')) a.blur();
+        if (a && bar.contains(a)) a.blur();
         if (th && fromBottom < 60) requestAnimationFrame(() => { th.scrollTop = th.scrollHeight; });
-      } else if (btn) positionPanelAboveButton(panel, btn);
-    }
-    // Call after any open/close: undocks once neither panel is open and
-    // swaps the smiley/keyboard icon.
-    function mkSync() {
-      const bar = container.querySelector('#composeBar');
-      const anyOpen = !!container.querySelector('#composeEmojiPanel.open:not(.mk-react), #composeGifPanel.open');
-      if (!anyOpen) {
-        mkWhich = null;
-        if (bar?.classList.contains('mk-dock')) {
-          bar.classList.remove('mk-dock');
-          if (document.activeElement?.id !== 'composeBody') container.classList.remove('compose-focused');
-        }
+      } else {
+        bar.classList.remove('mk-dock');
+        if (btn) positionPanelAboveButton(panel, btn);
       }
-      const btn = container.querySelector('#composeEmojiBtn');
-      const kb = !!(bar && bar.classList.contains('mk-dock') && anyOpen);
+      mkSync();
+      if (tab === 'emoji') renderEmojiGrid();
+      if (tab === 'gif') { const si = container.querySelector('#composeGifSearch'); if (si && !si.value && mkGifQuery) si.value = mkGifQuery; loadGifs(si ? si.value.trim() : ''); }
+      if (tab === 'video') { const si = container.querySelector('#composeVideoSearch'); if (si && !si.value && mkVideoQuery) si.value = mkVideoQuery; loadMkVideos(si ? si.value.trim() : ''); }
+      if (tab === 'saved') { const si = container.querySelector('#composeSavedSearch'); if (si && !si.value && mkSavedQuery) si.value = mkSavedQuery; loadSaved(si ? si.value.trim() : ''); }
+    }
+    function closeComposeMk(focusBody) {
+      const panel = container.querySelector('#composeMkPanel');
+      const bar = container.querySelector('#composeBar');
+      panel?.classList.remove('open', 'mk-react');
+      emojiPickMode = 'insert';
+      mkWhich = null;
+      if (bar?.classList.contains('mk-dock')) {
+        bar.classList.remove('mk-dock');
+        if (!focusBody && document.activeElement?.id !== 'composeBody') container.classList.remove('compose-focused');
+      }
+      mkSync();
+      if (focusBody) container.querySelector('#composeBody')?.focus();
+    }
+    function mkSync() {
+      const btn = container.querySelector('#composeMkBtn');
+      const kb = !!(mkWhich && container.querySelector('#composeBar.mk-dock'));
       if (btn && btn.dataset.kb !== String(kb)) {
         btn.dataset.kb = String(kb);
-        btn.innerHTML = kb ? MK_KEYBOARD_SVG : '😊';
-        btn.title = kb ? 'Keyboard' : 'Emoji';
+        btn.innerHTML = kb ? MK_KEYBOARD_SVG : MK_STICKER_SVG;
+        btn.title = kb ? 'Keyboard' : 'Emoji, GIFs, videos and more';
       }
     }
-    function closeMediaKb(focusBody) {
-      _toggleComposeEmojiPanel(false);
-      _toggleComposeGifPanel(false);
-      if (focusBody) container.querySelector('#composeBody')?.focus();
+    // Old names, still used by the reaction "+" and the outside-click closer.
+    function _toggleComposeEmojiPanel(forceOpen) {
+      const open = mkWhich === 'emoji';
+      const opening = forceOpen === undefined ? !open : !!forceOpen;
+      if (opening) openComposeMk('emoji', { react: emojiPickMode === 'react' }); else closeComposeMk(false);
+    }
+    function _toggleComposeGifPanel(forceOpen) {
+      const opening = forceOpen === undefined ? mkWhich !== 'gif' : !!forceOpen;
+      if (opening) openComposeMk('gif'); else closeComposeMk(false);
+    }
+    function _closeComposeMk(focusBody) { closeComposeMk(focusBody); }
+
+    // Videos tab: newest long-form YouTube from all 3 channels, or a title
+    // search. Picking one puts its title + link into the reply box.
+    let mkVideoItems = [], mkVideoSeq = 0;
+    async function loadMkVideos(q) {
+      const list = container.querySelector('#composeVideoList');
+      if (!list) return;
+      const scroll = list.parentElement;
+      const seq = ++mkVideoSeq;
+      mkVideoQuery = q;
+      if (list.querySelector('.mk-video')) scroll.style.opacity = '.55';
+      else list.innerHTML = '<div class="mk-empty">Loading…</div>';
+      const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q)).catch(() => null);
+      const d = r && r.ok ? await r.json().catch(() => ({})) : {};
+      if (seq !== mkVideoSeq || !list.isConnected) return;
+      scroll.style.opacity = '';
+      mkVideoItems = d.youtube || [];
+      list.innerHTML = (mkVideoItems.length ? `<div class="mk-label">${q ? 'YouTube' : 'Newest on YouTube'}</div>` : '')
+        + mkVideoItems.map((v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
+            <div class="mk-video-thumb"><img src="${escapeHtml(v.thumb)}" loading="lazy" alt="" onerror="this.remove()"/><span class="mk-video-badge">${escapeHtml(v.brand)}</span></div>
+            <div class="mk-video-title">${escapeHtml(v.title)}</div>
+          </div>`).join('')
+        || `<div class="mk-empty">${q ? 'No videos match' : 'Could not load videos'}</div>`;
+      scroll.scrollTop = 0;
+    }
+    function useVideo(v) {
+      const bodyEl = container.querySelector('#composeBody');
+      if (!bodyEl || !v) return;
+      const docked = !!container.querySelector('#composeBar.mk-dock');
+      const before = bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length);
+      insertAtCursor(bodyEl, (before && !/\n$/.test(before) ? '\n\n' : '') + v.title + '\n' + v.url, docked);
+      closeComposeMk(!docked);
+    }
+
+    // Saved tab: canned responses (/api/sms-templates). {first_name} fills in
+    // with this contact's first name. Anyone on the team can add one.
+    let mkSavedItems = [], mkSavedSeq = 0;
+    async function loadSaved(q) {
+      const list = container.querySelector('#composeSavedList');
+      if (!list) return;
+      const seq = ++mkSavedSeq;
+      mkSavedQuery = q;
+      if (!list.querySelector('.mk-saved')) list.innerHTML = '<div class="mk-empty">Loading…</div>';
+      const r = await fetch('/api/sms-templates').catch(() => null);
+      const d = r && r.ok ? await r.json().catch(() => ({})) : {};
+      if (seq !== mkSavedSeq || !list.isConnected) return;
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      mkSavedItems = (d.templates || []).filter(t => words.every(w => `${t.name} ${t.body}`.toLowerCase().includes(w)))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      list.innerHTML = mkSavedItems.map((t, i) => `<div class="mk-saved" data-i="${i}">
+          <div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(t.name)}</div><div class="mk-saved-text">${escapeHtml(t.body)}</div></div>
+          <button type="button" class="mk-saved-del" data-del="${i}" title="Delete">✕</button>
+        </div>`).join('') || `<div class="mk-empty">${q ? 'No saved responses match' : 'No saved responses yet -- add one below'}</div>`;
+    }
+    function useSaved(t) {
+      const bodyEl = container.querySelector('#composeBody');
+      if (!bodyEl || !t) return;
+      const first = (getContact()?.first || '').trim();
+      const text = first ? String(t.body).replaceAll('{first_name}', first) : String(t.body);
+      const docked = !!container.querySelector('#composeBar.mk-dock');
+      insertAtCursor(bodyEl, text, docked);
+      closeComposeMk(!docked);
+    }
+    async function addSaved() {
+      const nameEl = container.querySelector('#composeSavedName');
+      const bodyEl = container.querySelector('#composeSavedBody');
+      const name = nameEl?.value.trim(), body = bodyEl?.value.trim();
+      if (!name || !body) { showToast('Give it a name and the message text', true); return; }
+      const r = await fetch('/api/sms-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, body }) }).catch(() => null);
+      if (!r || !r.ok) { showToast('Could not save', true); return; }
+      nameEl.value = ''; bodyEl.value = '';
+      container.querySelector('#composeSavedForm').style.display = 'none';
+      loadSaved(container.querySelector('#composeSavedSearch')?.value.trim() || '');
+    }
+
+    // Attach tab: a picture or GIF from this device (MMS / email image).
+    async function pickAttachment(tile) {
+      if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+      const forContact = state.contactId;
+      const label = tile?.querySelector('span');
+      if (tile) tile.disabled = true;
+      try {
+        const r = await window.MmsMedia.pickAndUpload({ onProgress: (t) => { if (label) label.textContent = (t.match(/\d+%/) || ['Uploading…'])[0]; } });
+        if (r) { closeComposeMk(false); state.composePendingMediaByContact[forContact] = r.url; render(); }
+      } catch (err) { showToast(err.message || 'Could not attach that file', true); }
+      finally { if (tile?.isConnected) { tile.disabled = false; if (label) label.textContent = 'Picture or GIF'; } }
     }
     // Sends the picked emoji as a brand-new outbound SMS to this contact --
     // there's no "reaction"/tapback concept on plain SMS the way chat-app's
@@ -1254,57 +1350,34 @@
       if (!grid) return;
       mkGifQuery = q || '';
       const seq = ++gifLoadSeq;
-      // The GIFs already showing stay put (dimmed) until the new ones arrive
-      // -- swapping in a one-line "Loading…" collapsed the box on every letter.
+      // What's showing stays put (dimmed) until the new GIFs arrive, so the
+      // box never collapses while typing a search.
       if (grid.querySelector('img')) grid.style.opacity = '.55';
-      else grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">Loading…</div>';
+      else grid.innerHTML = '<div class="mk-empty">Loading…</div>';
       const r = await fetch('/api/inbox/gifs?q=' + encodeURIComponent(q || '')).catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => null) : null;
-      if (seq !== gifLoadSeq || !grid.isConnected) return; // a newer search already went out
+      if (seq !== gifLoadSeq || !grid.isConnected) return;
       grid.style.opacity = '';
-      if (!d) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">Could not load GIFs.</div>'; return; }
-      if (d.needsConfig) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">GIF search isn\'t configured yet -- Settings &gt; Twilio &gt; GIF Search.</div>'; return; }
-      grid.innerHTML = (d.gifs || []).map(g => `<img src="${escapeHtml(g.preview)}" data-full="${escapeHtml(g.full)}" loading="lazy"/>`).join('') || '<div class="pra-muted" style="grid-column:1/-1">No results</div>';
+      if (!d) { grid.innerHTML = '<div class="mk-empty">Could not load GIFs.</div>'; return; }
+      if (d.needsConfig) { grid.innerHTML = '<div class="mk-empty">GIF search isn\'t configured yet -- Settings &gt; Twilio &gt; GIF Search.</div>'; return; }
+      const img = g => `<img src="${escapeHtml(g.preview)}" data-full="${escapeHtml(g.full)}" loading="lazy"/>`;
+      const sent = q ? [] : (d.sent || []);
+      const sentSet = new Set(sent.map(g => g.full));
+      const fresh = (d.gifs || []).filter(g => !sentSet.has(g.full));
+      grid.innerHTML = sent.length
+        ? `<div class="mk-label">Sent before</div>${sent.map(img).join('')}<div class="mk-label">Trending</div>${fresh.map(img).join('')}`
+        : (fresh.map(img).join('') || '<div class="mk-empty">No GIFs found</div>');
       grid.scrollTop = 0;
-      grid.querySelectorAll('img').forEach(img => img.onclick = () => sendGifPicked(img.dataset.full));
     }
-    // SMS can carry a real MMS attachment (sendSms's mediaUrl -- see
-    // inbox_backend.js's /api/inbox/send); email has no equivalent picker
-    // flow here (the compose box is plain text, not a rich editor), so a
-    // GIF picked on the email tab just inserts its URL as a normal link
-    // instead of silently doing nothing.
-    // Stages the GIF (attaches it, doesn't send it) -- picking one used to
-    // fire the send immediately with no chance to add text, review, or back
-    // out, which read as "tries to send immediately without clicking send"
-    // and, since a real MMS take a moment, as "doesn't send the gif" when
-    // someone expected to see it appear right away. Now it just shows a
-    // preview above the textarea (composeAttachmentPreviewHtml) and goes
-    // out together with the message on the next real Send click, exactly
-    // like typing text first.
+    // Stages the GIF (attaches it, doesn't send it): a preview above the
+    // reply box, sent together with the message on the next real Send.
     function sendGifPicked(url) {
-      _toggleComposeGifPanel(false);
+      closeComposeMk(false);
       mkGifQuery = '';
       const contactId = state.contactId;
       if (!contactId) return;
       state.composePendingMediaByContact[contactId] = url;
       render();
-    }
-    function _toggleComposeGifPanel(forceOpen) {
-      const panel = container.querySelector('#composeGifPanel');
-      const btn = container.querySelector('#composeGifBtn');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) _toggleComposeEmojiPanel(false); // mutually exclusive -- only one picker open at a time
-      panel.classList.toggle('open', opening);
-      if (opening) {
-        // Fixed size now (CSS), so it can be placed right away -- no more
-        // waiting for the grid to measure.
-        const search = container.querySelector('#composeGifSearch');
-        if (search && !search.value && mkGifQuery) search.value = mkGifQuery;
-        mkPlace(panel, btn, 'gif', true);
-        loadGifs(search ? search.value : '');
-      }
-      mkSync();
     }
 
     // ── AI assist ───────────────────────────────────────────────────────
@@ -1673,23 +1746,45 @@
             ` : ''}
             <div class="compose-row">
               <div class="compose-left-actions">
-                <div class="chat-panel-task-btn compose-emoji-wrap">
-                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeEmojiBtn" title="Emoji">😊</button>
-                  <div class="task-panel emoji-picker-panel" id="composeEmojiPanel">
-                    <div class="emoji-tabs" id="composeEmojiTabs"></div>
-                    <div class="emoji-grid" id="composeEmojiGrid"></div>
-                    <div class="mk-tabs"><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button></div>
+                <div class="chat-panel-task-btn compose-mk-wrap">
+                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeMkBtn" title="Emoji, GIFs, videos and more">${MK_STICKER_SVG}</button>
+                  <div class="task-panel mk-panel" id="composeMkPanel" data-tab="emoji">
+                    <div class="mk-sec" data-sec="emoji">
+                      <div class="emoji-tabs" id="composeEmojiTabs"></div>
+                      <div class="mk-scroll"><div class="emoji-grid" id="composeEmojiGrid"></div></div>
+                    </div>
+                    <div class="mk-sec" data-sec="gif">
+                      <input class="pra-input mk-search" id="composeGifSearch" placeholder="Search GIFs"/>
+                      <div class="mk-scroll gif-grid" id="composeGifGrid"></div>
+                    </div>
+                    <div class="mk-sec" data-sec="video">
+                      <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search our YouTube videos"/>
+                      <div class="mk-scroll"><div class="mk-video-grid" id="composeVideoList"></div></div>
+                    </div>
+                    <div class="mk-sec" data-sec="saved">
+                      <input class="pra-input mk-search" id="composeSavedSearch" placeholder="Search saved responses"/>
+                      <div class="mk-scroll" id="composeSavedList"></div>
+                      <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm mk-saved-new" id="composeSavedNewBtn">+ New saved response</button>
+                      <div class="mk-saved-form" id="composeSavedForm" style="display:none">
+                        <input class="pra-input" id="composeSavedName" placeholder="Name (e.g. Booking link)"/>
+                        <textarea class="pra-input" id="composeSavedBody" rows="3" placeholder="Message text -- {first_name} fills in their first name"></textarea>
+                        <button type="button" class="pra-btn pra-btn-sm" id="composeSavedAddBtn">Save</button>
+                      </div>
+                    </div>
+                    <div class="mk-sec" data-sec="attach">
+                      <div class="mk-attach">
+                        <button type="button" class="mk-attach-btn" id="composeAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
+                      </div>
+                    </div>
+                    <div class="mk-tabs">
+                      <button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button>
+                      <button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button>
+                      <button type="button" class="mk-tab" data-mk="video" title="YouTube videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button>
+                      <button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+                      <button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                    </div>
                   </div>
                 </div>
-                <div class="chat-panel-task-btn compose-gif-wrap">
-                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeGifBtn" title="GIF">GIF</button>
-                  <div class="task-panel gif-picker-panel" id="composeGifPanel">
-                    <input class="pra-input" id="composeGifSearch" placeholder="Search GIFs…" style="margin-bottom:8px"/>
-                    <div class="gif-grid" id="composeGifGrid"></div>
-                    <div class="mk-tabs"><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button></div>
-                  </div>
-                </div>
-                <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeAttachBtn" title="Attach a picture or GIF from your computer">${PAPERCLIP_ICON}</button>
               </div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
@@ -1841,47 +1936,51 @@
         const sendBtn = container.querySelector('#composeSendBtn'); if (sendBtn) sendBtn.onclick = sendComposeMessage;
         const scheduleBtn = container.querySelector('#composeScheduleBtn');
         if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); _toggleComposeSchedulePanel(); };
-        const emojiBtn = container.querySelector('#composeEmojiBtn');
-        if (emojiBtn) emojiBtn.onclick = (e) => {
+        const mkBtn = container.querySelector('#composeMkBtn');
+        if (mkBtn) mkBtn.onclick = (e) => {
           e.stopPropagation();
-          // Keyboard icon (phone, emoji/GIF keyboard up) -> back to typing.
-          if (mkWhich && container.querySelector('#composeBar.mk-dock')) { closeMediaKb(true); return; }
-          emojiPickMode = 'insert'; _toggleComposeEmojiPanel();
+          // Keyboard icon (phone, keyboard panel up) -> back to typing.
+          if (mkWhich && container.querySelector('#composeBar.mk-dock')) { closeComposeMk(true); return; }
+          if (mkWhich) { closeComposeMk(false); return; }
+          openComposeMk(mkLastTab);
         };
-        const gifBtn = container.querySelector('#composeGifBtn');
-        if (gifBtn) gifBtn.onclick = (e) => {
-          e.stopPropagation();
-          if (mkWhich === 'gif' && container.querySelector('#composeBar.mk-dock')) { closeMediaKb(true); return; }
-          _toggleComposeGifPanel();
-        };
-        container.querySelectorAll('.mk-tab').forEach(b => b.onclick = (e) => {
-          e.stopPropagation(); // the outside-click closer would see the other panel's tab as "outside"
-          if (b.dataset.mk === mkWhich) return;
-          emojiPickMode = 'insert';
-          if (b.dataset.mk === 'gif') _toggleComposeGifPanel(true); else _toggleComposeEmojiPanel(true);
-        });
-        // A re-render (new message, etc.) rebuilds the compose bar -- bring
-        // back whichever keyboard panel was up.
-        if (mkWhich) { const w = mkWhich; mkWhich = null; if (w === 'gif') _toggleComposeGifPanel(true); else _toggleComposeEmojiPanel(true); }
+        const mkPanel = container.querySelector('#composeMkPanel');
+        if (mkPanel) {
+          // One delegated handler for every tap inside the panel.
+          mkPanel.addEventListener('click', (e) => {
+            const tab = e.target.closest('.mk-tab');
+            if (tab) { e.stopPropagation(); if (tab.dataset.mk !== mkWhich) openComposeMk(tab.dataset.mk); return; }
+            const cat = e.target.closest('.emoji-tab');
+            if (cat) { e.stopPropagation(); mkEmojiCat = cat.dataset.cat; renderEmojiGrid(); return; }
+            const emo = e.target.closest('.mk-emoji');
+            if (emo) { onEmojiPicked(emo.textContent); return; }
+            const gif = e.target.closest('#composeGifGrid img');
+            if (gif) { sendGifPicked(gif.dataset.full); return; }
+            const vid = e.target.closest('.mk-video');
+            if (vid) { useVideo(mkVideoItems[Number(vid.dataset.i)]); return; }
+            const del = e.target.closest('.mk-saved-del');
+            if (del) {
+              e.stopPropagation();
+              const t = mkSavedItems[Number(del.dataset.del)];
+              if (t && confirm(`Delete the saved response "${t.name}"?`)) fetch('/api/sms-templates/' + t.id, { method: 'DELETE' }).then(() => loadSaved(mkSavedQuery));
+              return;
+            }
+            const saved = e.target.closest('.mk-saved');
+            if (saved) { useSaved(mkSavedItems[Number(saved.dataset.i)]); return; }
+            if (e.target.closest('#composeSavedNewBtn')) { const f = container.querySelector('#composeSavedForm'); f.style.display = f.style.display === 'none' ? '' : 'none'; return; }
+            if (e.target.closest('#composeSavedAddBtn')) { addSaved(); return; }
+            const tile = e.target.closest('#composeAttachTile');
+            if (tile) { pickAttachment(tile); return; }
+          });
+          const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
+          container.querySelector('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
+          container.querySelector('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
+          container.querySelector('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
+        }
+        // A re-render (new message, etc.) rebuilds the reply bar -- bring
+        // back whichever keyboard tab was up.
+        if (mkWhich) { const w = mkWhich, react = emojiPickMode === 'react'; mkWhich = null; openComposeMk(w, { react }); }
         else mkSync();
-        let gifSearchTimer;
-        const gifSearchInput = container.querySelector('#composeGifSearch');
-        if (gifSearchInput) gifSearchInput.addEventListener('input', (e) => {
-          clearTimeout(gifSearchTimer);
-          gifSearchTimer = setTimeout(() => loadGifs(e.target.value || ''), 350);
-        });
-        const attachBtn = container.querySelector('#composeAttachBtn');
-        if (attachBtn) attachBtn.onclick = async (e) => {
-          e.stopPropagation();
-          if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
-          const forContact = contactId;
-          attachBtn.disabled = true;
-          try {
-            const r = await window.MmsMedia.pickAndUpload({ onProgress: (t) => { attachBtn.title = t; attachBtn.textContent = (t.match(/\d+%/) || ['…'])[0]; } });
-            if (r) { state.composePendingMediaByContact[forContact] = r.url; render(); }
-          } catch (err) { showToast(err.message || 'Could not attach that file', true); }
-          finally { if (attachBtn.isConnected) { attachBtn.disabled = false; attachBtn.innerHTML = PAPERCLIP_ICON; attachBtn.title = 'Attach a picture or GIF from your computer'; } }
-        };
         const attachmentRemoveBtn = container.querySelector('#composeAttachmentRemoveBtn');
         if (attachmentRemoveBtn) attachmentRemoveBtn.onclick = () => { delete state.composePendingMediaByContact[contactId]; render(); };
       }
@@ -2214,7 +2313,7 @@
       _toggleSchedulePanel, _submitNewMeeting,
       _toggleComposeSchedulePanel, _submitScheduledSend,
       _toggleBookingPanel,
-      _toggleComposeEmojiPanel, _toggleComposeGifPanel, _toggleMsgReactPanel,
+      _toggleComposeEmojiPanel, _toggleComposeGifPanel, _toggleMsgReactPanel, _closeComposeMk,
     };
     _instancesByRoot.set(container, instance);
     return instance;

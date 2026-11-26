@@ -896,25 +896,56 @@ body { margin: 0; }
 .compose-mini-btn.reply-mode { color: var(--pra-green); border-color: var(--pra-green); }
 .compose-mini-btn.reply-mode:hover { background: rgba(57,255,20,0.12); }
 .emoji-picker-panel, .gif-picker-panel { width: 300px; max-width: 88vw; }
-/* ── Emoji + GIF keyboard (Lee, 2026-11-26, like WhatsApp) ── Wide, fixed
-   size (typing a GIF search never collapses it), Emoji / GIF tabs at the
-   bottom. Phone: docked in the phone keyboard's place under the reply box
-   (#composeBar.mk-dock, conversation-panel.js mkPlace). */
-#composeEmojiPanel:not(.mk-react), #composeGifPanel { width: 540px; max-width: 94vw; height: 430px; max-height: 62vh; padding: 10px 10px 0; }
-#composeEmojiPanel.open:not(.mk-react), #composeGifPanel.open { display: flex; flex-direction: column; overflow: hidden; }
-#composeEmojiPanel:not(.mk-react) .emoji-tabs { flex-shrink: 0; flex-wrap: nowrap; justify-content: space-between; }
-#composeEmojiPanel:not(.mk-react) .emoji-grid { flex: 1 1 auto; min-height: 0; max-height: none; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; }
-#composeEmojiPanel:not(.mk-react) .emoji-grid span { font-size: 1.6rem; padding: 5px 0; }
-#composeGifPanel #composeGifSearch { flex-shrink: 0; }
-#composeGifPanel .gif-grid { flex: 1 1 auto; min-height: 0; max-height: none; grid-template-columns: repeat(3, 1fr); align-content: start; transition: opacity .15s; }
-#composeGifPanel .gif-grid img { height: 112px; object-fit: cover; background: #15151a; }
+/* ── Composer keyboard (Lee, 2026-11-26, like WhatsApp) ── One sticker
+   button, one panel: Emoji / GIF / Videos / Saved / Attach tabs at the
+   bottom. Large fixed-size popup on desktop (a search never collapses it);
+   on phones it docks in the keyboard's place under the reply box
+   (#composeBar.mk-dock, conversation-panel.js openComposeMk). */
+#composeMkBtn svg { display: block; }
+#composeMkPanel { position: fixed; top: auto; left: auto; right: auto; bottom: auto; width: 580px; max-width: 94vw; height: 470px; max-height: 66vh; padding: 10px 10px 0; overflow: hidden; }
+#composeMkPanel.open { display: flex; flex-direction: column; }
+#composeMkPanel .mk-sec { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+#composeMkPanel[data-tab="emoji"] .mk-sec[data-sec="emoji"], #composeMkPanel[data-tab="gif"] .mk-sec[data-sec="gif"], #composeMkPanel[data-tab="video"] .mk-sec[data-sec="video"], #composeMkPanel[data-tab="saved"] .mk-sec[data-sec="saved"], #composeMkPanel[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
+#composeMkPanel.mk-react { width: 340px; height: 320px; }
+#composeMkPanel.mk-react .mk-tabs { display: none; }
+#composeMkPanel .mk-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; transition: opacity .15s; }
+#composeMkPanel .mk-search { flex-shrink: 0; margin-bottom: 8px; }
+#composeMkPanel .mk-label { grid-column: 1 / -1; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); margin: 4px 2px 0; }
+#composeMkPanel .mk-empty { grid-column: 1 / -1; color: var(--pra-dim); font-size: .8rem; padding: 18px 4px; text-align: center; }
+#composeMkPanel .emoji-tabs { flex-shrink: 0; flex-wrap: nowrap; justify-content: space-between; scrollbar-width: none; }
+#composeMkPanel .emoji-tabs::-webkit-scrollbar { display: none; }
+#composeMkPanel .emoji-tab svg { display: block; }
+#composeMkPanel .emoji-grid { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; }
+#composeMkPanel .emoji-grid span { font-size: 1.6rem; padding: 5px 0; }
+#composeMkPanel .gif-grid { grid-template-columns: repeat(3, 1fr); align-content: start; }
+#composeMkPanel .gif-grid img { height: 112px; object-fit: cover; background: #15151a; }
+.mk-video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; }
+.mk-video { cursor: pointer; border-radius: 9px; overflow: hidden; background: #15151a; border: 1px solid var(--pra-border); transition: border-color .15s; }
+.mk-video:hover { border-color: var(--pra-blue); }
+.mk-video-thumb { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.mk-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mk-video-badge { position: absolute; top: 5px; left: 5px; font-size: .58rem; font-weight: 800; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.72); color: #fff; }
+.mk-video-title { font-size: .74rem; line-height: 1.25; margin: 6px 7px 7px; max-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-saved { display: flex; align-items: flex-start; gap: 8px; padding: 8px; border-radius: 8px; cursor: pointer; }
+.mk-saved:hover { background: rgba(255,255,255,0.05); }
+.mk-saved-body { flex: 1; min-width: 0; }
+.mk-saved-name { font-weight: 700; font-size: .82rem; }
+.mk-saved-text { font-size: .74rem; color: var(--pra-dim); white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-saved-del { flex-shrink: 0; background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: .85rem; padding: 2px 4px; }
+.mk-saved-del:hover { color: #ff5c5c; }
+.mk-saved-new { flex-shrink: 0; align-self: flex-start; margin-top: 6px; }
+.mk-saved-form { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.mk-saved-form textarea { resize: vertical; min-height: 54px; font-family: inherit; }
+.mk-saved-form .pra-btn { align-self: flex-start; }
+.mk-attach { display: flex; gap: 14px; justify-content: center; align-items: center; flex: 1; }
+.mk-attach-btn { width: 140px; height: 112px; border-radius: 14px; border: 1px solid var(--pra-border); background: rgba(255,255,255,.04); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-primary, inherit); font-weight: 700; font-size: .78rem; cursor: pointer; transition: border-color .15s; }
+.mk-attach-btn:hover { border-color: var(--pra-blue); }
 .mk-tabs { display: flex; flex-shrink: 0; align-self: center; margin: 8px 0 10px; border: 1px solid var(--pra-border); border-radius: 18px; overflow: hidden; }
-.mk-react .mk-tabs { display: none; }
-.mk-tab { width: 66px; height: 32px; border: 0; background: transparent; color: #cfd6dc; font-family: var(--font-primary, inherit); font-weight: 700; font-size: .78rem; letter-spacing: .04em; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mk-tab { width: 58px; height: 32px; border: 0; background: transparent; color: #cfd6dc; font-family: var(--font-primary, inherit); font-weight: 700; font-size: .76rem; letter-spacing: .04em; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 .mk-tab + .mk-tab { border-left: 1px solid var(--pra-border); }
 .mk-tab.active { background: rgba(255,255,255,0.1); color: #fff; }
 #composeBar.mk-dock { padding-bottom: calc(var(--mk-h, 300px) + 12px); }
-#composeBar.mk-dock #composeEmojiPanel.open, #composeBar.mk-dock #composeGifPanel.open { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: none; height: var(--mk-h, 300px); max-height: 55vh; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
+#composeBar.mk-dock #composeMkPanel.open { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: none; height: var(--mk-h, 300px); max-height: 55vh; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
 .emoji-tabs { display: flex; gap: 3px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 4px; border-bottom: 1px solid var(--pra-border); }
 .emoji-tab { flex-shrink: 0; font-size: 1.15rem; padding: 3px 7px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
 .emoji-tab.active { border-color: var(--pra-blue); background: var(--pra-blue-dim); }
