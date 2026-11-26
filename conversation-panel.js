@@ -1075,7 +1075,7 @@
       if (!window.PRAVoiceNote) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/voice-note.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
       vnSec = 0;
       try {
-        await window.PRAVoiceNote.start(sec => { vnSec = sec; vnSyncUi(); });
+        await window.PRAVoiceNote.start(sec => { vnSec = sec; vnSyncUi(); }, () => container.querySelector('#composeVnWave'));
         vnSyncUi();
       } catch (e) {
         vnSyncUi();
@@ -1163,8 +1163,15 @@
     function mkHeight() {
       let h = 0;
       try { h = Number(localStorage.getItem('crm-kb-h')) || 0; } catch {}
-      return Math.max(250, Math.min(h || 300, Math.round(window.innerHeight * 0.5)));
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      // Keyboard up (searching) -> as much as fits; keyboard down -> full size.
+      return Math.max(150, Math.min(h || 300, Math.round(vh * 0.5)));
     }
+    // Re-fit whenever the visible height changes, so the panel grows back
+    // after the search keyboard closes.
+    const mkRefit = () => { if (container.querySelector('#composeBar.mk-dock')) container.style.setProperty('--mk-h', mkHeight() + 'px'); };
+    window.addEventListener('resize', mkRefit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', mkRefit);
     function openComposeMk(tab, { react = false } = {}) {
       const panel = container.querySelector('#composeMkPanel');
       const bar = container.querySelector('#composeBar');
@@ -1842,7 +1849,7 @@
                   </div>
                 </div>
               </div>
-              <div class="compose-vn-bar" id="composeVnBar"><button type="button" class="vn-trash" id="composeVnTrash" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="vn-dot"></span><span class="vn-time" id="composeVnTime">0:00</span><span class="vn-label" id="composeVnLabel">Recording…</span></div>
+              <div class="compose-vn-bar" id="composeVnBar"><button type="button" class="vn-trash" id="composeVnTrash" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="vn-dot"></span><span class="vn-time" id="composeVnTime">0:00</span><canvas class="vn-wave" id="composeVnWave"></canvas><span class="vn-label" id="composeVnLabel">Recording…</span></div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>

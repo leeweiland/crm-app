@@ -945,7 +945,7 @@ body { margin: 0; }
 .mk-tab + .mk-tab { border-left: 1px solid var(--pra-border); }
 .mk-tab.active { background: rgba(255,255,255,0.1); color: #fff; }
 #composeBar.mk-dock { padding-bottom: calc(var(--mk-h, 300px) + 12px); }
-#composeBar.mk-dock #composeMkPanel.open { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: none; height: var(--mk-h, 300px); max-height: 55vh; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
+#composeBar.mk-dock #composeMkPanel.open { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: none; height: var(--mk-h, 300px); max-height: none; border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
 .emoji-tabs { display: flex; gap: 3px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 4px; border-bottom: 1px solid var(--pra-border); }
 .emoji-tab { flex-shrink: 0; font-size: 1.15rem; padding: 3px 7px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
 .emoji-tab.active { border-color: var(--pra-blue); background: var(--pra-blue-dim); }
@@ -1153,7 +1153,17 @@ body { margin: 0; }
 .compose-vn-bar .vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; flex-shrink: 0; animation: crmVnPulse 1s ease-in-out infinite; }
 @keyframes crmVnPulse { 50% { opacity: .25; } }
 .compose-vn-bar .vn-time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.compose-vn-bar .vn-label { color: var(--pra-dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compose-vn-bar .vn-label { display: none; color: var(--pra-dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compose-vn-bar .vn-wave { flex: 1; min-width: 40px; height: 26px; display: block; }
+#composeBar.vn-busy .vn-wave { display: none; }
+#composeBar.vn-busy .vn-label { display: inline; }
 #composeBar.vn-busy .vn-dot { animation: none; background: var(--pra-blue); }
 #composeBar.vn-busy .vn-trash { opacity: .4; pointer-events: none; }
 #composeVoiceBtn svg { display: block; }
+/* Reply bar row (Lee, 2026-11-26): sticker, typing bar, mic, send and
+   calendar all line up -- same height, same bottom edge. The calendar's
+   wrapper div used to add a text-baseline gap that lifted it ~3px. */
+.compose-row .chat-panel-task-btn { display: flex; }
+.compose-row .compose-left-actions, .compose-row .compose-send-group { align-self: flex-end; align-items: flex-end; }
+.compose-row .compose-mini-btn { height: 37px; width: 35px; }
+.compose-row #composeScheduleBtn svg, .compose-row .compose-send-btn svg { width: 18px; height: 18px; display: block; }
