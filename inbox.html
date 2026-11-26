@@ -175,10 +175,10 @@
 
   /* ── Mobile: single-pane, same pattern as chat-app's chat.html ── */
   @media (max-width: 900px) {
-    /* 195px, not the desktop rule's 160px -- .mobile-sticky-header adds
-       ~28px of padding/margin below the title+tabs that the 160px estimate
-       predates. dvh (real visible viewport) wins over vh when supported. */
-    .chat-shell { height: calc(100vh - 195px); height: calc(100dvh - 195px); }
+    /* 152px = the fixed logo bar + the compact Inbox header (2026-11-26)
+       + .app-main's bottom padding. dvh (real visible viewport) wins over
+       vh when supported. */
+    .chat-shell { height: calc(100vh - 152px); height: calc(100dvh - 152px); }
     .chat-sidebar { width: 100% !important; }
     .chat-resize-handle { display: none; }
     #chatView.thread-open .chat-sidebar { display: none; }
@@ -233,6 +233,26 @@
      schedule popovers) now lives in crm-design-system.css, shared with
      contact-detail.html via conversation-panel.js. Don't re-add page-local
      copies here -- see that file's own header comment. */
+
+  /* ── Phones: compact Inbox header (Lee, 2026-11-26) -- title, the two
+     switches, the tabs, search and filters took half the screen. ── */
+  @media (max-width: 900px) {
+    .mobile-sticky-header { margin-bottom: 4px; padding-bottom: 2px; }
+    .inbox-title-row { gap: 8px !important; margin-bottom: 2px !important; min-height: 28px; }
+    .inbox-title-row .pra-h1 { font-size: 1.12rem; }
+    .inbox-title-row .active-toggle { width: 30px; height: 17px; border-radius: 9px; }
+    .inbox-title-row .active-toggle::after { width: 13px; height: 13px; }
+    .inbox-title-row .active-toggle.on::after { left: 15px; }
+    .inbox-title-row .pra-muted { font-size: .7rem !important; white-space: nowrap; }
+    .tabs { margin-bottom: 0; gap: 2px; flex-wrap: nowrap; overflow-x: auto; }
+    .tab-btn { font-size: .74rem; padding: 6px 9px; white-space: nowrap; }
+    .chat-sidebar-search { padding: 6px 8px; border-bottom: 0; }
+    .chat-sidebar-search .pra-input { font-size: .78rem; padding: 6px 10px; }
+    .chat-sidebar-filters { padding: 0 8px 6px; }
+    /* Each filter box fits its own words ("Email & SMS" was cut off). */
+    .chat-sidebar-filters .mobile-select-anchor { flex: 0 0 auto !important; min-width: 0 !important; max-width: none !important; width: auto; }
+    .chat-sidebar-filters .mobile-select-trigger { padding: 5px 7px; gap: 5px; font-size: .68rem; }
+  }
 
   /* ── Chat sidebar: filter/sort row ── */
   .chat-sidebar-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; flex-shrink: 0; }
@@ -307,7 +327,7 @@
     <div class="app-sidebar" id="appSidebar"></div>
     <div class="app-main">
       <div class="mobile-sticky-header">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div class="inbox-title-row" style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
           <div class="pra-h1">Inbox</div>
           <button type="button" id="awayToggleBtn" class="active-toggle" style="display:none" title="Away hands your leads to AI Active until you switch back"></button>
           <span id="awayToggleLabel" class="pra-muted" style="display:none;font-size:.82rem;cursor:pointer"></span>
@@ -762,7 +782,7 @@ async function updateEmailProviderToggleUi() {
   btn.style.display = '';
   label.style.display = '';
   btn.classList.toggle('on', emailProvider === 'gmail');
-  label.textContent = emailProvider === 'gmail' ? 'Sending via Gmail' : 'Sending via AWS SES';
+  label.textContent = emailProvider === 'gmail' ? 'via Gmail' : 'via AWS SES';
 }
 async function toggleEmailProvider() {
   const next = emailProvider === 'gmail' ? 'ses' : 'gmail';

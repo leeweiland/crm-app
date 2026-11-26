@@ -353,9 +353,10 @@
         const composeSchedulePanel = root.querySelector('#composeSchedulePanel');
         if (composeSchedulePanel?.classList.contains('open') && !composeSchedulePanel.contains(e.target) && e.target.id !== 'composeScheduleBtn' && !e.target.closest('#composeScheduleBtn')) inst._toggleComposeSchedulePanel(false);
         const composeEmojiPanel = root.querySelector('#composeEmojiPanel');
-        if (composeEmojiPanel?.classList.contains('open') && !composeEmojiPanel.contains(e.target) && e.target.id !== 'composeEmojiBtn' && !e.target.closest('#composeEmojiBtn') && e.target.id !== 'msgReactMoreBtn') inst._toggleComposeEmojiPanel(false);
+        const mkDocked = !!e.target.closest('#composeBar.mk-dock');
+        if (composeEmojiPanel?.classList.contains('open') && !mkDocked && !composeEmojiPanel.contains(e.target) && e.target.id !== 'composeEmojiBtn' && !e.target.closest('#composeEmojiBtn') && e.target.id !== 'msgReactMoreBtn') inst._toggleComposeEmojiPanel(false);
         const composeGifPanel = root.querySelector('#composeGifPanel');
-        if (composeGifPanel?.classList.contains('open') && !composeGifPanel.contains(e.target) && e.target.id !== 'composeGifBtn' && !e.target.closest('#composeGifBtn')) inst._toggleComposeGifPanel(false);
+        if (composeGifPanel?.classList.contains('open') && !mkDocked && !composeGifPanel.contains(e.target) && e.target.id !== 'composeGifBtn' && !e.target.closest('#composeGifBtn')) inst._toggleComposeGifPanel(false);
         const msgReactPanel = root.querySelector('#msgReactPanel');
         if (msgReactPanel?.classList.contains('open') && !msgReactPanel.contains(e.target)) inst._toggleMsgReactPanel(false);
         const composePasteMenu = root.querySelector('#composePasteMenu');
@@ -407,18 +408,21 @@
       anchorRaf = requestAnimationFrame(step);
     }
     container.addEventListener('focusin', (e) => {
+      if (e.target.id === 'composeBody' && mkWhich) closeMediaKb();
       if (!isPhone() || !e.target.closest('.compose-bar')) return;
       if (!container.classList.contains('compose-focused')) { fullViewportH = viewportH(); keyboardSeen = false; holdThreadPosition(); }
       container.classList.add('compose-focused');
     });
     // Tapping a box that's still focused after the keyboard was dismissed
     // doesn't fire focusin again -- the native keyboard event covers that.
-    window.Capacitor?.Plugins?.Keyboard?.addListener?.('keyboardWillShow', () => {
+    window.Capacitor?.Plugins?.Keyboard?.addListener?.('keyboardWillShow', (info) => {
+      mkRememberKeyboard(info && info.keyboardHeight);
       const a = document.activeElement;
       if (isPhone() && a && container.contains(a) && a.closest('.compose-bar')) { holdThreadPosition(); container.classList.add('compose-focused'); }
     });
     container.addEventListener('focusout', () => {
       setTimeout(() => {
+        if (container.querySelector('#composeBar.mk-dock')) return; // emoji/GIF keyboard is up in the keyboard's place
         if (!container.contains(document.activeElement) || !document.activeElement.closest('.compose-bar')) container.classList.remove('compose-focused');
       }, 0);
     });
@@ -1073,15 +1077,17 @@
       // after closing always read the just-reset default instead of
       // whatever this actual pick was for.
       const mode = emojiPickMode;
-      _toggleComposeEmojiPanel(false);
-      if (mode === 'react') { sendQuickReaction(emoji); return; }
+      if (mode === 'react') { _toggleComposeEmojiPanel(false); sendQuickReaction(emoji); return; }
+      // Stays open for the next emoji, like WhatsApp; on a phone with the
+      // emoji keyboard up the reply box stays unfocused so the phone
+      // keyboard doesn't pop over it.
       const bodyEl = container.querySelector('#composeBody');
-      if (bodyEl) insertAtCursor(bodyEl, emoji);
+      if (bodyEl) insertAtCursor(bodyEl, emoji, !!container.querySelector('#composeBar.mk-dock'));
     }
-    function insertAtCursor(el, text) {
+    function insertAtCursor(el, text, noFocus) {
       const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? el.value.length;
       el.value = el.value.slice(0, start) + text + el.value.slice(end);
-      el.focus();
+      if (!noFocus) el.focus();
       el.selectionStart = el.selectionEnd = start + text.length;
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
@@ -1092,8 +1098,72 @@
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       if (opening) _toggleComposeGifPanel(false); // mutually exclusive -- only one picker open at a time
       panel.classList.toggle('open', opening);
-      if (opening) { renderEmojiGrid(); if (!emojiTabsWired) emojiTabsWired = true; if (btn) positionPanelAboveButton(panel, btn); }
+      const reacting = opening && emojiPickMode === 'react';
+      panel.classList.toggle('mk-react', reacting);
+      if (opening) { renderEmojiGrid(); if (!emojiTabsWired) emojiTabsWired = true; mkPlace(panel, btn, 'emoji', !reacting); }
       else emojiPickMode = 'insert'; // closing any other way (outside click, Esc) cancels a pending reaction pick
+      mkSync();
+    }
+    // ── Emoji + GIF keyboard (Lee, 2026-11-26, like WhatsApp) ──
+    // Desktop: a wide fixed-size popup with Emoji / GIF tabs at the bottom.
+    // Phone: it slides up in place of the phone keyboard, under the reply
+    // box (#composeBar.mk-dock), and the smiley button turns into a
+    // keyboard button that brings the phone keyboard back.
+    let mkWhich = null; // 'emoji' | 'gif' | null -- which keyboard panel is up
+    let mkGifQuery = '';
+    const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    function mkRememberKeyboard(h) {
+      h = Number(h) || 0;
+      if (h > 150 && h < 700) { try { localStorage.setItem('crm-kb-h', String(Math.round(h))); } catch {} }
+    }
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
+      if (document.activeElement && document.activeElement.id === 'composeBody' && container.contains(document.activeElement)) mkRememberKeyboard(window.innerHeight - window.visualViewport.height);
+    });
+    function mkHeight() {
+      let h = 0;
+      try { h = Number(localStorage.getItem('crm-kb-h')) || 0; } catch {}
+      return Math.max(250, Math.min(h || 300, Math.round(window.innerHeight * 0.5)));
+    }
+    function mkPlace(panel, btn, which, canDock) {
+      const bar = container.querySelector('#composeBar');
+      container.querySelectorAll('.mk-tab').forEach(b => b.classList.toggle('active', b.dataset.mk === which));
+      if (canDock) mkWhich = which;
+      if (canDock && isPhone() && bar) {
+        const th = container.querySelector('#chatThread');
+        const fromBottom = th ? th.scrollHeight - th.scrollTop - th.clientHeight : 0;
+        ['left', 'top', 'maxHeight', 'visibility'].forEach(k => { panel.style[k] = ''; });
+        container.style.setProperty('--mk-h', mkHeight() + 'px');
+        bar.classList.add('mk-dock');
+        container.classList.add('compose-focused');
+        const a = document.activeElement;
+        if (a && bar.contains(a) && (a.id === 'composeBody' || a.id === 'composeGifSearch')) a.blur();
+        if (th && fromBottom < 60) requestAnimationFrame(() => { th.scrollTop = th.scrollHeight; });
+      } else if (btn) positionPanelAboveButton(panel, btn);
+    }
+    // Call after any open/close: undocks once neither panel is open and
+    // swaps the smiley/keyboard icon.
+    function mkSync() {
+      const bar = container.querySelector('#composeBar');
+      const anyOpen = !!container.querySelector('#composeEmojiPanel.open:not(.mk-react), #composeGifPanel.open');
+      if (!anyOpen) {
+        mkWhich = null;
+        if (bar?.classList.contains('mk-dock')) {
+          bar.classList.remove('mk-dock');
+          if (document.activeElement?.id !== 'composeBody') container.classList.remove('compose-focused');
+        }
+      }
+      const btn = container.querySelector('#composeEmojiBtn');
+      const kb = !!(bar && bar.classList.contains('mk-dock') && anyOpen);
+      if (btn && btn.dataset.kb !== String(kb)) {
+        btn.dataset.kb = String(kb);
+        btn.innerHTML = kb ? MK_KEYBOARD_SVG : '😊';
+        btn.title = kb ? 'Keyboard' : 'Emoji';
+      }
+    }
+    function closeMediaKb(focusBody) {
+      _toggleComposeEmojiPanel(false);
+      _toggleComposeGifPanel(false);
+      if (focusBody) container.querySelector('#composeBody')?.focus();
     }
     // Sends the picked emoji as a brand-new outbound SMS to this contact --
     // there's no "reaction"/tapback concept on plain SMS the way chat-app's
@@ -1178,15 +1248,24 @@
         panel.style.visibility = '';
       }
     }
+    let gifLoadSeq = 0;
     async function loadGifs(q) {
       const grid = container.querySelector('#composeGifGrid');
       if (!grid) return;
-      grid.innerHTML = '<div class="pra-muted" style="grid-column:1/3">Loading…</div>';
+      mkGifQuery = q || '';
+      const seq = ++gifLoadSeq;
+      // The GIFs already showing stay put (dimmed) until the new ones arrive
+      // -- swapping in a one-line "Loading…" collapsed the box on every letter.
+      if (grid.querySelector('img')) grid.style.opacity = '.55';
+      else grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">Loading…</div>';
       const r = await fetch('/api/inbox/gifs?q=' + encodeURIComponent(q || '')).catch(() => null);
-      const d = r && r.ok ? await r.json() : null;
-      if (!d) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/3">Could not load GIFs.</div>'; return; }
-      if (d.needsConfig) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/3">GIF search isn\'t configured yet -- Settings &gt; Twilio &gt; GIF Search.</div>'; return; }
-      grid.innerHTML = (d.gifs || []).map(g => `<img src="${escapeHtml(g.preview)}" data-full="${escapeHtml(g.full)}"/>`).join('') || '<div class="pra-muted" style="grid-column:1/3">No results</div>';
+      const d = r && r.ok ? await r.json().catch(() => null) : null;
+      if (seq !== gifLoadSeq || !grid.isConnected) return; // a newer search already went out
+      grid.style.opacity = '';
+      if (!d) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">Could not load GIFs.</div>'; return; }
+      if (d.needsConfig) { grid.innerHTML = '<div class="pra-muted" style="grid-column:1/-1">GIF search isn\'t configured yet -- Settings &gt; Twilio &gt; GIF Search.</div>'; return; }
+      grid.innerHTML = (d.gifs || []).map(g => `<img src="${escapeHtml(g.preview)}" data-full="${escapeHtml(g.full)}" loading="lazy"/>`).join('') || '<div class="pra-muted" style="grid-column:1/-1">No results</div>';
+      grid.scrollTop = 0;
       grid.querySelectorAll('img').forEach(img => img.onclick = () => sendGifPicked(img.dataset.full));
     }
     // SMS can carry a real MMS attachment (sendSms's mediaUrl -- see
@@ -1204,12 +1283,13 @@
     // like typing text first.
     function sendGifPicked(url) {
       _toggleComposeGifPanel(false);
+      mkGifQuery = '';
       const contactId = state.contactId;
       if (!contactId) return;
       state.composePendingMediaByContact[contactId] = url;
       render();
     }
-    async function _toggleComposeGifPanel(forceOpen) {
+    function _toggleComposeGifPanel(forceOpen) {
       const panel = container.querySelector('#composeGifPanel');
       const btn = container.querySelector('#composeGifBtn');
       if (!panel) return;
@@ -1217,17 +1297,14 @@
       if (opening) _toggleComposeEmojiPanel(false); // mutually exclusive -- only one picker open at a time
       panel.classList.toggle('open', opening);
       if (opening) {
-        // Positioning has to wait for loadGifs' real content (its own
-        // "Loading…" placeholder is short; the eventual 24-image grid is
-        // much taller) -- measuring before it resolves sized the panel off
-        // the placeholder and let the real grid overflow past whatever
-        // boundary that briefly fit. Hidden in the meantime so there's no
-        // flash at position:fixed's static top-left default.
-        panel.style.visibility = 'hidden';
-        await loadGifs('');
-        if (!panel.classList.contains('open')) return; // closed again while GIFs were still loading
-        if (btn) positionPanelAboveButton(panel, btn); // restores visibility once positioned
+        // Fixed size now (CSS), so it can be placed right away -- no more
+        // waiting for the grid to measure.
+        const search = container.querySelector('#composeGifSearch');
+        if (search && !search.value && mkGifQuery) search.value = mkGifQuery;
+        mkPlace(panel, btn, 'gif', true);
+        loadGifs(search ? search.value : '');
       }
+      mkSync();
     }
 
     // ── AI assist ───────────────────────────────────────────────────────
@@ -1601,6 +1678,7 @@
                   <div class="task-panel emoji-picker-panel" id="composeEmojiPanel">
                     <div class="emoji-tabs" id="composeEmojiTabs"></div>
                     <div class="emoji-grid" id="composeEmojiGrid"></div>
+                    <div class="mk-tabs"><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button></div>
                   </div>
                 </div>
                 <div class="chat-panel-task-btn compose-gif-wrap">
@@ -1608,6 +1686,7 @@
                   <div class="task-panel gif-picker-panel" id="composeGifPanel">
                     <input class="pra-input" id="composeGifSearch" placeholder="Search GIFs…" style="margin-bottom:8px"/>
                     <div class="gif-grid" id="composeGifGrid"></div>
+                    <div class="mk-tabs"><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button></div>
                   </div>
                 </div>
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeAttachBtn" title="Attach a picture or GIF from your computer">${PAPERCLIP_ICON}</button>
@@ -1763,9 +1842,28 @@
         const scheduleBtn = container.querySelector('#composeScheduleBtn');
         if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); _toggleComposeSchedulePanel(); };
         const emojiBtn = container.querySelector('#composeEmojiBtn');
-        if (emojiBtn) emojiBtn.onclick = (e) => { e.stopPropagation(); emojiPickMode = 'insert'; _toggleComposeEmojiPanel(); };
+        if (emojiBtn) emojiBtn.onclick = (e) => {
+          e.stopPropagation();
+          // Keyboard icon (phone, emoji/GIF keyboard up) -> back to typing.
+          if (mkWhich && container.querySelector('#composeBar.mk-dock')) { closeMediaKb(true); return; }
+          emojiPickMode = 'insert'; _toggleComposeEmojiPanel();
+        };
         const gifBtn = container.querySelector('#composeGifBtn');
-        if (gifBtn) gifBtn.onclick = (e) => { e.stopPropagation(); _toggleComposeGifPanel(); };
+        if (gifBtn) gifBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (mkWhich === 'gif' && container.querySelector('#composeBar.mk-dock')) { closeMediaKb(true); return; }
+          _toggleComposeGifPanel();
+        };
+        container.querySelectorAll('.mk-tab').forEach(b => b.onclick = (e) => {
+          e.stopPropagation(); // the outside-click closer would see the other panel's tab as "outside"
+          if (b.dataset.mk === mkWhich) return;
+          emojiPickMode = 'insert';
+          if (b.dataset.mk === 'gif') _toggleComposeGifPanel(true); else _toggleComposeEmojiPanel(true);
+        });
+        // A re-render (new message, etc.) rebuilds the compose bar -- bring
+        // back whichever keyboard panel was up.
+        if (mkWhich) { const w = mkWhich; mkWhich = null; if (w === 'gif') _toggleComposeGifPanel(true); else _toggleComposeEmojiPanel(true); }
+        else mkSync();
         let gifSearchTimer;
         const gifSearchInput = container.querySelector('#composeGifSearch');
         if (gifSearchInput) gifSearchInput.addEventListener('input', (e) => {
