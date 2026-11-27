@@ -67,17 +67,15 @@ window.CallPopup = (function () {
     popupEl.style.left = Math.max(8, Math.min(x, window.innerWidth - 250)) + "px";
     popupEl.style.top = Math.max(8, Math.min(y, window.innerHeight - (routed ? 190 : 130))) + "px";
     popupEl.innerHTML = `
-      <div class="call-popup-head">${esc(displayName || phone)}<span>Recorded · from the PRA number</span></div>
+      <div class="call-popup-head">${esc(displayName || phone)}</div>
       ${routed ? `
         <button type="button" data-call-mode="earpiece"${disabledAttr}><i>${ICON.hand}</i>Phone</button>
         <button type="button" data-call-mode="speaker"${disabledAttr}><i>${ICON.speaker}</i>Speaker</button>
       ` : `
-        <button type="button" data-call-mode="crm"${disabledAttr}><i>${ICON.phone}</i>Call From CRM (and record)</button>
+        <button type="button" data-call-mode="crm"${disabledAttr}><i>${ICON.phone}</i>Call</button>
       `}
-      <a class="call-popup-alt" href="tel:${esc(phone.replace(/[^+\d]/g, ""))}" data-call-mode="personal">Call from my own phone (not recorded)</a>
     `;
     document.body.appendChild(popupEl);
-    popupEl.querySelector('[data-call-mode="personal"]').addEventListener("click", closePopup);
     popupEl.querySelectorAll("button[data-call-mode]").forEach(b => b.onclick = () => {
       closePopup();
       callFromCrm({ contactId, phone, name: displayName, speaker: b.dataset.callMode === "speaker" });

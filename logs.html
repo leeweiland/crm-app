@@ -22,7 +22,7 @@
      two columns on desktop (entered | processors), one on a phone. */
   .kpi-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 1000px) { .kpi-cards { grid-template-columns: 1fr; max-width: 520px; } }
-  .kpi-card { background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 10px rgba(0,155,255,.28); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .kpi-card { background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 16px rgba(0,155,255,.55); border-radius: 12px; padding: 14px 16px; min-width: 0; }
   .kpi-card .kpi-head { font-size: .78rem; padding: 2px 10px 10px; }
   .kpi-gap { height: 12px; }
   .kpi-cards.loading span:last-child { opacity: .35; }
@@ -42,10 +42,15 @@
   .ads-stat-row.mar-row .lbl, .ads-stat-row.mar-row span:last-child { color: #04d9ff; text-shadow: 0 0 6px rgba(4,217,255,.5); }
   .kpis.loading span:last-child { opacity: .35; }
 
-  .lg-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-  .lg-title { font-family: var(--font-secondary); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); }
-  .lg-count { font-size: .8rem; color: var(--pra-dim); }
-  .lg-count b { color: var(--pra-white); }
+  .lg-sticky { padding-bottom: 6px; }
+  #lgHead:empty { display: none; }
+  .lg-head { display: flex; align-items: center; gap: 10px; padding: 4px 0 2px; }
+  .lg-title { font-family: var(--font-secondary); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); width: 15.5em; flex-shrink: 0; }
+  .lg-count { font-size: .9rem; color: var(--pra-dim); font-weight: 700; display: flex; align-items: center; white-space: nowrap; }
+  .lg-count b { color: var(--pra-white); font-size: 1rem; }
+  .lg-dot { color: #009bff; margin: 0 10px; font-weight: 900; }
+  .lg-rev { color: #39ff14; text-shadow: 0 0 8px rgba(57,255,20,.6); font-size: 1rem; margin-right: 6px; }
+  .lg-table thead th { position: sticky; top: var(--lg-th-top, 0px); z-index: 5; background: var(--pra-black-soft); }
   .lg-head .pra-btn { margin-left: auto; }
 
   /* Outlined rows: each row its own rounded box with a gap between rows. */
@@ -58,14 +63,14 @@
   /* #009bff outline + soft glow on every row box (Lee, 2026-11-27). The glow
      is drawn per cell edge (top/bottom on every cell, sides on the end cells)
      so it reads as one box despite the separated table cells. */
-  .lg-table tr.lg-row td { border-top-color: #009bff; border-bottom-color: #009bff; box-shadow: 0 -5px 8px -6px rgba(0,155,255,.6), 0 5px 8px -6px rgba(0,155,255,.6); }
-  .lg-table tr.lg-row td:first-child { border-left-color: #009bff; box-shadow: 0 -5px 8px -6px rgba(0,155,255,.6), 0 5px 8px -6px rgba(0,155,255,.6), -5px 0 8px -6px rgba(0,155,255,.6); }
-  .lg-table tr.lg-row td:last-child { border-right-color: #009bff; box-shadow: 0 -5px 8px -6px rgba(0,155,255,.6), 0 5px 8px -6px rgba(0,155,255,.6), 5px 0 8px -6px rgba(0,155,255,.6); }
+  .lg-table tr.lg-row td { border-top-color: #009bff; border-bottom-color: #009bff; box-shadow: 0 -6px 10px -6px rgba(0,155,255,.95), 0 6px 10px -6px rgba(0,155,255,.95); }
+  .lg-table tr.lg-row td:first-child { border-left-color: #009bff; box-shadow: 0 -6px 10px -6px rgba(0,155,255,.95), 0 6px 10px -6px rgba(0,155,255,.95), -6px 0 10px -6px rgba(0,155,255,.95); }
+  .lg-table tr.lg-row td:last-child { border-right-color: #009bff; box-shadow: 0 -6px 10px -6px rgba(0,155,255,.95), 0 6px 10px -6px rgba(0,155,255,.95), 6px 0 10px -6px rgba(0,155,255,.95); }
   .lg-table tr.lg-row:hover td { background: #14141c; }
   .lg-table tr.lg-row.open td { border-bottom-color: transparent; }
   .lg-table tr.lg-row.open td:first-child { border-radius: 9px 0 0 0; }
   .lg-table tr.lg-row.open td:last-child { border-radius: 0 9px 0 0; }
-  .lg-table tr.lg-acc td { border-color: #009bff; border-top: none; border-radius: 0 0 9px 9px; padding: 4px 16px 16px; box-shadow: 0 5px 8px -6px rgba(0,155,255,.6); }
+  .lg-table tr.lg-acc td { border-color: #009bff; border-top: none; border-radius: 0 0 9px 9px; padding: 4px 16px 16px; box-shadow: 0 6px 10px -6px rgba(0,155,255,.95); }
   .lg-table tr.lg-acc { position: relative; top: -6px; }
   .lg-table tr.lg-acc td { width: auto !important; min-width: 0 !important; max-width: none !important; }
   .lg-table td { overflow: hidden; text-overflow: ellipsis; }
@@ -82,6 +87,8 @@
   .lg-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); border-radius: 7px; padding: 5px 10px; font: 700 .76rem var(--font-primary); cursor: pointer; white-space: nowrap; }
   .lg-chip:hover { border-color: var(--pra-blue); color: var(--pra-blue); }
   .lg-chip svg { width: 13px; height: 13px; }
+  .lg-chip.renew { border-color: #009bff; box-shadow: 0 0 10px rgba(0,155,255,.65); }
+  .lg-chip.renew:hover { background: rgba(0,155,255,.15); color: #fff; }
   .lg-chip.open { border-color: var(--pra-blue); color: var(--pra-blue); background: var(--pra-blue-dim); }
   .lg-chip .chev { transition: transform .15s; }
   .lg-chip.open .chev { transform: rotate(180deg); }
@@ -98,7 +105,7 @@
   .lg-app .a { white-space: pre-wrap; word-break: break-word; }
   @media (max-width: 700px) { .lg-app { grid-template-columns: 1fr; gap: 2px; } .lg-app .a { margin-bottom: 8px; } }
   .lg-empty { padding: 40px 0; text-align: center; color: var(--pra-dim); border: 1px dashed var(--pra-border); border-radius: 10px; }
-  .lg-scroll { overflow-x: auto; }
+  .lg-scroll { overflow: visible; }
 
   /* Phones: tabs in one swipeable row, compact date bar, each row a card. */
   @media (max-width: 700px) {
@@ -114,8 +121,14 @@
     .lg-toolbar .lg-seg { display: none; }
     .ads-stat-row { font-size: .78rem; padding: 5px 8px; }
     .ads-stat-row.sub .lbl { font-size: .72rem; }
-    .lg-title { font-size: .7rem; }
-    .lg-count { font-size: .74rem; }
+    .lg-title { font-size: .62rem; width: 13.5em; }
+    .lg-count { font-size: .78rem; }
+    .lg-count b, .lg-rev { font-size: .86rem; }
+    .lg-dot { margin: 0 6px; }
+    .lg-head { flex-wrap: wrap; row-gap: 6px; }
+    .lg-sticky .pra-h1 { margin-bottom: 8px !important; font-size: 1.4rem; }
+    .tabs { margin-bottom: 10px; }
+    .lg-toolbar { margin-bottom: 6px; }
     .col-resize-handle { display: none; }
     .lg-table { font-size: .8rem; }
     .lg-type { font-size: .55rem; padding: 1px 5px; }
@@ -123,7 +136,7 @@
     .lg-scroll { overflow: visible; }
     .lg-table, .lg-table tbody { display: block; }
     .lg-table thead { display: none; }
-    .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 10px rgba(0,155,255,.28); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+    .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 14px rgba(0,155,255,.55); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
     .lg-table tr.lg-row td, .lg-table tr.lg-row td:first-child, .lg-table tr.lg-row td:last-child { box-shadow: none; }
     .lg-table tr.lg-row td { width: auto !important; min-width: 0 !important; max-width: none !important; }
     .lg-table tr.lg-row.open { border-color: #009bff; border-radius: 12px 12px 0 0; margin-bottom: 0; border-bottom: none; }
@@ -160,6 +173,7 @@
   <div class="app-shell">
     <div class="app-sidebar" id="appSidebar"></div>
     <div class="app-main">
+      <div class="mobile-sticky-header lg-sticky" id="lgSticky">
       <div class="pra-h1" style="margin-bottom:16px">Logs</div>
       <div class="tabs" id="lgTabs">
         <button class="tab-btn" data-tab="roas">ROAS</button>
@@ -191,6 +205,8 @@
         <input type="date" class="pra-input" id="lgStart"/>
         <span class="pra-muted">to</span>
         <input type="date" class="pra-input" id="lgEnd"/>
+      </div>
+      <div id="lgHead"></div>
       </div>
 
       <div id="lgBody"></div>
@@ -226,10 +242,10 @@
 const TABS = {
   'roas':          { title: 'ROAS' },
   'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Consults' },
-  'online-enroll': { seg: 'online', label: 'Online', title: 'Online enrollments', program: 'online' },
-  'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym enrollments', program: 'gym' },
-  'online-renew':  { seg: 'online', label: 'Online', title: 'Online renewals — blocks ending in this range', program: 'online' },
-  'gym-renew':     { seg: 'gym', label: 'Gym', title: 'Gym renewals — blocks ending in this range', program: 'gym' },
+  'online-enroll': { seg: 'online', label: 'Online', title: 'Online Enrollments', program: 'online' },
+  'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym Enrollments', program: 'gym' },
+  'online-renew':  { seg: 'online', label: 'Online', title: 'Online Renewals', program: 'online' },
+  'gym-renew':     { seg: 'gym', label: 'Gym', title: 'Gym Renewals', program: 'gym' },
   'travel':        { seg: 'combined', label: 'Online + Gym', title: 'Travel' },
 };
 const ICON = {
@@ -350,7 +366,9 @@ async function loadRows(fresh) {
   const t = state.tab, seq = ++state.loadSeq;
   const prog = TABS[t].program ? `&program=${TABS[t].program}` : '';
   const ep = t === 'calls' ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
-  document.getElementById('lgBody').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}</span><span class="lg-count">Loading…</span></div>`;
+  document.getElementById('lgHead').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}:</span><span class="lg-count">Loading…</span></div>`;
+  document.getElementById('lgBody').innerHTML = '';
+  requestAnimationFrame(syncStickyOffset);
   try {
     const r = await fetch(`/api/logs/${ep}?start=${state.start}&end=${state.end}${prog}${fresh ? '&fresh=1' : ''}`);
     const d = await r.json();
@@ -367,7 +385,7 @@ async function loadRows(fresh) {
 }
 function loadAll(fresh) {
   document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  if (state.tab === 'roas') { state.loadSeq++; if (fresh) kpiKey = ''; renderKpis(!kpiData); loadKpis(); }
+  if (state.tab === 'roas') { document.getElementById('lgHead').innerHTML = ''; requestAnimationFrame(syncStickyOffset); state.loadSeq++; if (fresh) kpiKey = ''; renderKpis(!kpiData); loadKpis(); }
   else loadRows(fresh);
 }
 
@@ -378,9 +396,22 @@ function contactCells(r) {
     <td>${r.contactId && r.phone ? `<button class="lg-chip" data-sms="${esc(r.contactId)}">${ICON.sms}SMS</button>` : '<span class="muted">—</span>'}</td>
     <td class="nowrap">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}</td>`;
 }
+// "ONLINE ENROLLMENTS:  4 · $10,900 revenue" in the sticky header. The title
+// column is a fixed width so the numbers sit in the same place on every tab.
 function headHtml(count, extra, btn) {
-  return `<div class="lg-head"><span class="lg-title">${esc(TABS[state.tab].title)}</span><span class="lg-count"><b>${count}</b> ${count === 1 ? 'row' : 'rows'}${extra || ''}</span>${btn || ''}</div>`;
+  document.getElementById('lgHead').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[state.tab].title)}:</span><span class="lg-count"><b>${count}</b>${extra || ''}</span>${btn || ''}</div>`;
+  requestAnimationFrame(syncStickyOffset);
+  return '';
 }
+const dot = '<span class="lg-dot">·</span>';
+const revHtml = (n) => `${dot}<span class="lg-rev">${money(n)}</span> revenue`;
+// Column headers stick right under the sticky header.
+function syncStickyOffset() {
+  const st = document.getElementById('lgSticky');
+  const top = parseFloat(getComputedStyle(st).top) || 0;
+  document.documentElement.style.setProperty('--lg-th-top', (top + st.offsetHeight) + 'px');
+}
+window.addEventListener('resize', syncStickyOffset);
 function empty(msg) { return `<div class="lg-empty">${msg}</div>`; }
 
 // Phone card layout labels each cell with its column header (CSS ::before).
@@ -404,7 +435,7 @@ function renderTableInner() {
   const body = document.getElementById('lgBody');
   if (t === 'calls') {
     const online = rows.filter(r => r.kind === 'online' && r.status !== 'cancelled').length, gym = rows.filter(r => r.kind === 'gym' && r.status !== 'cancelled').length;
-    body.innerHTML = headHtml(rows.length, ` · ${online} online · ${gym} gym`) + (!rows.length ? empty('No consults booked in this range.') : `
+    body.innerHTML = headHtml(rows.length, `${dot}${online} online${dot}${gym} gym`) + (!rows.length ? empty('No consults booked in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
       ${rows.map((r, i) => {
         const d = new Date(r.startAt);
@@ -424,7 +455,7 @@ function renderTableInner() {
   } else if (t.endsWith('enroll')) {
     const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
     const kind = TABS[t].program;
-    body.innerHTML = headHtml(rows.length, ` · <b>${money(total)}</b> revenue`, `<button class="pra-btn pra-btn-sm" data-enroll="new">+ Enroll</button>`) + (!rows.length ? empty('No enrollments in this range.') : `
+    body.innerHTML = headHtml(rows.length, revHtml(total), `<button class="pra-btn pra-btn-sm" data-enroll="new">+ Enroll</button>`) + (!rows.length ? empty('No enrollments in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Duration</th><th>End date</th><th class="num">Revenue</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
         <td class="nowrap">${fmtDay(r.date)}</td>
@@ -435,7 +466,7 @@ function renderTableInner() {
   } else if (t.endsWith('renew')) {
     const today = akToday(), soon = addDays(today, 14);
     const renewed = rows.filter(r => r.renewed), total = renewed.reduce((s, r) => s + (r.revenue || 0), 0);
-    body.innerHTML = headHtml(rows.length, ` · ${renewed.length} renewed · <b>${money(total)}</b> revenue`) + (!rows.length ? empty('No blocks ending in this range.') : `
+    body.innerHTML = headHtml(rows.length, revHtml(total)) + (!rows.length ? empty('No blocks ending in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Status</th><th>Old start</th><th>Old end</th><th>New start</th><th>New end</th><th class="num">Revenue</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
         const endCls = r.renewed ? '' : r.oldEnd < today ? 'lg-late' : r.oldEnd <= soon ? 'lg-soon' : '';
@@ -446,12 +477,12 @@ function renderTableInner() {
           <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newStart) : 'Not renewed'}</td>
           <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newEnd) : '—'}</td>
           <td class="num lg-money">${r.renewed ? money(r.revenue) : '<span class="muted">—</span>'}</td>
-          <td class="num">${r.renewed ? '' : `<button class="lg-chip" data-renew="${esc(r.contactId)}">Renew</button>`}</td></tr>`;
+          <td class="num">${r.renewed ? '' : `<button class="lg-chip renew" data-renew="${esc(r.contactId)}">Renew</button>`}</td></tr>`;
       }).join('')}
       </tbody></table></div>`);
   } else {
     const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
-    body.innerHTML = headHtml(rows.length, ` · <b>${money(total)}</b> revenue`, `<button class="pra-btn pra-btn-sm" data-enroll="travel">+ Travel sale</button>`) + (!rows.length ? empty('No travel sales in this range.') : `
+    body.innerHTML = headHtml(rows.length, revHtml(total), `<button class="pra-btn pra-btn-sm" data-enroll="travel">+ Travel sale</button>`) + (!rows.length ? empty('No travel sales in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Trip dates</th><th>Type</th><th class="num">Revenue</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
         <td class="nowrap">${fmtDay(r.date)}</td>
