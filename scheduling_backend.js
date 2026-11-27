@@ -4,7 +4,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, updateJsonArrayRecordsByIds } from "./auth_backend.js";
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
-import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb } from "./contacts_db.js";
+import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById } from "./contacts_db.js";
 import { STATUSES_FILE } from "./statuses_backend.js";
 import { logMessage } from "./message_log.js";
 import { fireTrigger } from "./automations_backend.js";
@@ -1849,6 +1849,92 @@ export async function handleSchedulingRequest(req, res, url) {
       writeJson(EVENT_TYPES_FILE, eventTypes.filter(e => e.id !== etMatch[1]));
       return sendJson(res, 200, { ok: true });
     }
+  }
+
+  // ── Staff scheduling from Logs (Lee, 2026-11-27) ──────────────────────
+  // The logged-in person's OWN Google Calendar (their Team Users calendar
+  // email, else login email) for Logs' day/week/month picker. Full events
+  // when the connected PRA token can read that calendar; just busy blocks
+  // (freeBusy) when it can only see free/busy.
+  if (p === "/api/scheduling/admin/my-calendar" && req.method === "GET") {
+    if (!calendarConfigured()) return sendJson(res, 400, { error: "Google Calendar isn't connected yet" });
+    const timeMin = url.searchParams.get("start"), timeMax = url.searchParams.get("end");
+    if (!timeMin || !timeMax || isNaN(Date.parse(timeMin)) || isNaN(Date.parse(timeMax))) return sendJson(res, 400, { error: "start and end are required" });
+    const calendarId = me.calendarEmail || me.email;
+    try {
+      const accessToken = await getCalendarAccessToken();
+      const q = new URLSearchParams({ timeMin: new Date(timeMin).toISOString(), timeMax: new Date(timeMax).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "500" });
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${q}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const d = await r.json();
+      if (r.ok) {
+        const events = (d.items || []).filter(e => e.status !== "cancelled" && !(e.attendees || []).some(a => a.self && a.responseStatus === "declined")).map(e => ({
+          id: e.id, title: e.summary || "(busy)", allDay: !!e.start?.date,
+          start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
+        }));
+        return sendJson(res, 200, { calendarId, mode: "events", events });
+      }
+      const busy = await fetchFreeBusy(new Date(timeMin).toISOString(), new Date(timeMax).toISOString(), calendarId);
+      return sendJson(res, 200, { calendarId, mode: "busy", events: busy.map((b, i) => ({ id: "busy" + i, title: "Busy", allDay: false, start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })) });
+    } catch (e) {
+      return sendJson(res, 502, { error: e.message, calendarId });
+    }
+  }
+
+  // Staff books a consult for a lead at a time they picked on their own
+  // calendar. Same booking as the public page makes (lead confirmation,
+  // reminders, booking_created flows/automations, thread entry), except: the
+  // time is booked as picked (staff can see their own calendar), and the
+  // Google event goes on the booking staff member's calendar.
+  if (p === "/api/scheduling/admin/bookings" && req.method === "POST") {
+    const { contactId, eventTypeId, startAt, durationMinutes, notes } = await readJsonBody(req);
+    const et = getEventTypes().find(e => e.id === eventTypeId);
+    if (!et) return sendJson(res, 404, { error: "Calendar not found" });
+    const contact = contactId ? getContactById(contactId) : null;
+    if (!contact) return sendJson(res, 404, { error: "Contact not found" });
+    const start = new Date(startAt);
+    if (isNaN(start.getTime())) return sendJson(res, 400, { error: "startAt is required" });
+    const minutes = Number(durationMinutes) > 0 ? Number(durationMinutes) : (et.durationMinutes || 30);
+    const end = new Date(start.getTime() + minutes * 60000);
+    const baseCalendar = resolveCalendarForEventType(et) || {};
+    const calendar = { ...baseCalendar, email: me.calendarEmail || me.email };
+    const tz = eventTypeAvailability(et, baseCalendar).timezone;
+    const name = `${contact.first || ""} ${contact.last || ""}`.trim() || contact.email || contact.phone || "Contact";
+    const bookingId = randomUUID();
+    const booking = {
+      id: bookingId, eventTypeId: et.id, contactId: contact.id,
+      name, email: String(contact.email || "").trim().toLowerCase(), phone: contact.phone || "", notes: notes || "",
+      answers: {}, formAnswers: {}, formAnswerLabels: {},
+      startAt: start.toISOString(), endAt: end.toISOString(),
+      timezone: tz, status: "confirmed", calendarEventId: null, calendarId: calendar.email, calendarError: null,
+      eventTypeSlug: et.slug, calendarTimezone: tz,
+      cancelToken: randomBytes(24).toString("hex"), remindersSent: [],
+      bookedBy: me.id, source: "staff",
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), cancelledAt: null,
+    };
+    const linked = linkedFormAnswers(et, contact.id);
+    if (linked) { booking.formAnswers = linked.formAnswers; booking.formAnswerLabels = linked.formAnswerLabels; }
+    const bookings = readJson(BOOKINGS_FILE, []);
+    bookings.push(booking);
+    writeJson(BOOKINGS_FILE, bookings);
+    const when = formatWhenInZone(start, tz);
+    const by = `${me.first || ""} ${me.last || ""}`.trim() || me.email;
+    logMessage({
+      channel: "booking", direction: "outbound", contactId: contact.id,
+      sourceType: "booking", sourceId: booking.id,
+      subject: `Booked: ${et.name}`, body: `${when} -- scheduled by ${by}${notes ? `\n\n${notes}` : ""}`,
+      bodyPreview: `${when} -- scheduled by ${by}`.slice(0, 200),
+      status: "sent",
+    });
+    fireTrigger("booking_created", { contactId: contact.id, eventTypeId: et.id, bookingId: booking.id });
+    fireWorkflowTrigger("booking_created", { contactId: contact.id, eventTypeId: et.id, bookingId: booking.id });
+    fireFlowTrigger("booking_created", {
+      contactId: contact.id, eventTypeId: et.id, bookingId: booking.id,
+      payload: { "Event Type": et.name, "When": when, "Name": name, "Email": booking.email, "Phone": booking.phone, "Notes": notes || "", "Timezone": tz, "Calendar Time": formatWhenWithZoneName(start, tz), "Scheduled By": by },
+    });
+    checkConversionGoal("meeting_booked", contact.id);
+    sendBookingConfirmation(booking, et, contact).catch(() => {});
+    syncBookingToCalendarInBackground(booking, et, calendar);
+    return sendJson(res, 200, { ok: true, booking: { id: booking.id, startAt: booking.startAt, endAt: booking.endAt } });
   }
 
   if (p === "/api/scheduling/admin/bookings" && req.method === "GET") {
