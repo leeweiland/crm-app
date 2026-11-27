@@ -162,7 +162,7 @@
   /* 95% chat panel */
   .lg-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
   .lg-overlay.show { display: flex; }
-  .lg-sheet { width: 95vw; height: 95vh; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .lg-sheet { width: 90vw; height: 90vh; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden; position: relative; }
   .lg-sheet-close { position: absolute; top: 10px; right: 12px; z-index: 5; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font-size: 1.1rem; cursor: pointer; }
   .lg-sheet-close:hover { border-color: var(--pra-blue); }
   #lgChatPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -174,14 +174,34 @@
   #lgSchedCal { max-width: 260px; }
   #lgSchedFrame { flex: 1; width: 100%; border: 0; background: #fff; }
 
-  /* Enroll search */
-  .lg-search-box { width: min(520px, 92vw); background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-  .lg-search-box h3 { margin: 0 0 4px; font-size: 1rem; }
-  .lg-search-results { margin-top: 10px; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-  .lg-sr { border: 1px solid var(--pra-border); border-radius: 9px; padding: 9px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-  .lg-sr:hover { border-color: var(--pra-blue); background: var(--pra-blue-dim); }
-  .lg-sr .n { font-weight: 700; }
-  .lg-sr .s { font-size: .76rem; color: var(--pra-dim); }
+  /* Lead picker: the Inbox sidebar (search, filters, feed) in a 90% panel. */
+  .lg-pick { position: fixed; inset: 5vh 5vw; background: var(--pra-panel); border: 1px solid #009bff; border-radius: 14px; box-shadow: 0 0 18px rgba(0,155,255,.45), 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden; }
+  .lg-pick-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px 4px; }
+  .lg-pick-title { font-weight: 700; font-size: 1.05rem; }
+  .chat-sidebar-search { padding: 10px; flex-shrink: 0; }
+  .chat-sidebar-search .pra-input { width: 100%; }
+  .chat-sidebar-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; flex-shrink: 0; border-bottom: 1px solid var(--pra-border); }
+  .chat-sidebar-filters select { flex: 1; min-width: 84px; font-size: .76rem; padding: 6px 8px; }
+  .convo-list { flex: 1; overflow-y: auto; }
+  .convo-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--pra-border); cursor: pointer; }
+  .convo-row:hover { background: var(--pra-blue-dim); }
+  .convo-avatar { border: none; color: var(--status-glow, var(--pra-blue)); box-shadow: 0 0 9px 2px var(--status-glow-soft, transparent); flex-shrink: 0; }
+  .convo-meta { flex: 1; min-width: 0; }
+  .convo-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .convo-name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .convo-status-pill { font-size: .66rem; padding: 2px 8px; border-radius: 6px; width: 100px; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 2px var(--status-glow, var(--pra-border)), 0 0 9px 2px var(--status-glow-soft, transparent); }
+  .convo-owner { font-size: .72rem; color: var(--pra-dim); width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .convo-row [data-type-badge] { display: inline-block; width: 64px; text-align: center; flex-shrink: 0; }
+  .convo-time { font-size: .72rem; color: var(--pra-dim); width: 60px; text-align: right; flex-shrink: 0; }
+  .convo-bottom { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+  .convo-preview { flex: 1; min-width: 0; font-size: .8rem; color: var(--pra-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  @media (max-width: 700px) {
+    .lg-pick { inset: 0; border-radius: 0; }
+    .chat-sidebar-filters { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+    .chat-sidebar-filters select { flex: 0 0 auto; min-width: 0; font-size: .7rem; }
+    .convo-owner, .convo-status-pill { display: none; }
+  }
+  .lg-sr .s {  .lg-sr .s { font-size: .76rem; color: var(--pra-dim); }
 </style>
 </head>
 <body>
@@ -248,11 +268,44 @@
   </div>
 </div>
 <div class="pra-root lg-overlay" id="lgSearchOverlay">
-  <div class="lg-search-box">
-    <h3 id="lgSearchTitle">Enroll</h3>
-    <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">Find the lead by name, email or phone</div>
-    <input class="pra-input" id="lgSearchInput" placeholder="Name, email or phone…" autocomplete="off" style="width:100%"/>
-    <div class="lg-search-results" id="lgSearchResults"></div>
+  <div class="lg-pick">
+    <div class="lg-pick-top">
+      <span class="lg-pick-title" id="lgSearchTitle">Enroll</span>
+      <span class="pra-muted" style="font-size:.76rem">Pick the lead</span>
+      <button class="lg-sheet-close" id="lgSearchClose" title="Close" style="position:static;margin-left:auto">&times;</button>
+    </div>
+    <div class="chat-sidebar-search"><input class="pra-input" id="lgSearchInput" placeholder="Search name, email or phone…" autocomplete="off"/></div>
+    <div class="chat-sidebar-filters">
+      <select class="pra-select" id="pkFilter">
+        <option value="everyContact">All Contacts</option>
+        <option value="all">All Chats</option>
+        <option value="unresponded">New</option>
+        <option value="done">Done</option>
+        <option value="favorites">Favorites</option>
+        <option value="archived">Archived</option>
+      </select>
+      <select class="pra-select" id="pkChannel">
+        <option value="">Email &amp; SMS</option>
+        <option value="email">Email</option>
+        <option value="sms">SMS</option>
+      </select>
+      <select class="pra-select" id="pkStatus"><option value="">All statuses</option></select>
+      <select class="pra-select" id="pkType">
+        <option value="">All types</option>
+        <option value="online">Online</option>
+        <option value="gym">Gym</option>
+      </select>
+      <select class="pra-select" id="pkOwner">
+        <option value="">All owners</option>
+        <option value="me">Assigned to me</option>
+        <option value="unassigned">Unassigned</option>
+      </select>
+      <select class="pra-select" id="pkSort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+    </div>
+    <div class="convo-list" id="lgSearchResults"></div>
   </div>
 </div>
 
@@ -662,36 +715,85 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('crm-call-ended', () => { [3000, 20000, 45000].forEach(ms => setTimeout(() => { if (panel && document.getElementById('lgChatOverlay').classList.contains('show')) panel.loadThread(); }, ms)); });
 
 // ── enroll: search for the lead, then the same popup as the chat panel ──
-let searchKind = 'new', searchTimer = null, searchSeq = 0;
+// Lead picker -- same search, filters and feed as the Inbox sidebar
+// (/api/inbox/conversations), paged on scroll; click a row to pick.
+let searchKind = 'new', searchTimer = null, searchSeq = 0, pkOffset = 0, pkMore = false, pkLoading = false;
+const STATUS_GLOW = { 'FINISHED': '#9a9aa5', 'POTENTIAL': '#ffffff', 'FOLLOW UP (They have a Task / Date set)': '#f4ff00', 'LOW TICKET': '#93e9be', 'APPLICATION': '#14892b', 'BOOKED': '#1fbf42', 'WE CANCELLED': '#7a7a86', "RSVP'ed": '#2cdf2b', 'ENROLLED': '#39ff14', 'STOP': '#4a4a52', 'BLACKLIST': '#4a4a52' };
+const glowStyle = (status) => { const g = STATUS_GLOW[status]; return g ? `--status-glow:${g};--status-glow-soft:${g}88` : ''; };
+const initials = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+function pickParams(offset) {
+  const p = new URLSearchParams();
+  const v = (id) => document.getElementById(id).value;
+  if (v('pkFilter') && v('pkFilter') !== 'all') p.set('filter', v('pkFilter'));
+  if (v('pkChannel')) p.set('channel', v('pkChannel'));
+  if (v('pkStatus')) p.set('status', v('pkStatus'));
+  if (v('pkType')) p.set('type', v('pkType'));
+  if (v('pkOwner')) p.set('owner', v('pkOwner') === 'me' ? (window.crmMe?.id || '') : v('pkOwner'));
+  if (v('pkSort') !== 'newest') p.set('sort', v('pkSort'));
+  const q = document.getElementById('lgSearchInput').value.trim();
+  if (q) p.set('search', q);
+  p.set('limit', 40); p.set('offset', offset);
+  return p.toString();
+}
+function pickRowHtml(c) {
+  const ct = c.contact || {};
+  const name = `${ct.first || ''} ${ct.last || ''}`.trim() || c.displayName || '(no name)';
+  const owner = (window.crmTeamUsers || []).find(u => u.id === ct.ownerId);
+  const preview = String(c.lastPreview || '').replace(/<[^>]+>/g, ' ').replace(/\s*\(active\)\s*$/i, '').trim().slice(0, 80);
+  return `<div class="convo-row" data-pick="${esc(c.contactId)}">
+    <div class="pra-avatar convo-avatar" style="${glowStyle(ct.status)}">${esc(initials(name))}</div>
+    <div class="convo-meta">
+      <div class="convo-top">
+        <span class="convo-name">${esc(name)}</span>
+        ${ct.status ? `<span class="convo-status-pill" style="${glowStyle(ct.status)}">${esc(ct.status)}</span>` : ''}
+        <span class="convo-owner">${owner ? esc(`${owner.first || ''} ${owner.last || ''}`.trim()) : 'Unassigned'}</span>
+        <span class="pra-badge pra-badge-${esc(ct.programType || '')}" data-type-badge style="font-size:.56rem;padding:2px 7px">${ct.programType ? esc(ct.programType) : '—'}</span>
+        <span class="convo-time">${fmtShort(c.lastAt)}</span>
+      </div>
+      <div class="convo-bottom"><div class="convo-preview">${c.lastDirection === 'outbound' ? 'You: ' : ''}${esc(preview) || esc([ct.email, ct.phone].filter(Boolean).join(' · ')) || 'No messages yet.'}</div></div>
+    </div>
+  </div>`;
+}
+async function loadPick(append) {
+  const box = document.getElementById('lgSearchResults');
+  const seq = ++searchSeq;
+  if (!append) { pkOffset = 0; box.innerHTML = '<div class="pra-muted" style="padding:16px;font-size:.82rem">Loading…</div>'; }
+  pkLoading = true;
+  try {
+    const d = await (await fetch('/api/inbox/conversations?' + pickParams(pkOffset))).json();
+    if (seq !== searchSeq) return;
+    const list = (d.conversations || []).filter(c => c.contactId);
+    pkOffset += (d.conversations || []).length; pkMore = !!d.hasMore;
+    const html = list.map(pickRowHtml).join('');
+    if (append) box.insertAdjacentHTML('beforeend', html);
+    else box.innerHTML = html || '<div class="pra-muted" style="padding:16px;font-size:.82rem">No matches.</div>';
+  } catch { if (!append) box.innerHTML = '<div class="pra-muted" style="padding:16px;font-size:.82rem">Could not load.</div>'; }
+  finally { pkLoading = false; }
+}
 function openSearch(kind) {
   searchKind = kind;
   document.getElementById('lgSearchTitle').textContent = kind === 'travel' ? 'Travel sale' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
+  const st = document.getElementById('pkStatus');
+  if (st.options.length <= 1 && allStatuses.length) st.insertAdjacentHTML('beforeend', allStatuses.map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join(''));
+  const ow = document.getElementById('pkOwner');
+  if (ow.options.length <= 3) ow.insertAdjacentHTML('beforeend', (window.crmTeamUsers || []).map(u => `<option value="${esc(u.id)}">${esc(`${u.first || ''} ${u.last || ''}`.trim())}</option>`).join(''));
+  // Start on this tab's type (Online Calls -> Online, Gym Consults -> Gym, Gym Enrollments -> Gym...).
+  document.getElementById('pkType').value = TABS[state.tab]?.program || TABS[state.tab]?.kind || (kind.startsWith('schedule:') ? kind.slice(9) : '');
+  document.getElementById('lgSearchInput').value = '';
   document.getElementById('lgSearchOverlay').classList.add('show');
-  const inp = document.getElementById('lgSearchInput');
-  inp.value = ''; document.getElementById('lgSearchResults').innerHTML = '';
-  setTimeout(() => inp.focus(), 30);
+  document.body.style.overflow = 'hidden';
+  loadPick(false);
+  setTimeout(() => document.getElementById('lgSearchInput').focus(), 30);
 }
-function closeSearch() { document.getElementById('lgSearchOverlay').classList.remove('show'); }
+function closeSearch() { document.getElementById('lgSearchOverlay').classList.remove('show'); document.body.style.overflow = ''; }
+document.getElementById('lgSearchClose').onclick = closeSearch;
 document.getElementById('lgSearchOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'lgSearchOverlay') closeSearch(); });
-document.getElementById('lgSearchInput').addEventListener('input', (e) => {
-  clearTimeout(searchTimer);
-  const q = e.target.value.trim();
-  if (q.length < 2) { document.getElementById('lgSearchResults').innerHTML = ''; return; }
-  searchTimer = setTimeout(async () => {
-    const seq = ++searchSeq;
-    const box = document.getElementById('lgSearchResults');
-    box.innerHTML = '<div class="pra-muted" style="font-size:.8rem">Searching…</div>';
-    try {
-      const d = await (await fetch('/api/inbox/conversations?filter=everyContact&limit=12&search=' + encodeURIComponent(q))).json();
-      if (seq !== searchSeq) return;
-      const list = (d.conversations || []).filter(c => c.contactId);
-      box.innerHTML = list.length ? list.map(c => {
-        const ct = c.contact || {};
-        const nm = `${ct.first || ''} ${ct.last || ''}`.trim() || c.displayName || '(no name)';
-        return `<div class="lg-sr" data-pick="${esc(c.contactId)}"><div><div class="n">${esc(nm)}</div><div class="s">${esc([ct.email, ct.phone].filter(Boolean).join(' · '))}</div></div><div class="s">${esc([ct.status, ct.programType].filter(Boolean).join(' · '))}</div></div>`;
-      }).join('') : '<div class="pra-muted" style="font-size:.8rem">No matches.</div>';
-    } catch { box.innerHTML = '<div class="pra-muted" style="font-size:.8rem">Search failed.</div>'; }
-  }, 250);
+document.getElementById('lgSearchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPick(false), 250); });
+['pkFilter', 'pkChannel', 'pkStatus', 'pkType', 'pkOwner', 'pkSort'].forEach(id => document.getElementById(id).addEventListener('change', () => loadPick(false)));
+document.getElementById('lgSearchResults').addEventListener('scroll', (e) => {
+  const el = e.target;
+  if (pkMore && !pkLoading && el.scrollTop + el.clientHeight > el.scrollHeight - 300) loadPick(true);
 });
 document.getElementById('lgSearchResults').addEventListener('click', (e) => {
   const el = e.target.closest('[data-pick]');
