@@ -104,6 +104,54 @@ async function uploadRecordingToDrive(buffer, filename, folderId) {
   return { link: d.webViewLink, id: d.id };
 }
 
+// ── Voicemail vs a real person (Lee, 2026-11-27) ───────────────────────
+// Twilio reports a call that voicemail picked up as "completed", same as a
+// person. Instead of Twilio's answering-machine detection (which holds the
+// line a few seconds after a real person says hello), the finished
+// recording is transcribed and Claude decides: person, or voicemail
+// greeting. Only short calls are checked -- a long call was a conversation.
+const VOICEMAIL_CHECK_MAX_SECS = 120;
+async function classifyCallTranscript(text) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return /leave (me )?a (message|voicemail)|after the (tone|beep)|not available|voice ?mail|mailbox|record your message|can'?t (come to|take) the phone/i.test(text) ? "voicemail" : "person";
+  }
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: "claude-sonnet-5", max_tokens: 400,
+      system: "You classify transcripts of outbound sales phone calls. Answer with exactly one word: VOICEMAIL if the other end was a voicemail/answering machine/carrier message (greeting, 'leave a message', 'the person you are calling is not available', mailbox full, beep -- even if the caller then left a message), PERSON if a live human answered and spoke, NONE if there's no real speech.",
+      messages: [{ role: "user", content: `Transcript:\n${text.slice(0, 4000)}` }],
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const d = await r.json().catch(() => ({}));
+  // The reply can open with a thinking block; read the text block.
+  const word = String((d.content || []).find(c => c.type === "text")?.text || "").toUpperCase();
+  return /VOICEMAIL/.test(word) ? "voicemail" : /PERSON/.test(word) ? "person" : "unknown";
+}
+async function markIfVoicemail(messageId, mp3Buffer, recordingSecs) {
+  try {
+    if (!recordingSecs || recordingSecs > VOICEMAIL_CHECK_MAX_SECS) return;
+    const { transcribeAudioBuffer } = await import("./transcribe.js");
+    const text = await transcribeAudioBuffer(mp3Buffer, "audio/mpeg");
+    const answeredBy = text ? await classifyCallTranscript(text) : "unknown";
+    const patch = { callAnsweredBy: answeredBy };
+    if (answeredBy === "voicemail") {
+      const msg = getMessageBodyById(messageId);
+      const secs = Number(msg?.callDuration) || recordingSecs;
+      const staffFirst = (msg?.from || "").split(" ")[0];
+      Object.assign(patch, {
+        subject: `Voicemail${staffFirst ? ` -- ${staffFirst}` : ""}`,
+        bodyPreview: `Voicemail · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
+      });
+    }
+    updateMessageById(messageId, patch);
+  } catch (e) {
+    console.error("[calls_backend] voicemail check failed:", e.message);
+  }
+}
+
 // ── Call-ended / recording completion: shared by both bridge modes ─────
 // `mode`/`contactId`/`fromUserId`/`record` travel as query params on the
 // action/voiceUrl Twilio was given (never trusted for anything but logging
@@ -254,6 +302,7 @@ export async function handleCallsRequest(req, res, url) {
           const pending = readJson(CALL_PENDING_FILE, {});
           for (const [k, v] of Object.entries(pending)) if (v.messageId === entry.messageId) delete pending[k];
           writeJson(CALL_PENDING_FILE, pending);
+          await markIfVoicemail(entry.messageId, buffer, Number(form.RecordingDuration) || 0);
         }
       } catch (e) {
         console.error("[calls_backend] recording upload failed:", e.message);

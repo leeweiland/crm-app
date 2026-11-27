@@ -1150,7 +1150,8 @@ body { margin: 0; }
 /* Call rows in the conversation thread (conversation-panel.js callBubbleHtml):
    centered, like a phone's call log -- answered (green) or missed (red) icon,
    m:ss length, and the recording player (staff only). */
-.call-log-row { display: flex; justify-content: center; margin: 10px 0; }
+.call-log-row { display: flex; justify-content: flex-end; margin: 10px 0; }
+.call-log-row.inbound { justify-content: flex-start; }
 .call-log { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: var(--pra-white); }
 .call-log-main { display: flex; align-items: center; gap: 11px; }
 .call-log-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(31,157,85,.16); color: #34c46e; }
@@ -1158,6 +1159,8 @@ body { margin: 0; }
 .call-log.missed .call-log-ic { background: rgba(224,64,47,.16); color: #ff5a48; }
 .call-log-title { font-size: .86rem; font-weight: 700; }
 .call-log.missed .call-log-title { color: #ff6b5b; }
+.call-log.voicemail .call-log-ic { background: rgba(255,176,32,.16); color: #ffb020; }
+.call-log.voicemail .call-log-title { color: #ffb020; }
 .call-log-sub { font-size: .74rem; color: var(--pra-dim); font-variant-numeric: tabular-nums; }
 .call-log-rec { border-top: 1px solid var(--pra-border); padding-top: 8px; }
 .call-log-rec-label { font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin-bottom: 4px; }

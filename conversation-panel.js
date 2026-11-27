@@ -238,6 +238,7 @@
   // /api/calls/recording/:id, which needs a CRM (staff) login.
   const CALL_ICON_OUT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/><path d="M15 3h6v6h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H15z"/></svg>';
   const CALL_ICON_MISSED = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/><path d="M14.4 3 17 5.6 19.6 3 21 4.4 18.4 7 21 9.6 19.6 11 17 8.4 14.4 11 13 9.6 15.6 7 13 4.4z"/></svg>';
+  const CALL_ICON_VOICEMAIL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.5 6.5A5.5 5.5 0 0 0 14.3 15.5H9.7A5.5 5.5 0 1 0 5.5 17.5h13a5.5 5.5 0 0 0 0-11zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>';
   function callBubbleHtml(item) {
     const status = item.callStatus || (item.status === 'sent' ? 'completed' : ({ 'No answer': 'no-answer', 'Line busy': 'busy', 'Call canceled': 'canceled' }[item.failReason] || 'failed'));
     const answered = status === 'completed';
@@ -245,7 +246,9 @@
     if (!Number.isFinite(secs)) { const m = /([\d.]+)\s*min call/.exec(item.bodyPreview || ''); secs = m ? Math.round(Number(m[1]) * 60) : 0; }
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const inbound = item.direction === 'inbound';
-    const title = answered ? (inbound ? 'Incoming call' : 'Outgoing call')
+    const voicemail = answered && item.callAnsweredBy === 'voicemail';
+    const title = voicemail ? 'Voicemail'
+      : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
     const who = (item.from || '').split(' ')[0];
@@ -261,10 +264,10 @@
       rec = `<div class="call-log-rec"><div class="call-log-rec-pending">${escapeHtml(item.body)}</div></div>`;
     }
     return `
-      <div class="call-log-row">
-        <div class="call-log${answered ? '' : ' missed'}">
+      <div class="call-log-row ${inbound ? 'inbound' : 'outbound'}">
+        <div class="call-log${voicemail ? ' voicemail' : answered ? '' : ' missed'}">
           <div class="call-log-main">
-            <span class="call-log-ic">${answered ? CALL_ICON_OUT : CALL_ICON_MISSED}</span>
+            <span class="call-log-ic">${voicemail ? CALL_ICON_VOICEMAIL : answered ? CALL_ICON_OUT : CALL_ICON_MISSED}</span>
             <span><div class="call-log-title">${escapeHtml(title)}</div><div class="call-log-sub">${escapeHtml(sub)}</div></span>
           </div>
           ${rec}
