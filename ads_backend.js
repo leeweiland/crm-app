@@ -1,6 +1,7 @@
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
 import { financialsDbAvailable } from "./financials_db.js";
 import { processorCashSplit } from "./processor_split.js";
+import { billsForRange } from "./bills_sheet.js";
 import { getConversionSettings, getGoogleAdsAccessToken } from "./conversions_backend.js";
 import { FLOWS_FILE, RUNS_FILE } from "./flows_backend.js";
 import { BOOKINGS_FILE } from "./scheduling_backend.js";
@@ -801,8 +802,16 @@ export async function fetchAdsReport(period, customStart, customEnd) {
     } catch (e) { console.error("[ads] processor cash:", e.message); }
   }
 
+  // Monthly bills from the FINANCIALS sheet, prorated to this range
+  // (Online = TECH, Gym = GYM, Combined = TOTAL) -- bills_sheet.js.
+  let billsError = null;
+  try {
+    const b = await billsForRange(startStr, endStr);
+    o.bills = b.online; g.bills = b.gym; combined.bills = b.combined;
+  } catch (e) { billsError = e.message; console.error("[ads] bills:", e.message); }
+
   return {
-    ok: true, period, start: startStr, end: endStr, monthLabels,
+    ok: true, period, start: startStr, end: endStr, monthLabels, billsError,
     onlineSheetExists: onlineResult.exists, gymSheetExists: gymResult.exists,
     liveSpendUsed: !!liveSpend, liveSpendError: liveSpend?.partialError || liveSpendError,
     salesSource, salesError, processorUnassigned: processorCash ? processorCash.unassigned : null,

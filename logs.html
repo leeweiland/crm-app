@@ -156,12 +156,12 @@
       <div class="pra-h1" style="margin-bottom:16px">Logs</div>
       <div class="tabs" id="lgTabs">
         <button class="tab-btn" data-tab="roas">ROAS</button>
-        <button class="tab-btn" data-tab="calls">Online Calls &amp; Gym Sessions</button>
         <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
-        <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
         <button class="tab-btn" data-tab="online-renew">Online Renewals</button>
+        <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
         <button class="tab-btn" data-tab="gym-renew">Gym Renewals</button>
         <button class="tab-btn" data-tab="travel">Travel</button>
+        <button class="tab-btn" data-tab="calls">Online Calls &amp; Gym Sessions</button>
       </div>
 
       <div class="lg-toolbar">
@@ -321,6 +321,7 @@ function renderKpis(loading) {
   const row = (lbl, val, cls) => `<div class="ads-stat-row ${cls || ''}"><span class="lbl">${lbl}</span><span>${v(val)}</span></div>`;
   const card = (title, d = {}) => `<div class="kpi-card">
       <div class="kpi-head">${title}</div>
+      ${row('Total Bills', money(d.bills))}
       ${row('Total Ad Spend', money(d.spend))}
       ${row('Total Revenue Entered', money(d.revenue))}
       ${row('of which new enrollments', money(d.newRevenue), 'sub')}

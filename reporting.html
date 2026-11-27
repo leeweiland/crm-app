@@ -782,6 +782,7 @@ function adsSegmentCardHtml(title, data) {
   const roas = data.spend ? data.coll / data.spend : 0;
   const mar = data.spend ? data.all / data.spend : 0;
   const rows = [
+    ...(data.bills != null ? [['Total Bills', fmtMoney(data.bills), '']] : []),
     ['Spend', fmtMoney(data.spend), ''], ['Meta', fmtMoney(data.metaSpend), ''], ['Google', fmtMoney(data.googleSpend), ''],
     ['Leads', data.emails, ''], ['Bookings/Apps', data.bookM, ''], ['Closes', data.closes, ''], ['Sales (incl. renewals)', data.sales, ''],
     ['$ New Enrollments', fmtMoney(data.coll), ''], ['$ Payoffs, Renewals, Travel', fmtMoney((data.all || 0) - (data.coll || 0)), ''],
