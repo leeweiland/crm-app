@@ -251,6 +251,15 @@ export async function cashByProgram(startMs, endMs) {
   return out;
 }
 
+// Every counted payment in the range with its contact's program and
+// enrollment history, for processor_split.js (new business vs renewals).
+export async function paymentsWithHistory(startMs, endMs) {
+  return q(`SELECT p.contact_id, extract(epoch from p.occurred_at) * 1000 AS ms, p.amount_usd::float AS usd,
+      coalesce(c.program_type, '') AS program, c.extra -> 'enrollmentHistory' AS history
+    FROM payments p LEFT JOIN contacts c ON c.id = p.contact_id
+    WHERE ${REVENUE_WHERE} AND p.occurred_at >= to_timestamp($1 / 1000.0) AND p.occurred_at <= to_timestamp($2 / 1000.0)`, [startMs, endMs]);
+}
+
 // contactId -> cash in the range (unmatched rows under null).
 export async function cashByContact(startMs, endMs) {
   const rows = await q(`SELECT p.contact_id, sum(p.amount_usd)::float AS cash FROM payments p

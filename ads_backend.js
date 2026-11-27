@@ -1,5 +1,6 @@
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { financialsDbAvailable, cashByProgram } from "./financials_db.js";
+import { financialsDbAvailable } from "./financials_db.js";
+import { processorCashSplit } from "./processor_split.js";
 import { getConversionSettings, getGoogleAdsAccessToken } from "./conversions_backend.js";
 import { FLOWS_FILE, RUNS_FILE } from "./flows_backend.js";
 import { BOOKINGS_FILE } from "./scheduling_backend.js";
@@ -645,7 +646,7 @@ const COLS = { spend: 1, metaSpend: 2, googleSpend: 3, emails: 9, bookM: 14, clo
 function serialToDate(serial) { return new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000); }
 function zero() { return { spend: 0, metaSpend: 0, googleSpend: 0, emails: 0, bookM: 0, closes: 0, sales: 0, coll: 0, all: 0 }; }
 
-async function fetchAdsReport(period, customStart, customEnd) {
+export async function fetchAdsReport(period, customStart, customEnd) {
   const { sheetId, onlinePrefix, gymPrefix } = getAdsSettings();
   const [start, end] = resolveRange(period, customStart, customEnd);
   const startStr = start.toISOString().slice(0, 10), endStr = end.toISOString().slice(0, 10);
@@ -778,9 +779,15 @@ async function fetchAdsReport(period, customStart, customEnd) {
   let processorCash = null;
   if (financialsDbAvailable()) {
     try {
-      processorCash = await cashByProgram(crmStartMs, crmEndMs);
-      if (processorCash.count) { o.procCash = processorCash.online; g.procCash = processorCash.gym; combined.procCash = processorCash.total; }
-      else processorCash = null;
+      // procCash = all processor cash (True MAR); procNew = the part from new
+      // business, not renewals/travel (True ROAS) -- see processor_split.js.
+      const split = await processorCashSplit(crmStartMs, crmEndMs);
+      if (split.count) {
+        o.procCash = split.online.total; o.procNew = split.online.new;
+        g.procCash = split.gym.total; g.procNew = split.gym.new;
+        combined.procCash = split.total; combined.procNew = split.newTotal;
+        processorCash = { unassigned: split.unmatched + split.other.total };
+      }
     } catch (e) { console.error("[ads] processor cash:", e.message); }
   }
 

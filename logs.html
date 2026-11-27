@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Logs — CRM</title>
+<link rel="stylesheet" href="/crm-design-system.css"/>
+<style>
+  /* Logs (Lee, 2026-11-27): same look as Reporting -- tabs, toolbar, money
+     tiles -- plus outlined rows. */
+  .app-main { max-width: none; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--pra-border); flex-wrap: wrap; }
+  .tab-btn { background: none; border: none; color: var(--pra-dim); font-family: var(--font-primary); font-weight: 700; font-size: .86rem; padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab-btn:hover { color: var(--pra-white); }
+  .tab-btn.active { color: var(--pra-white); border-bottom-color: var(--pra-blue); }
+  .lg-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .lg-toolbar select { max-width: 200px; }
+  .lg-toolbar input[type="date"] { max-width: 160px; }
+  .lg-toolbar .lg-seg { margin-left: auto; font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-blue); }
+
+  .kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
+  @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .kpi .k-lbl { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .k-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .k-sub { font-size: .7rem; color: var(--pra-dim); margin-top: 2px; }
+  .kpi.roas { background: rgba(57,255,20,.08); border-color: rgba(57,255,20,.35); }
+  .kpi.roas .k-val { color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.45); }
+  .kpi.mar { background: rgba(4,217,255,.08); border-color: rgba(4,217,255,.35); }
+  .kpi.mar .k-val { color: #04d9ff; text-shadow: 0 0 6px rgba(4,217,255,.45); }
+  .kpi.loading .k-val { opacity: .35; }
+
+  .lg-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .lg-title { font-family: var(--font-secondary); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); }
+  .lg-count { font-size: .8rem; color: var(--pra-dim); }
+  .lg-count b { color: var(--pra-white); }
+  .lg-head .pra-btn { margin-left: auto; }
+
+  /* Outlined rows: each row its own rounded box with a gap between rows. */
+  .lg-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: .86rem; }
+  .lg-table th { text-align: left; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; padding: 4px 12px; white-space: nowrap; }
+  .lg-table th.num, .lg-table td.num { text-align: right; }
+  .lg-table td { background: var(--pra-panel); border-top: 1px solid var(--pra-border); border-bottom: 1px solid var(--pra-border); padding: 11px 12px; vertical-align: middle; }
+  .lg-table td:first-child { border-left: 1px solid var(--pra-border); border-radius: 9px 0 0 9px; }
+  .lg-table td:last-child { border-right: 1px solid var(--pra-border); border-radius: 0 9px 9px 0; }
+  .lg-table tr.lg-row:hover td { border-color: #3a3a48; background: #17171f; }
+  .lg-table tr.lg-row.open td { border-color: rgba(0,155,255,.5); border-bottom-color: transparent; }
+  .lg-table tr.lg-row.open td:first-child { border-radius: 9px 0 0 0; }
+  .lg-table tr.lg-row.open td:last-child { border-radius: 0 9px 0 0; }
+  .lg-table tr.lg-acc td { border-color: rgba(0,155,255,.5); border-top: none; border-radius: 0 0 9px 9px; padding: 4px 16px 16px; }
+  .lg-table tr.lg-acc { position: relative; top: -6px; }
+  .lg-table tr.dim td { opacity: .55; }
+  .lg-table .muted { color: var(--pra-dim); }
+  .lg-table .nowrap { white-space: nowrap; }
+  .lg-link { color: var(--pra-blue); cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
+  .lg-link:hover { text-decoration: underline; }
+  .lg-name { color: var(--pra-white); font-weight: 600; cursor: pointer; }
+  .lg-name:hover { color: var(--pra-blue); }
+  .lg-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); border-radius: 7px; padding: 5px 10px; font: 700 .76rem var(--font-primary); cursor: pointer; white-space: nowrap; }
+  .lg-chip:hover { border-color: var(--pra-blue); color: var(--pra-blue); }
+  .lg-chip svg { width: 13px; height: 13px; }
+  .lg-chip.open { border-color: var(--pra-blue); color: var(--pra-blue); background: var(--pra-blue-dim); }
+  .lg-chip .chev { transition: transform .15s; }
+  .lg-chip.open .chev { transform: rotate(180deg); }
+  .lg-type { display: inline-block; font: 700 .66rem var(--font-primary); letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .lg-type.online { color: #009bff; background: rgba(0,155,255,.12); border: 1px solid rgba(0,155,255,.35); }
+  .lg-type.gym { color: #ff8a3d; background: rgba(255,138,61,.12); border: 1px solid rgba(255,138,61,.35); }
+  .lg-tag { font-size: .66rem; font-weight: 700; color: #ff6b5b; margin-left: 6px; text-transform: uppercase; }
+  .lg-money { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .lg-renewed { color: #39ff14; }
+  .lg-soon { color: #ffb020; font-weight: 700; }
+  .lg-late { color: #ff6b5b; font-weight: 700; }
+  .lg-app { display: grid; grid-template-columns: minmax(160px, 32%) 1fr; gap: 8px 16px; padding-top: 10px; border-top: 1px solid var(--pra-border); }
+  .lg-app .q { color: var(--pra-dim); font-size: .78rem; font-weight: 700; }
+  .lg-app .a { white-space: pre-wrap; word-break: break-word; }
+  @media (max-width: 700px) { .lg-app { grid-template-columns: 1fr; gap: 2px; } .lg-app .a { margin-bottom: 8px; } }
+  .lg-empty { padding: 40px 0; text-align: center; color: var(--pra-dim); border: 1px dashed var(--pra-border); border-radius: 10px; }
+  .lg-scroll { overflow-x: auto; }
+
+  /* 95% chat panel */
+  .lg-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
+  .lg-overlay.show { display: flex; }
+  .lg-sheet { width: 95vw; height: 95vh; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .lg-sheet-close { position: absolute; top: 10px; right: 12px; z-index: 5; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font-size: 1.1rem; cursor: pointer; }
+  .lg-sheet-close:hover { border-color: var(--pra-blue); }
+  #lgChatPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  @media (max-width: 700px) { .lg-sheet { width: 100vw; height: 100vh; border-radius: 0; } }
+
+  /* Enroll search */
+  .lg-search-box { width: min(520px, 92vw); background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .lg-search-box h3 { margin: 0 0 4px; font-size: 1rem; }
+  .lg-search-results { margin-top: 10px; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lg-sr { border: 1px solid var(--pra-border); border-radius: 9px; padding: 9px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .lg-sr:hover { border-color: var(--pra-blue); background: var(--pra-blue-dim); }
+  .lg-sr .n { font-weight: 700; }
+  .lg-sr .s { font-size: .76rem; color: var(--pra-dim); }
+</style>
+</head>
+<body>
+<div class="pra-root">
+  <div class="app-shell">
+    <div class="app-sidebar" id="appSidebar"></div>
+    <div class="app-main">
+      <div class="pra-h1" style="margin-bottom:16px">Logs</div>
+      <div class="tabs" id="lgTabs">
+        <button class="tab-btn" data-tab="calls">Online Calls &amp; Gym Sessions</button>
+        <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
+        <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
+        <button class="tab-btn" data-tab="online-renew">Online Renewals</button>
+        <button class="tab-btn" data-tab="gym-renew">Gym Renewals</button>
+        <button class="tab-btn" data-tab="travel">Travel</button>
+      </div>
+
+      <div class="lg-toolbar">
+        <select class="pra-select" id="lgPreset">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="tomorrow">Tomorrow</option>
+          <option value="this-week">This week</option>
+          <option value="last-7">Last 7 days</option>
+          <option value="next-7">Next 7 days</option>
+          <option value="this-month">This month</option>
+          <option value="last-month">Last month</option>
+          <option value="next-month">Next month</option>
+          <option value="last-30">Last 30 days</option>
+          <option value="next-30">Next 30 days</option>
+          <option value="next-60">Next 60 days</option>
+          <option value="this-year">This year</option>
+          <option value="custom">Custom</option>
+        </select>
+        <input type="date" class="pra-input" id="lgStart"/>
+        <span class="pra-muted">to</span>
+        <input type="date" class="pra-input" id="lgEnd"/>
+        <span class="lg-seg" id="lgSeg"></span>
+      </div>
+
+      <div class="kpis" id="lgKpis"></div>
+      <div id="lgBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="lg-overlay" id="lgChatOverlay">
+  <div class="lg-sheet">
+    <button class="lg-sheet-close" id="lgChatClose" title="Close">&times;</button>
+    <div id="lgChatPanel"></div>
+  </div>
+</div>
+<div class="lg-overlay" id="lgSearchOverlay">
+  <div class="lg-search-box">
+    <h3 id="lgSearchTitle">Enroll</h3>
+    <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">Find the lead by name, email or phone</div>
+    <input class="pra-input" id="lgSearchInput" placeholder="Name, email or phone…" autocomplete="off" style="width:100%"/>
+    <div class="lg-search-results" id="lgSearchResults"></div>
+  </div>
+</div>
+
+<script src="/crm-nav.js"></script>
+<script src="/contact-time.js"></script>
+<script src="/voice-player.js"></script>
+<script src="/conversation-panel.js"></script>
+<script src="/call-popup.js"></script>
+<script src="/enroll-popup.js"></script>
+<script src="/hold-popup.js"></script>
+<script src="/inline-edit.js"></script>
+<script>
+const TABS = {
+  'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Booked calls & sessions' },
+  'online-enroll': { seg: 'online', label: 'Online', title: 'Online enrollments', program: 'online' },
+  'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym enrollments', program: 'gym' },
+  'online-renew':  { seg: 'online', label: 'Online', title: 'Online renewals — blocks ending in this range', program: 'online' },
+  'gym-renew':     { seg: 'gym', label: 'Gym', title: 'Gym renewals — blocks ending in this range', program: 'gym' },
+  'travel':        { seg: 'combined', label: 'Online + Gym', title: 'Travel' },
+};
+const ICON = {
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+};
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => n == null ? '—' : '$' + Math.round(n).toLocaleString('en-US');
+const ratio = (a, b) => (b && a != null) ? (a / b).toFixed(2) + 'x' : '—';
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+// ── dates (Anchorage calendar days, like Reporting) ──────────────────────
+function akToday() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Anchorage', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return p; // YYYY-MM-DD
+}
+const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function presetRange(v) {
+  const t = akToday(), y = +t.slice(0, 4), m = +t.slice(5, 7);
+  const first = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-01`;
+  const lastOf = (yy, mm) => addDays(first(mm === 12 ? yy + 1 : yy, mm === 12 ? 1 : mm + 1), -1);
+  const dow = new Date(t + 'T12:00:00Z').getUTCDay();
+  switch (v) {
+    case 'today': return [t, t];
+    case 'yesterday': return [addDays(t, -1), addDays(t, -1)];
+    case 'tomorrow': return [addDays(t, 1), addDays(t, 1)];
+    case 'this-week': return [addDays(t, -((dow + 6) % 7)), addDays(t, 6 - ((dow + 6) % 7))];
+    case 'last-7': return [addDays(t, -6), t];
+    case 'next-7': return [t, addDays(t, 6)];
+    case 'this-month': return [first(y, m), lastOf(y, m)];
+    case 'last-month': { const yy = m === 1 ? y - 1 : y, mm = m === 1 ? 12 : m - 1; return [first(yy, mm), lastOf(yy, mm)]; }
+    case 'next-month': { const yy = m === 12 ? y + 1 : y, mm = m === 12 ? 1 : m + 1; return [first(yy, mm), lastOf(yy, mm)]; }
+    case 'last-30': return [addDays(t, -29), t];
+    case 'next-30': return [t, addDays(t, 29)];
+    case 'next-60': return [t, addDays(t, 59)];
+    case 'this-year': return [`${y}-01-01`, `${y}-12-31`];
+  }
+  return null;
+}
+const fmtDay = (ymd) => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
+
+const state = { tab: store.get('logs.tab') || 'calls', start: '', end: '', rows: [], open: new Set(), loadSeq: 0 };
+if (!TABS[state.tab]) state.tab = 'calls';
+(function initDates() {
+  const preset = store.get('logs.preset') || 'this-month';
+  const sel = document.getElementById('lgPreset');
+  sel.value = preset;
+  let r = presetRange(preset);
+  if (!r) { r = [store.get('logs.start') || akToday(), store.get('logs.end') || akToday()]; }
+  [state.start, state.end] = r;
+  document.getElementById('lgStart').value = state.start;
+  document.getElementById('lgEnd').value = state.end;
+})();
+document.getElementById('lgPreset').onchange = (e) => {
+  store.set('logs.preset', e.target.value);
+  const r = presetRange(e.target.value);
+  if (!r) return;
+  [state.start, state.end] = r;
+  document.getElementById('lgStart').value = state.start;
+  document.getElementById('lgEnd').value = state.end;
+  loadAll();
+};
+for (const id of ['lgStart', 'lgEnd']) document.getElementById(id).onchange = () => {
+  const s = document.getElementById('lgStart').value, e = document.getElementById('lgEnd').value;
+  if (!s || !e) return;
+  state.start = s <= e ? s : e; state.end = s <= e ? e : s;
+  document.getElementById('lgPreset').value = 'custom';
+  store.set('logs.preset', 'custom'); store.set('logs.start', state.start); store.set('logs.end', state.end);
+  loadAll();
+};
+document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; store.set('logs.tab', state.tab); loadAll(); });
+
+// ── money tiles ──────────────────────────────────────────────────────────
+let kpiData = null, kpiKey = '';
+async function loadKpis() {
+  const key = `${state.start}|${state.end}`;
+  const box = document.getElementById('lgKpis');
+  if (key !== kpiKey) {
+    kpiKey = key; kpiData = null;
+    renderKpis(true);
+    try {
+      const r = await fetch(`/api/logs/kpis?start=${state.start}&end=${state.end}`);
+      const d = await r.json();
+      if (kpiKey !== key) return;
+      kpiData = r.ok ? d : { error: d.error || 'Could not load' };
+    } catch (e) { if (kpiKey === key) kpiData = { error: e.message }; }
+  }
+  renderKpis(false);
+}
+function renderKpis(loading) {
+  const seg = TABS[state.tab].seg;
+  document.getElementById('lgSeg').textContent = TABS[state.tab].label;
+  const d = kpiData?.[seg] || {};
+  const tiles = [
+    ['Total Ad Spend', money(d.spend), ''],
+    ['Revenue Entered', money(d.revenue), `new ${money(d.newRevenue)}`],
+    ['ROAS', ratio(d.newRevenue, d.spend), 'new ÷ spend', 'roas'],
+    ['MAR', ratio(d.revenue, d.spend), 'all ÷ spend', 'mar'],
+    ['Cash Collected', money(d.cash), 'processors'],
+    ['True ROAS', ratio(d.newCash, d.spend), 'new cash ÷ spend', 'roas'],
+    ['True MAR', ratio(d.cash, d.spend), 'all cash ÷ spend', 'mar'],
+  ];
+  document.getElementById('lgKpis').innerHTML = kpiData?.error
+    ? `<div class="pra-muted" style="grid-column:1/-1">Money numbers unavailable: ${esc(kpiData.error)}</div>`
+    : tiles.map(([l, v, s, cls]) => `<div class="kpi ${cls || ''}${loading ? ' loading' : ''}"><div class="k-lbl">${l}</div><div class="k-val">${loading ? '…' : v}</div><div class="k-sub">${loading ? '&nbsp;' : esc(s)}</div></div>`).join('');
+}
+
+// ── table data ──────────────────────────────────────────────────────────
+async function loadRows(fresh) {
+  const t = state.tab, seq = ++state.loadSeq;
+  const prog = TABS[t].program ? `&program=${TABS[t].program}` : '';
+  const ep = t === 'calls' ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
+  document.getElementById('lgBody').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}</span><span class="lg-count">Loading…</span></div>`;
+  try {
+    const r = await fetch(`/api/logs/${ep}?start=${state.start}&end=${state.end}${prog}${fresh ? '&fresh=1' : ''}`);
+    const d = await r.json();
+    if (seq !== state.loadSeq) return;
+    if (!r.ok) throw new Error(d.error || 'Could not load');
+    state.rows = d.rows || [];
+  } catch (e) {
+    if (seq !== state.loadSeq) return;
+    document.getElementById('lgBody').innerHTML = `<div class="lg-empty">Couldn't load: ${esc(e.message)}</div>`;
+    return;
+  }
+  state.open.clear();
+  renderTable();
+}
+function loadAll(fresh) {
+  document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+  loadKpis();
+  loadRows(fresh);
+}
+
+const nameCells = (r) => `<td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.first || '—')}</span></td><td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.last || '')}</span></td>`;
+function contactCells(r) {
+  return `
+    <td>${r.email ? `<button class="lg-link" data-mail="${esc(r.contactId || '')}" title="Email ${esc(r.email)}">${esc(r.email)}</button>` : '<span class="muted">—</span>'}</td>
+    <td>${r.contactId && r.phone ? `<button class="lg-chip" data-sms="${esc(r.contactId)}">${ICON.sms}SMS</button>` : '<span class="muted">—</span>'}</td>
+    <td class="nowrap">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}</td>`;
+}
+function headHtml(count, extra, btn) {
+  return `<div class="lg-head"><span class="lg-title">${esc(TABS[state.tab].title)}</span><span class="lg-count"><b>${count}</b> ${count === 1 ? 'row' : 'rows'}${extra || ''}</span>${btn || ''}</div>`;
+}
+function empty(msg) { return `<div class="lg-empty">${msg}</div>`; }
+
+function renderTable() {
+  const t = state.tab, rows = state.rows;
+  const body = document.getElementById('lgBody');
+  if (t === 'calls') {
+    const online = rows.filter(r => r.kind === 'online' && r.status !== 'cancelled').length, gym = rows.filter(r => r.kind === 'gym' && r.status !== 'cancelled').length;
+    body.innerHTML = headHtml(rows.length, ` · ${online} online calls · ${gym} gym sessions`) + (!rows.length ? empty('No calls or sessions booked in this range.') : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
+      ${rows.map((r, i) => {
+        const d = new Date(r.startAt);
+        const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Anchorage' });
+        const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Anchorage' });
+        const open = state.open.has(i);
+        return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' dim' : ''}">
+          <td class="nowrap">${day}${r.status === 'cancelled' ? '<span class="lg-tag">Canceled</span>' : ''}</td>
+          <td class="nowrap">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
+          <td><span class="lg-type ${r.kind}" title="${esc(r.eventName)}">${r.kind === 'gym' ? 'Gym session' : 'Online call'}</span></td>
+          ${nameCells(r)}
+          <td><button class="lg-chip${open ? ' open' : ''}" data-acc="${i}">Application ${ICON.chev}</button></td>
+          ${contactCells(r)}
+        </tr>${open ? `<tr class="lg-acc"><td colspan="9">${appHtml(r)}</td></tr>` : ''}`;
+      }).join('')}
+      </tbody></table></div>`);
+  } else if (t.endsWith('enroll')) {
+    const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
+    const kind = TABS[t].program;
+    body.innerHTML = headHtml(rows.length, ` · <b>${money(total)}</b> revenue`, `<button class="pra-btn pra-btn-sm" data-enroll="new">+ Enroll</button>`) + (!rows.length ? empty('No enrollments in this range.') : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Duration</th><th>End date</th><th class="num">Revenue</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
+        <td class="nowrap">${fmtDay(r.date)}</td>
+        <td>${r.durationMonths != null ? `${r.durationMonths} mo` : '<span class="muted">—</span>'}${r.program ? `<div class="muted" style="font-size:.72rem">${esc(r.program)}</div>` : ''}</td>
+        <td class="nowrap">${fmtDay(r.end)}</td>
+        <td class="num lg-money">${money(r.amount)}</td></tr>`).join('')}
+      </tbody></table></div>`);
+  } else if (t.endsWith('renew')) {
+    const today = akToday(), soon = addDays(today, 14);
+    const renewed = rows.filter(r => r.renewed), total = renewed.reduce((s, r) => s + (r.revenue || 0), 0);
+    body.innerHTML = headHtml(rows.length, ` · ${renewed.length} renewed · <b>${money(total)}</b> revenue`) + (!rows.length ? empty('No blocks ending in this range.') : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Status</th><th>Old start</th><th>Old end</th><th>New start</th><th>New end</th><th class="num">Revenue</th><th></th></tr></thead><tbody>
+      ${rows.map(r => {
+        const endCls = r.renewed ? '' : r.oldEnd < today ? 'lg-late' : r.oldEnd <= soon ? 'lg-soon' : '';
+        return `<tr class="lg-row">${nameCells(r)}
+          <td class="muted" style="font-size:.76rem">${esc(r.status || '')}</td>
+          <td class="nowrap">${fmtDay(r.oldStart)}</td>
+          <td class="nowrap ${endCls}">${fmtDay(r.oldEnd)}</td>
+          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newStart) : 'Not renewed'}</td>
+          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newEnd) : '—'}</td>
+          <td class="num lg-money">${r.renewed ? money(r.revenue) : '<span class="muted">—</span>'}</td>
+          <td class="num">${r.renewed ? '' : `<button class="lg-chip" data-renew="${esc(r.contactId)}">Renew</button>`}</td></tr>`;
+      }).join('')}
+      </tbody></table></div>`);
+  } else {
+    const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
+    body.innerHTML = headHtml(rows.length, ` · <b>${money(total)}</b> revenue`, `<button class="pra-btn pra-btn-sm" data-enroll="travel">+ Travel sale</button>`) + (!rows.length ? empty('No travel sales in this range.') : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Trip</th><th>Type</th><th class="num">Revenue</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
+        <td class="nowrap">${fmtDay(r.date)}</td>
+        <td>${esc(r.program || '—')}</td>
+        <td>${r.programType ? `<span class="lg-type ${esc(r.programType)}">${esc(r.programType)}</span>` : ''}</td>
+        <td class="num lg-money">${money(r.amount)}</td></tr>`).join('')}
+      </tbody></table></div>`);
+  }
+}
+
+// Application accordion: answers from the booking; if the booking didn't
+// carry any, the lead's latest application from their thread.
+const appCache = new Map();
+function appHtml(r) {
+  const list = r.application?.length ? r.application : appCache.get(r.contactId);
+  if (!list) { if (r.contactId) fetchThreadApp(r.contactId); return '<div class="pra-muted" style="padding-top:10px">Loading application…</div>'; }
+  if (!list.length) return '<div class="pra-muted" style="padding-top:10px">No application on file.</div>';
+  return `<div class="lg-app">${list.map(x => `<div class="q">${esc(x.q)}</div><div class="a">${esc(x.a)}</div>`).join('')}</div>`;
+}
+async function fetchThreadApp(contactId) {
+  if (appCache.has(contactId)) return;
+  appCache.set(contactId, undefined);
+  let list = [];
+  try {
+    const d = await (await fetch('/api/inbox/contact/' + contactId)).json();
+    const form = (d.items || []).find(i => i.itemType === 'form' && /^Form:/.test(i.subject || '') && i.body);
+    if (form) list = form.body.split(/\n{2,}/).map(b => { const k = b.indexOf(': '); return k < 0 ? { q: '', a: b } : { q: b.slice(0, k), a: b.slice(k + 2) }; });
+  } catch {}
+  appCache.set(contactId, list);
+  renderTable();
+}
+
+// ── clicks ──────────────────────────────────────────────────────────────
+document.getElementById('lgBody').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew]');
+  if (!el) return;
+  if (el.dataset.acc != null) { const i = +el.dataset.acc; state.open.has(i) ? state.open.delete(i) : state.open.add(i); renderTable(); return; }
+  if (el.dataset.open) return openChat(el.dataset.open, null);
+  if (el.dataset.mail) return openChat(el.dataset.mail, 'email');
+  if (el.dataset.sms) return openChat(el.dataset.sms, 'sms');
+  if (el.dataset.call != null) return window.CallPopup.open({ contactId: el.dataset.call, phone: el.dataset.phone.replace(/[^\d+]/g, ''), anchorEl: el, name: el.dataset.name });
+  if (el.dataset.enroll) return openSearch(el.dataset.enroll);
+  if (el.dataset.renew) return enroll(el.dataset.renew, 'renewal');
+});
+
+// ── 95% chat panel ──────────────────────────────────────────────────────
+let panel = null, panelContact = null, allStatuses = [];
+fetch('/api/statuses').then(r => r.ok ? r.json() : { statuses: [] }).then(d => { allStatuses = d.statuses || []; }).catch(() => {});
+async function openChat(contactId, channel) {
+  if (!contactId) return window.showToast?.('No contact record for this row', true);
+  await window.crmNavReady;
+  const r = await fetch('/api/contacts/' + contactId);
+  if (!r.ok) return window.showToast?.('Could not open this contact', true);
+  panelContact = (await r.json()).contact;
+  document.getElementById('lgChatOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  if (!panel) panel = ConversationPanel.init(document.getElementById('lgChatPanel'), {
+    layout: 'full',
+    get allStatuses() { return allStatuses; },
+    get currentUser() { return window.crmMe || null; },
+    get teamUsers() { return window.crmTeamUsers || []; },
+    getContact: () => panelContact,
+    getDisplayName: () => `${panelContact?.first || ''} ${panelContact?.last || ''}`.trim(),
+    onBack: closeChat,
+    onOpenContactOverlay: (id) => window.open('/contact-detail.html?id=' + encodeURIComponent(id), '_blank'),
+    onStatusChanged: () => loadRows(true),
+  });
+  panel.switchContact(contactId, {});
+  if (channel) panel.setComposeChannel(channel);
+  await panel.loadThread();
+  if (channel) setTimeout(() => document.querySelector('#lgChatPanel textarea, #lgChatPanel [contenteditable="true"]')?.focus(), 50);
+}
+function closeChat() {
+  document.getElementById('lgChatOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+document.getElementById('lgChatClose').onclick = closeChat;
+document.getElementById('lgChatOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'lgChatOverlay') closeChat(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('lgSearchOverlay').classList.contains('show')) closeSearch();
+  else if (document.getElementById('lgChatOverlay').classList.contains('show') && !document.querySelector('.call-screen:not(.hidden)')) closeChat();
+});
+// The call row lands in the chat a moment after hang-up.
+document.addEventListener('crm-call-ended', () => { [3000, 20000, 45000].forEach(ms => setTimeout(() => { if (panel && document.getElementById('lgChatOverlay').classList.contains('show')) panel.loadThread(); }, ms)); });
+
+// ── enroll: search for the lead, then the same popup as the chat panel ──
+let searchKind = 'new', searchTimer = null, searchSeq = 0;
+function openSearch(kind) {
+  searchKind = kind;
+  document.getElementById('lgSearchTitle').textContent = kind === 'travel' ? 'Travel sale' : 'Enroll';
+  document.getElementById('lgSearchOverlay').classList.add('show');
+  const inp = document.getElementById('lgSearchInput');
+  inp.value = ''; document.getElementById('lgSearchResults').innerHTML = '';
+  setTimeout(() => inp.focus(), 30);
+}
+function closeSearch() { document.getElementById('lgSearchOverlay').classList.remove('show'); }
+document.getElementById('lgSearchOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'lgSearchOverlay') closeSearch(); });
+document.getElementById('lgSearchInput').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) { document.getElementById('lgSearchResults').innerHTML = ''; return; }
+  searchTimer = setTimeout(async () => {
+    const seq = ++searchSeq;
+    const box = document.getElementById('lgSearchResults');
+    box.innerHTML = '<div class="pra-muted" style="font-size:.8rem">Searching…</div>';
+    try {
+      const d = await (await fetch('/api/inbox/conversations?filter=everyContact&limit=12&search=' + encodeURIComponent(q))).json();
+      if (seq !== searchSeq) return;
+      const list = (d.conversations || []).filter(c => c.contactId);
+      box.innerHTML = list.length ? list.map(c => {
+        const ct = c.contact || {};
+        const nm = `${ct.first || ''} ${ct.last || ''}`.trim() || c.displayName || '(no name)';
+        return `<div class="lg-sr" data-pick="${esc(c.contactId)}"><div><div class="n">${esc(nm)}</div><div class="s">${esc([ct.email, ct.phone].filter(Boolean).join(' · '))}</div></div><div class="s">${esc([ct.status, ct.programType].filter(Boolean).join(' · '))}</div></div>`;
+      }).join('') : '<div class="pra-muted" style="font-size:.8rem">No matches.</div>';
+    } catch { box.innerHTML = '<div class="pra-muted" style="font-size:.8rem">Search failed.</div>'; }
+  }, 250);
+});
+document.getElementById('lgSearchResults').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-pick]');
+  if (!el) return;
+  closeSearch();
+  enroll(el.dataset.pick, searchKind);
+});
+function enroll(contactId, kind) {
+  if (!window.EnrollPopup) return window.showToast?.('Enroll popup not loaded', true);
+  window.EnrollPopup.open(contactId, { forceKind: kind, onCommitted: () => { window.showToast?.('Saved'); setTimeout(() => { kpiKey = ''; loadAll(true); }, 1500); } });
+}
+
+loadAll();
+</script>
+</body>
+</html>

@@ -1152,7 +1152,7 @@ body { margin: 0; }
    m:ss length, and the recording player (staff only). */
 .call-log-row { display: flex; justify-content: flex-end; margin: 10px 0; }
 .call-log-row.inbound { justify-content: flex-start; }
-.call-log { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: var(--pra-white); }
+.call-log { display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: var(--pra-white); }
 .call-log-main { display: flex; align-items: center; gap: 11px; }
 .call-log-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(31,157,85,.16); color: #34c46e; }
 .call-log-ic svg { width: 18px; height: 18px; }
@@ -1165,6 +1165,7 @@ body { margin: 0; }
 .call-log-rec { border-top: 1px solid var(--pra-border); padding-top: 8px; }
 .call-log-rec-label { font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin-bottom: 4px; }
 .call-log-rec-pending { font-size: .74rem; color: var(--pra-dim); }
+.call-log-summary { border-top: 1px solid var(--pra-border); padding-top: 8px; font-size: .8rem; line-height: 1.45; white-space: pre-wrap; color: var(--pra-white); }
 
 /* ── Phones: compose-focused accordion + one-line compose placeholder ──
    conversation-panel.js adds .compose-focused to the panel while the reply

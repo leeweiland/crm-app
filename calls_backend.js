@@ -133,13 +133,37 @@ async function classifyCallTranscript(text) {
   const word = String((d.content || []).find(c => c.type === "text")?.text || "").toUpperCase();
   return /VOICEMAIL/.test(word) ? "voicemail" : /PERSON/.test(word) ? "person" : "unknown";
 }
-async function markIfVoicemail(messageId, mp3Buffer, recordingSecs) {
+// Staff-only call summary (Lee, 2026-11-27): a few short lines a teammate
+// can read in the chat panel instead of replaying the recording.
+async function summarizeCallTranscript(text) {
+  if (!process.env.ANTHROPIC_API_KEY || !text || text.split(/\s+/).length < 25) return "";
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: "claude-sonnet-5", max_tokens: 1200,
+      system: "You summarize recorded phone calls between a fitness coaching business (Pacific Rim Athletics -- bodyweight strength/mobility coaching, online and in a gym) and a lead or client, for the sales/coaching staff. Write 3-6 short plain-text lines, each starting with '- ': who they are and their goal, pains/objections, what was offered or agreed (price, program, start date), and the next step with any date/time. Facts from the call only, no filler, no headings, no markdown besides the dashes. The transcript is one mixed track, so speakers aren't labeled -- infer who said what.",
+      messages: [{ role: "user", content: `Call transcript:\n${text.slice(0, 60000)}` }],
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const d = await r.json().catch(() => ({}));
+  return String((d.content || []).find(c => c.type === "text")?.text || "").trim().slice(0, 2000);
+}
+
+// One transcription per recording, shared by the voicemail check (short
+// calls) and the summary (answered calls with real conversation).
+async function analyzeCallRecording(messageId, mp3Buffer, recordingSecs) {
   try {
-    if (!recordingSecs || recordingSecs > VOICEMAIL_CHECK_MAX_SECS) return;
+    if (!recordingSecs) return;
     const { transcribeAudioBuffer } = await import("./transcribe.js");
     const text = await transcribeAudioBuffer(mp3Buffer, "audio/mpeg");
-    const answeredBy = text ? await classifyCallTranscript(text) : "unknown";
+    const answeredBy = !text ? "unknown" : recordingSecs <= VOICEMAIL_CHECK_MAX_SECS ? await classifyCallTranscript(text) : "person";
     const patch = { callAnsweredBy: answeredBy };
+    if (answeredBy === "person") {
+      try { const summary = await summarizeCallTranscript(text); if (summary) patch.callSummary = summary; }
+      catch (e) { console.error("[calls_backend] call summary failed:", e.message); }
+    }
     if (answeredBy === "voicemail") {
       const msg = getMessageBodyById(messageId);
       const secs = Number(msg?.callDuration) || recordingSecs;
@@ -151,7 +175,7 @@ async function markIfVoicemail(messageId, mp3Buffer, recordingSecs) {
     }
     updateMessageById(messageId, patch);
   } catch (e) {
-    console.error("[calls_backend] voicemail check failed:", e.message);
+    console.error("[calls_backend] call analysis failed:", e.message);
   }
 }
 
@@ -305,7 +329,7 @@ export async function handleCallsRequest(req, res, url) {
           const pending = readJson(CALL_PENDING_FILE, {});
           for (const [k, v] of Object.entries(pending)) if (v.messageId === entry.messageId) delete pending[k];
           writeJson(CALL_PENDING_FILE, pending);
-          await markIfVoicemail(entry.messageId, buffer, Number(form.RecordingDuration) || 0);
+          await analyzeCallRecording(entry.messageId, buffer, Number(form.RecordingDuration) || 0);
         }
       } catch (e) {
         console.error("[calls_backend] recording upload failed:", e.message);

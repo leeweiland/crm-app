@@ -270,6 +270,7 @@
             <span class="call-log-ic">${voicemail ? CALL_ICON_VOICEMAIL : answered ? CALL_ICON_OUT : CALL_ICON_MISSED}</span>
             <span><div class="call-log-title">${escapeHtml(title)}</div><div class="call-log-sub">${escapeHtml(sub)}</div></span>
           </div>
+          ${item.callSummary ? `<div class="call-log-summary"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(item.callSummary)}</div>` : ''}
           ${rec}
         </div>
       </div>
@@ -545,6 +546,7 @@
       contactId: config.contactId || null,
       threadItems: [],
       composeChannel: config.initialChannel || readStoredChannel(config.contactId) || 'email',
+      lockChannelOnce: !!(config.lockInitialChannel && config.initialChannel),
       composeView: 'compose', // 'compose' | 'summary'
       composeReplyTo: null, // { subject, quotedHtml, quotedMeta } | null
       aiAssistAvailable: false,
@@ -2315,6 +2317,8 @@
       if (key === state.lastAutoInboundKey) return;
       const firstLoad = state.lastAutoInboundKey == null;
       state.lastAutoInboundKey = key;
+      // Opened from an explicit Email / SMS click (logs.html): keep that channel.
+      if (firstLoad && state.lockChannelOnce) { state.lockChannelOnce = false; return; }
       if (!firstLoad && (state.composeDraftByContact[contactId] || '').trim()) return;
       if (latest.itemType === 'sms') { state.composeChannel = 'sms'; state.composeReplyTo = null; }
       else { state.composeChannel = 'email'; state.composeReplyTo = replyToFor(latest); }
@@ -2423,6 +2427,13 @@
       handleRemoteUpdate,
       switchContact,
       render,
+      // logs.html: open on Email or SMS (whichever was clicked) and keep it
+      // through the first thread load instead of auto-following the latest inbound.
+      setComposeChannel(ch) {
+        if (ch !== 'email' && ch !== 'sms') return;
+        state.composeChannel = ch; state.composeReplyTo = null; state.composeView = 'compose';
+        state.lockChannelOnce = true;
+      },
       get contactId() { return state.contactId; },
       get done() { return state.done; },
       // Exposed so _wireDelegatedPopoverHandler's page-level click listener

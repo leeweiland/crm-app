@@ -789,7 +789,14 @@ function adsSegmentCardHtml(title, data) {
     ['ROAS', fmtRatio(roas), 'roas-row'], ['MAR (Total ROAS)', fmtRatio(mar), 'mar-row'],
   ];
   // Real cash from the payment processors (Financials), when any is synced.
-  if (data.procCash != null) rows.push(['Cash Collected (processors)', fmtMoney(data.procCash), ''], ['True ROAS', fmtRatio(data.spend ? data.procCash / data.spend : 0), 'roas-row']);
+  // True ROAS = processor cash from NEW business only; True MAR = all of it
+  // (new + renewals + travel) -- processor_split.js.
+  if (data.procCash != null) rows.push(
+    ['Cash Collected (processors)', fmtMoney(data.procCash), ''],
+    ['  of which new business', fmtMoney(data.procNew || 0), ''],
+    ['True ROAS', fmtRatio(data.spend ? (data.procNew || 0) / data.spend : 0), 'roas-row'],
+    ['True MAR', fmtRatio(data.spend ? data.procCash / data.spend : 0), 'mar-row'],
+  );
   return `
     <div class="ads-segment-card">
       <div class="seg-title">${title}</div>
