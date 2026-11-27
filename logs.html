@@ -18,18 +18,23 @@
   .lg-toolbar input[type="date"] { max-width: 160px; }
   .lg-toolbar .lg-seg { margin-left: auto; font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-blue); }
 
-  .kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
-  @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .kpi { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-  .kpi .k-lbl { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpi .k-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .kpi .k-sub { font-size: .7rem; color: var(--pra-dim); margin-top: 2px; }
-  .kpi.roas { background: rgba(57,255,20,.08); border-color: rgba(57,255,20,.35); }
-  .kpi.roas .k-val { color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.45); }
-  .kpi.mar { background: rgba(4,217,255,.08); border-color: rgba(4,217,255,.35); }
-  .kpi.mar .k-val { color: #04d9ff; text-shadow: 0 0 6px rgba(4,217,255,.45); }
-  .kpi.loading .k-val { opacity: .35; }
+  /* Money rundown -- same rows as Reporting's Online/Gym/Combined cards:
+     two columns on desktop (entered | processors), one on a phone. */
+  .kpis { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; max-width: 980px; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: 1fr; padding: 12px 14px; } }
+  .kpi-col { display: flex; flex-direction: column; min-width: 0; }
+  .kpi-head { font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-blue); padding: 2px 8px 8px; }
+  @media (max-width: 760px) { .kpi-col + .kpi-col .kpi-head { padding-top: 14px; } }
+  .ads-stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--pra-border); font-size: .95rem; border-radius: 6px; font-weight: 600; }
+  .ads-stat-row:last-child { border-bottom: none; }
+  .ads-stat-row .lbl { color: var(--pra-dim); }
+  .ads-stat-row span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .ads-stat-row.sub .lbl { padding-left: 12px; font-size: .86rem; }
+  .ads-stat-row.roas-row { background: rgba(57,255,20,.12); box-shadow: inset 0 0 0 1px rgba(57,255,20,.35); margin-top: 6px; border-bottom: none; }
+  .ads-stat-row.roas-row .lbl, .ads-stat-row.roas-row span:last-child { color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.5); }
+  .ads-stat-row.mar-row { background: rgba(4,217,255,.12); box-shadow: inset 0 0 0 1px rgba(4,217,255,.35); margin-top: 4px; border-bottom: none; }
+  .ads-stat-row.mar-row .lbl, .ads-stat-row.mar-row span:last-child { color: #04d9ff; text-shadow: 0 0 6px rgba(4,217,255,.5); }
+  .kpis.loading span:last-child { opacity: .35; }
 
   .lg-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
   .lg-title { font-family: var(--font-secondary); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); }
@@ -266,18 +271,25 @@ function renderKpis(loading) {
   const seg = TABS[state.tab].seg;
   document.getElementById('lgSeg').textContent = TABS[state.tab].label;
   const d = kpiData?.[seg] || {};
-  const tiles = [
-    ['Total Ad Spend', money(d.spend), ''],
-    ['Revenue Entered', money(d.revenue), `new ${money(d.newRevenue)}`],
-    ['ROAS', ratio(d.newRevenue, d.spend), 'new ÷ spend', 'roas'],
-    ['MAR', ratio(d.revenue, d.spend), 'all ÷ spend', 'mar'],
-    ['Cash Collected', money(d.cash), 'processors'],
-    ['True ROAS', ratio(d.newCash, d.spend), 'new cash ÷ spend', 'roas'],
-    ['True MAR', ratio(d.cash, d.spend), 'all cash ÷ spend', 'mar'],
-  ];
-  document.getElementById('lgKpis').innerHTML = kpiData?.error
+  const v = (x) => loading ? '…' : x;
+  const row = (lbl, val, cls) => `<div class="ads-stat-row ${cls || ''}"><span class="lbl">${lbl}</span><span>${v(val)}</span></div>`;
+  const box = document.getElementById('lgKpis');
+  box.classList.toggle('loading', !!loading);
+  box.innerHTML = kpiData?.error
     ? `<div class="pra-muted" style="grid-column:1/-1">Money numbers unavailable: ${esc(kpiData.error)}</div>`
-    : tiles.map(([l, v, s, cls]) => `<div class="kpi ${cls || ''}${loading ? ' loading' : ''}"><div class="k-lbl">${l}</div><div class="k-val">${loading ? '…' : v}</div><div class="k-sub">${loading ? '&nbsp;' : esc(s)}</div></div>`).join('');
+    : `<div class="kpi-col"><div class="kpi-head">Entered · ${esc(TABS[state.tab].label)}</div>
+        ${row('Total Ad Spend', money(d.spend))}
+        ${row('Total Revenue Entered', money(d.revenue))}
+        ${row('of which new enrollments', money(d.newRevenue), 'sub')}
+        ${row('ROAS', ratio(d.newRevenue, d.spend), 'roas-row')}
+        ${row('MAR (Total ROAS)', ratio(d.revenue, d.spend), 'mar-row')}
+      </div>
+      <div class="kpi-col"><div class="kpi-head">Processors · ${esc(TABS[state.tab].label)}</div>
+        ${row('Cash Collected (processors)', money(d.cash))}
+        ${row('of which new business', money(d.newCash), 'sub')}
+        ${row('True ROAS', ratio(d.newCash, d.spend), 'roas-row')}
+        ${row('True MAR', ratio(d.cash, d.spend), 'mar-row')}
+      </div>`;
 }
 
 // ── table data ──────────────────────────────────────────────────────────
