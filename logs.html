@@ -20,6 +20,12 @@
 
   /* Money rundown -- same rows as Reporting's Online/Gym/Combined cards:
      two columns on desktop (entered | processors), one on a phone. */
+  .kpi-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 1000px) { .kpi-cards { grid-template-columns: 1fr; max-width: 520px; } }
+  .kpi-card { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .kpi-card .kpi-head { font-size: .78rem; padding: 2px 10px 10px; }
+  .kpi-gap { height: 12px; }
+  .kpi-cards.loading span:last-child { opacity: .35; }
   .kpis { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; max-width: 980px; }
   @media (max-width: 760px) { .kpis { grid-template-columns: 1fr; padding: 12px 14px; } }
   .kpi-col { display: flex; flex-direction: column; min-width: 0; }
@@ -149,6 +155,7 @@
     <div class="app-main">
       <div class="pra-h1" style="margin-bottom:16px">Logs</div>
       <div class="tabs" id="lgTabs">
+        <button class="tab-btn" data-tab="roas">ROAS</button>
         <button class="tab-btn" data-tab="calls">Online Calls &amp; Gym Sessions</button>
         <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
         <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
@@ -177,10 +184,8 @@
         <input type="date" class="pra-input" id="lgStart"/>
         <span class="pra-muted">to</span>
         <input type="date" class="pra-input" id="lgEnd"/>
-        <span class="lg-seg" id="lgSeg"></span>
       </div>
 
-      <div class="kpis" id="lgKpis"></div>
       <div id="lgBody"></div>
     </div>
   </div>
@@ -212,6 +217,7 @@
 <script src="/inline-edit.js"></script>
 <script>
 const TABS = {
+  'roas':          { title: 'ROAS' },
   'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Booked calls & sessions' },
   'online-enroll': { seg: 'online', label: 'Online', title: 'Online enrollments', program: 'online' },
   'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym enrollments', program: 'gym' },
@@ -260,7 +266,7 @@ function presetRange(v) {
 }
 const fmtDay = (ymd) => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
 
-const state = { tab: store.get('logs.tab') || 'calls', start: '', end: '', rows: [], open: new Set(), loadSeq: 0 };
+const state = { tab: 'roas', start: '', end: '', rows: [], open: new Set(), loadSeq: 0 };
 if (!TABS[state.tab]) state.tab = 'calls';
 (function initDates() {
   const preset = store.get('logs.preset') || 'this-month';
@@ -295,7 +301,6 @@ document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.onclick = () => { s
 let kpiData = null, kpiKey = '';
 async function loadKpis() {
   const key = `${state.start}|${state.end}`;
-  const box = document.getElementById('lgKpis');
   if (key !== kpiKey) {
     kpiKey = key; kpiData = null;
     renderKpis(true);
@@ -308,29 +313,28 @@ async function loadKpis() {
   }
   renderKpis(false);
 }
+// ROAS tab: the rundown for Online, Gym and both together, one card each
+// (same rows as Reporting's cards) -- side by side on desktop, stacked on phones.
 function renderKpis(loading) {
-  const seg = TABS[state.tab].seg;
-  document.getElementById('lgSeg').textContent = TABS[state.tab].label;
-  const d = kpiData?.[seg] || {};
+  if (state.tab !== 'roas') return;
   const v = (x) => loading ? '…' : x;
   const row = (lbl, val, cls) => `<div class="ads-stat-row ${cls || ''}"><span class="lbl">${lbl}</span><span>${v(val)}</span></div>`;
-  const box = document.getElementById('lgKpis');
-  box.classList.toggle('loading', !!loading);
-  box.innerHTML = kpiData?.error
-    ? `<div class="pra-muted" style="grid-column:1/-1">Money numbers unavailable: ${esc(kpiData.error)}</div>`
-    : `<div class="kpi-col"><div class="kpi-head">Entered · ${esc(TABS[state.tab].label)}</div>
-        ${row('Total Ad Spend', money(d.spend))}
-        ${row('Total Revenue Entered', money(d.revenue))}
-        ${row('of which new enrollments', money(d.newRevenue), 'sub')}
-        ${row('ROAS', ratio(d.newRevenue, d.spend), 'roas-row')}
-        ${row('MAR (Total ROAS)', ratio(d.revenue, d.spend), 'mar-row')}
-      </div>
-      <div class="kpi-col"><div class="kpi-head">Processors · ${esc(TABS[state.tab].label)}</div>
-        ${row('Cash Collected (processors)', money(d.cash))}
-        ${row('of which new business', money(d.newCash), 'sub')}
-        ${row('True ROAS', ratio(d.newCash, d.spend), 'roas-row')}
-        ${row('True MAR', ratio(d.cash, d.spend), 'mar-row')}
-      </div>`;
+  const card = (title, d = {}) => `<div class="kpi-card">
+      <div class="kpi-head">${title}</div>
+      ${row('Total Ad Spend', money(d.spend))}
+      ${row('Total Revenue Entered', money(d.revenue))}
+      ${row('of which new enrollments', money(d.newRevenue), 'sub')}
+      ${row('ROAS', ratio(d.newRevenue, d.spend), 'roas-row')}
+      ${row('MAR (Total ROAS)', ratio(d.revenue, d.spend), 'mar-row')}
+      <div class="kpi-gap"></div>
+      ${row('Cash Collected (processors)', money(d.cash))}
+      ${row('of which new business', money(d.newCash), 'sub')}
+      ${row('True ROAS', ratio(d.newCash, d.spend), 'roas-row')}
+      ${row('True MAR', ratio(d.cash, d.spend), 'mar-row')}
+    </div>`;
+  document.getElementById('lgBody').innerHTML = kpiData?.error
+    ? `<div class="lg-empty">Money numbers unavailable: ${esc(kpiData.error)}</div>`
+    : `<div class="kpi-cards${loading ? ' loading' : ''}">${card('Online', kpiData?.online)}${card('Gym', kpiData?.gym)}${card('Online + Gym', kpiData?.combined)}</div>`;
 }
 
 // ── table data ──────────────────────────────────────────────────────────
@@ -355,8 +359,8 @@ async function loadRows(fresh) {
 }
 function loadAll(fresh) {
   document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  loadKpis();
-  loadRows(fresh);
+  if (state.tab === 'roas') { state.loadSeq++; if (fresh) kpiKey = ''; renderKpis(!kpiData); loadKpis(); }
+  else loadRows(fresh);
 }
 
 const nameCells = (r) => `<td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.first || '—')}</span></td><td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.last || '')}</span></td>`;
