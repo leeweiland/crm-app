@@ -188,8 +188,10 @@ function buildMemberProtocol(order, t, filesOnly = false) {
     return { sku, title: b.title || sku, intro: b.intro || "", moves: (b.moves || []).map(m => ({ move: m.move, how: m.how, why: m.why, ...(m.clip ? { src: media(m.clip) } : {}) })) };
   });
   if (filesOnly) return files;
+  // With every day open, "today" is still the calendar day since purchase.
+  const suggestedDay = Math.max(1, Math.min(days.length || 21, 1 + Math.floor((Date.now() - paidAt) / 86400000)));
   return {
-    first: order.first || "", name: t.name || "Powerbatics Handstand Protocol", goal: t.goal || "",
+    first: order.first || "", name: t.name || "Powerbatics Handstand Protocol", goal: t.goal || "", suggestedDay,
     lockedText: s.lockedText || "Unlocks in {time}", ctaUrl: s.ctaUrl || "", start, days, bumps,
     app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email },
   };
@@ -278,18 +280,23 @@ export function makeAppPassword() {
 
 // Prices live here, server-side only -- the browser sends WHICH bumps were
 // ticked, never an amount, so a tampered page can't change what's charged.
-export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: 17, anchor: 97 };
+// Regular price $27 (bumps $37/$47/$57, bundle $87) since 2026-11-26 (Lee).
+// BLACK_FRIDAY on: $17 (bumps $27/$37/$47, bundle $67) and the pages show
+// $97 -> $27 -> $17. Turn it off to go back to the regular prices.
+export const BLACK_FRIDAY = true;
+const sale = (bf, regular) => (BLACK_FRIDAY ? bf : regular);
+export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: sale(17, 27), regular: 27, anchor: 97 };
 export const BUMPS = [
-  { sku: "wrist", name: "Bulletproof Wrists", price: 27, anchor: 47 },
-  { sku: "shoulder", name: "Open Shoulders", price: 37, anchor: 67 },
-  { sku: "hips", name: "Open Hips", price: 47, anchor: 79 },
+  { sku: "wrist", name: "Bulletproof Wrists", price: sale(27, 37), regular: 37, anchor: 37 },
+  { sku: "shoulder", name: "Open Shoulders", price: sale(37, 47), regular: 47, anchor: 47 },
+  { sku: "hips", name: "Open Hips", price: sale(47, 57), regular: 57, anchor: 57 },
 ];
 // Gavin's bump 3: all the add-ons together for less (Lee, 2026-11-17). Ticking
 // it buys the three above at one price; the order still records the three
 // skus (plus bundle: true), so delivery, the app bridge and the flows are
 // unchanged. Kept out of BUMPS so nothing that maps bought skus -> BUMPS
 // ever sees a "bundle" sku.
-export const BUNDLE = { sku: "bundle", name: "All 3 Add-Ons Bundle", price: 67, anchor: 111, includes: ["wrist", "shoulder", "hips"] };
+export const BUNDLE = { sku: "bundle", name: "All 3 Add-Ons Bundle", price: sale(67, 87), regular: 87, anchor: sale(111, 141), includes: ["wrist", "shoulder", "hips"] };
 // What was charged for the add-ons on an order: the bundle line, or each bump.
 // Orders keep the add-on prices they were charged (order.lines, from
 // 2026-11-17). Older orders predate that and were all at $17/$27/$37.
@@ -583,7 +590,10 @@ function page(res, file, vars = {}) {
 }
 function priceVars() {
   const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE), BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price };
-  for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; }
+  for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; v[`BUMP_${b.sku.toUpperCase()}_STRIKE`] = b.regular > b.price ? `<s>$${b.regular}</s> ` : ""; }
+  // Black Friday shows the extra drop: $97 -> $27 -> $17.
+  v.REG_STRIKE = PRODUCT.regular > PRODUCT.price ? `<s>$${PRODUCT.regular}</s> ` : "";
+  v.SALE_TAG = BLACK_FRIDAY ? `<div class="line fine"><span>Black Friday: regular $${PRODUCT.regular}, today $${PRODUCT.price}</span><span>Save $${PRODUCT.anchor - PRODUCT.price}</span></div>` : "";
   return v;
 }
 
@@ -769,14 +779,14 @@ export async function handleChallengeRequest(req, res, url) {
       const WELCOME_VIDEO_HTML = wv ? `<p class="sub">Watch this short video from Lee before you start. It covers what the next 21 days get you, and where most people get stuck after the wall.</p><video class="media" src="${escapeHtml(wv)}" controls playsinline preload="metadata"></video>` : "";
       return page(res, "welcome.html", { WELCOME_VIDEO_HTML, FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email) });
     }
-    // Members page data: days unlock one per day from purchase (Day 1 right
-    // away); bump tracks only for bumps they bought.
+    // Members page data (legacy JSON): all 21 days open from purchase (Lee,
+    // 2026-11-26); bump tracks only for bumps they bought.
     const content = p.match(/^\/api\/hc\/content\/([a-f0-9]{32})$/);
     if (req.method === "GET" && content) {
       const order = readOrders().find(o => o.access === content[1] && o.status === "paid");
       if (!order) return sendJson(res, 404, { error: "Not found" });
       const c = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8"));
-      const unlocked = Math.min(21, 1 + Math.floor((Date.now() - Date.parse(order.paidAt)) / 86400000));
+      const unlocked = 21;
       return sendJson(res, 200, {
         first: order.first, unlocked,
         days: c.days.map(d => d.day <= unlocked ? d : { day: d.day, title: d.title, locked: true }),

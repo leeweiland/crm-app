@@ -36,6 +36,7 @@ details.d > summary { list-style: none; cursor: pointer; padding: 14px 16px; dis
 details.d > summary::-webkit-details-marker { display: none; }
 details.d > summary .n { font-family: CGB, Jost, sans-serif; color: var(--blue); min-width: 64px; }
 details.d > summary .cat { margin-left: auto; color: var(--muted); font-size: 14px; }
+.label.mod { margin: 18px 0 8px; color: #d4ff00; }
 details.d[open] > summary { border-bottom: 1px solid var(--line); }
 details.d .body { padding: 16px; }
 .day.locked .when { margin-left: auto; color: var(--muted); font-size: 14px; }
@@ -54,7 +55,7 @@ details.d .body { padding: 16px; }
   </section>
   <div id="today"><p class="load">Loading your protocol...</p></div>
   <section class="blk" id="startWrap" hidden><div class="label">START HERE</div><div id="start"></div></section>
-  <section class="blk" id="pastWrap" hidden><div class="label">EARLIER DAYS</div><div id="past"></div></section>
+  <section class="blk" id="pastWrap" hidden><div class="label">ALL 21 DAYS</div><div id="past"></div></section>
   <section class="blk" id="nextWrap" hidden><div class="label">COMING UP</div><div id="next" class="day-list"></div></section>
   <section class="blk" id="bumpWrap" hidden><div class="label">YOUR ADD-ONS</div><div id="bumps"></div></section>
   <section class="blk" id="appWrap" hidden>
@@ -140,25 +141,31 @@ function untilText(iso) {
   if (h < 36) return `${h} hour${h === 1 ? '' : 's'}`;
   return `${d} days`;
 }
-function dayBlock(d, open) {
-  return `<details class="d"${open ? ' open' : ''}><summary><span class="n">DAY ${d.day}</span><span>${esc(d.title)}</span>${d.category ? `<span class="cat">${esc(d.category)}</span>` : ''}</summary><div class="body">${d.steps.map(stepHtml).join('')}</div></details>`;
+function dayBlock(d, open, noCat) {
+  return `<details class="d"${open ? ' open' : ''}><summary><span class="n">DAY ${d.day}</span><span>${esc(d.title)}</span>${d.category && !noCat ? `<span class="cat">${esc(d.category)}</span>` : ''}</summary><div class="body">${d.steps.map(stepHtml).join('')}</div></details>`;
 }
 
 function render() {
   const open = D.days.filter(d => !d.locked), locked = D.days.filter(d => d.locked);
-  const today = open[open.length - 1];
+  // All days open: today is the calendar day since purchase (server suggestedDay).
+  const today = open.find(d => d.day === D.suggestedDay) || open[open.length - 1];
   if (today) {
     $('#headline').textContent = `Day ${today.day}: ${today.title}`;
     $('#today').innerHTML = `<div class="card">${today.steps.map(stepHtml).join('')}</div>`;
   } else { $('#today').innerHTML = ''; }
   if (D.start.length) {
     $('#startWrap').hidden = false;
-    $('#start').innerHTML = `<details class="d"${today && today.day === 1 ? ' open' : ''}><summary><span class="n">START</span><span>The Powerbatics Philosophy + your Day 1 Diagnostic</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`;
+    $('#start').innerHTML = `<details class="d"${today && today.day === 1 ? ' open' : ''}><summary><span class="n">START</span><span>Your 21 days on one page + the Day 1 Test</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`;
     // On Day 1 the diagnostic comes first: show Start here above today's drill.
     if (today && today.day === 1) $('#today').before($('#startWrap'));
   }
-  const past = open.slice(0, -1).reverse();
-  if (past.length) { $('#pastWrap').hidden = false; $('#past').innerHTML = past.map(d => dayBlock(d, false)).join(''); }
+  // Every other open day, grouped by module.
+  const rest = open.filter(d => d !== today);
+  if (rest.length) {
+    let html = '', mod = null;
+    for (const d of rest) { if (d.category && d.category !== mod) { mod = d.category; html += `<div class="label mod">${esc(mod)}</div>`; } html += dayBlock(d, false, true); }
+    $('#pastWrap').hidden = false; $('#past').innerHTML = html;
+  }
   if (locked.length) {
     $('#nextWrap').hidden = false;
     $('#next').innerHTML = locked.map(d => `<div class="day locked"><span class="n">DAY ${d.day}</span><span>${esc(d.title)}</span><span class="when">${esc((D.lockedText || 'Unlocks in {time}').replace('{time}', untilText(d.unlockAt)))}</span></div>`).join('');

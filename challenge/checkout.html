@@ -41,7 +41,7 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 <header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></header>
 <main class="of">
   <h1>Your Powerbatics Handstand Protocol</h1>
-  <p class="sub">One 5–10 minute drill a day. Day 1 unlocks the minute you order.</p>
+  <p class="sub">One 5–10 minute drill a day. All 21 days unlock the minute you order.</p>
   <img class="mock" src="/challenge/mockup.jpg" alt="The Powerbatics Handstand Protocol on phone and tablet" onerror="this.remove()">
 
   <div class="card">
@@ -52,18 +52,19 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
 
   <div class="card">
     <div class="label">YOUR ORDER</div>
-    <div class="line"><span>Powerbatics Handstand Protocol</span><span><s>${{ANCHOR}}.00</s><b>${{PRICE}}</b></span></div>
-    <div class="line"><span>4 free bonuses</span><span>FREE</span></div>
+    <div class="line"><span>Powerbatics Handstand Protocol</span><span><s>${{ANCHOR}}.00</s> {{REG_STRIKE}}<b>${{PRICE}}</b></span></div>
+    {{SALE_TAG}}
+    <div class="line"><span>Free bonuses: Day 1 Test + Daily Film Check</span><span>FREE</span></div>
   </div>
 
   <label class="bump" data-sku="wrist">
-    <div class="bump-head"><input type="checkbox" value="wrist"><span><span class="yes">Yes!</span> Add <b>Bulletproof Wrists</b> for ${{BUMP_WRIST_PRICE}}: Wrist Rocks and Drops, one extra minute a day that builds your wrist tendons for longer holds.</span></div>
+    <div class="bump-head"><input type="checkbox" value="wrist"><span><span class="yes">Yes!</span> Add <b>Bulletproof Wrists</b> for {{BUMP_WRIST_STRIKE}}${{BUMP_WRIST_PRICE}}: Wrist Rocks and Drops, one extra minute a day that builds the wrist tendons your longer holds depend on. Wrists are the first thing that complains when adults start putting weight on their hands.</span></div>
   </label>
   <label class="bump" data-sku="shoulder">
-    <div class="bump-head"><input type="checkbox" value="shoulder"><span><span class="yes">Yes!</span> Add <b>Open Shoulders</b> for ${{BUMP_SHOULDER_PRICE}}: the Bridge Weight Shift Toward Wall, one extra minute a day and the fastest way to open tight shoulders so your arms get by your ears.</span></div>
+    <div class="bump-head"><input type="checkbox" value="shoulder"><span><span class="yes">Yes!</span> Add <b>Open Shoulders</b> for {{BUMP_SHOULDER_STRIKE}}${{BUMP_SHOULDER_PRICE}}: the Bridge Weight Shift Toward Wall, one extra minute a day and the fastest way to open tight shoulders so your arms get by your ears. Students like Isaac came back from a shoulder dislocation to strong straddle handstands by building their shoulders first.</span></div>
   </label>
   <label class="bump" data-sku="hips">
-    <div class="bump-head"><input type="checkbox" value="hips"><span><span class="yes">Yes!</span> Add <b>Open Hips</b> for ${{BUMP_HIPS_PRICE}}: Gargoyle to Hamstring Stretch, one extra minute a day that opens tight hips and hamstrings for the straddle and press.</span></div>
+    <div class="bump-head"><input type="checkbox" value="hips"><span><span class="yes">Yes!</span> Add <b>Open Hips</b> for {{BUMP_HIPS_STRIKE}}${{BUMP_HIPS_PRICE}}: Gargoyle to Hamstring, one extra minute a day that builds strength at the bottom of your squat and the end of your hamstring range, so your straddle and press stop getting stuck.</span></div>
   </label>
   <label class="bump" data-sku="bundle">
     <div class="bump-head"><input type="checkbox" value="bundle"><span><span class="yes">Best deal!</span> Get <b>all 3 add-ons</b> for ${{BUNDLE_PRICE}} instead of ${{BUNDLE_ANCHOR}} and save ${{BUNDLE_SAVE}}: Bulletproof Wrists, Open Shoulders and Open Hips.</span></div>
