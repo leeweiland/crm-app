@@ -60,6 +60,7 @@
   .lg-table .nowrap { white-space: nowrap; }
   .lg-link { color: var(--pra-blue); cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
   .lg-link:hover { text-decoration: underline; }
+  .lg-link[data-mail] { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   .lg-name { color: var(--pra-white); font-weight: 600; cursor: pointer; }
   .lg-name:hover { color: var(--pra-blue); }
   .lg-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); border-radius: 7px; padding: 5px 10px; font: 700 .76rem var(--font-primary); cursor: pointer; white-space: nowrap; }
@@ -82,6 +83,30 @@
   @media (max-width: 700px) { .lg-app { grid-template-columns: 1fr; gap: 2px; } .lg-app .a { margin-bottom: 8px; } }
   .lg-empty { padding: 40px 0; text-align: center; color: var(--pra-dim); border: 1px dashed var(--pra-border); border-radius: 10px; }
   .lg-scroll { overflow-x: auto; }
+
+  /* Phones: tabs in one swipeable row, compact date bar, each row a card. */
+  @media (max-width: 700px) {
+    .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-left: -4px; margin-right: -4px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn { white-space: nowrap; padding: 10px 12px; flex-shrink: 0; }
+    .lg-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+    .lg-toolbar select { grid-column: 1 / -1; max-width: none; width: 100%; }
+    .lg-toolbar input[type="date"] { max-width: none; width: 100%; min-width: 0; }
+    .lg-toolbar .lg-seg { grid-column: 1 / -1; margin-left: 0; }
+    .lg-head .pra-btn { margin-left: 0; width: 100%; }
+    .lg-scroll { overflow: visible; }
+    .lg-table, .lg-table tbody { display: block; }
+    .lg-table thead { display: none; }
+    .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+    .lg-table tr.lg-row.open { border-color: rgba(0,155,255,.5); border-radius: 12px 12px 0 0; margin-bottom: 0; border-bottom: none; }
+    .lg-table tr.lg-row td { display: block; border: none !important; background: none !important; padding: 0; border-radius: 0 !important; min-width: 0; overflow-wrap: anywhere; }
+    .lg-table tr.lg-row td::before { content: attr(data-l); display: block; font-size: .6rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; margin-bottom: 3px; }
+    .lg-table tr.lg-row td[data-l=""]::before { display: none; }
+    .lg-table td.num { text-align: left; }
+    .lg-table tr.lg-acc { display: block; position: static; margin-bottom: 8px; }
+    .lg-table tr.lg-acc td { display: block; border: 1px solid rgba(0,155,255,.5) !important; border-top: none !important; border-radius: 0 0 12px 12px !important; padding: 4px 14px 14px; }
+    .lg-link[data-mail] { max-width: 100%; }
+  }
 
   /* 95% chat panel */
   .lg-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
@@ -146,13 +171,13 @@
   </div>
 </div>
 
-<div class="lg-overlay" id="lgChatOverlay">
+<div class="pra-root lg-overlay" id="lgChatOverlay">
   <div class="lg-sheet">
     <button class="lg-sheet-close" id="lgChatClose" title="Close">&times;</button>
     <div id="lgChatPanel"></div>
   </div>
 </div>
-<div class="lg-overlay" id="lgSearchOverlay">
+<div class="pra-root lg-overlay" id="lgSearchOverlay">
   <div class="lg-search-box">
     <h3 id="lgSearchTitle">Enroll</h3>
     <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">Find the lead by name, email or phone</div>
@@ -330,7 +355,18 @@ function headHtml(count, extra, btn) {
 }
 function empty(msg) { return `<div class="lg-empty">${msg}</div>`; }
 
+// Phone card layout labels each cell with its column header (CSS ::before).
+function labelCells() {
+  document.querySelectorAll('#lgBody .lg-table').forEach(tbl => {
+    const heads = [...tbl.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    tbl.querySelectorAll('tr.lg-row').forEach(tr => [...tr.children].forEach((td, i) => { td.dataset.l = heads[i] || ''; }));
+  });
+}
 function renderTable() {
+  renderTableInner();
+  labelCells();
+}
+function renderTableInner() {
   const t = state.tab, rows = state.rows;
   const body = document.getElementById('lgBody');
   if (t === 'calls') {
