@@ -12,11 +12,12 @@
 import { readJson, sendJson, getSessionUser } from "./auth_backend.js";
 import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers } from "./scheduling_backend.js";
 import { getContactsMapByIds, contactsPool } from "./contacts_db.js";
-import { fetchAdsReport } from "./ads_backend.js";
+import { fetchAdsReport, callsTrackingRows } from "./ads_backend.js";
 
 const START_FIELD = "4e47ce5a-087d-44e6-85e1-e47eb54ac669"; // START DATE (current block)
 const END_FIELD = "d49b092b-3054-4d5c-b7fa-d4ac32e9df3b";   // END DATE
 const DAY = 24 * 60 * 60 * 1000;
+const addDaysYmd = (ymdStr, n) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
 
 // Any stored date ("2026-09-22", "2026-09-22T...", "September 22, 2026") -> "YYYY-MM-DD".
@@ -49,38 +50,71 @@ async function historyContacts(fresh) {
       `SELECT id, first, last, email, phone, status, program_type,
               custom_fields -> $1 AS cur_start, custom_fields -> $2 AS cur_end,
               extra -> 'enrollmentHistory' AS history
-         FROM contacts WHERE extra ? 'enrollmentHistory'`, [START_FIELD, END_FIELD]);
+         FROM contacts WHERE extra ? 'enrollmentHistory' OR custom_fields ? $2`, [START_FIELD, END_FIELD]);
     histCache = { at: Date.now(), rows: r.rows, pending: null };
     return r.rows;
   })().catch(e => { histCache.pending = null; throw e; });
   return histCache.pending;
 }
-const person = (c) => ({ contactId: c.id, first: c.first || "", last: c.last || "", email: c.email || "", phone: c.phone || "", status: c.status || "" });
 
-// New enrollments (kind "new") or travel sales in [start, end], by sale date.
-async function enrollmentRows(start, end, program, wantKind, fresh) {
-  const out = [];
-  for (const c of await historyContacts(fresh)) {
-    for (const e of Array.isArray(c.history) ? c.history : []) {
-      if (kindOf(e?.kind) !== wantKind) continue;
-      const prog = e.programType || c.program_type || "";
-      if (program && prog !== program) continue;
-      const date = ymd(e.enrolledOn) || ymd(e.start) || ymd(e.at);
-      if (!date || date < start || date > end) continue;
-      const s = ymd(e.start), en = ymd(e.end);
-      out.push({ ...person(c), date, programType: prog, program: e.program || "", start: s, end: en,
-        durationMonths: monthsBetween(s, en), amount: num(e.amount), payment: e.payment || "", source: e.source || "" });
-    }
+// Sheet rows -> contacts in one indexed query (email first, then last-10 phone).
+async function linkRows(rows) {
+  const keys = new Set();
+  for (const r of rows) {
+    if (r.email) keys.add("e:" + r.email.toLowerCase());
+    const p = String(r.phone || "").replace(/\D/g, "").slice(-10);
+    if (p.length === 10) keys.add("p:" + p);
   }
-  // Same sale logged twice (popup + sheet backfill) -> keep one.
-  const seen = new Set();
-  return out.filter(r => { const k = `${r.contactId}|${r.date}|${r.amount}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const byKey = new Map();
+  if (keys.size) {
+    const res = await contactsPool.query(
+      `SELECT id, first, last, email, phone, status, program_type, contact_identity_keys(email, phone, extra) AS keys
+         FROM contacts WHERE contact_identity_keys(email, phone, extra) && $1::text[]`, [[...keys]]);
+    for (const c of res.rows) for (const k of c.keys || []) if (keys.has(k) && !byKey.has(k)) byKey.set(k, c);
+  }
+  return rows.map(r => {
+    const p = String(r.phone || "").replace(/\D/g, "").slice(-10);
+    const c = (r.email && byKey.get("e:" + r.email.toLowerCase())) || (p.length === 10 && byKey.get("p:" + p)) || null;
+    return { r, c };
+  });
+}
+const sheetPerson = ({ r, c }) => ({
+  contactId: c?.id || null, first: r.first || c?.first || "", last: r.last || c?.last || "",
+  email: r.email || c?.email || "", phone: c?.phone || r.phone || "", status: c?.status || "",
+});
+
+// New enrollments / travel sales: the CALLS TRACKING sheet rows behind
+// "Revenue Entered" (Enrolled rows on ONLINE / GYM, the TRAVEL tabs), so the
+// log always adds up to the tile.
+async function enrollmentRows(start, end, program, fresh) {
+  const data = await callsTrackingRows(fresh);
+  const rows = (data[program]?.closes || []).filter(x => x.d >= start && x.d <= end);
+  return (await linkRows(rows)).map(x => {
+    const s = ymd(x.r.start), en = ymd(x.r.end);
+    return { ...sheetPerson(x), date: x.r.d, programType: program, program: x.r.program || "", start: s, end: en,
+      durationMonths: monthsBetween(s, en), amount: x.r.amt || 0 };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+async function travelRows(start, end, fresh) {
+  const data = await callsTrackingRows(fresh);
+  const rows = [...(data.online?.travel || []).map(r => ({ ...r, programType: "online" })), ...(data.gym?.travel || []).map(r => ({ ...r, programType: "gym" }))]
+    .filter(x => x.d >= start && x.d <= end);
+  return (await linkRows(rows)).map(x => ({ ...sheetPerson(x), date: x.r.d, programType: x.r.programType, program: "",
+    start: ymd(x.r.start), end: ymd(x.r.end), amount: x.r.amt || 0 })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// Renewal reminder sheet: every block (new or renewal) whose END date falls
-// in [start, end], with the renewal that followed it (if any yet).
+// Renewal reminder sheet: every client block (current START/END DATE or a
+// logged new/renewal block) whose END date falls in [start, end], with the
+// renewal that followed it -- from enrollment history or the sheet's
+// RENEWALS & PAYOFFS tab (paid between ~2 months before and ~4 months after
+// the old end).
 async function renewalRows(start, end, program, fresh) {
+  const data = await callsTrackingRows(fresh);
+  const lo = addDaysYmd(start, -75), hi = addDaysYmd(end, 120);
+  const sheetRenew = (await linkRows((data[program]?.renew || []).filter(x => x.d >= lo && x.d <= hi))).filter(x => x.c);
+  const renewByContact = new Map();
+  for (const x of sheetRenew) { const a = renewByContact.get(x.c.id) || []; a.push(x.r); renewByContact.set(x.c.id, a); }
+
   const out = [];
   for (const c of await historyContacts(fresh)) {
     const prog = c.program_type || "";
@@ -88,23 +122,27 @@ async function renewalRows(start, end, program, fresh) {
     for (const e of Array.isArray(c.history) ? c.history : []) {
       const k = kindOf(e?.kind);
       if (k !== "new" && k !== "renewal") continue;
-      if (program && (e.programType || prog) !== program) continue;
+      if ((e.programType || prog) !== program) continue;
       const s = ymd(e.start), en = ymd(e.end);
-      if (!en) continue;
-      blocks.push({ kind: k, start: s, end: en, amount: num(e.amount), program: e.program || "" });
+      if (en) blocks.push({ kind: k, start: s, end: en, amount: num(e.amount), program: e.program || "" });
     }
-    // The current block from START/END DATE when history doesn't have it yet.
     const curEnd = ymd(c.cur_end), curStart = ymd(c.cur_start);
-    if (curEnd && (!program || prog === program) && !blocks.some(b => b.end === curEnd)) blocks.push({ kind: "current", start: curStart, end: curEnd, amount: 0, program: "" });
-    // Dedupe by start|end, keeping the copy with an amount.
+    if (curEnd && prog === program && !blocks.some(b => b.end === curEnd)) blocks.push({ kind: "current", start: curStart, end: curEnd, amount: 0, program: "" });
     const byKey = new Map();
     for (const b of blocks) { const k = `${b.start}|${b.end}`; const prev = byKey.get(k); if (!prev || (!prev.amount && b.amount)) byKey.set(k, b); }
-    const sorted = [...byKey.values()].sort((a, b) => (a.end || "").localeCompare(b.end || "") || (a.start || "").localeCompare(b.start || ""));
+    const sorted = [...byKey.values()].sort((a, b) => a.end.localeCompare(b.end) || (a.start || "").localeCompare(b.start || ""));
     sorted.forEach((b, i) => {
       if (b.end < start || b.end > end) return;
-      const next = sorted.slice(i + 1).find(n => n.kind === "renewal" && (!n.start || n.start >= (b.start || "")));
-      out.push({ ...person(c), programType: prog, oldStart: b.start, oldEnd: b.end, oldProgram: b.program,
-        newStart: next?.start || "", newEnd: next?.end || "", newProgram: next?.program || "", revenue: next ? next.amount : 0, renewed: !!next });
+      let next = sorted.slice(i + 1).find(n => n.kind === "renewal" && (!n.start || n.start >= (b.start || "")));
+      if (!next) {
+        const winLo = addDaysYmd(b.end, -75), winHi = addDaysYmd(b.end, 120);
+        const cands = (renewByContact.get(c.id) || []).filter(r => r.d >= winLo && r.d <= winHi && (!ymd(r.end) || ymd(r.end) > b.end));
+        const pick = cands.find(r => ymd(r.start) || ymd(r.end)) || cands[0];
+        if (pick) next = { start: ymd(pick.start), end: ymd(pick.end), amount: cands.reduce((s, r) => s + (r.amt || 0), 0), program: "" };
+      }
+      out.push({ contactId: c.id, first: c.first || "", last: c.last || "", email: c.email || "", phone: c.phone || "", status: c.status || "",
+        programType: prog, oldStart: b.start, oldEnd: b.end, oldProgram: b.program,
+        newStart: next?.start || "", newEnd: next?.end || "", revenue: next ? next.amount : 0, renewed: !!next });
     });
   }
   return out.sort((a, b) => a.oldEnd.localeCompare(b.oldEnd));
@@ -165,9 +203,9 @@ export async function handleLogsRequest(req, res, url) {
   try {
     if (p === "/api/logs/kpis") return sendJson(res, 200, await kpis(start, end));
     if (p === "/api/logs/bookings") return sendJson(res, 200, { rows: bookingRows(start, end) });
-    if (p === "/api/logs/enrollments") return sendJson(res, 200, { rows: await enrollmentRows(start, end, program, "new", fresh) });
-    if (p === "/api/logs/travel") return sendJson(res, 200, { rows: await enrollmentRows(start, end, "", "travel", fresh) });
-    if (p === "/api/logs/renewals") return sendJson(res, 200, { rows: await renewalRows(start, end, program, fresh) });
+    if (p === "/api/logs/enrollments") return sendJson(res, 200, { rows: await enrollmentRows(start, end, program || "online", fresh) });
+    if (p === "/api/logs/travel") return sendJson(res, 200, { rows: await travelRows(start, end, fresh) });
+    if (p === "/api/logs/renewals") return sendJson(res, 200, { rows: await renewalRows(start, end, program || "online", fresh) });
   } catch (e) {
     console.error("[logs]", p, e.message);
     return sendJson(res, 500, { error: e.message });

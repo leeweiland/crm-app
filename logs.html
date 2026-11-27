@@ -371,10 +371,10 @@ function renderTable() {
   } else {
     const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
     body.innerHTML = headHtml(rows.length, ` · <b>${money(total)}</b> revenue`, `<button class="pra-btn pra-btn-sm" data-enroll="travel">+ Travel sale</button>`) + (!rows.length ? empty('No travel sales in this range.') : `
-      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Trip</th><th>Type</th><th class="num">Revenue</th></tr></thead><tbody>
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Date</th><th>Trip dates</th><th>Type</th><th class="num">Revenue</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
         <td class="nowrap">${fmtDay(r.date)}</td>
-        <td>${esc(r.program || '—')}</td>
+        <td class="nowrap">${r.start || r.end ? `${fmtDay(r.start)} – ${fmtDay(r.end)}` : '<span class="muted">—</span>'}</td>
         <td>${r.programType ? `<span class="lg-type ${esc(r.programType)}">${esc(r.programType)}</span>` : ''}</td>
         <td class="num lg-money">${money(r.amount)}</td></tr>`).join('')}
       </tbody></table></div>`);

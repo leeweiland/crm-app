@@ -345,6 +345,14 @@ function parseSheetDate(raw) {
   return null;
 }
 const sheetNum = (v) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, "")); return Number.isFinite(n) ? n : 0; };
+// Person + block columns every CALLS TRACKING tab has (First/Last/Email/Phone/
+// Start Date/End Date, any case), kept on each parsed row for logs_backend.js.
+// Existing callers only read d/amt.
+function rowDetail(hdr, r) {
+  const at = (name) => { const i = hdr.indexOf(name); return i >= 0 ? String(r[i] ?? "").trim() : ""; };
+  return { first: at("first"), last: at("last"), email: at("email").toLowerCase(), phone: at("phone"),
+    start: at("start date"), end: at("end date"), program: at("program"), payment: at("payment") };
+}
 function callsCloses(rows, dateHeader) {
   const hdr = (rows[0] || []).map(c => String(c).trim().toLowerCase());
   const di = hdr.indexOf(dateHeader), ri = hdr.indexOf("result"), ai = hdr.indexOf("amount paid");
@@ -359,7 +367,7 @@ function callsCloses(rows, dateHeader) {
     const r = rows[i];
     if (!/^enrolled/i.test(String(r[ri] || "").trim())) continue;
     const d = (ei >= 0 ? parseSheetDate(r[ei]) : null) || parseSheetDate(r[di]);
-    if (d) out.push({ d, amt: sheetNum(r[ai]) });
+    if (d) out.push({ d, amt: sheetNum(r[ai]), ...rowDetail(hdr, r) });
   }
   return out;
 }
@@ -375,7 +383,7 @@ function callsPayments(rows) {
   const out = [];
   for (let i = 1; i < rows.length; i++) {
     const d = parseSheetDate(rows[i][di]), amt = sheetNum(rows[i][ai]);
-    if (d && amt) out.push({ d, amt });
+    if (d && amt) out.push({ d, amt, ...rowDetail(hdr, rows[i]) });
   }
   return out;
 }
@@ -414,6 +422,8 @@ async function loadCallsTracking(fresh = false) {
     throw e;
   }
 }
+// Every CALLS TRACKING sale row, with person + block details (Logs page).
+export async function callsTrackingRows(fresh = false) { return loadCallsTracking(fresh); }
 export async function fetchCallsTrackingSales(startStr, endStr) {
   const data = await loadCallsTracking();
   const within = (a) => a.filter(x => x.d >= startStr && x.d <= endStr);
