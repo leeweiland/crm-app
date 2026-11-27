@@ -187,7 +187,8 @@
       <div class="pra-h1" style="margin-bottom:16px">Logs</div>
       <div class="tabs" id="lgTabs">
         <button class="tab-btn" data-tab="roas">ROAS</button>
-        <button class="tab-btn" data-tab="calls">Consults</button>
+        <button class="tab-btn" data-tab="online-calls">Online Calls</button>
+        <button class="tab-btn" data-tab="gym-consults">Gym Consults</button>
         <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
         <button class="tab-btn" data-tab="online-renew">Online Renewals</button>
         <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
@@ -251,7 +252,8 @@
 <script>
 const TABS = {
   'roas':          { title: 'ROAS' },
-  'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Consults' },
+  'online-calls':  { seg: 'online', label: 'Online', title: 'Online Calls', kind: 'online' },
+  'gym-consults':  { seg: 'gym', label: 'Gym', title: 'Gym Consults', kind: 'gym' },
   'online-enroll': { seg: 'online', label: 'Online', title: 'Online Enrollments', program: 'online' },
   'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym Enrollments', program: 'gym' },
   'online-renew':  { seg: 'online', label: 'Online', title: 'Online Renewals', program: 'online' },
@@ -300,7 +302,7 @@ function presetRange(v) {
 const fmtDay = (ymd) => ymd ? new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
 
 const state = { tab: 'roas', start: '', end: '', rows: [], open: new Set(), loadSeq: 0 };
-if (!TABS[state.tab]) state.tab = 'calls';
+if (!TABS[state.tab]) state.tab = 'roas';
 (function initDates() {
   const preset = store.get('logs.preset') || 'this-month';
   const sel = document.getElementById('lgPreset');
@@ -375,7 +377,7 @@ function renderKpis(loading) {
 async function loadRows(fresh) {
   const t = state.tab, seq = ++state.loadSeq;
   const prog = TABS[t].program ? `&program=${TABS[t].program}` : '';
-  const ep = t === 'calls' ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
+  const ep = TABS[t].kind ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
   document.getElementById('lgHead').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}:</span><span class="lg-count">Loading…</span></div>`;
   document.getElementById('lgBody').innerHTML = '';
   requestAnimationFrame(syncStickyOffset);
@@ -384,7 +386,7 @@ async function loadRows(fresh) {
     const d = await r.json();
     if (seq !== state.loadSeq) return;
     if (!r.ok) throw new Error(d.error || 'Could not load');
-    state.rows = d.rows || [];
+    state.rows = (d.rows || []).filter(x => !TABS[t].kind || x.kind === TABS[t].kind);
   } catch (e) {
     if (seq !== state.loadSeq) return;
     document.getElementById('lgBody').innerHTML = `<div class="lg-empty">Couldn't load: ${esc(e.message)}</div>`;
@@ -443,10 +445,10 @@ function renderTable() {
 function renderTableInner() {
   const t = state.tab, rows = state.rows;
   const body = document.getElementById('lgBody');
-  if (t === 'calls') {
-    const online = rows.filter(r => r.kind === 'online' && r.status !== 'cancelled').length, gym = rows.filter(r => r.kind === 'gym' && r.status !== 'cancelled').length;
-    body.innerHTML = headHtml(rows.length, `${dot}${online} online${dot}${gym} gym`) + (!rows.length ? empty('No consults booked in this range.') : `
-      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
+  if (TABS[t].kind) {
+    const canceled = rows.filter(r => r.status === 'cancelled').length;
+    body.innerHTML = headHtml(rows.length - canceled, canceled ? `${dot}${canceled} canceled` : '') + (!rows.length ? empty(`No ${TABS[t].title.toLowerCase()} booked in this range.`) : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
       ${rows.map((r, i) => {
         const d = new Date(r.startAt);
         const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Anchorage' });
@@ -456,11 +458,10 @@ function renderTableInner() {
         return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' cancel' : ''}" ${r.status === 'cancelled' ? 'title="Canceled"' : ''}>
           <td class="nowrap">${canCancel ? `<button class="lg-cancel" data-cancel="${esc(r.bookingId)}" data-cname="${esc(`${r.first} ${r.last}`.trim())}" data-when="${esc(`${day} ${time}`)}">Cancel</button>` : ''}${day}</td>
           <td class="nowrap">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
-          <td><span class="lg-type ${r.kind}" title="${esc(r.eventName)}">${r.kind === 'gym' ? 'Gym' : 'Online'}</span></td>
           ${nameCells(r)}
           <td><button class="lg-chip${open ? ' open' : ''}" data-acc="${i}">Application ${ICON.chev}</button></td>
           ${contactCells(r)}
-        </tr>${open ? `<tr class="lg-acc"><td colspan="9">${appHtml(r)}</td></tr>` : ''}`;
+        </tr>${open ? `<tr class="lg-acc"><td colspan="8">${appHtml(r)}</td></tr>` : ''}`;
       }).join('')}
       </tbody></table></div>`);
   } else if (t.endsWith('enroll')) {
