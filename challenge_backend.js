@@ -627,10 +627,10 @@ function page(res, file, vars = {}) {
 }
 function priceVars() {
   const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE), BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price };
-  for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; v[`BUMP_${b.sku.toUpperCase()}_STRIKE`] = b.regular > b.price ? `<s>$${b.regular}</s> ` : ""; }
-  // Black Friday shows the extra drop: $97 -> $27 -> $17.
-  v.REG_STRIKE = PRODUCT.regular > PRODUCT.price ? `<s>$${PRODUCT.regular}</s> ` : "";
-  v.SALE_TAG = BLACK_FRIDAY ? `<div class="line fine"><span>Black Friday: regular $${PRODUCT.regular}, today $${PRODUCT.price}</span><span>Save $${PRODUCT.anchor - PRODUCT.price}</span></div>` : "";
+  for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; v[`BUMP_${b.sku.toUpperCase()}_STRIKE`] = !BLACK_FRIDAY && b.regular > b.price ? `<s>$${b.regular}</s> ` : ""; }
+  // Black Friday shows $97 -> $17 only (Lee 2026-11-27: no struck $27, "ENDS TODAY").
+  v.REG_STRIKE = !BLACK_FRIDAY && PRODUCT.regular > PRODUCT.price ? `<s>$${PRODUCT.regular}</s> ` : "";
+  v.SALE_TAG = BLACK_FRIDAY ? `<div class="line fine"><span>Black Friday ENDS TODAY</span><span>Save $${PRODUCT.anchor - PRODUCT.price}</span></div>` : "";
   return v;
 }
 
