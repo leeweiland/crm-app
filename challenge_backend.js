@@ -101,9 +101,46 @@ const HC_TEMPLATE_FILE = "hc_protocol_template.json";
 function hcPublicBase() { return String(process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "https://crm-app-production-eb8f.up.railway.app").replace(/\/+$/, ""); }
 export function hcAccessUrl(order) { return `${hcPublicBase()}${BASE}/access/${order.access}`; }
 
-function readProtocolTemplate() {
+// The PRA app's template is the master copy (Lee, 2026-11-26: "any changes on
+// the app protocol should change the crm hosted one, not vice versa"). Fetched
+// over the bridge at most once a minute; every good copy is saved to
+// /data/hc_protocol_template.json, which (then the bundled file) is the
+// fallback if the app is unreachable.
+const HC_TEMPLATE_TTL_MS = 60000;
+let hcTemplateCache = null, hcTemplateAt = 0, hcTemplateInflight = null;
+async function fetchAppProtocolTemplate() {
+  const key = process.env.PRA_APP_BRIDGE_KEY;
+  if (!key) throw new Error("PRA_APP_BRIDGE_KEY not set");
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 6000);
+  try {
+    const r = await fetch(`${appBase()}/api/bridge/protocol-template?sku=${encodeURIComponent(PRODUCT.sku)}`, { headers: { "x-pra-app-key": key }, signal: ac.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const t = await r.json();
+    if (!t || !Array.isArray(t.steps) || !t.steps.length) throw new Error("empty template");
+    return t;
+  } finally { clearTimeout(timer); }
+}
+function readProtocolTemplateFile() {
   try { const t = readJson(HC_TEMPLATE_FILE, null); if (t && Array.isArray(t.steps)) return t; } catch (e) { console.error("[challenge] template read:", e.message); }
   try { return JSON.parse(readFileSync(join(PAGES_DIR, "protocol_template.json"), "utf8")); } catch { return null; }
+}
+async function readProtocolTemplate() {
+  if (hcTemplateCache && Date.now() - hcTemplateAt < HC_TEMPLATE_TTL_MS) return hcTemplateCache;
+  if (!hcTemplateInflight) {
+    hcTemplateInflight = fetchAppProtocolTemplate().then(t => {
+      const changed = JSON.stringify(t) !== JSON.stringify(hcTemplateCache);
+      hcTemplateCache = t; hcTemplateAt = Date.now();
+      if (changed) { try { writeJson(HC_TEMPLATE_FILE, t); } catch (e) { console.error("[challenge] template save:", e.message); } }
+      return t;
+    }).catch(e => {
+      console.error("[challenge] app template fetch failed, using saved copy:", e.message);
+      const t = hcTemplateCache || readProtocolTemplateFile();
+      if (t) { hcTemplateCache = t; hcTemplateAt = Date.now() - HC_TEMPLATE_TTL_MS + 15000; } // retry in ~15s
+      return t;
+    }).finally(() => { hcTemplateInflight = null; });
+  }
+  return hcTemplateInflight;
 }
 
 function setContactHcAccess(order) {
@@ -632,14 +669,14 @@ export async function handleChallengeRequest(req, res, url) {
     if (req.method === "GET" && protocolApi) {
       const order = await memberOrder(protocolApi[1]);
       if (!order) return sendJson(res, 404, { error: "Not found" });
-      const t = readProtocolTemplate();
+      const t = await readProtocolTemplate();
       if (!t) return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
       return sendJson(res, 200, buildMemberProtocol(order, t));
     }
     const media = p.match(/^\/handstand-challenge\/media\/([a-f0-9]{32})\/([A-Za-z0-9_-]{10,100})$/);
     if ((req.method === "GET" || req.method === "HEAD") && media) {
       const order = await memberOrder(media[1]);
-      const t = order && readProtocolTemplate();
+      const t = order && await readProtocolTemplate();
       if (!order || !t || !buildMemberProtocol(order, t, true).has(media[2])) { res.writeHead(404); res.end(); return true; }
       const tok = await praDriveToken();
       if (req.method === "HEAD") await streamDriveHead(res, media[2], tok); else await streamDrive(req, res, media[2], tok);
