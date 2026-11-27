@@ -74,8 +74,17 @@ fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateChec
     <div class="pay-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
     <div id="sum-bumps"></div>
     <div id="err" class="err" hidden></div>
-    <div id="paypal-buttons"></div>
-    <p class="fine center">Pay with any debit/credit card or PayPal. 256-bit secure checkout.</p>
+    <div id="pay-methods">
+      <div id="pay-express" hidden><div id="xp-apple"></div><div id="xp-google"></div><div class="pay-or"><span>or pay with card</span></div></div>
+      <div id="pay-card" hidden>
+        <div id="cf-number" class="cf"></div>
+        <div class="cf-row"><div id="cf-expiry" class="cf"></div><div id="cf-cvv" class="cf"></div></div>
+        <button id="cf-pay" class="cf-pay" type="button">Pay now</button>
+        <div class="pay-or"><span>or</span></div>
+      </div>
+      <div id="paypal-buttons"></div>
+    </div>
+    <p class="fine center">Pay with Apple Pay, Google Pay, any debit/credit card or PayPal. 256-bit secure checkout.</p>
     <div class="seal"><img src="/challenge/guarantee.png" alt="" onerror="this.remove()"><span><b>30-day money-back guarantee.</b> Email us within 30 days for a full refund.</span></div>
   </div>
 
@@ -102,6 +111,7 @@ function render() {
   else for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="line fine"><span>+ ${b.name}</span><span>$${b.price}</span></div>`; }
   $('#sum-bumps').innerHTML = rows;
   $('#total').textContent = '$' + total.toFixed(2);
+  const pb = document.getElementById('cf-pay'); if (pb) pb.textContent = 'Pay $' + total.toFixed(2);
   document.querySelectorAll('.bump').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
 }
 // The bundle replaces the three single add-ons: ticking it clears them, and
@@ -123,28 +133,26 @@ function valid() {
   showErr(''); return true;
 }
 </script>
-<script src="https://www.paypal.com/sdk/js?client-id={{PAYPAL_CLIENT_ID}}&currency=USD&intent=capture&enable-funding=card&disable-funding=paylater,venmo" data-page-type="checkout"></script>
+<script src="https://www.paypal.com/sdk/js?client-id={{PAYPAL_CLIENT_ID}}&currency=USD&intent=capture&components=buttons,card-fields,applepay,googlepay&enable-funding=card&disable-funding=paylater,venmo" data-page-type="checkout"></script>
+<script src="/challenge/pay.js"></script>
 <script>
-if (!window.paypal) { showErr('Checkout is temporarily unavailable. Please email lee@pacificrimathletics.com.'); }
-else paypal.Buttons({
-  style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay', height: 48 },
-  onClick: (data, actions) => valid() ? actions.resolve() : actions.reject(),
-  createOrder: async () => {
-    const r = await fetch('/api/hc/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ first: $('#first').value.trim(), email: $('#email').value.trim(), bumps: selected(), attr: attr() }) });
-    const j = await r.json();
-    if (!r.ok) { showErr(j.error || 'Something went wrong.'); throw new Error(j.error); }
-    return j.id;
-  },
-  onApprove: async (data, actions) => {
-    const r = await fetch('/api/hc/capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderID: data.orderID }) });
-    const j = await r.json();
-    if (j.retry) return actions.restart();
-    if (!r.ok) { showErr(j.error || 'The payment did not go through.'); return; }
-    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); document.querySelector('#paypal-buttons').innerHTML = '<p class="center">Payment received. Taking you to your next step…</p>'; return; }
+function currentTotal() {
+  const sel = selected();
+  let t = PRICE;
+  if (sel.includes(BUNDLE.sku)) t += BUNDLE.price; else for (const b of BUMPS) if (sel.includes(b.sku)) t += b.price;
+  return t;
+}
+PRAPay.mount({
+  api: '/api/hc',
+  valid,
+  payload: () => ({ first: $('#first').value.trim(), email: $('#email').value.trim(), bumps: selected(), attr: attr() }),
+  total: currentTotal,
+  showErr,
+  onPaid: (j) => {
+    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); return; }
     location.href = j.redirect;
   },
-  onError: () => showErr('The payment did not go through. Please try again or use another card.'),
-}).render('#paypal-buttons');
+});
 </script>
 </body>
 </html>

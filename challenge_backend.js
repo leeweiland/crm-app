@@ -891,7 +891,7 @@ export async function handleChallengeRequest(req, res, url) {
       const payer = cap.payer || {};
       const paid = {
         ...order, status: "paid", paidAt: new Date().toISOString(), access: accessToken(),
-        captureId: capture.id, payerEmail: String(payer.email_address || "").toLowerCase(),
+        captureId: capture.id, paymentSource: Object.keys(cap.payment_source || {})[0] || "", payerEmail: String(payer.email_address || "").toLowerCase(),
         last: order.last || payer.name?.surname || "", first: order.first || payer.name?.given_name || "",
       };
       // Contact + paid order are saved before the response (as before); the
