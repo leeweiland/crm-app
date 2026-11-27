@@ -168,6 +168,12 @@
   #lgChatPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   @media (max-width: 700px) { .lg-sheet { width: 100vw; height: 100vh; border-radius: 0; } }
 
+  /* Schedule: the calendar's own booking page, prefilled with the lead. */
+  .lg-sched-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--pra-border); }
+  .lg-sched-title { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lgSchedCal { max-width: 260px; }
+  #lgSchedFrame { flex: 1; width: 100%; border: 0; background: #fff; }
+
   /* Enroll search */
   .lg-search-box { width: min(520px, 92vw); background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
   .lg-search-box h3 { margin: 0 0 4px; font-size: 1rem; }
@@ -229,6 +235,16 @@
   <div class="lg-sheet">
     <button class="lg-sheet-close" id="lgChatClose" title="Close">&times;</button>
     <div id="lgChatPanel"></div>
+  </div>
+</div>
+<div class="pra-root lg-overlay" id="lgSchedOverlay">
+  <div class="lg-sheet">
+    <div class="lg-sched-bar">
+      <span class="lg-sched-title" id="lgSchedTitle">Schedule</span>
+      <select class="pra-select" id="lgSchedCal"></select>
+      <button class="lg-sheet-close" id="lgSchedClose" title="Close" style="position:static">&times;</button>
+    </div>
+    <iframe id="lgSchedFrame" title="Booking calendar"></iframe>
   </div>
 </div>
 <div class="pra-root lg-overlay" id="lgSearchOverlay">
@@ -447,7 +463,7 @@ function renderTableInner() {
   const body = document.getElementById('lgBody');
   if (TABS[t].kind) {
     const canceled = rows.filter(r => r.status === 'cancelled').length;
-    body.innerHTML = headHtml(rows.length - canceled, canceled ? `${dot}${canceled} canceled` : '') + (!rows.length ? empty(`No ${TABS[t].title.toLowerCase()} booked in this range.`) : `
+    body.innerHTML = headHtml(rows.length - canceled, canceled ? `${dot}${canceled} canceled` : '', `<button class="pra-btn pra-btn-sm" data-schedule="${TABS[t].kind}">+ Schedule</button>`) + (!rows.length ? empty(`No ${TABS[t].title.toLowerCase()} booked in this range.`) : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
       ${rows.map((r, i) => {
         const d = new Date(r.startAt);
@@ -528,6 +544,12 @@ async function fetchThreadApp(contactId) {
 }
 
 // ── clicks ──────────────────────────────────────────────────────────────
+document.getElementById('lgHead').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-enroll],[data-schedule]');
+  if (!el) return;
+  if (el.dataset.enroll) return openSearch(el.dataset.enroll);
+  if (el.dataset.schedule) return openSearch('schedule:' + el.dataset.schedule);
+});
 document.getElementById('lgBody').addEventListener('click', (e) => {
   const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel]');
   if (!el) return;
@@ -551,6 +573,52 @@ async function cancelConsult(btn) {
   window.showToast?.('Consult canceled');
   loadRows(true);
 }
+
+// ── Schedule a consult: the calendar's booking page for this lead ───────
+// Online Calls -> the online-call calendars, Gym Consults -> the gym ones
+// (same /gym/i split as the log). Prefilled with the lead, so booking it
+// makes a real booking (confirmations, reminders) that lands in this tab.
+let eventTypesCache = null;
+async function consultCalendars(kind) {
+  if (!eventTypesCache) {
+    const d = await (await fetch('/api/scheduling/admin/event-types')).json().catch(() => ({}));
+    eventTypesCache = (d.eventTypes || []).filter(e => e.active && e.slug);
+  }
+  const isGym = (e) => /gym/i.test(`${e.name || ''} ${e.slug || ''}`);
+  const list = eventTypesCache.filter(e => kind === 'gym' ? isGym(e) : !isGym(e));
+  // Most-booked in this tab first.
+  const uses = {}; for (const r of state.rows) uses[r.eventName] = (uses[r.eventName] || 0) + 1;
+  return list.sort((a, b) => (uses[b.name] || 0) - (uses[a.name] || 0));
+}
+let schedContact = null;
+async function openScheduler(contactId, kind) {
+  const r = await fetch('/api/contacts/' + contactId);
+  if (!r.ok) return window.showToast?.('Could not open this contact', true);
+  schedContact = (await r.json()).contact;
+  const cals = await consultCalendars(kind);
+  if (!cals.length) return window.showToast?.(`No active ${kind === 'gym' ? 'gym' : 'online'} calendar found`, true);
+  const nm = `${schedContact.first || ''} ${schedContact.last || ''}`.trim();
+  document.getElementById('lgSchedTitle').textContent = `${kind === 'gym' ? 'Gym consult' : 'Online call'} · ${nm || schedContact.email || ''}`;
+  const sel = document.getElementById('lgSchedCal');
+  sel.innerHTML = cals.map(e => `<option value="${esc(e.slug)}">${esc(e.name || e.slug)}</option>`).join('');
+  sel.onchange = () => loadSchedFrame(sel.value);
+  loadSchedFrame(cals[0].slug);
+  document.getElementById('lgSchedOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function loadSchedFrame(slug) {
+  const c = schedContact || {};
+  const q = new URLSearchParams({ prefillFirst: c.first || '', prefillLast: c.last || '', prefillEmail: c.email || '', prefillPhone: c.phone || '' });
+  document.getElementById('lgSchedFrame').src = `/book/${encodeURIComponent(slug)}?${q}`;
+}
+function closeScheduler() {
+  document.getElementById('lgSchedOverlay').classList.remove('show');
+  document.getElementById('lgSchedFrame').src = 'about:blank';
+  document.body.style.overflow = '';
+  loadRows(true); // a booking made in there shows up right away
+}
+document.getElementById('lgSchedClose').onclick = closeScheduler;
+document.getElementById('lgSchedOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'lgSchedOverlay') closeScheduler(); });
 
 // ── 95% chat panel ──────────────────────────────────────────────────────
 let panel = null, panelContact = null, allStatuses = [];
@@ -597,7 +665,7 @@ document.addEventListener('crm-call-ended', () => { [3000, 20000, 45000].forEach
 let searchKind = 'new', searchTimer = null, searchSeq = 0;
 function openSearch(kind) {
   searchKind = kind;
-  document.getElementById('lgSearchTitle').textContent = kind === 'travel' ? 'Travel sale' : 'Enroll';
+  document.getElementById('lgSearchTitle').textContent = kind === 'travel' ? 'Travel sale' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
   document.getElementById('lgSearchOverlay').classList.add('show');
   const inp = document.getElementById('lgSearchInput');
   inp.value = ''; document.getElementById('lgSearchResults').innerHTML = '';
@@ -629,6 +697,7 @@ document.getElementById('lgSearchResults').addEventListener('click', (e) => {
   const el = e.target.closest('[data-pick]');
   if (!el) return;
   closeSearch();
+  if (searchKind.startsWith('schedule:')) return openScheduler(el.dataset.pick, searchKind.slice(9));
   enroll(el.dataset.pick, searchKind);
 });
 function enroll(contactId, kind) {
