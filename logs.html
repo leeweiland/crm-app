@@ -156,12 +156,12 @@
       <div class="pra-h1" style="margin-bottom:16px">Logs</div>
       <div class="tabs" id="lgTabs">
         <button class="tab-btn" data-tab="roas">ROAS</button>
+        <button class="tab-btn" data-tab="calls">Consults</button>
         <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
         <button class="tab-btn" data-tab="online-renew">Online Renewals</button>
         <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
         <button class="tab-btn" data-tab="gym-renew">Gym Renewals</button>
         <button class="tab-btn" data-tab="travel">Travel</button>
-        <button class="tab-btn" data-tab="calls">Online Calls &amp; Gym Sessions</button>
       </div>
 
       <div class="lg-toolbar">
@@ -218,7 +218,7 @@
 <script>
 const TABS = {
   'roas':          { title: 'ROAS' },
-  'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Booked calls & sessions' },
+  'calls':         { seg: 'combined', label: 'Online + Gym', title: 'Consults' },
   'online-enroll': { seg: 'online', label: 'Online', title: 'Online enrollments', program: 'online' },
   'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym enrollments', program: 'gym' },
   'online-renew':  { seg: 'online', label: 'Online', title: 'Online renewals — blocks ending in this range', program: 'online' },
@@ -397,7 +397,7 @@ function renderTableInner() {
   const body = document.getElementById('lgBody');
   if (t === 'calls') {
     const online = rows.filter(r => r.kind === 'online' && r.status !== 'cancelled').length, gym = rows.filter(r => r.kind === 'gym' && r.status !== 'cancelled').length;
-    body.innerHTML = headHtml(rows.length, ` · ${online} online calls · ${gym} gym sessions`) + (!rows.length ? empty('No calls or sessions booked in this range.') : `
+    body.innerHTML = headHtml(rows.length, ` · ${online} online · ${gym} gym`) + (!rows.length ? empty('No consults booked in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
       ${rows.map((r, i) => {
         const d = new Date(r.startAt);
