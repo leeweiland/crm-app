@@ -23,13 +23,13 @@
   .kpis { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; max-width: 980px; }
   @media (max-width: 760px) { .kpis { grid-template-columns: 1fr; padding: 12px 14px; } }
   .kpi-col { display: flex; flex-direction: column; min-width: 0; }
-  .kpi-head { font-family: var(--font-secondary); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-blue); padding: 2px 8px 8px; }
+  .kpi-head { font-family: var(--font-secondary); font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-blue); padding: 2px 8px 8px; }
   @media (max-width: 760px) { .kpi-col + .kpi-col .kpi-head { padding-top: 14px; } }
-  .ads-stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--pra-border); font-size: .95rem; border-radius: 6px; font-weight: 600; }
+  .ads-stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--pra-border); font-size: .84rem; border-radius: 6px; font-weight: 600; }
   .ads-stat-row:last-child { border-bottom: none; }
   .ads-stat-row .lbl { color: var(--pra-dim); }
   .ads-stat-row span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .ads-stat-row.sub .lbl { padding-left: 12px; font-size: .86rem; }
+  .ads-stat-row.sub .lbl { padding-left: 12px; font-size: .78rem; }
   .ads-stat-row.roas-row { background: rgba(57,255,20,.12); box-shadow: inset 0 0 0 1px rgba(57,255,20,.35); margin-top: 6px; border-bottom: none; }
   .ads-stat-row.roas-row .lbl, .ads-stat-row.roas-row span:last-child { color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.5); }
   .ads-stat-row.mar-row { background: rgba(4,217,255,.12); box-shadow: inset 0 0 0 1px rgba(4,217,255,.35); margin-top: 4px; border-bottom: none; }
@@ -55,7 +55,11 @@
   .lg-table tr.lg-row.open td:last-child { border-radius: 0 9px 0 0; }
   .lg-table tr.lg-acc td { border-color: rgba(0,155,255,.5); border-top: none; border-radius: 0 0 9px 9px; padding: 4px 16px 16px; }
   .lg-table tr.lg-acc { position: relative; top: -6px; }
-  .lg-table tr.dim td { opacity: .55; }
+  .lg-table tr.lg-acc td { width: auto !important; min-width: 0 !important; max-width: none !important; }
+  .lg-table td { overflow: hidden; text-overflow: ellipsis; }
+  .lg-table tr.cancel td { color: var(--pra-dim); }
+  .lg-table tr.cancel td, .lg-table tr.cancel td * { text-decoration: line-through; text-decoration-color: #ff4d3d; text-decoration-thickness: 2px; }
+  .lg-table tr.cancel .lg-chip, .lg-table tr.cancel .lg-chip * { text-decoration: none; }
   .lg-table .muted { color: var(--pra-dim); }
   .lg-table .nowrap { white-space: nowrap; }
   .lg-link { color: var(--pra-blue); cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
@@ -69,7 +73,7 @@
   .lg-chip.open { border-color: var(--pra-blue); color: var(--pra-blue); background: var(--pra-blue-dim); }
   .lg-chip .chev { transition: transform .15s; }
   .lg-chip.open .chev { transform: rotate(180deg); }
-  .lg-type { display: inline-block; font: 700 .66rem var(--font-primary); letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .lg-type { display: inline-block; font: 700 .6rem var(--font-primary); letter-spacing: .04em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
   .lg-type.online { color: #009bff; background: rgba(0,155,255,.12); border: 1px solid rgba(0,155,255,.35); }
   .lg-type.gym { color: #ff8a3d; background: rgba(255,138,61,.12); border: 1px solid rgba(255,138,61,.35); }
   .lg-tag { font-size: .66rem; font-weight: 700; color: #ff6b5b; margin-left: 6px; text-transform: uppercase; }
@@ -88,19 +92,30 @@
   @media (max-width: 700px) {
     .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-left: -4px; margin-right: -4px; }
     .tabs::-webkit-scrollbar { display: none; }
-    .tab-btn { white-space: nowrap; padding: 10px 12px; flex-shrink: 0; }
-    .lg-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
-    .lg-toolbar select { grid-column: 1 / -1; max-width: none; width: 100%; }
-    .lg-toolbar input[type="date"] { max-width: none; width: 100%; min-width: 0; }
-    .lg-toolbar .lg-seg { grid-column: 1 / -1; margin-left: 0; }
+    .tab-btn { white-space: nowrap; padding: 9px 11px; flex-shrink: 0; font-size: .8rem; }
+    .tabs { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+    .tab-btn { scroll-snap-align: start; }
+    .lg-toolbar { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; }
+    .lg-toolbar > span.pra-muted { display: none; }
+    .lg-toolbar select, .lg-toolbar input[type="date"] { max-width: none; width: 100%; min-width: 0; font-size: .74rem; padding: 7px 6px; height: auto; }
+    .lg-toolbar input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 0; width: 12px; }
+    .lg-toolbar .lg-seg { display: none; }
+    .ads-stat-row { font-size: .78rem; padding: 5px 8px; }
+    .ads-stat-row.sub .lbl { font-size: .72rem; }
+    .lg-title { font-size: .7rem; }
+    .lg-count { font-size: .74rem; }
+    .col-resize-handle { display: none; }
+    .lg-table { font-size: .8rem; }
+    .lg-type { font-size: .55rem; padding: 1px 5px; }
     .lg-head .pra-btn { margin-left: 0; width: 100%; }
     .lg-scroll { overflow: visible; }
     .lg-table, .lg-table tbody { display: block; }
     .lg-table thead { display: none; }
-    .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+    .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .lg-table tr.lg-row td { width: auto !important; min-width: 0 !important; max-width: none !important; }
     .lg-table tr.lg-row.open { border-color: rgba(0,155,255,.5); border-radius: 12px 12px 0 0; margin-bottom: 0; border-bottom: none; }
     .lg-table tr.lg-row td { display: block; border: none !important; background: none !important; padding: 0; border-radius: 0 !important; min-width: 0; overflow-wrap: anywhere; }
-    .lg-table tr.lg-row td::before { content: attr(data-l); display: block; font-size: .6rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; margin-bottom: 3px; }
+    .lg-table tr.lg-row td::before { content: attr(data-l); display: block; font-size: .55rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; margin-bottom: 3px; }
     .lg-table tr.lg-row td[data-l=""]::before { display: none; }
     .lg-table td.num { text-align: left; }
     .lg-table tr.lg-acc { display: block; position: static; margin-bottom: 8px; }
@@ -187,6 +202,7 @@
 </div>
 
 <script src="/crm-nav.js"></script>
+<script src="/column-resize.js"></script>
 <script src="/contact-time.js"></script>
 <script src="/voice-player.js"></script>
 <script src="/conversation-panel.js"></script>
@@ -365,6 +381,11 @@ function labelCells() {
 function renderTable() {
   renderTableInner();
   labelCells();
+  const tr = document.querySelector('#lgBody .lg-table thead tr');
+  if (tr && window.wireColumnResize) {
+    tr.querySelectorAll('th').forEach((th, i) => { th.dataset.colKey = (th.textContent.trim() || 'col') + '_' + i; });
+    window.wireColumnResize('#lgBody .lg-table thead tr', 'logsCols_' + state.tab.replace(/-/g, '_'));
+  }
 }
 function renderTableInner() {
   const t = state.tab, rows = state.rows;
@@ -378,10 +399,10 @@ function renderTableInner() {
         const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Anchorage' });
         const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Anchorage' });
         const open = state.open.has(i);
-        return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' dim' : ''}">
-          <td class="nowrap">${day}${r.status === 'cancelled' ? '<span class="lg-tag">Canceled</span>' : ''}</td>
+        return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' cancel' : ''}" ${r.status === 'cancelled' ? 'title="Canceled"' : ''}>
+          <td class="nowrap">${day}</td>
           <td class="nowrap">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
-          <td><span class="lg-type ${r.kind}" title="${esc(r.eventName)}">${r.kind === 'gym' ? 'Gym session' : 'Online call'}</span></td>
+          <td><span class="lg-type ${r.kind}" title="${esc(r.eventName)}">${r.kind === 'gym' ? 'Gym' : 'Online'}</span></td>
           ${nameCells(r)}
           <td><button class="lg-chip${open ? ' open' : ''}" data-acc="${i}">Application ${ICON.chev}</button></td>
           ${contactCells(r)}
