@@ -2,7 +2,7 @@ import twilio from "twilio";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getTwilioSettings, getPublicBaseUrl } from "./integrations_backend.js";
-import { normalizePhoneToE164, FOREIGN_NANP_AREA_CODES } from "./sms_backend.js";
+import { normalizePhoneToE164 } from "./sms_backend.js";
 import { getContact } from "./email_backend.js";
 import { logMessage, updateMessageById, getMessageBodyById } from "./message_log.js";
 
@@ -43,14 +43,17 @@ function getTwilioClient() {
   const t = getTwilioSettings();
   return twilio(t.accountSid, t.authToken);
 }
-// Same US/Canada-only restriction sms_backend.js's sendSms already enforces
-// for this specific Twilio account (confirmed live there that a correctly-
-// formatted international number still fails) -- applied here too rather
-// than discovering it burns a real call attempt.
+// Calls go anywhere (Lee, 2026-11-27: international leads) -- any number
+// with a country code. Which countries actually connect is Twilio's Voice
+// Geo Permissions list (low-risk numbers on for the countries the leads come
+// from; premium/high-risk prefixes stay off there). SMS stays US/Canada-only
+// in sms_backend.js. A number saved without its country code ("07956...")
+// still can't be dialed -- there's no country to attach it to.
 function validDialTarget(rawPhone) {
   const to = normalizePhoneToE164(rawPhone);
-  if (!/^\+1\d{10}$/.test(to) || FOREIGN_NANP_AREA_CODES.has(to.slice(2, 5))) return null;
-  return to;
+  if (/^\+1\d{10}$/.test(to)) return to;
+  if (/^\+[2-9]\d{6,14}$/.test(to)) return to;
+  return null;
 }
 function xmlEscape(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function twimlResponse(res, inner) {
