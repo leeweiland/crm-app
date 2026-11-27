@@ -1122,7 +1122,7 @@ const BASE_COLUMNS = [
       // Opens the Call From Personal Phone / Call From CRM popup instead of
       // the browser's own tel: handler -- kept as a real tel: link (never
       // reached with JS on) so it still degrades sensibly without it.
-      return `<a class="pra-tel-link" href="tel:${escapeHtml(digits)}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${c.id}',phone:'${escapeHtml(digits)}',anchorEl:this})">${escapeHtml(c.phone)}</a>`;
+      return `<a class="pra-tel-link" href="tel:${escapeHtml(digits)}" data-call-name="${escapeHtml(`${c.first || ""} ${c.last || ""}`.trim())}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${c.id}',phone:'${escapeHtml(digits)}',anchorEl:this})">${escapeHtml(c.phone)}</a>`;
     },
   },
   // Estimated from the phone number (contact-time.js) -- shows the contact's

@@ -2182,6 +2182,12 @@ function applyRemoteConvoUpdate(data) {
     chatPanelInstance?.handleRemoteUpdate({ type: 'done', contactId: data.contactId, done: data.done });
   }
 }
+// A CRM call just ended (call-popup.js): the call row is logged by Twilio's
+// callback a moment later and the recording link ~10-40s after that, which
+// doesn't broadcast -- re-fetch the open thread a few times to pick both up.
+document.addEventListener('crm-call-ended', () => {
+  [3000, 20000, 45000].forEach(ms => setTimeout(() => { if (selectedConvo) selectConversation(selectedConvo, true); }, ms));
+});
 (function connectInboxEvents() {
   const es = new EventSource('/api/inbox/events');
   es.onmessage = (e) => {

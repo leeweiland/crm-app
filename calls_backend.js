@@ -4,7 +4,7 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, U
 import { getTwilioSettings, getPublicBaseUrl } from "./integrations_backend.js";
 import { normalizePhoneToE164, FOREIGN_NANP_AREA_CODES } from "./sms_backend.js";
 import { getContact } from "./email_backend.js";
-import { logMessage, updateMessageById } from "./message_log.js";
+import { logMessage, updateMessageById, getMessageBodyById } from "./message_log.js";
 
 // Two ways to dial a contact's number, both from the Contacts/Inbox phone-icon
 // popup (call-popup.js):
@@ -75,7 +75,9 @@ function readFormBody(req) {
 // own getSheetsAccessToken, copied rather than imported for the same reason
 // it gives: this is a separate deployment, not worth a shared module for one
 // token refresh call).
+let googleTokenCache = { token: null, exp: 0 };
 async function getGoogleAccessToken() {
+  if (googleTokenCache.token && Date.now() < googleTokenCache.exp) return googleTokenCache.token;
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -86,6 +88,7 @@ async function getGoogleAccessToken() {
   });
   const d = await r.json();
   if (!d.access_token) throw new Error("Google token refresh failed: " + JSON.stringify(d));
+  googleTokenCache = { token: d.access_token, exp: Date.now() + Math.max(60, (d.expires_in || 3600) - 300) * 1000 };
   return d.access_token;
 }
 async function uploadRecordingToDrive(buffer, filename, folderId) {
@@ -98,7 +101,7 @@ async function uploadRecordingToDrive(buffer, filename, folderId) {
   });
   const d = await r.json();
   if (!r.ok) throw new Error("Drive upload failed: " + JSON.stringify(d));
-  return d.webViewLink;
+  return { link: d.webViewLink, id: d.id };
 }
 
 // ── Call-ended / recording completion: shared by both bridge modes ─────
@@ -110,16 +113,21 @@ async function uploadRecordingToDrive(buffer, filename, folderId) {
 function logCompletedCall({ contactId, fromUserId, to, direction, status, duration, dialCallSid, recorded }) {
   const users = readJson(USERS_FILE, []);
   const staff = users.find(u => u.id === fromUserId);
-  const mins = duration ? Math.round(duration / 60 * 10) / 10 : 0;
-  const label = { completed: "Call completed", "no-answer": "No answer", busy: "Line busy", failed: "Call failed", canceled: "Call canceled" }[status] || status;
+  const secs = Math.max(0, Math.round(duration || 0));
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  const label = { completed: "Outgoing call", "no-answer": "No answer", busy: "Line busy", failed: "Call failed", canceled: "Call canceled" }[status] || status;
   const row = logMessage({
     channel: "call", direction: direction || "outbound", contactId, sourceType: "crm_call", sourceId: fromUserId || null,
     to, from: staff ? `${staff.first} ${staff.last}`.trim() : null,
     subject: `${label}${staff ? ` -- ${staff.first}` : ""}`,
     body: recorded ? "Recording is processing..." : "",
-    bodyPreview: status === "completed" ? `${mins} min call` : label,
+    bodyPreview: status === "completed" ? `Outgoing call · ${clock}` : label,
     status: status === "completed" ? "sent" : "failed",
     failReason: status === "completed" ? null : label,
+    // Phone-style call row in the thread (conversation-panel.js callBubbleHtml):
+    // answered vs missed icon + m:ss length. Recording itself is only ever
+    // served through /api/calls/recording/:id (logged-in staff only).
+    extra: { callStatus: status, callDuration: secs, callRecorded: !!recorded },
   });
   if (recorded && dialCallSid) {
     const pending = readJson(CALL_PENDING_FILE, {});
@@ -194,7 +202,7 @@ export async function handleCallsRequest(req, res, url) {
     const base = getPublicBaseUrl();
     const action = `${base}/api/webhooks/twilio/call-ended?mode=crm&record=1&contactId=${encodeURIComponent(contactId)}&fromUserId=${encodeURIComponent(fromUserId)}`;
     const recordingStatusCallback = `${base}/api/webhooks/twilio/call-recording`;
-    return twimlResponse(res, `<Dial callerId="${xmlEscape(t.fromNumber)}" record="record-from-answer" recordingStatusCallback="${xmlEscape(recordingStatusCallback)}" recordingStatusCallbackEvent="completed" action="${xmlEscape(action)}"><Number>${xmlEscape(to)}</Number></Dial>`);
+    return twimlResponse(res, `<Dial callerId="${xmlEscape(t.fromNumber)}" answerOnBridge="true" record="record-from-answer" recordingStatusCallback="${xmlEscape(recordingStatusCallback)}" recordingStatusCallbackEvent="completed" action="${xmlEscape(action)}"><Number>${xmlEscape(to)}</Number></Dial>`);
   }
 
   // Fires once the <Dial> to the contact (either mode) finishes, however it
@@ -231,9 +239,11 @@ export async function handleCallsRequest(req, res, url) {
         const audio = await fetch(`${form.RecordingUrl}.mp3`, { headers: { Authorization: `Basic ${auth}` } });
         const buffer = Buffer.from(await audio.arrayBuffer());
         const filename = `call-${new Date().toISOString().replace(/[:.]/g, "-")}-${form.CallSid}.mp3`;
-        const link = t.recordingsFolderId ? await uploadRecordingToDrive(buffer, filename, t.recordingsFolderId) : null;
+        const up = t.recordingsFolderId ? await uploadRecordingToDrive(buffer, filename, t.recordingsFolderId) : null;
         if (entry) {
-          updateMessageById(entry.messageId, { body: link ? `Recording: ${link}` : "Recording finished but no Drive folder is set (Settings > Twilio)." });
+          updateMessageById(entry.messageId, up
+            ? { body: `Recording: ${up.link}`, recordingDriveId: up.id, recordingDuration: Number(form.RecordingDuration) || null }
+            : { body: "Recording finished but no Drive folder is set (Settings > Twilio)." });
           delete pending[form.CallSid];
           writeJson(CALL_PENDING_FILE, pending);
         }
@@ -242,6 +252,37 @@ export async function handleCallsRequest(req, res, url) {
         if (entry) updateMessageById(entry.messageId, { body: `Recording finished but the Drive upload failed: ${e.message}` });
       }
     })();
+    return true;
+  }
+
+  // A call's recording, streamed from Drive through the CRM so only a
+  // logged-in CRM user (staff) can ever play it -- the Drive file itself
+  // stays private to the account that owns the folder (Alexis can't open
+  // Lee's Drive link directly; this works for every staff login).
+  const recM = p.match(/^\/api\/calls\/recording\/([\w-]+)$/);
+  if (recM && req.method === "GET") {
+    const me = getSessionUser(req);
+    if (!me) return sendJson(res, 401, { error: "Not logged in" });
+    const msg = getMessageBodyById(recM[1]);
+    if (!msg || msg.channel !== "call") return sendJson(res, 404, { error: "No such call" });
+    const fileId = msg.recordingDriveId || (/\/file\/d\/([\w-]+)/.exec(msg.body || "") || [])[1];
+    if (!fileId) return sendJson(res, 404, { error: "No recording for this call yet" });
+    try {
+      const token = await getGoogleAccessToken();
+      const headers = { Authorization: `Bearer ${token}` };
+      if (req.headers.range) headers.Range = req.headers.range;
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers });
+      if (!r.ok && r.status !== 206) return sendJson(res, 502, { error: `Drive returned ${r.status}` });
+      const out = { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes" };
+      for (const h of ["content-length", "content-range"]) { const v = r.headers.get(h); if (v) out[h] = v; }
+      res.writeHead(r.status, out);
+      const reader = r.body.getReader();
+      for (;;) { const { done, value } = await reader.read(); if (done) break; if (!res.write(value)) await new Promise(ok => res.once("drain", ok)); }
+      res.end();
+    } catch (e) {
+      if (!res.headersSent) return sendJson(res, 502, { error: e.message });
+      res.end();
+    }
     return true;
   }
 

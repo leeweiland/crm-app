@@ -1083,21 +1083,85 @@ body { margin: 0; }
 .task-panel-add-row select { flex: 1 1 100%; width: auto; }
 .task-panel-footer { display: flex; justify-content: flex-end; margin-top: 8px; }
 
-/* call-popup.js -- the "Call From Personal Phone" / "Call From CRM" popup
-   that opens on a phone-number click, plus the persistent bar shown while a
-   browser (Voice SDK) call is connecting/active. Same visual language as
-   .context-menu (inbox.html), just global since call-popup.js is shared by
-   contacts.html/contact-detail.html/inbox.html. */
-.call-popup { position: fixed; z-index: 650; min-width: 210px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 8px; padding: 5px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); }
-.call-popup button, .call-popup a { display: flex; align-items: center; width: 100%; padding: 8px 10px; background: none; border: none; color: var(--pra-white); font-family: var(--font-primary); font-size: .83rem; text-align: left; border-radius: 5px; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+/* call-popup.js -- the number-click popup (Phone / Speaker / own phone),
+   the phone-style in-call screen, and the floating bubble it minimizes to
+   (Lee, 2026-11-27). Global: shared by contacts/contact-detail/inbox. */
+.call-popup { position: fixed; z-index: 650; min-width: 230px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 12px; padding: 6px; box-shadow: 0 10px 32px rgba(0,0,0,0.55); font-family: var(--font-primary); }
+.call-popup-head { padding: 6px 10px 8px; font-size: .9rem; font-weight: 700; color: var(--pra-white); border-bottom: 1px solid var(--pra-border); margin-bottom: 4px; }
+.call-popup-head span { display: block; font-size: .68rem; font-weight: 500; color: var(--pra-dim); margin-top: 2px; }
+.call-popup button, .call-popup a { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; background: none; border: none; color: var(--pra-white); font-family: var(--font-primary); font-size: .88rem; font-weight: 600; text-align: left; border-radius: 8px; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.call-popup button i { width: 30px; height: 30px; border-radius: 50%; background: #1f9d55; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.call-popup button i svg { width: 16px; height: 16px; color: #fff; }
 .call-popup button:hover:not(:disabled), .call-popup a:hover { background: rgba(255,255,255,0.06); }
 .call-popup button:disabled { color: var(--pra-dim); cursor: default; }
-.call-bar { position: fixed; bottom: 20px; right: 20px; z-index: 810; background: var(--pra-panel-2); border: 1px solid var(--pra-blue); border-radius: 10px; padding: 12px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 12px; font-family: var(--font-primary); color: var(--pra-white); font-size: .85rem; }
-.call-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; flex-shrink: 0; animation: call-bar-pulse 1.4s infinite; }
-.call-bar.ended .call-bar-dot { background: var(--pra-dim); animation: none; }
+.call-popup button:disabled i { background: #333; }
+.call-popup a.call-popup-alt { font-size: .74rem; font-weight: 500; color: var(--pra-dim); padding: 8px 10px 6px; border-top: 1px solid var(--pra-border); border-radius: 0 0 8px 8px; margin-top: 4px; }
+
+.call-screen { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); font-family: var(--font-primary); color: #fff; }
+.call-screen.hidden { display: none; }
+.call-screen-card { position: relative; width: 360px; height: min(640px, calc(100vh - 40px)); border-radius: 22px; background: linear-gradient(180deg, #1d2f3a 0%, #13202a 55%, #0d151c 100%); box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; padding: 18px 22px 30px; box-sizing: border-box; overflow: hidden; }
+.cs-top { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.cs-min { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.cs-min svg { width: 22px; height: 22px; }
+.cs-rec { display: flex; align-items: center; gap: 6px; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.cs-rec span { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; animation: call-bar-pulse 1.4s infinite; }
+.cs-who { text-align: center; margin-top: 26px; }
+.cs-name { font-size: 1.6rem; font-weight: 600; line-height: 1.2; word-break: break-word; }
+.cs-status { margin-top: 6px; font-size: .95rem; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+.cs-avatar { margin: auto 0; width: 132px; height: 132px; border-radius: 50%; background: linear-gradient(135deg, #2b6f99, #1a3c55); display: flex; align-items: center; justify-content: center; font-size: 2.8rem; font-weight: 700; letter-spacing: .02em; box-shadow: 0 0 0 10px rgba(255,255,255,.04), 0 0 0 22px rgba(255,255,255,.025); flex-shrink: 0; }
+.cs-avatar.no-name::before { content: ""; width: 56px; height: 56px; background: currentColor; -webkit-mask: var(--cs-person) center/contain no-repeat; mask: var(--cs-person) center/contain no-repeat; opacity: .85; }
+.call-screen { --cs-person: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-9 2.2-9 5v3h18v-3c0-2.8-4.6-5-9-5z'/%3E%3C/svg%3E"); }
+.call-screen.keypad-open .cs-avatar { display: none; }
+.cs-keypad { margin: auto 0; width: 100%; }
+.cs-keypad[hidden] { display: none; }
+.cs-digits { min-height: 30px; text-align: center; font-size: 1.4rem; letter-spacing: .12em; margin-bottom: 8px; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
+.cs-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 12px 26px; justify-content: center; }
+.cs-keys button { width: 64px; height: 64px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 1.5rem; font-family: inherit; cursor: pointer; }
+.cs-keys button:active { background: rgba(255,255,255,.25); }
+.cs-actions { display: flex; justify-content: center; gap: 30px; margin: 22px 0 26px; }
+.cs-btn { background: none; border: 0; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font-family: inherit; padding: 0; }
+.cs-btn[hidden] { display: none; }
+.cs-ic { width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.cs-ic svg { width: 26px; height: 26px; }
+.cs-btn.on .cs-ic { background: #fff; color: #13202a; border-color: #fff; }
+.cs-lbl { font-size: .74rem; color: rgba(255,255,255,.75); }
+.cs-hangup { width: 70px; height: 70px; border-radius: 50%; border: 0; background: #e0402f; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 20px rgba(224,64,47,.45); flex-shrink: 0; }
+.cs-hangup svg { width: 32px; height: 32px; }
+.cs-hangup:active { background: #c23020; }
+.call-screen.ended .cs-actions, .call-screen.ended .cs-hangup, .call-screen.ended .cs-rec { visibility: hidden; }
+.call-screen.ended .cs-status { color: #ff8a80; }
+
+.call-bubble { position: fixed; right: 14px; bottom: 90px; z-index: 2000; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 30px; background: #1f9d55; color: #fff; box-shadow: 0 8px 26px rgba(0,0,0,.5); font-family: var(--font-primary); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; max-width: calc(100vw - 28px); }
+.call-bubble.hidden { display: none; }
+.call-bubble.ended { background: #555; }
+.cb-dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: call-bar-pulse 1.4s infinite; flex-shrink: 0; }
+.cb-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.cb-name { font-size: .82rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.cb-time { font-size: .74rem; opacity: .9; font-variant-numeric: tabular-nums; }
+.cb-hangup { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #e0402f; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; }
+.cb-hangup svg { width: 20px; height: 20px; }
 @keyframes call-bar-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-.call-bar-hangup { background: var(--pra-red); color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-size: .8rem; font-weight: 700; cursor: pointer; font-family: inherit; }
-.call-bar-hangup:hover { background: #ff5252; }
+@media (max-width: 700px) {
+  .call-screen { background: none; }
+  .call-screen-card { width: 100%; height: 100%; border-radius: 0; padding: calc(env(safe-area-inset-top, 0px) + 14px) 22px calc(env(safe-area-inset-bottom, 0px) + 34px); }
+  .call-bubble { top: calc(env(safe-area-inset-top, 0px) + 70px); bottom: auto; }
+}
+
+/* Call rows in the conversation thread (conversation-panel.js callBubbleHtml):
+   centered, like a phone's call log -- answered (green) or missed (red) icon,
+   m:ss length, and the recording player (staff only). */
+.call-log-row { display: flex; justify-content: center; margin: 10px 0; }
+.call-log { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: var(--pra-white); }
+.call-log-main { display: flex; align-items: center; gap: 11px; }
+.call-log-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(31,157,85,.16); color: #34c46e; }
+.call-log-ic svg { width: 18px; height: 18px; }
+.call-log.missed .call-log-ic { background: rgba(224,64,47,.16); color: #ff5a48; }
+.call-log-title { font-size: .86rem; font-weight: 700; }
+.call-log.missed .call-log-title { color: #ff6b5b; }
+.call-log-sub { font-size: .74rem; color: var(--pra-dim); font-variant-numeric: tabular-nums; }
+.call-log-rec { border-top: 1px solid var(--pra-border); padding-top: 8px; }
+.call-log-rec-label { font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin-bottom: 4px; }
+.call-log-rec-pending { font-size: .74rem; color: var(--pra-dim); }
 
 /* ── Phones: compose-focused accordion + one-line compose placeholder ──
    conversation-panel.js adds .compose-focused to the panel while the reply

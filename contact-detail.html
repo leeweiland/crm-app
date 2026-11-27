@@ -281,7 +281,7 @@ function renderPhoneDialLink() {
   if (digits) {
     link.href = 'tel:' + digits;
     link.style.display = '';
-    link.onclick = (e) => { e.preventDefault(); window.CallPopup.open({ contactId, phone: digits, anchorEl: link }); };
+    link.onclick = (e) => { e.preventDefault(); window.CallPopup.open({ contactId, phone: digits, anchorEl: link, name: `${contact.first || ''} ${contact.last || ''}`.trim() }); };
   } else { link.removeAttribute('href'); link.style.display = 'none'; link.onclick = null; }
   renderPhoneLocalTime(contact.phone);
 }
