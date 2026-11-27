@@ -1942,7 +1942,7 @@
         </div>
       `;
 
-      const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'purchase', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType)).sort((a, b) => new Date(a.at) - new Date(b.at));
+      const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'purchase', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType) || (i.itemType === 'call' && i.sourceType === 'crm_call')).sort((a, b) => new Date(a.at) - new Date(b.at));
       const threadEl = container.querySelector('#chatThread');
       threadEl.innerHTML = items.length ? items.map((item, idx) => item.itemType === 'email' ? emailBubbleHtml(item, idx) : item.itemType === 'sms' ? smsBubbleHtml(item) : item.itemType === 'click' ? clickBubbleHtml(item) : noteBubbleHtml(item)).join('') : `<div class="pra-muted" style="text-align:center;padding:30px">${state.loading ? 'Loading…' : 'No messages yet.'}</div>`;
       threadEl.querySelectorAll('[data-email-toggle]').forEach(el => el.onclick = () => {

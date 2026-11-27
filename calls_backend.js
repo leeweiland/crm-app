@@ -110,7 +110,7 @@ async function uploadRecordingToDrive(buffer, filename, folderId) {
 // and the recording-folder decision -- the actual dial target always came
 // from OUR OWN earlier validated `to`, baked into that same TwiML, never
 // re-read from Twilio's callback body).
-function logCompletedCall({ contactId, fromUserId, to, direction, status, duration, dialCallSid, recorded }) {
+function logCompletedCall({ contactId, fromUserId, to, direction, status, duration, dialCallSid, parentCallSid, recorded }) {
   const users = readJson(USERS_FILE, []);
   const staff = users.find(u => u.id === fromUserId);
   const secs = Math.max(0, Math.round(duration || 0));
@@ -129,9 +129,15 @@ function logCompletedCall({ contactId, fromUserId, to, direction, status, durati
     // served through /api/calls/recording/:id (logged-in staff only).
     extra: { callStatus: status, callDuration: secs, callRecorded: !!recorded },
   });
-  if (recorded && dialCallSid) {
+  // A <Dial record=...> recording arrives under the PARENT call's sid (the
+  // browser/staff leg), not the dialed leg's -- confirmed against Twilio
+  // 2026-11-27; keying only by DialCallSid meant no recording ever attached.
+  // Both keys are kept so either shape matches.
+  if (recorded && (parentCallSid || dialCallSid)) {
     const pending = readJson(CALL_PENDING_FILE, {});
-    pending[dialCallSid] = { messageId: row.id, contactId };
+    const entry = { messageId: row.id, contactId, at: Date.now() };
+    if (parentCallSid) pending[parentCallSid] = entry;
+    if (dialCallSid) pending[dialCallSid] = entry;
     writeJson(CALL_PENDING_FILE, pending);
   }
   return row;
@@ -215,7 +221,7 @@ export async function handleCallsRequest(req, res, url) {
     logCompletedCall({
       contactId, fromUserId, to: form.To || form.Called || null, direction: "outbound",
       status: form.DialCallStatus || "failed", duration: Number(form.DialCallDuration) || 0,
-      dialCallSid: form.DialCallSid, recorded,
+      dialCallSid: form.DialCallSid, parentCallSid: form.CallSid, recorded,
     });
     return twimlResponse(res, "");
   }
@@ -230,10 +236,11 @@ export async function handleCallsRequest(req, res, url) {
     const form = await readFormBody(req);
     res.writeHead(200, { "Content-Type": "text/xml" }); res.end("<Response></Response>"); // ack immediately -- the upload below can take several seconds
     if (form.RecordingStatus !== "completed" || !form.RecordingUrl) return true;
-    const pending = readJson(CALL_PENDING_FILE, {});
-    const entry = pending[form.CallSid];
+    let entry = readJson(CALL_PENDING_FILE, {})[form.CallSid];
     (async () => {
       try {
+        // The recording can land before call-ended has logged the row.
+        if (!entry) { await new Promise(ok => setTimeout(ok, 8000)); entry = readJson(CALL_PENDING_FILE, {})[form.CallSid]; }
         const t = getTwilioSettings();
         const auth = Buffer.from(`${t.accountSid}:${t.authToken}`).toString("base64");
         const audio = await fetch(`${form.RecordingUrl}.mp3`, { headers: { Authorization: `Basic ${auth}` } });
@@ -244,7 +251,8 @@ export async function handleCallsRequest(req, res, url) {
           updateMessageById(entry.messageId, up
             ? { body: `Recording: ${up.link}`, recordingDriveId: up.id, recordingDuration: Number(form.RecordingDuration) || null }
             : { body: "Recording finished but no Drive folder is set (Settings > Twilio)." });
-          delete pending[form.CallSid];
+          const pending = readJson(CALL_PENDING_FILE, {});
+          for (const [k, v] of Object.entries(pending)) if (v.messageId === entry.messageId) delete pending[k];
           writeJson(CALL_PENDING_FILE, pending);
         }
       } catch (e) {
