@@ -74,9 +74,13 @@
   .lg-table tr.lg-acc { position: relative; top: -6px; }
   .lg-table tr.lg-acc td { width: auto !important; min-width: 0 !important; max-width: none !important; }
   .lg-table td { overflow: hidden; text-overflow: ellipsis; }
-  .lg-table tr.cancel td { color: var(--pra-dim); }
-  .lg-table tr.cancel td, .lg-table tr.cancel td * { text-decoration: line-through; text-decoration-color: #ff4d3d; text-decoration-thickness: 2px; }
-  .lg-table tr.cancel .lg-chip, .lg-table tr.cancel .lg-chip * { text-decoration: none; }
+  /* Canceled consult: transparent red row, bold white CANCELED across the middle. */
+  .lg-table tr.cancel { position: relative; }
+  .lg-table tr.lg-row.cancel td { background: rgba(255,59,59,.16); border-color: rgba(255,77,61,.75) !important; }
+  .lg-table tr.lg-row.cancel td:first-child, .lg-table tr.lg-row.cancel td:last-child, .lg-table tr.lg-row.cancel td { box-shadow: 0 0 10px -4px rgba(255,59,59,.55); }
+  .lg-table tr.cancel td > * , .lg-table tr.cancel td { color: rgba(255,255,255,.38); }
+  .lg-table tr.cancel .lg-link, .lg-table tr.cancel .lg-name, .lg-table tr.cancel .lg-type { opacity: .45; }
+  .lg-table tr.cancel::after { content: "CANCELED"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 .9rem var(--font-primary); letter-spacing: .18em; color: #fff; text-shadow: 0 0 8px rgba(255,59,59,.9), 0 1px 2px rgba(0,0,0,.8); pointer-events: none; z-index: 2; }
   .lg-table .muted { color: var(--pra-dim); }
   .lg-table .nowrap { white-space: nowrap; }
   .lg-link { color: var(--pra-blue); cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
