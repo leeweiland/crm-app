@@ -91,6 +91,11 @@
   .lg-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); border-radius: 7px; padding: 5px 10px; font: 700 .76rem var(--font-primary); cursor: pointer; white-space: nowrap; }
   .lg-chip:hover { border-color: var(--pra-blue); color: var(--pra-blue); }
   .lg-chip svg { width: 13px; height: 13px; }
+  /* Cancel (upcoming consults): pill on the box's top-right corner. */
+  .lg-table tr.lg-row { position: relative; }
+  .lg-cancel { position: absolute; top: -9px; right: 14px; z-index: 3; border: 1px solid #ff4d3d; background: #1a0d0e; color: #fff; border-radius: 999px; padding: 2px 10px; font: 700 .66rem var(--font-primary); letter-spacing: .04em; cursor: pointer; box-shadow: 0 0 8px rgba(255,77,61,.55); }
+  .lg-cancel:hover { background: #ff4d3d; }
+  .lg-cancel:disabled { opacity: .5; cursor: default; }
   .lg-chip.renew { border-color: #009bff; box-shadow: 0 0 10px rgba(0,155,255,.65); }
   .lg-chip.renew:hover { background: rgba(0,155,255,.15); color: #fff; }
   .lg-chip.open { border-color: var(--pra-blue); color: var(--pra-blue); background: var(--pra-blue-dim); }
@@ -447,8 +452,9 @@ function renderTableInner() {
         const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Anchorage' });
         const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Anchorage' });
         const open = state.open.has(i);
+        const canCancel = r.status !== 'cancelled' && Date.parse(r.startAt) > Date.now();
         return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' cancel' : ''}" ${r.status === 'cancelled' ? 'title="Canceled"' : ''}>
-          <td class="nowrap">${day}</td>
+          <td class="nowrap">${canCancel ? `<button class="lg-cancel" data-cancel="${esc(r.bookingId)}" data-cname="${esc(`${r.first} ${r.last}`.trim())}" data-when="${esc(`${day} ${time}`)}">Cancel</button>` : ''}${day}</td>
           <td class="nowrap">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
           <td><span class="lg-type ${r.kind}" title="${esc(r.eventName)}">${r.kind === 'gym' ? 'Gym' : 'Online'}</span></td>
           ${nameCells(r)}
@@ -522,7 +528,7 @@ async function fetchThreadApp(contactId) {
 
 // ── clicks ──────────────────────────────────────────────────────────────
 document.getElementById('lgBody').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew]');
+  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel]');
   if (!el) return;
   if (el.dataset.acc != null) { const i = +el.dataset.acc; state.open.has(i) ? state.open.delete(i) : state.open.add(i); renderTable(); return; }
   if (el.dataset.open) return openChat(el.dataset.open, null);
@@ -531,7 +537,19 @@ document.getElementById('lgBody').addEventListener('click', (e) => {
   if (el.dataset.call != null) return window.CallPopup.open({ contactId: el.dataset.call, phone: el.dataset.phone.replace(/[^\d+]/g, ''), anchorEl: el, name: el.dataset.name });
   if (el.dataset.enroll) return openSearch(el.dataset.enroll);
   if (el.dataset.renew) return enroll(el.dataset.renew, 'renewal');
+  if (el.dataset.cancel) return cancelConsult(el);
 });
+
+// Cancel a booked consult -- same as the chat panel's Cancel Booking: removes
+// it from the calendar and notifies the lead per that calendar's settings.
+async function cancelConsult(btn) {
+  if (!confirm(`Cancel ${btn.dataset.cname || 'this'} consult on ${btn.dataset.when}? This removes it from the calendar and notifies them per that calendar's cancellation settings.`)) return;
+  btn.disabled = true; btn.textContent = 'Canceling…';
+  const r = await fetch(`/api/scheduling/admin/bookings/${encodeURIComponent(btn.dataset.cancel)}/cancel`, { method: 'POST' }).catch(() => null);
+  if (!r || !r.ok) { window.showToast?.('Could not cancel the consult', true); btn.disabled = false; btn.textContent = 'Cancel'; return; }
+  window.showToast?.('Consult canceled');
+  loadRows(true);
+}
 
 // ── 95% chat panel ──────────────────────────────────────────────────────
 let panel = null, panelContact = null, allStatuses = [];
