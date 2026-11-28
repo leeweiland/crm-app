@@ -933,7 +933,7 @@
       const b = state.upcomingBooking;
       if (!b) return '';
       const when = new Date(b.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-      return `<a href="#" id="chatBookingLink" class="chat-booking-link">${escapeHtml(b.eventType?.name || 'Booked call')} — ${when}</a>`;
+      return `<a href="#" id="chatBookingLink" class="chat-booking-link"><span class="cbl-name">${escapeHtml(b.eventType?.name || 'Booked call')}</span><span class="cbl-sep"> — </span><span class="cbl-when">${when}</span></a>`;
     }
     function renderBookingPanel() {
       const list = container.querySelector('#bookingPanelList');
@@ -1795,6 +1795,7 @@
       //   Email/SMS Opt Out    | Mark Done (same size + font, not bold)
       // The right-hand column is one grid column, so the three controls are
       // always the same width (the widest of them, capped at ~half the row).
+      const phoneLink = contact?.phone ? `<a class="pra-tel-link" href="tel:${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}" data-call-name="${escapeHtml(`${contact?.first || ''} ${contact?.last || ''}`.trim())}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${contactId}',phone:'${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}',anchorEl:this})">${escapeHtml(contact.phone)}</a>` : '';
       const headerHtml = isFull ? `
         <div class="chat-panel-header">
           ${config.onBack ? `<button class="chat-back-btn" id="chatBackBtn" title="Back to chats">&larr;</button>` : ''}
@@ -1803,23 +1804,23 @@
             <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
           </span>
           <div class="chat-panel-sub">
-            <div class="cph-full">${[
-              contact?.email ? escapeHtml(contact.email) : '',
-              contact?.phone ? `<a class="pra-tel-link" href="tel:${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}" data-call-name="${escapeHtml(`${contact?.first || ''} ${contact?.last || ''}`.trim())}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${contactId}',phone:'${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}',anchorEl:this})">${escapeHtml(contact.phone)}</a>` : '',
-            ].filter(Boolean).join(' · ')}</div>
-            ${state.upcomingBooking ? `<div class="cph-full">${bookingLinkHtml()}</div>` : ''}
-            <div class="cph-left">${[
+            <div class="cph-full cph-contact">${contact?.email ? escapeHtml(contact.email) : ''}${phoneLink ? `<span class="cph-phone-inline">${contact?.email ? ' · ' : ''}${phoneLink}</span>` : ''}</div>
+            ${state.upcomingBooking ? `<div class="cph-full cph-booking">${bookingLinkHtml()}</div>` : ''}
+            <div class="cph-left cph-timezoom">${[
               // The contact's own local time (see contact-time.js) -- ''
               // (dropped by the filter) when the number doesn't reveal a
               // timezone or that script isn't loaded.
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
               zoomLinkHtml(config.currentUser),
             ].filter(Boolean).join(' · ')}</div>
+            <div class="cph-side">
+            ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
             <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
-            <div class="cph-left">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
-            <div class="cph-right">${contactId ? ownerFieldHtml(contact) : ''}</div>
+            <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
+            <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
+            </div>
+            <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
             <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
-            <div class="cph-right">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
           </div>
         </div>
       ` : '';

@@ -1310,3 +1310,40 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* Opt-out pills: the WORD lines up with the "Since" date above, the pill's
    own padding + border hang out to the left. */
 .chat-panel-header .chat-optout-line { margin-left: -7px; }
+/* Chat header v2 (Lee, 2026-11-28). One grid, the sub-blocks are
+   display:contents so every line is a header grid item:
+   desktop  name ............ | [history] status
+            email · phone     | assigned
+            booking — date    | Mark Done
+            time · Zoom
+            Since / Opt Out pills
+   phone    name (full width)
+            email             | phone (left edge = status text)
+            booking title     | [history] status
+            date, time        | assigned
+            time · Zoom       | Mark Done
+            Opt Out pills */
+.chat-panel-header { grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content); grid-template-areas: "back top ."; }
+.chat-panel-header .chat-panel-sub, .chat-panel-header .cph-side { display: contents; }
+.chat-panel-header .cph-full, .chat-panel-header .cph-left { grid-column: 2; }
+.chat-panel-header .cph-left:empty, .chat-panel-header .cph-full:empty { display: none; }
+.chat-panel-header .cph-right { grid-column: 3; align-self: center; }
+.chat-panel-header .cph-phone { display: none; }
+.chat-panel-header .cph-status { grid-row: 1; }
+.chat-panel-header .cph-owner { grid-row: 2; }
+.chat-panel-header .cph-done { grid-row: 3; }
+.chat-panel-header .chat-panel-name-row { padding-right: 40px; } /* room for the history button */
+.chat-panel-header .chat-zoom-link { vertical-align: baseline; } /* Zoom on the same line as the time */
+@media (max-width: 900px) {
+  .chat-panel-header { grid-template-areas: "back top top"; }
+  .chat-panel-header .chat-panel-name-row { padding-right: 0; }
+  .chat-panel-header .cph-phone-inline { display: none; }
+  .chat-panel-header .cph-phone { display: flex; grid-row: 2; padding-left: 10px; white-space: nowrap; }
+  .chat-panel-header .cph-status { grid-row: 3; }
+  .chat-panel-header .cph-owner { grid-row: 4; }
+  .chat-panel-header .cph-done { grid-row: 5; }
+  .chat-panel-header .cph-booking, .chat-panel-header .cph-booking .chat-booking-link { display: contents; }
+  .chat-panel-header .cbl-sep { display: none; }
+  .chat-panel-header .cbl-name, .chat-panel-header .cbl-when { grid-column: 2; min-width: 0; color: #22c55e; font-weight: 600; cursor: pointer; align-self: center; }
+  .chat-panel-header .cbl-name:hover, .chat-panel-header .cbl-when:hover { text-decoration: underline; }
+}
