@@ -1256,3 +1256,57 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 .modal-box { position: relative; }
 .popup-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font-size: 1.15rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 2; }
 .popup-x:hover { border-color: var(--pra-blue); color: var(--pra-blue); }
+
+/* ── Chat panel drawers (Lee, 2026-11-27): Tasks / Notes / Low Ticket /
+   Calls / Application fill the chat area from the buttons down to the reply
+   bar, readable size, until the same button is tapped again. ── */
+.chat-drawer { display: none; }
+.drawer-open > .chat-drawer { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; }
+.drawer-open > .chat-thread, .drawer-open > .track-summary { display: none !important; }
+.chat-drawer .task-panel { position: static; display: none; width: auto; max-width: none; min-width: 0; left: auto; right: auto; top: auto; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; z-index: auto; }
+.chat-drawer .task-panel.open { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.chat-drawer .task-panel-list { max-height: none; overflow: visible; flex: 1 0 auto; margin-bottom: 14px; }
+.chat-drawer .task-panel-row { padding: 10px 0; gap: 10px; font-size: .9rem; }
+.chat-drawer .task-panel-row input[type="text"] { font-size: .92rem; }
+.chat-drawer .task-panel-row .task-panel-due { font-size: .76rem; padding-top: 3px; }
+.chat-drawer .task-panel-add input { font-size: .9rem; padding: 9px 10px; }
+.chat-drawer .task-panel-add, .chat-drawer .task-panel-footer { flex-shrink: 0; }
+.chat-drawer .pra-muted { font-size: .86rem !important; }
+.chat-panel-actions .pra-btn.active { color: #009bff; border-color: #009bff; box-shadow: 0 0 10px rgba(0,155,255,.45); }
+.cd-empty { color: var(--pra-dim); font-size: .9rem; padding: 20px 0; text-align: center; }
+/* Calls: one card per call -- head (accordion toggle), player, summary. */
+.cd-call { border: 1px solid var(--pra-border); border-radius: 12px; background: var(--pra-panel-2); margin-bottom: 10px; overflow: hidden; }
+.cd-call-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.cd-call-head[disabled] { cursor: default; }
+.cd-call-ic { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; color: #39d353; background: rgba(57,211,83,.12); }
+.cd-call-ic svg { width: 18px; height: 18px; }
+.cd-call.missed .cd-call-ic { color: #ff5a5a; background: rgba(255,90,90,.12); }
+.cd-call.voicemail .cd-call-ic { color: #f5b942; background: rgba(245,185,66,.12); }
+.cd-call-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cd-call-text b { font-size: .92rem; color: var(--pra-white); }
+.cd-call-text span { font-size: .78rem; color: var(--pra-dim); }
+.cd-call-chev { flex: none; color: var(--pra-dim); font-size: 1.3rem; line-height: 1; transition: transform .15s; }
+.cd-call.open .cd-call-chev, .cd-app.open .cd-call-chev { transform: rotate(90deg); color: #009bff; }
+.cd-call-player { padding: 0 14px 12px; }
+.cd-call-link { color: #009bff; font-size: .86rem; }
+.cd-call-note { font-size: .82rem; }
+.cd-call-sum { display: none; border-top: 1px solid var(--pra-border); padding: 10px 14px 12px; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; color: var(--pra-white); }
+.cd-call.open .cd-call-sum { display: block; }
+/* Application: accordion per application, newest open. */
+.cd-app { border: 1px solid var(--pra-border); border-radius: 12px; background: var(--pra-panel-2); margin-bottom: 10px; overflow: hidden; }
+.cd-app-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.cd-app-head > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cd-app-head b { font-size: .92rem; color: var(--pra-white); }
+.cd-app-head > span:first-child > span { font-size: .78rem; color: var(--pra-dim); }
+.cd-app-body { display: none; grid-template-columns: minmax(140px, 34%) 1fr; gap: 8px 16px; padding: 12px 14px 14px; border-top: 1px solid var(--pra-border); font-size: .88rem; }
+.cd-app.open .cd-app-body { display: grid; }
+.cd-app-body .q { color: var(--pra-dim); font-size: .8rem; font-weight: 700; }
+.cd-app-body .a { white-space: pre-wrap; word-break: break-word; color: var(--pra-white); }
+@media (max-width: 700px) {
+  .drawer-open > .chat-drawer { padding: 12px 12px 14px; }
+  .cd-app-body { grid-template-columns: 1fr; gap: 2px; }
+  .cd-app-body .a { margin-bottom: 10px; }
+}
+/* Opt-out pills: the WORD lines up with the "Since" date above, the pill's
+   own padding + border hang out to the left. */
+.chat-panel-header .chat-optout-line { margin-left: -7px; }

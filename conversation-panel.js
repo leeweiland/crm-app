@@ -239,6 +239,19 @@
   const CALL_ICON_OUT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/><path d="M15 3h6v6h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H15z"/></svg>';
   const CALL_ICON_MISSED = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/><path d="M14.4 3 17 5.6 19.6 3 21 4.4 18.4 7 21 9.6 19.6 11 17 8.4 14.4 11 13 9.6 15.6 7 13 4.4z"/></svg>';
   const CALL_ICON_VOICEMAIL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.5 6.5A5.5 5.5 0 0 0 14.3 15.5H9.7A5.5 5.5 0 1 0 5.5 17.5h13a5.5 5.5 0 0 0 0-11zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>';
+  function callInfo(item) {
+    const status = item.callStatus || (item.status === 'sent' ? 'completed' : ({ 'No answer': 'no-answer', 'Line busy': 'busy', 'Call canceled': 'canceled' }[item.failReason] || 'failed'));
+    const answered = status === 'completed';
+    let secs = Number(item.callDuration);
+    if (!Number.isFinite(secs)) { const m = /([\d.]+)\s*min call/.exec(item.bodyPreview || ''); secs = m ? Math.round(Number(m[1]) * 60) : 0; }
+    const inbound = item.direction === 'inbound';
+    const voicemail = answered && item.callAnsweredBy === 'voicemail';
+    const title = voicemail ? 'Voicemail'
+      : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
+      : inbound ? 'Missed call'
+      : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
+    return { answered, voicemail, inbound, secs, title, clock: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, icon: voicemail ? CALL_ICON_VOICEMAIL : answered ? CALL_ICON_OUT : CALL_ICON_MISSED };
+  }
   function callBubbleHtml(item) {
     const status = item.callStatus || (item.status === 'sent' ? 'completed' : ({ 'No answer': 'no-answer', 'Line busy': 'busy', 'Call canceled': 'canceled' }[item.failReason] || 'failed'));
     const answered = status === 'completed';
@@ -270,8 +283,8 @@
             <span class="call-log-ic">${voicemail ? CALL_ICON_VOICEMAIL : answered ? CALL_ICON_OUT : CALL_ICON_MISSED}</span>
             <span><div class="call-log-title">${escapeHtml(title)}</div><div class="call-log-sub">${escapeHtml(sub)}</div></span>
           </div>
-          ${item.callSummary ? `<div class="call-log-summary"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(item.callSummary)}</div>` : ''}
           ${rec}
+          ${item.callSummary ? `<div class="call-log-summary"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(item.callSummary)}</div>` : ''}
         </div>
       </div>
     `;
@@ -387,20 +400,12 @@
         if (e.target.id === 'schedulePanelAddBtn') { inst._submitNewMeeting(); continue; }
         if (e.target.id === 'composeScheduleCancelBtn') { inst._toggleComposeSchedulePanel(false); continue; }
         if (e.target.id === 'composeScheduleConfirmBtn') { inst._submitScheduledSend(); continue; }
-        const taskPanel = root.querySelector('#taskPanel');
-        if (taskPanel?.classList.contains('open') && !taskPanel.contains(e.target) && e.target.id !== 'chatAddTaskBtn') inst._toggleTaskPanel(false);
-        const notePanel = root.querySelector('#notePanel');
-        if (notePanel?.classList.contains('open') && !notePanel.contains(e.target) && e.target.id !== 'chatAddNoteBtn') inst._toggleNotePanel(false);
-        const callsPanel = root.querySelector('#callsPanel');
-        if (callsPanel?.classList.contains('open') && !callsPanel.contains(e.target) && e.target.id !== 'chatViewCallsBtn') inst._toggleCallsPanel(false);
-        const purchasesPanel = root.querySelector('#purchasesPanel');
-        if (purchasesPanel?.classList.contains('open') && !purchasesPanel.contains(e.target) && e.target.id !== 'chatPurchasesBtn') inst._togglePurchasesPanel(false);
-        const schedulePanel = root.querySelector('#schedulePanel');
-        if (schedulePanel?.classList.contains('open') && !schedulePanel.contains(e.target) && e.target.id !== 'chatScheduleBtn' && !e.target.closest('#chatScheduleBtn')) inst._toggleSchedulePanel(false);
+        // Tasks / Notes / Low Ticket / Calls / Application fill the chat area
+        // and stay open until their own button is tapped again (Lee, 2026-11-27).
         const bookingPanel = root.querySelector('#bookingPanel');
         if (bookingPanel?.classList.contains('open') && !bookingPanel.contains(e.target) && e.target.id !== 'chatBookingBtn' && !e.target.closest('#chatBookingBtn')) inst._toggleBookingPanel(false);
         const composeSchedulePanel = root.querySelector('#composeSchedulePanel');
-        if (composeSchedulePanel?.classList.contains('open') && !composeSchedulePanel.contains(e.target) && e.target.id !== 'composeScheduleBtn' && !e.target.closest('#composeScheduleBtn')) inst._toggleComposeSchedulePanel(false);
+        if (composeSchedulePanel?.classList.contains('open') && !composeSchedulePanel.contains(e.target) && !e.target.closest('#composeSendBtn')) inst._toggleComposeSchedulePanel(false);
         // Emoji/GIF/videos/saved keyboard: taps inside it (or anywhere in the
         // reply bar while it's docked on a phone) keep it up. Re-rendered
         // rows are no longer in the page, so they don't count as "outside".
@@ -582,9 +587,33 @@
     // once. Called at the start of each one's own toggle whenever it's
     // about to open, so only ever one is visible at a time.
     function closeAllActionPanels() {
-      ['taskPanel', 'notePanel', 'callsPanel', 'purchasesPanel', 'schedulePanel', 'bookingPanel'].forEach(id => {
-        container.querySelector('#' + id)?.classList.remove('open');
-      });
+      setDrawer(null);
+      ['bookingPanel'].forEach(id => container.querySelector('#' + id)?.classList.remove('open'));
+    }
+    // Tasks / Notes / Low Ticket / Calls / Application (Lee, 2026-11-27): the
+    // open one fills the chat area from the buttons down to the reply bar
+    // (the thread hides behind it) and stays until its button is tapped
+    // again -- readable text instead of a cramped dropdown. The panel's node
+    // moves into #chatDrawer, so its own handlers keep working.
+    const DRAWERS = { taskPanel: 'chatAddTaskBtn', notePanel: 'chatAddNoteBtn', purchasesPanel: 'chatPurchasesBtn', callsPanel: 'chatViewCallsBtn', appPanel: 'chatAppBtn' };
+    function setDrawer(panelId) {
+      const drawer = container.querySelector('#chatDrawer');
+      for (const [id, btnId] of Object.entries(DRAWERS)) {
+        const p = container.querySelector('#' + id);
+        const on = id === panelId && !!p;
+        if (p) { p.classList.toggle('open', on); if (on && drawer && p.parentElement !== drawer) drawer.appendChild(p); }
+        container.querySelector('#' + btnId)?.classList.toggle('active', on);
+      }
+      const open = !!(panelId && drawer && container.querySelector('#' + panelId));
+      container.classList.toggle('drawer-open', open);
+      state.openDrawer = open ? panelId : null;
+      if (drawer) drawer.scrollTop = 0;
+    }
+    function drawerToggle(panelId, forceOpen) {
+      const opening = forceOpen === undefined ? state.openDrawer !== panelId : !!forceOpen;
+      if (opening) { container.querySelector('#bookingPanel')?.classList.remove('open'); setDrawer(panelId); }
+      else if (state.openDrawer === panelId) setDrawer(null);
+      return opening;
     }
 
     // ── Task popover ────────────────────────────────────────────────────
@@ -653,11 +682,8 @@
       });
     }
     function _toggleTaskPanel(forceOpen) {
-      const panel = container.querySelector('#taskPanel');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) closeAllActionPanels();
-      panel.classList.toggle('open', opening);
+      if (!container.querySelector('#taskPanel')) return;
+      const opening = drawerToggle('taskPanel', forceOpen);
       if (opening) {
         container.querySelector('#taskPanelTitle').value = '';
         container.querySelector('#taskPanelDate').value = '';
@@ -719,13 +745,32 @@
     // delete, so unlike the task/note panels this only ever renders
     // state.threadItems, already loaded for the thread itself, never its own
     // fetch. Newest first, same as notes.
+    // Call history (Lee, 2026-11-27): newest first, date + length, the
+    // recording right there to play, and the staff-only summary in an
+    // accordion under each call.
     function callPanelRowHtml(c) {
-      const recordingLink = (c.recordingDriveId || callRecordingLink(c)) && c.sourceType === 'crm_call' ? '/api/calls/recording/' + encodeURIComponent(c.id) : callRecordingLink(c);
+      const crm = c.sourceType === 'crm_call';
+      const ci = crm ? callInfo(c) : null;
+      const title = crm ? ci.title : (c.subject || 'Call');
+      const when = new Date(c.at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const meta = [when, crm && ci.answered ? ci.clock : '', crm ? (c.from || '').split(' ')[0] : (c.bodyPreview || '')].filter(Boolean).join(' · ');
+      const hasRec = crm && !!(c.recordingDriveId || callRecordingLink(c));
+      const extLink = !crm ? callRecordingLink(c) : null;
+      const player = hasRec
+        ? (window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src: '/api/calls/recording/' + encodeURIComponent(c.id), duration: c.recordingDuration || (ci && ci.secs) }) : `<audio controls preload="none" src="/api/calls/recording/${encodeURIComponent(c.id)}"></audio>`)
+        : extLink ? `<a class="cd-call-link" href="${escapeHtml(extLink)}" target="_blank" rel="noopener noreferrer">Play recording</a>`
+        : crm && /^Recording is processing/.test(c.body || '') ? '<div class="pra-muted cd-call-note">Recording processing…</div>' : '';
+      const sum = c.callSummary || '';
+      const cls = crm ? (ci.voicemail ? ' voicemail' : ci.answered ? '' : ' missed') : '';
       return `
-        <div class="task-panel-row">
-          <span class="task-panel-due">${fmtDueCompact(c.at)}</span>
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(c.subject || '')}${c.bodyPreview ? ` · ${escapeHtml(c.bodyPreview)}` : ''}</span>
-          ${recordingLink ? `<a href="${escapeHtml(recordingLink)}" target="_blank" rel="noopener noreferrer" title="Play recording">\u{1F3A7}</a>` : ''}
+        <div class="cd-call${cls}">
+          <button type="button" class="cd-call-head" ${sum ? `data-call-acc="${escapeHtml(c.id)}"` : 'disabled'}>
+            <span class="cd-call-ic">${crm ? ci.icon : CALL_ICON_OUT}</span>
+            <span class="cd-call-text"><b>${escapeHtml(title)}</b><span>${escapeHtml(meta)}</span></span>
+            ${sum ? '<span class="cd-call-chev" aria-hidden="true">&#8250;</span>' : ''}
+          </button>
+          ${player ? `<div class="cd-call-player">${player}</div>` : ''}
+          ${sum ? `<div class="cd-call-sum"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(sum)}</div>` : ''}
         </div>
       `;
     }
@@ -733,7 +778,35 @@
       const list = container.querySelector('#callsPanelList');
       if (!list) return;
       const calls = state.threadItems.filter(i => i.itemType === 'call').sort((a, b) => new Date(b.at) - new Date(a.at));
-      list.innerHTML = calls.length ? calls.map(callPanelRowHtml).join('') : '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No calls yet.</div>';
+      list.innerHTML = calls.length ? calls.map(callPanelRowHtml).join('') : '<div class="cd-empty">No calls yet.</div>';
+      list.querySelectorAll('[data-call-acc]').forEach(b => b.onclick = () => b.closest('.cd-call').classList.toggle('open'));
+    }
+    // Application (Lee, 2026-11-27): every application this lead filled in --
+    // booking answers and form submissions -- newest open, the rest folded.
+    function applicationList() {
+      const out = [];
+      for (const b of state.bookings || []) {
+        const fa = b.formAnswers || {}, labels = b.formAnswerLabels || {};
+        const codeKeys = new Set(Object.keys(labels).filter(k => labels[k]));
+        const qa = Object.entries(fa).filter(([k, v]) => v !== '' && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(', ') : String(a) }));
+        if (qa.length) out.push({ title: b.eventType?.name || 'Booking', at: b.createdAt || b.startAt, qa });
+      }
+      for (const f of state.threadItems.filter(i => i.itemType === 'form' && i.body)) {
+        const qa = f.body.split(/\n{2,}/).map(x => { const k = x.indexOf(': '); return k < 0 ? { q: '', a: x } : { q: x.slice(0, k), a: x.slice(k + 2) }; });
+        out.push({ title: String(f.subject || 'Form').replace(/^Form:\s*/, ''), at: f.at, qa });
+      }
+      return out.sort((a, b) => new Date(b.at) - new Date(a.at));
+    }
+    function renderAppPanel() {
+      const list = container.querySelector('#appPanelList');
+      if (!list) return;
+      const apps = applicationList();
+      list.innerHTML = apps.length ? apps.map((a, i) => `
+        <div class="cd-app${i === 0 ? ' open' : ''}">
+          <button type="button" class="cd-app-head" data-app-acc><span><b>${escapeHtml(a.title)}</b><span>${a.at ? new Date(a.at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</span></span><span class="cd-call-chev" aria-hidden="true">&#8250;</span></button>
+          <div class="cd-app-body">${a.qa.map(x => `${x.q ? `<div class="q">${escapeHtml(x.q)}</div>` : ''}<div class="a">${escapeHtml(x.a)}</div>`).join('')}</div>
+        </div>`).join('') : '<div class="cd-empty">No application on file.</div>';
+      list.querySelectorAll('[data-app-acc]').forEach(b => b.onclick = () => b.closest('.cd-app').classList.toggle('open'));
     }
     // ── Purchases popover (Lee, 2026-11-17): every product order for this
     // contact (GET /api/hc/purchases), with a Refund button for admins.
@@ -771,27 +844,20 @@
       });
     }
     function _togglePurchasesPanel(forceOpen) {
-      const panel = container.querySelector('#purchasesPanel');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) closeAllActionPanels();
-      panel.classList.toggle('open', opening);
-      if (opening) renderPurchasesPanel();
+      if (!container.querySelector('#purchasesPanel')) return;
+      if (drawerToggle('purchasesPanel', forceOpen)) renderPurchasesPanel();
     }
     function _toggleCallsPanel(forceOpen) {
-      const panel = container.querySelector('#callsPanel');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) closeAllActionPanels();
-      panel.classList.toggle('open', opening);
-      if (opening) renderCallsPanel();
+      if (!container.querySelector('#callsPanel')) return;
+      if (drawerToggle('callsPanel', forceOpen)) renderCallsPanel();
+    }
+    function _toggleAppPanel(forceOpen) {
+      if (!container.querySelector('#appPanel')) return;
+      if (drawerToggle('appPanel', forceOpen)) renderAppPanel();
     }
     function _toggleNotePanel(forceOpen) {
-      const panel = container.querySelector('#notePanel');
-      if (!panel) return;
-      const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
-      if (opening) closeAllActionPanels();
-      panel.classList.toggle('open', opening);
+      if (!container.querySelector('#notePanel')) return;
+      const opening = drawerToggle('notePanel', forceOpen);
       if (opening) {
         container.querySelector('#notePanelText').value = '';
         renderNotePanel();
@@ -852,8 +918,9 @@
         <div class="schedule-panel-row">
           <span class="schedule-panel-when">${escapeHtml(b.eventType?.name || 'Booked call')}<br>${when}</span>
         </div>
-        <div class="task-panel-footer">
-          <button class="pra-btn pra-btn-ghost pra-btn-sm" id="bookingPanelCancelBtn" type="button" style="width:100%">Cancel Booking</button>
+        <div class="task-panel-footer" style="gap:8px">
+          <button class="pra-btn pra-btn-sm" id="bookingPanelReschedBtn" type="button" style="flex:1">Reschedule</button>
+          <button class="pra-btn pra-btn-ghost pra-btn-sm" id="bookingPanelCancelBtn" type="button" style="flex:1">Cancel Booking</button>
         </div>
       `;
     }
@@ -872,6 +939,16 @@
       const list = container.querySelector('#bookingPanelList');
       if (!list) return;
       list.innerHTML = bookingPanelHtml();
+      const reschedBtn = list.querySelector('#bookingPanelReschedBtn');
+      if (reschedBtn) reschedBtn.onclick = () => {
+        const b = state.upcomingBooking;
+        if (!b) return;
+        _toggleBookingPanel(false);
+        const users = [window.crmMe, ...(window.crmTeamUsers || [])].filter(Boolean);
+        const cal = String(b.calendarId || '').toLowerCase();
+        const host = users.find(u => cal && String(u.calendarEmail || u.email || '').toLowerCase() === cal);
+        openSchedulePopup({ kind: /gym/i.test(`${b.eventType?.name || ''} ${b.eventType?.slug || ''}`) ? 'gym' : 'online', resched: { bookingId: b.id, eventTypeId: b.eventTypeId, startAt: b.startAt, endAt: b.endAt, hostUserId: host?.id || '' } });
+      };
       const cancelBtn = list.querySelector('#bookingPanelCancelBtn');
       if (cancelBtn) cancelBtn.onclick = async () => {
         const b = state.upcomingBooking;
@@ -907,6 +984,24 @@
         const overflowRight = panel.getBoundingClientRect().right - (window.innerWidth - 8);
         if (overflowRight > 0) panel.style.left = `-${overflowRight}px`;
       }
+    }
+    // The green calendar by Send (Lee, 2026-11-27): the same schedule popup
+    // as the Logs tab -- a staff calendar, tap a time, booked.
+    function openSchedulePopup(extra) {
+      const contactId = state.contactId;
+      if (!contactId) { showToast('Match this conversation to a contact first', true); return; }
+      const go = () => window.SchedulePopup.open({
+        contactId,
+        kind: getContact()?.programType === 'gym' ? 'gym' : 'online',
+        ...(extra || {}),
+        onDone: (changed) => { if (changed && state.contactId === contactId) { loadThread(); config.onMeetingChanged?.(contactId); } },
+      });
+      if (window.SchedulePopup) return go();
+      const sc = document.createElement('script');
+      sc.src = '/schedule-popup.js';
+      sc.onload = go;
+      sc.onerror = () => showToast('Could not load the calendar', true);
+      document.head.appendChild(sc);
     }
     function _toggleSchedulePanel(forceOpen) {
       const panel = container.querySelector('#schedulePanel');
@@ -1018,7 +1113,7 @@
     }
     function _toggleComposeSchedulePanel(forceOpen) {
       const panel = container.querySelector('#composeSchedulePanel');
-      const btn = container.querySelector('#composeScheduleBtn');
+      const btn = container.querySelector('#composeSendBtn');
       if (!panel) return;
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       panel.classList.toggle('open', opening);
@@ -1762,8 +1857,8 @@
             </div>
           </div>
           <div class="chat-panel-task-btn">
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatPurchasesBtn" type="button">Purchases</button>
-            <div class="task-panel" id="purchasesPanel" style="min-width:280px;left:auto;right:0">
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatPurchasesBtn" type="button">Low Ticket</button>
+            <div class="task-panel" id="purchasesPanel">
               <div class="task-panel-list" id="purchasesPanelList"></div>
             </div>
           </div>
@@ -1773,6 +1868,12 @@
               <div class="task-panel-list" id="callsPanelList"></div>
             </div>
           </div>
+          <div class="chat-panel-task-btn">
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatAppBtn" type="button">Application</button>
+            <div class="task-panel" id="appPanel">
+              <div class="task-panel-list" id="appPanelList"></div>
+            </div>
+          </div>
           ${contactId ? `
           <div class="chat-panel-task-btn chat-booking-anchor">
             <div class="task-panel" id="bookingPanel">
@@ -1780,29 +1881,6 @@
             </div>
           </div>
           ` : ''}
-          <div class="chat-panel-task-btn">
-            <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatScheduleBtn" type="button" title="Schedule a meeting">Schedule</button>
-            <div class="task-panel" id="schedulePanel">
-              <div class="task-panel-list" id="schedulePanelList"></div>
-              <div class="task-panel-add">
-                <input class="pra-input" id="schedulePanelTitle" placeholder="Meeting title (optional)"/>
-                <div class="task-panel-add-row">
-                  <input class="pra-input" type="date" id="schedulePanelDate"/>
-                  <input class="pra-input" type="time" id="schedulePanelTime"/>
-                  <select class="pra-select" id="schedulePanelDuration">
-                    <option value="15">15 min</option>
-                    <option value="30" selected>30 min</option>
-                    <option value="45">45 min</option>
-                    <option value="60">60 min</option>
-                  </select>
-                </div>
-              </div>
-              <div class="task-panel-footer">
-                <button class="pra-btn pra-btn-ghost pra-btn-sm" id="schedulePanelCancelBtn" type="button">Cancel</button>
-                <button class="pra-btn pra-btn-sm" id="schedulePanelAddBtn" type="button" style="margin-left:8px">Schedule</button>
-              </div>
-            </div>
-          </div>
           ${!isFull && contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}
         </div>
       `;
@@ -1810,6 +1888,7 @@
       container.innerHTML = `
         ${headerHtml}
         ${actionsHtml}
+        <div class="chat-drawer" id="chatDrawer"></div>
         ${emailStatsHtml(emailItems)}
         <div class="chat-thread" id="chatThread"></div>
         ${showToolbar ? `
@@ -1913,9 +1992,9 @@
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'}">${SEND_ICON}</button>
+                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'} (hold or right-click to send later)">${SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
-                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeScheduleBtn" title="Schedule for later">${CALENDAR_ICON}</button>
+                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeScheduleBtn" title="Book a call on a calendar">${CALENDAR_ICON}</button>
                   <div class="task-panel compose-schedule-panel" id="composeSchedulePanel">
                     <div class="task-panel-list" id="composeSchedulePanelList"></div>
                     <div class="task-panel-add">
@@ -2063,7 +2142,17 @@
         const vnTrash = container.querySelector('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };
         vnSyncUi(); // a re-render mid-recording keeps the recording bar up
         const scheduleBtn = container.querySelector('#composeScheduleBtn');
-        if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); _toggleComposeSchedulePanel(); };
+        if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); openSchedulePopup(); };
+        // Send later: hold Send (phone) or right-click it (desktop).
+        const sendBtnEl = container.querySelector('#composeSendBtn');
+        if (sendBtnEl) {
+          let holdT = null;
+          const openLater = () => { sendBtnEl.dataset.held = '1'; _toggleComposeSchedulePanel(true); };
+          sendBtnEl.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(holdT); openLater(); });
+          sendBtnEl.addEventListener('touchstart', () => { clearTimeout(holdT); holdT = setTimeout(openLater, 500); }, { passive: true });
+          ['touchend', 'touchmove', 'touchcancel'].forEach(ev => sendBtnEl.addEventListener(ev, () => clearTimeout(holdT), { passive: true }));
+          sendBtnEl.addEventListener('click', (e) => { if (sendBtnEl.dataset.held) { delete sendBtnEl.dataset.held; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+        }
         const mkBtn = container.querySelector('#composeMkBtn');
         if (mkBtn) mkBtn.onclick = (e) => {
           e.stopPropagation();
@@ -2126,9 +2215,16 @@
       if (bookingLink) bookingLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); _toggleBookingPanel(); };
       container.querySelector('#chatAddTaskBtn').onclick = (e) => { e.stopPropagation(); _toggleTaskPanel(); };
       container.querySelector('#chatAddNoteBtn').onclick = (e) => { e.stopPropagation(); _toggleNotePanel(); };
-      container.querySelector('#chatScheduleBtn').onclick = (e) => { e.stopPropagation(); _toggleSchedulePanel(); };
       container.querySelector('#chatViewCallsBtn').onclick = (e) => { e.stopPropagation(); _toggleCallsPanel(); };
       container.querySelector('#chatPurchasesBtn').onclick = (e) => { e.stopPropagation(); _togglePurchasesPanel(); };
+      container.querySelector('#chatAppBtn').onclick = (e) => { e.stopPropagation(); _toggleAppPanel(); };
+      // A re-render (new message, etc.) keeps whichever drawer was open.
+      container.classList.remove('drawer-open');
+      if (state.openDrawer) {
+        const keep = state.openDrawer;
+        setDrawer(keep);
+        ({ taskPanel: renderTaskPanel, notePanel: renderNotePanel, purchasesPanel: renderPurchasesPanel, callsPanel: renderCallsPanel, appPanel: renderAppPanel })[keep]?.();
+      }
       container.querySelector('#chatBookingBtn')?.addEventListener('click', (e) => { e.stopPropagation(); _toggleBookingPanel(); });
       const nameLink = container.querySelector('#chatPanelNameLink');
       if (nameLink && contactId) nameLink.onclick = () => config.onOpenContactOverlay?.(contactId);
@@ -2347,6 +2443,7 @@
       // student's actual booked call from the funnel. Soonest one first if
       // more than one somehow exists.
       const bookingsData = bookingsRes.ok ? await bookingsRes.json() : { bookings: [] };
+      state.bookings = bookingsData.bookings || [];
       state.upcomingBooking = (bookingsData.bookings || [])
         .filter(b => b.status === 'confirmed' && new Date(b.startAt).getTime() > Date.now())
         .sort((a, b) => new Date(a.startAt) - new Date(b.startAt))[0] || null;
@@ -2377,6 +2474,8 @@
       state.composeView = 'compose';
       state.aiAssistAvailable = false;
       state.upcomingBooking = null; // else the previous contact's booking shows in the instant render below
+      state.bookings = [];
+      state.openDrawer = null;
       state.lastAutoInboundKey = null; // auto-pick the reply channel again for this contact (autoPickReplyChannel)
       state.done = opts.done === undefined ? null : opts.done;
       if (!hasSwitchedOnce) {
