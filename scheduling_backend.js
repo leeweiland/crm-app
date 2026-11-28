@@ -2,7 +2,7 @@ import { randomUUID, randomBytes, createHmac, createHash } from "crypto";
 import { readFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, updateJsonArrayRecordsByIds } from "./auth_backend.js";
+import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, updateJsonArrayRecordsByIds, USERS_FILE } from "./auth_backend.js";
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById } from "./contacts_db.js";
 import { STATUSES_FILE } from "./statuses_backend.js";
@@ -1852,6 +1852,11 @@ export async function handleSchedulingRequest(req, res, url) {
   }
 
   // ── Staff scheduling from Logs (Lee, 2026-11-27) ──────────────────────
+  // A team member's calendar (default: the logged-in person).
+  function staffCalendarUser(userId, me) {
+    if (!userId || userId === me.id) return me;
+    return readJson(USERS_FILE, []).find(u => u.id === userId) || null;
+  }
   // The logged-in person's OWN Google Calendar (their Team Users calendar
   // email, else login email) for Logs' day/week/month picker. Full events
   // when the connected PRA token can read that calendar; just busy blocks
@@ -1860,7 +1865,10 @@ export async function handleSchedulingRequest(req, res, url) {
     if (!calendarConfigured()) return sendJson(res, 400, { error: "Google Calendar isn't connected yet" });
     const timeMin = url.searchParams.get("start"), timeMax = url.searchParams.get("end");
     if (!timeMin || !timeMax || isNaN(Date.parse(timeMin)) || isNaN(Date.parse(timeMax))) return sendJson(res, 400, { error: "start and end are required" });
-    const calendarId = me.calendarEmail || me.email;
+    // ?userId= shows a teammate's calendar instead (Logs' calendar picker).
+    const who = staffCalendarUser(url.searchParams.get("userId"), me);
+    if (!who) return sendJson(res, 404, { error: "No such team member" });
+    const calendarId = who.calendarEmail || who.email;
     try {
       const accessToken = await getCalendarAccessToken();
       const q = new URLSearchParams({ timeMin: new Date(timeMin).toISOString(), timeMax: new Date(timeMax).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "500" });
@@ -1886,7 +1894,9 @@ export async function handleSchedulingRequest(req, res, url) {
   // time is booked as picked (staff can see their own calendar), and the
   // Google event goes on the booking staff member's calendar.
   if (p === "/api/scheduling/admin/bookings" && req.method === "POST") {
-    const { contactId, eventTypeId, startAt, durationMinutes, notes } = await readJsonBody(req);
+    const { contactId, eventTypeId, startAt, durationMinutes, notes, calendarUserId } = await readJsonBody(req);
+    const host = staffCalendarUser(calendarUserId, me);
+    if (!host) return sendJson(res, 404, { error: "No such team member" });
     const et = getEventTypes().find(e => e.id === eventTypeId);
     if (!et) return sendJson(res, 404, { error: "Calendar not found" });
     const contact = contactId ? getContactById(contactId) : null;
@@ -1896,7 +1906,7 @@ export async function handleSchedulingRequest(req, res, url) {
     const minutes = Number(durationMinutes) > 0 ? Number(durationMinutes) : (et.durationMinutes || 30);
     const end = new Date(start.getTime() + minutes * 60000);
     const baseCalendar = resolveCalendarForEventType(et) || {};
-    const calendar = { ...baseCalendar, email: me.calendarEmail || me.email };
+    const calendar = { ...baseCalendar, email: host.calendarEmail || host.email };
     const tz = eventTypeAvailability(et, baseCalendar).timezone;
     const name = `${contact.first || ""} ${contact.last || ""}`.trim() || contact.email || contact.phone || "Contact";
     const bookingId = randomUUID();

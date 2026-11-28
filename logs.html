@@ -183,7 +183,7 @@
   .cal-views { display: flex; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 9px; padding: 2px; }
   .cal-view { background: none; border: 0; color: var(--pra-dim); font: 700 .78rem var(--font-primary); padding: 5px 12px; border-radius: 7px; cursor: pointer; }
   .cal-view.on { background: var(--pra-blue); color: #fff; }
-  .cal-body { flex: 1; min-height: 0; overflow: auto; position: relative; }
+  .cal-body { flex: 1; min-height: 0; overflow: auto; position: relative; touch-action: pan-y; }
   .cal-grid { display: grid; position: relative; }
   .cal-head { position: sticky; top: 0; z-index: 4; background: var(--pra-panel); display: grid; border-bottom: 1px solid var(--pra-border); }
   .cal-dayhead { text-align: center; padding: 8px 4px 6px; font-size: .7rem; color: var(--pra-dim); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
@@ -191,14 +191,14 @@
   .cal-dayhead.today b { background: var(--pra-blue); color: #fff; }
   .cal-allday { font-size: .66rem; background: rgba(0,155,255,.18); color: #cfe9ff; border-radius: 5px; padding: 2px 5px; margin: 3px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
   .cal-times { position: relative; }
-  .cal-time { height: 48px; font-size: .66rem; color: var(--pra-dim); text-align: right; padding-right: 8px; transform: translateY(-7px); }
+  .cal-time { height: 96px; font-size: .66rem; color: var(--pra-dim); text-align: right; padding-right: 8px; transform: translateY(-7px); }
   .cal-col { position: relative; border-left: 1px solid var(--pra-border); }
-  .cal-slot { height: 24px; border-bottom: 1px solid rgba(255,255,255,.035); cursor: pointer; }
+  .cal-slot { height: 48px; border-bottom: 1px solid rgba(255,255,255,.035); cursor: pointer; }
   .cal-slot:nth-child(2n) { border-bottom-color: rgba(255,255,255,.08); }
   .cal-slot:hover { background: rgba(0,155,255,.14); }
   .cal-slot.past { background: rgba(255,255,255,.025); cursor: default; }
   .cal-slot.past:hover { background: rgba(255,255,255,.025); }
-  .cal-ev { position: absolute; left: 3px; right: 3px; background: rgba(0,155,255,.22); border-left: 3px solid #009bff; border-radius: 6px; padding: 3px 6px; font-size: .7rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; pointer-events: none; }
+  .cal-ev { position: absolute; left: 3px; right: 3px; background: rgba(0,155,255,.22); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; pointer-events: none; }
   .cal-ev b { display: block; font-size: .64rem; color: #9fd3ff; font-weight: 700; }
   .cal-ev.pick { background: rgba(57,255,20,.2); border-left-color: #39ff14; color: #fff; box-shadow: 0 0 10px rgba(57,255,20,.35); z-index: 3; }
   .cal-ev.pick b { color: #b6ff9c; }
@@ -218,7 +218,8 @@
   .cal-confirm span b { color: #39ff14; }
   .cal-msg { padding: 30px; text-align: center; color: var(--pra-dim); }
   @media (max-width: 700px) {
-    .cal-bar select { max-width: 48%; }
+    .cal-bar { gap: 6px; padding: 6px 10px 8px; }
+    .cal-bar select { max-width: 32%; font-size: .72rem; padding: 5px 6px; }
     .cal-label { order: 9; flex-basis: 100%; font-size: .85rem; }
     .cal-mday { min-height: 64px; }
     .cal-mev { display: none; }
@@ -337,6 +338,7 @@
       <button class="lg-sheet-close" id="lgSchedClose" title="Close" style="position:static">&times;</button>
     </div>
     <div class="cal-bar">
+      <select class="pra-select" id="lgSchedWho" title="Whose calendar"></select>
       <select class="pra-select" id="lgSchedCal"></select>
       <select class="pra-select" id="lgSchedDur">
         <option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option>
@@ -735,8 +737,8 @@ async function consultCalendars(kind) {
   const uses = {}; for (const r of state.rows) uses[r.eventName] = (uses[r.eventName] || 0) + 1;
   return list.sort((a, b) => (uses[b.name] || 0) - (uses[a.name] || 0));
 }
-const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30, SLOT_PX = 24;
-const sched = { contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0 };
+const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30, SLOT_PX = 48;
+const sched = { who: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0 };
 const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
@@ -761,6 +763,13 @@ async function openScheduler(contactId, kind) {
   const sel = document.getElementById('lgSchedCal');
   sel.innerHTML = sched.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('');
   sel.onchange = () => { setDurFromCal(); renderCal(); };
+  await window.crmNavReady;
+  const me = window.crmMe || {};
+  const team = (window.crmTeamUsers || []).filter(u => u.id !== me.id);
+  const whoSel = document.getElementById('lgSchedWho');
+  whoSel.innerHTML = `<option value="${esc(me.id || '')}">My calendar</option>` + team.map(u => `<option value="${esc(u.id)}">${esc(`${u.first || ''} ${u.last || ''}`.trim())}'s calendar</option>`).join('');
+  if (sched.who && [...whoSel.options].some(o => o.value === sched.who)) whoSel.value = sched.who; else sched.who = whoSel.value;
+  whoSel.onchange = () => { sched.who = whoSel.value; sched.pick = null; showConfirm(); loadCal(false); };
   setDurFromCal();
   sched.view = window.innerWidth < 700 ? 'day' : 'week';
   sched.anchor = new Date(); sched.pick = null;
@@ -780,13 +789,14 @@ async function loadCal(scrollToMorning) {
   const seq = ++sched.loadSeq;
   renderCal(scrollToMorning);
   try {
-    const res = await fetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}`);
+    const res = await fetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}${sched.who ? `&userId=${encodeURIComponent(sched.who)}` : ''}`);
     const d = await res.json();
     if (seq !== sched.loadSeq) return;
     if (!res.ok) throw new Error(d.error || 'Could not load your calendar');
     sched.events = (d.events || []).map(e => ({ ...e, s: new Date(e.start), e: new Date(e.end) }));
     sched.calendarId = d.calendarId || '';
-    document.getElementById('lgSchedSub').textContent = `Your calendar: ${sched.calendarId}${d.mode === 'busy' ? ' (busy times only)' : ''}`;
+    const whoName = document.getElementById('lgSchedWho').selectedOptions[0]?.textContent || 'Calendar';
+    document.getElementById('lgSchedSub').textContent = `${whoName}: ${sched.calendarId}${d.mode === 'busy' ? ' (busy times only)' : ''}`;
   } catch (e) {
     if (seq !== sched.loadSeq) return;
     sched.events = [];
@@ -866,10 +876,20 @@ document.getElementById('calBody').addEventListener('click', (e) => {
   const md = e.target.closest('[data-mday]');
   if (md) { sched.anchor = new Date(md.dataset.mday); sched.view = 'day'; loadCal(true); return; }
   const sl = e.target.closest('[data-slot]');
-  if (!sl || sl.classList.contains('past')) return;
+  if (!sl) return;
+  if (sl.classList.contains('past')) { window.showToast?.('That time has already passed', true); return; }
   sched.pick = new Date(sl.dataset.slot);
   renderCal(false); showConfirm();
 });
+let swipe0 = null;
+document.getElementById('calBody').addEventListener('touchstart', (e) => { const t = e.touches[0]; swipe0 = { x: t.clientX, y: t.clientY, at: Date.now() }; }, { passive: true });
+document.getElementById('calBody').addEventListener('touchend', (e) => {
+  if (!swipe0) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe0.x, dy = t.clientY - swipe0.y;
+  swipe0 = null;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  document.getElementById(dx < 0 ? 'calNext' : 'calPrev').click();
+}, { passive: true });
 document.querySelectorAll('.cal-view').forEach(b => b.onclick = () => { sched.view = b.dataset.view; loadCal(true); });
 document.getElementById('calPrev').onclick = () => { sched.anchor = sched.view === 'month' ? new Date(sched.anchor.getFullYear(), sched.anchor.getMonth() - 1, 1) : addD(sched.anchor, sched.view === 'day' ? -1 : -7); loadCal(false); };
 document.getElementById('calNext').onclick = () => { sched.anchor = sched.view === 'month' ? new Date(sched.anchor.getFullYear(), sched.anchor.getMonth() + 1, 1) : addD(sched.anchor, sched.view === 'day' ? 1 : 7); loadCal(false); };
@@ -881,7 +901,7 @@ document.getElementById('calConfirmBook').onclick = async () => {
   btn.disabled = true; btn.textContent = 'Booking…';
   const r = await fetch('/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     contactId: sched.contact.id, eventTypeId: document.getElementById('lgSchedCal').value,
-    startAt: sched.pick.toISOString(), durationMinutes: +document.getElementById('lgSchedDur').value,
+    startAt: sched.pick.toISOString(), durationMinutes: +document.getElementById('lgSchedDur').value, calendarUserId: sched.who || undefined,
   }) }).catch(() => null);
   btn.disabled = false; btn.textContent = 'Book';
   const d = r ? await r.json().catch(() => ({})) : {};
