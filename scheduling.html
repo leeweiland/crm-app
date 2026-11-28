@@ -88,6 +88,10 @@
   .reminder-del { background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 2px 6px; flex-shrink: 0; }
   .reminder-del:hover { color: var(--pra-red); }
   .reminder-empty { font-size: .78rem; color: var(--pra-dim); margin-bottom: 10px; }
+  .toggle-switch { width: 34px; height: 20px; border-radius: 12px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); position: relative; cursor: pointer; flex-shrink: 0; }
+  .toggle-switch::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--pra-dim); top: 2px; left: 2px; transition: left .15s, background .15s; }
+  .toggle-switch.on { border-color: var(--pra-blue); }
+  .toggle-switch.on::after { left: 16px; background: var(--pra-blue); }
 </style>
 </head>
 <body>
@@ -117,7 +121,7 @@
         <div class="pra-panel" id="eventTypesTablePanel" style="overflow-y:auto;overflow-x:hidden">
           <div style="overflow-x:auto">
             <table class="data-table">
-              <thead><tr id="eventTypesHeadRow"><th data-sort="name" data-col-key="name">Name</th><th data-sort="duration" data-col-key="duration">Duration</th><th data-sort="calendar" data-col-key="calendar">Calendar</th><th data-sort="location" data-col-key="location">Location</th><th data-sort="active" data-col-key="active">Active</th><th data-col-key="bookingLink">Booking Link</th><th data-col-key="actions"></th></tr></thead>
+              <thead><tr id="eventTypesHeadRow"><th data-sort="name" data-col-key="name">Name</th><th data-sort="duration" data-col-key="duration">Duration</th><th data-sort="calendar" data-col-key="calendar">Calendar</th><th data-sort="location" data-col-key="location">Location</th><th data-sort="active" data-col-key="active">Active</th><th data-col-key="live" title="Live = shows in the Calendar page / app booking dropdowns. The public booking link keeps working either way.">Live</th><th data-col-key="bookingLink">Booking Link</th><th data-col-key="actions"></th></tr></thead>
               <tbody id="eventTypesBody"><tr><td colspan="7" class="pra-muted">Loading…</td></tr></tbody>
             </table>
           </div>
@@ -486,6 +490,7 @@ function renderEventTypesTable() {
       <td>${escapeHtml(calendarsState[et.calendarId]?.name || (et.calendarEmail || 'Default'))}</td>
       <td>${escapeHtml(et.location?.type || '')}</td>
       <td>${et.active ? 'Yes' : 'No'}</td>
+      <td><div class="toggle-switch ${et.inScheduler !== false ? 'on' : ''}" data-live="${et.id}" title="Show in the Calendar page / app booking dropdowns (the public link keeps working either way)"></div></td>
       <td><div class="link-row"><code>/book/${escapeHtml(et.slug)}</code><a class="pra-link" href="/book/${escapeHtml(et.slug)}" target="_blank">Open</a></div></td>
       <td style="white-space:nowrap">
         <a class="pra-btn pra-btn-outline pra-btn-sm" href="/scheduling-editor.html?id=${et.id}">Design</a>
@@ -496,6 +501,16 @@ function renderEventTypesTable() {
       </td>
     </tr>
   `).join('');
+  // Live (2026-11-28): only hides the calendar from staff booking dropdowns.
+  document.querySelectorAll('[data-live]').forEach(sw => sw.onclick = async () => {
+    const et = eventTypesCache.find(e => e.id === sw.dataset.live);
+    const next = !sw.classList.contains('on');
+    sw.classList.toggle('on', next);
+    const r = await fetch(`/api/scheduling/admin/event-types/${sw.dataset.live}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inScheduler: next }) }).catch(() => null);
+    if (!r || !r.ok) { sw.classList.toggle('on', !next); return window.showToast?.('Could not save', true); }
+    if (et) et.inScheduler = next;
+    window.showToast?.(next ? 'Live in booking dropdowns' : 'Hidden from booking dropdowns');
+  });
   document.querySelectorAll('[data-dup]').forEach(btn => btn.onclick = async () => {
     const r = await fetch(`/api/scheduling/admin/event-types/${btn.dataset.dup}/duplicate`, { method: 'POST' });
     const d = await r.json();

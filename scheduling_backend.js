@@ -1832,7 +1832,7 @@ export async function handleSchedulingRequest(req, res, url) {
     if (req.method === "PATCH") {
       const body = await readJsonBody(req);
       const nameBefore = et.name;
-      for (const k of ["name", "title", "description", "durationMinutes", "location", "active", "statusId", "calendarId", "questions", "screening", "notifyEmails", "confirmation", "cancellation", "reminders", "includeFormAnswersInCalendar", "calendarDescriptionTemplate", "calendarTitleTemplate", "availability", "linkedFormId"]) if (k in body) et[k] = body[k];
+      for (const k of ["name", "title", "description", "durationMinutes", "location", "active", "inScheduler", "statusId", "calendarId", "questions", "screening", "notifyEmails", "confirmation", "cancellation", "reminders", "includeFormAnswersInCalendar", "calendarDescriptionTemplate", "calendarTitleTemplate", "availability", "linkedFormId"]) if (k in body) et[k] = body[k];
       if ("branding" in body) et.branding = { ...DEFAULT_BRANDING, ...(et.branding || {}), ...(body.branding || {}) };
       const slugBefore = et.slug;
       // Renaming is internal only (Lee, 2026-11-17): the link never changes
@@ -1915,6 +1915,86 @@ export async function handleSchedulingRequest(req, res, url) {
       };
     }
   }
+  // ── Staff calendars (Calendar page / app, 2026-11-28) ──────────────────
+  // CRM users + extra calendars (people without a CRM login, e.g. Alfred),
+  // kept in crm_staff_calendars_extra.json: [{ email, name }]. Extras are
+  // view + manual events only; bookings always go on a CRM user.
+  const EXTRA_CALS_FILE = "crm_staff_calendars_extra.json";
+  const STAFF_DOMAIN = /@pacificrimathletics\.com$/i;
+  function extraCalendars() { const l = readJson(EXTRA_CALS_FILE, null); return Array.isArray(l) ? l : [{ email: "alfred@pacificrimathletics.com", name: "Alfred Muros" }]; }
+  function extraCalendarPerson(email) {
+    const e = String(email || "").toLowerCase().replace(/^cal:/, "");
+    const x = extraCalendars().find(c => c.email.toLowerCase() === e);
+    return x ? { id: "cal:" + x.email, email: x.email, calendarEmail: x.email, first: x.name, last: "" } : null;
+  }
+  function calendarTarget(id, me) {
+    if (String(id || "").startsWith("cal:")) return extraCalendarPerson(id);
+    return staffCalendarUser(id, me);
+  }
+  if (p === "/api/scheduling/admin/staff-calendars" && req.method === "GET") {
+    const users = readJson(USERS_FILE, []).filter(u => !u.archived && (u.calendarEmail || u.email) && !/bridge/i.test(u.id));
+    const people = users.map(u => ({ id: u.id, name: `${u.first || ""} ${u.last || ""}`.trim() || u.email, email: u.calendarEmail || u.email, kind: "user" }))
+      .concat(extraCalendars().map(c => ({ id: "cal:" + c.email, name: c.name || c.email, email: c.email, kind: "extra" })));
+    return sendJson(res, 200, { people, meId: me.id });
+  }
+  if (p === "/api/scheduling/admin/staff-calendars" && req.method === "POST") {
+    const { email, name } = await readJsonBody(req);
+    const e = String(email || "").trim().toLowerCase();
+    if (!STAFF_DOMAIN.test(e)) return sendJson(res, 400, { error: "Use a @pacificrimathletics.com calendar" });
+    try {
+      const accessToken = await getCalendarAccessToken();
+      const q = new URLSearchParams({ timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + 864e5).toISOString(), maxResults: "1" });
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(e)}/events?${q}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!r.ok) return sendJson(res, 400, { error: "That calendar isn't shared with the PRA calendar account" });
+    } catch (err) { return sendJson(res, 502, { error: err.message }); }
+    const list = extraCalendars().filter(c => c.email.toLowerCase() !== e);
+    list.push({ email: e, name: String(name || "").trim().slice(0, 60) || e });
+    writeJson(EXTRA_CALS_FILE, list);
+    return sendJson(res, 200, { ok: true, id: "cal:" + e });
+  }
+  if (p === "/api/scheduling/admin/staff-calendars" && req.method === "DELETE") {
+    const e = String(url.searchParams.get("email") || "").toLowerCase().replace(/^cal:/, "");
+    writeJson(EXTRA_CALS_FILE, extraCalendars().filter(c => c.email.toLowerCase() !== e));
+    return sendJson(res, 200, { ok: true });
+  }
+  // A plain event on a staff calendar (no lead, no notifications). Tagged
+  // praCrm=manual so only these can be deleted from the CRM.
+  if (p === "/api/scheduling/admin/manual-event" && req.method === "POST") {
+    const { calendarUserId, title, startAt, durationMinutes, description } = await readJsonBody(req);
+    const host = calendarTarget(calendarUserId, me);
+    if (!host) return sendJson(res, 404, { error: "No such calendar" });
+    const start = new Date(startAt), mins = Math.max(5, Math.min(24 * 60, Number(durationMinutes) || 30));
+    if (!String(title || "").trim() || isNaN(start)) return sendJson(res, 400, { error: "Title and start time are required" });
+    try {
+      const accessToken = await getCalendarAccessToken();
+      const calId = host.calendarEmail || host.email;
+      const body = {
+        summary: String(title).trim().slice(0, 200), description: String(description || "").slice(0, 4000),
+        start: { dateTime: start.toISOString() }, end: { dateTime: new Date(+start + mins * 60000).toISOString() },
+        extendedProperties: { private: { praCrm: "manual", by: `${me.first || ""} ${me.last || ""}`.trim() } },
+      };
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?sendUpdates=none`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json();
+      if (!r.ok) return sendJson(res, 502, { error: d.error?.message || "Could not create the event" });
+      return sendJson(res, 200, { ok: true, eventId: d.id, calendarId: calId });
+    } catch (err) { return sendJson(res, 502, { error: err.message }); }
+  }
+  if (p === "/api/scheduling/admin/manual-event/delete" && req.method === "POST") {
+    const { calendarUserId, eventId } = await readJsonBody(req);
+    const host = calendarTarget(calendarUserId, me);
+    if (!host || !eventId) return sendJson(res, 404, { error: "No such event" });
+    const calId = host.calendarEmail || host.email;
+    try {
+      const accessToken = await getCalendarAccessToken();
+      const g = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(eventId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const ev = await g.json();
+      if (!g.ok) return sendJson(res, 404, { error: "Event not found" });
+      if (ev.extendedProperties?.private?.praCrm !== "manual") return sendJson(res, 403, { error: "Only events made in the CRM can be deleted here" });
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!r.ok && r.status !== 404 && r.status !== 410) return sendJson(res, 502, { error: "Could not delete the event" });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) { return sendJson(res, 502, { error: err.message }); }
+  }
   // A team member's calendar (default: the logged-in person).
   function staffCalendarUser(userId, me) {
     if (!userId || userId === me.id) return me;
@@ -1928,8 +2008,11 @@ export async function handleSchedulingRequest(req, res, url) {
     if (!calendarConfigured()) return sendJson(res, 400, { error: "Google Calendar isn't connected yet" });
     const timeMin = url.searchParams.get("start"), timeMax = url.searchParams.get("end");
     if (!timeMin || !timeMax || isNaN(Date.parse(timeMin)) || isNaN(Date.parse(timeMax))) return sendJson(res, 400, { error: "start and end are required" });
-    // ?userId= shows a teammate's calendar instead (Logs' calendar picker).
-    const who = staffCalendarUser(url.searchParams.get("userId"), me);
+    // ?userId= shows a teammate's calendar instead (Logs' calendar picker);
+    // ?calendar=<email> one of the extra staff calendars (people who aren't
+    // CRM users, e.g. Alfred).
+    const extraCal = url.searchParams.get("calendar");
+    const who = extraCal ? extraCalendarPerson(extraCal) : staffCalendarUser(url.searchParams.get("userId"), me);
     if (!who) return sendJson(res, 404, { error: "No such team member" });
     const calendarId = who.calendarEmail || who.email;
     try {
@@ -1943,6 +2026,7 @@ export async function handleSchedulingRequest(req, res, url) {
           start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
           description: String(e.description || "").slice(0, 2000), location: e.location || "",
           color: e.colorId ? (GCAL_EVENT_COLORS[e.colorId] || "") : "",
+          crmManual: e.extendedProperties?.private?.praCrm === "manual",
         }));
         attachBookingsToEvents(events, who.id, calendarId);
         return sendJson(res, 200, { calendarId, mode: "events", events });

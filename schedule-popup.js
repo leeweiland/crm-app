@@ -13,7 +13,16 @@
 (function () {
   if (window.SchedulePopup) return;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const toast = (m, err) => window.showToast?.(m, err);
+  const toast = (m, err) => window.showToast ? window.showToast(m, err) : fallbackToast(m, err);
+  function fallbackToast(m, err) {
+    const el = document.createElement('div');
+    el.textContent = m;
+    el.style.cssText = `position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:3000;padding:10px 16px;border-radius:10px;font:600 .86rem system-ui,sans-serif;color:#fff;background:${err ? '#b3261e' : '#1f7a3a'};box-shadow:0 8px 30px rgba(0,0,0,.5)`;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+  }
+  // The PRA app (staff Calendar) sets window.SchedulePopupApi to route these
+  // CRM paths through its own proxy; the CRM uses them as-is.
+  const apiFetch = (u, o) => fetch(window.SchedulePopupApi ? window.SchedulePopupApi(u) : u, o);
 
   const CSS = `
   .mobile-select-menu { z-index: 2100 !important; }
@@ -114,7 +123,16 @@
   .sp-overlay.sp-page .sp-sheet { width: 100%; height: 100%; box-shadow: none; }
   .sp-page .sp-close { display: none; }
   .sp-search { position: relative; flex: 1; min-width: 0; max-width: 460px; display: none; }
-  .sp-page .sp-search { display: block; }
+  .sp-page.resched .sp-search { display: block; }
+  .sp-page #spCal, .sp-page #spDur { display: none; }
+  .sp-page .sp-bar { padding-top: 10px; }
+  .sp-overlay .sp-field { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; min-width: 0; flex: 1; }
+  .sp-overlay .sp-field .k { color: var(--pra-dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .sp-overlay .sp-field input, .sp-overlay .sp-field select, .sp-overlay .sp-field textarea { width: 100%; box-sizing: border-box; font-size: .88rem; }
+  .sp-overlay .sp-field-row { display: flex; gap: 8px; }
+  @media (max-width: 700px) { .sp-overlay .sp-field-row { flex-wrap: wrap; } .sp-overlay .sp-field-row .sp-field:first-child { flex-basis: 100%; } }
+  .sp-overlay .sp-field .sp-search { display: block; max-width: none; }
+  .sp-overlay #spNewBox { overflow: auto; }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
   .sp-search input { width: 100%; padding: 8px 34px 8px 12px; font-size: .86rem; }
   .sp-search .sp-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--pra-panel-2); color: var(--pra-white); cursor: pointer; display: none; }
@@ -174,6 +192,7 @@
       </div>
     </div>
     <div class="sp-modal" id="spDetail"><div class="sp-modal-box" id="spDetailBox"></div></div>
+    <div class="sp-modal" id="spNew"><div class="sp-modal-box" id="spNewBox"></div></div>
   </div>`;
 
   let root = null;
@@ -189,8 +208,9 @@
   let eventTypesCache = null;
   async function consultCalendars(kind, usage) {
     if (!eventTypesCache) {
-      const d = await fetch('/api/scheduling/admin/event-types').then(r => r.json()).catch(() => ({}));
-      eventTypesCache = (d.eventTypes || []).filter(e => e.active);
+      const d = await apiFetch('/api/scheduling/admin/event-types').then(r => r.json()).catch(() => ({}));
+      // Live = active AND not switched off for the scheduler (inScheduler).
+      eventTypesCache = (d.eventTypes || []).filter(e => e.active && e.inScheduler !== false);
     }
     const isGym = (e) => /gym/i.test(`${e.name || ''} ${e.slug || ''}`);
     const list = eventTypesCache.filter(e => kind === 'gym' ? isGym(e) : !isGym(e));
@@ -226,6 +246,7 @@
       const sl = e.target.closest('[data-slot]');
       if (!sl) return;
       if (sl.classList.contains('past')) { toast('That time has already passed', true); return; }
+      if (s.page && !s.resched) { openNew(new Date(sl.dataset.slot)); return; }
       if (!s.contact) { toast("Search for who you're booking first", true); $('spSearch').focus(); return; }
       s.pick = new Date(sl.dataset.slot);
       renderCal(false); showConfirm();
@@ -253,6 +274,7 @@
       const ev = s.detail; hideDetail();
       if (b.dataset.d === 'resched') startResched(ev);
       else if (b.dataset.d === 'cancel') cancelBooking(ev);
+      else if (b.dataset.d === 'delmanual') deleteManual(ev);
     });
     $('spConfirmBook').onclick = book;
   }
@@ -267,7 +289,7 @@
     if (!contactId) return toast('Match this conversation to a contact first', true);
     s.resched = resched; s.onDone = onDone;
     s.forceWho = resched?.hostUserId || '';
-    const r = await fetch('/api/contacts/' + encodeURIComponent(contactId)).catch(() => null);
+    const r = await apiFetch('/api/contacts/' + encodeURIComponent(contactId)).catch(() => null);
     if (!r || !r.ok) return toast('Could not open this contact', true);
     s.contact = (await r.json()).contact;
     s.kind = kind;
@@ -299,12 +321,17 @@
   // gets a color; Alexis's matches her Google Calendar teal.
   const PALETTE = ['#009bff', '#3fa58f', '#d9a93b', '#7986cb', '#e67c73', '#b264d6', '#5fae4e'];
   const WHO_KEY = 'spCalendars';
+  let staffCache = null;
   async function setupWho() {
-    await window.crmNavReady;
-    const me = window.crmMe || {};
-    const team = (window.crmTeamUsers || []).filter(u => u.id !== me.id);
-    s.people = [{ id: me.id || '', name: 'My calendar' }, ...team.map(u => ({ id: u.id, name: `${u.first || ''} ${u.last || ''}`.trim() || u.email || 'Team member' }))]
+    if (window.crmNavReady) await window.crmNavReady;
+    if (!staffCache) staffCache = await apiFetch('/api/scheduling/admin/staff-calendars').then(r => r.json()).catch(() => ({ people: [] }));
+    const all = staffCache.people || [];
+    const myEmail = String(window.SchedulePopupMeEmail || window.crmMe?.email || '').toLowerCase();
+    const me = all.find(x => x.id === (window.crmMe?.id || staffCache.meId)) || all.find(x => x.email && x.email.toLowerCase() === myEmail);
+    const rest = all.filter(x => x !== me);
+    s.people = [...(me ? [{ ...me, name: 'My calendar' }] : []), ...rest]
       .map((p, i) => ({ ...p, color: /alexis/i.test(p.name) ? '#3fa58f' : PALETTE[i % PALETTE.length] }));
+    if (!s.people.length) s.people = [{ id: window.crmMe?.id || '', name: 'My calendar', kind: 'user', color: PALETTE[0] }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
     let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
     if (!whos.length) whos = [s.people[0].id];
@@ -345,6 +372,7 @@
     s.page = true;
     build(host);
     $('spTitle').textContent = '';
+    $('spSearch').readOnly = true;
     if (!eventTypesCache) await consultCalendars('online');
     s.cals = [...eventTypesCache].sort((a, b) => isGymCal(a) - isGymCal(b));
     const sel = $('spCal');
@@ -381,7 +409,7 @@
     const seq = ++searchSeq;
     box.innerHTML = '<div class="sp-res-empty">Searching…</div>'; box.classList.add('show');
     try {
-      const d = await (await fetch('/api/inbox/conversations?' + new URLSearchParams({ filter: 'everyContact', search: q, limit: 12, offset: 0 }))).json();
+      const d = await (await apiFetch('/api/inbox/conversations?' + new URLSearchParams({ filter: 'everyContact', search: q, limit: 12, offset: 0 }))).json();
       if (seq !== searchSeq) return;
       const seen = new Set();
       results = (d.conversations || []).filter(c => c.contactId && !seen.has(c.contactId) && seen.add(c.contactId));
@@ -401,13 +429,14 @@
   }
   async function pickResult(c) {
     $('spResults').classList.remove('show');
-    const r = await fetch('/api/contacts/' + encodeURIComponent(c.contactId)).catch(() => null);
+    const r = await apiFetch('/api/contacts/' + encodeURIComponent(c.contactId)).catch(() => null);
     if (!r || !r.ok) return toast('Could not open this contact', true);
     setContact((await r.json()).contact);
   }
   function setContact(ct, keepText) {
     s.contact = ct || null;
     if (s.resched) { s.resched = null; $('spCal').disabled = false; setDurFromCal(); }
+    root?.classList.remove('resched');
     const wrap = $('spSearchWrap'), inp = $('spSearch');
     wrap.classList.toggle('picked', !!ct);
     if (ct) {
@@ -439,7 +468,8 @@
     const whos = [...(s.whos || [''])];
     const results = await Promise.all(whos.map(async (who) => {
       try {
-        const res = await fetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}${who ? `&userId=${encodeURIComponent(who)}` : ''}`);
+        const whoQ = !who ? '' : who.startsWith('cal:') ? `&calendar=${encodeURIComponent(who.slice(4))}` : `&userId=${encodeURIComponent(who)}`;
+        const res = await apiFetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}${whoQ}`);
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Could not load the calendar');
         return { who, d };
@@ -534,10 +564,11 @@
     if (!s.pick) { box.classList.remove('show'); return; }
     const mins = +$('spDur').value;
     const et = s.cals.find(e => e.id === $('spCal').value);
-    const onList = (s.whos || []).map(person);
+    const onList = (s.whos || []).map(person).filter(x => x.kind !== 'extra');
+    if (onList.length && !onList.some(x => x.id === s.bookOn)) s.bookOn = onList[0].id;
     const onHtml = onList.length > 1
       ? `<select class="pra-select" id="spOn" style="margin-top:4px;max-width:100%">${onList.map(p => `<option value="${esc(p.id)}"${p.id === s.bookOn ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
-      : esc(person(s.bookOn || s.whos?.[0]).name);
+      : onList.length ? esc(onList[0].name) : '<span style="color:#ff4d3d">Turn on a team member\'s calendar to book</span>';
     const when = `${s.pick.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}, ${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}`;
     $('spConfirmHead').textContent = s.resched ? 'Move this booking?' : 'Book this time?';
     $('spConfirmText').innerHTML = `
@@ -557,7 +588,8 @@
   const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : e.title;
   // Google's own event color when one is set (border = gym pink / online green for CRM bookings).
   const mixHex = (hex, t) => { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return hex; const base = [17, 19, 24]; const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, k) => Math.round(base[k] + (v - base[k]) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
-  const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, .42)}${e.booking ? '' : `;border-left-color:${c}`}` : ''; };
+  const isGymEv = (e) => e.booking ? e.booking.kind === 'gym' : /gym/i.test(e.title || '');
+  const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, .42)}${e.booking ? '' : `;border-left-color:${isGymEv(e) ? '#ff4fa3' : c}`}` : ''; };
   const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
   // Google-style layout. Overlapping events that start within 30 min of
   // each other form a group and share the width (col / n). An event that
@@ -615,17 +647,141 @@
     } else {
       if (ev.location) html += `<div class="sp-modal-row"><span class="k">Where</span>${esc(ev.location)}</div>`;
       if (ev.description) html += `<div class="sp-modal-row"><span class="k">Details</span><span style="white-space:pre-wrap">${esc(strip(ev.description))}</span></div>`;
-      html += `<div class="pra-muted" style="font-size:.76rem;margin-top:12px">Google Calendar event (not a CRM booking).</div>`;
+      if (ev.crmManual) html = html.replace('</div>', `</div><div class="sp-modal-btns top"><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="delmanual">Delete event</button></div>`);
+      html += `<div class="pra-muted" style="font-size:.76rem;margin-top:12px">${ev.crmManual ? 'Manual event made in the CRM' : 'Google Calendar event (not a CRM booking)'} · ${esc(person(ev.owner).name)}</div>`;
     }
     $('spDetailBox').innerHTML = html;
     $('spDetail').classList.add('show');
   }
+  async function deleteManual(ev) {
+    if (!confirm(`Delete "${ev.title}" on ${fmtWhen(ev.s, ev.e)}?`)) return;
+    const r = await apiFetch('/api/scheduling/admin/manual-event/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ calendarUserId: ev.owner, eventId: ev.id }) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) return toast(d.error || 'Could not delete the event', true);
+    toast('Event deleted');
+    s.events = s.events.filter(x => x !== ev); renderCal(false); loadCal(false);
+  }
+
+  // ── New event (Calendar page, 2026-11-28): tap a spot -> pick a booking
+  // calendar + lead, or a manual event; time and length editable. ─────────
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const nw = { contact: null, results: [], idx: -1, seq: 0, timer: null };
+  function openNew(start) {
+    nw.contact = null; nw.results = [];
+    const box = $('spNewBox');
+    const durs = [15, 30, 45, 60, 90, 120];
+    box.innerHTML = `
+      <div class="sp-modal-h"><span>New event</span><button type="button" class="sp-close" data-n="x" title="Close" style="display:block">&times;</button></div>
+      <div class="sp-field"><span class="k">Type</span><select class="pra-select" id="spNType">${s.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('')}<option value="manual">Manual event</option></select></div>
+      <div class="sp-field" id="spNLeadRow"><span class="k">Who</span>
+        <div class="sp-search" id="spNWrap"><input class="pra-input" id="spNSearch" placeholder="Search name, email or phone…" autocomplete="off"/><button type="button" class="sp-clear" id="spNClear" title="Clear">&times;</button><div class="sp-results" id="spNResults"></div></div></div>
+      <div class="sp-field" id="spNTitleRow"><span class="k">Title</span><input class="pra-input" id="spNTitle" placeholder="What is it?" maxlength="200"/></div>
+      <div class="sp-field" id="spNNotesRow"><span class="k">Notes</span><textarea class="pra-input" id="spNNotes" rows="2" placeholder="Optional"></textarea></div>
+      <div class="sp-field-row">
+        <div class="sp-field"><span class="k">Date</span><input type="date" class="pra-input" id="spNDate" value="${start.getFullYear()}-${pad2(start.getMonth() + 1)}-${pad2(start.getDate())}"/></div>
+        <div class="sp-field"><span class="k">Time</span><input type="time" step="300" class="pra-input" id="spNTime" value="${pad2(start.getHours())}:${pad2(start.getMinutes())}"/></div>
+        <div class="sp-field" style="flex:.8"><span class="k">Length</span><select class="pra-select" id="spNDur">${durs.map(m => `<option value="${m}">${m} min</option>`).join('')}</select></div>
+      </div>
+      <div class="sp-field"><span class="k">On whose calendar</span><select class="pra-select" id="spNOn"></select></div>
+      <div class="sp-modal-btns"><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-n="x">Cancel</button><button type="button" class="pra-btn pra-btn-sm" id="spNGo">Book</button></div>`;
+    $('spNType').onchange = () => syncNew(true);
+    $('spNOn').onchange = () => { s.bookOn = $('spNOn').value; };
+    const inp = $('spNSearch'), res = $('spNResults');
+    inp.oninput = () => { if (nw.contact) { nw.contact = null; $('spNWrap').classList.remove('picked'); } clearTimeout(nw.timer); nw.timer = setTimeout(newSearch, 220); };
+    inp.onkeydown = (e) => {
+      if (!res.classList.contains('show')) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); nw.idx = Math.max(0, Math.min(nw.results.length - 1, nw.idx + (e.key === 'ArrowDown' ? 1 : -1))); paintNew(); }
+      else if (e.key === 'Enter' && nw.results[nw.idx]) { e.preventDefault(); pickNew(nw.results[nw.idx]); }
+    };
+    res.onmousedown = (e) => { const el = e.target.closest('[data-res]'); if (el) { e.preventDefault(); pickNew(nw.results[+el.dataset.res]); } };
+    $('spNClear').onclick = () => { nw.contact = null; inp.value = ''; $('spNWrap').classList.remove('picked'); inp.focus(); };
+    box.onclick = (e) => { if (e.target.closest('[data-n="x"]')) closeNew(); if (!e.target.closest('#spNWrap')) res.classList.remove('show'); };
+    $('spNGo').onclick = createNew;
+    $('spNew').onmousedown = (e) => { if (e.target.id === 'spNew') closeNew(); };
+    syncNew(true);
+    $('spNew').classList.add('show');
+    setTimeout(() => inp.focus(), 30);
+  }
+  function closeNew() { $('spNew').classList.remove('show'); }
+  function syncNew(setDur) {
+    const manual = $('spNType').value === 'manual';
+    $('spNLeadRow').style.display = manual ? 'none' : '';
+    $('spNTitleRow').style.display = manual ? '' : 'none';
+    $('spNNotesRow').style.display = manual ? '' : 'none';
+    $('spNGo').textContent = manual ? 'Create' : 'Book';
+    if (setDur) {
+      const et = s.cals.find(e => e.id === $('spNType').value);
+      const m = String(manual ? 30 : (et?.durationMinutes || 30)), dur = $('spNDur');
+      if (![...dur.options].some(o => o.value === m)) dur.insertAdjacentHTML('beforeend', `<option value="${m}">${m} min</option>`);
+      dur.value = m;
+    }
+    // Bookings go on CRM users only; manual events on any calendar shown.
+    const list = (s.whos || []).map(person).filter(x => manual || x.kind !== 'extra');
+    const on = $('spNOn');
+    on.innerHTML = list.length ? list.map(x => `<option value="${esc(x.id)}"${x.id === s.bookOn ? ' selected' : ''}>${esc(x.name)}</option>`).join('') : '<option value="">Turn on a team member\'s calendar</option>';
+  }
+  async function newSearch() {
+    const q = $('spNSearch').value.trim(), box = $('spNResults');
+    if (!q) { box.classList.remove('show'); return; }
+    const seq = ++nw.seq;
+    box.innerHTML = '<div class="sp-res-empty">Searching…</div>'; box.classList.add('show');
+    try {
+      const d = await (await apiFetch('/api/inbox/conversations?' + new URLSearchParams({ filter: 'everyContact', search: q, limit: 12, offset: 0 }))).json();
+      if (seq !== nw.seq) return;
+      const seen = new Set();
+      nw.results = (d.conversations || []).filter(c => c.contactId && !seen.has(c.contactId) && seen.add(c.contactId));
+      nw.idx = nw.results.length ? 0 : -1;
+      paintNew();
+    } catch { if (seq === nw.seq) box.innerHTML = '<div class="sp-res-empty">Could not search.</div>'; }
+  }
+  function paintNew() {
+    const box = $('spNResults');
+    if (!nw.results.length) { box.innerHTML = '<div class="sp-res-empty">No matches.</div>'; return; }
+    box.innerHTML = nw.results.map((c, i) => {
+      const ct = c.contact || {};
+      const name = `${ct.first || ''} ${ct.last || ''}`.trim() || c.displayName || '(no name)';
+      return `<div class="sp-res${i === nw.idx ? ' on' : ''}" data-res="${i}"><b>${esc(name)}</b>${ct.programType ? `<span class="sp-res-tag">${esc(ct.programType)}</span>` : ''}${ct.status ? `<span class="sp-res-tag">${esc(ct.status)}</span>` : ''}<span class="sp-res-sub">${esc([ct.email, ct.phone].filter(Boolean).join(' · ') || 'No email or phone')}</span></div>`;
+    }).join('');
+  }
+  function pickNew(c) {
+    const ct = { ...(c.contact || {}), id: c.contactId };
+    nw.contact = ct;
+    $('spNResults').classList.remove('show');
+    $('spNSearch').value = `${ct.first || ''} ${ct.last || ''}`.trim() || ct.email || '';
+    $('spNWrap').classList.add('picked');
+    // A gym lead defaults to the gym calendar, an online lead to online.
+    const want = /gym/i.test(ct.programType || ''), cur = s.cals.find(e => e.id === $('spNType').value);
+    if (ct.programType && cur && isGymCal(cur) !== want) { const et = s.cals.find(e => isGymCal(e) === want); if (et) { $('spNType').value = et.id; syncNew(true); } }
+  }
+  async function createNew() {
+    const manual = $('spNType').value === 'manual';
+    const start = new Date(`${$('spNDate').value}T${$('spNTime').value}`);
+    const mins = +$('spNDur').value, on = $('spNOn').value;
+    if (isNaN(start)) return toast('Pick a date and time', true);
+    if (start < new Date(Date.now() - 60000)) return toast('That time has already passed', true);
+    if (!on) return toast("Turn on a team member's calendar first", true);
+    if (!manual && !nw.contact) { $('spNSearch').focus(); return toast("Search for who you're booking", true); }
+    const title = $('spNTitle').value.trim();
+    if (manual && !title) { $('spNTitle').focus(); return toast('Give the event a title', true); }
+    const btn = $('spNGo'); btn.disabled = true; btn.textContent = manual ? 'Creating…' : 'Booking…';
+    const r = await apiFetch(manual ? '/api/scheduling/admin/manual-event' : '/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manual
+      ? { calendarUserId: on, title, startAt: start.toISOString(), durationMinutes: mins, description: $('spNNotes').value }
+      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on }) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    btn.disabled = false;
+    if (!r || !r.ok) { syncNew(false); return toast(d.error || (manual ? 'Could not create the event' : 'Could not book'), true); }
+    s.bookOn = on;
+    const who = manual ? title : (`${nw.contact.first || ''} ${nw.contact.last || ''}`.trim() || nw.contact.email || '');
+    $('spNewBox').innerHTML = `<div class="sp-done"><div class="tick">&#10003;</div><b>${manual ? 'Event created' : 'Booked'}</b><div class="sp-modal-row">${esc(who)} · ${esc(fmtWhen(start, new Date(+start + mins * 60000)))}</div><div class="pra-muted" style="font-size:.78rem">${manual ? 'On ' + esc(person(on).name) : 'Confirmation and reminders go out like a normal booking.'}</div></div><div class="sp-modal-btns" style="justify-content:center"><button type="button" class="pra-btn pra-btn-sm" data-n="x">Done</button></div>`;
+    loadCal(false); setTimeout(() => loadCal(false), 4000); setTimeout(() => loadCal(false), 12000);
+  }
+
   async function cancelBooking(ev) {
     const b = ev?.booking;
     if (!b) return;
     const name = `${b.first} ${b.last}`.trim() || 'this';
     if (!confirm(`Cancel ${name}'s ${b.eventName || 'consult'} on ${fmtWhen(ev.s, ev.e)}? This removes it from the calendar and notifies them per that calendar's cancellation settings.`)) return;
-    const r = await fetch(`/api/scheduling/admin/bookings/${encodeURIComponent(b.bookingId)}/cancel`, { method: 'POST' }).catch(() => null);
+    const r = await apiFetch(`/api/scheduling/admin/bookings/${encodeURIComponent(b.bookingId)}/cancel`, { method: 'POST' }).catch(() => null);
     if (!r || !r.ok) return toast('Could not cancel the booking', true);
     toast('Booking canceled');
     s.events = s.events.filter(x => x !== ev); renderCal(false);
@@ -636,7 +792,7 @@
     const b = ev?.booking;
     if (!b) return;
     let ct = null;
-    if (b.contactId) { const r = await fetch('/api/contacts/' + encodeURIComponent(b.contactId)).catch(() => null); if (r && r.ok) ct = (await r.json()).contact; }
+    if (b.contactId) { const r = await apiFetch('/api/contacts/' + encodeURIComponent(b.contactId)).catch(() => null); if (r && r.ok) ct = (await r.json()).contact; }
     s.contact = ct || { id: b.contactId, first: b.first, last: b.last, email: b.email, phone: b.phone };
     s.resched = { bookingId: b.bookingId, eventTypeId: b.eventTypeId, startAt: b.startAt, endAt: b.endAt, hostUserId: b.hostUserId };
     if (b.hostUserId && s.whos.includes(b.hostUserId)) s.bookOn = b.hostUserId;
@@ -647,6 +803,7 @@
     const dur = $('spDur');
     if (mins > 0) { if (![...dur.options].some(o => o.value === String(mins))) dur.insertAdjacentHTML('beforeend', `<option value="${mins}">${mins} min</option>`); dur.value = String(mins); }
     if (s.page) {
+      root.classList.add('resched');
       $('spSearchWrap').classList.add('picked');
       $('spSearch').value = `Moving: ${contactName()}`;
       $('spTitle').textContent = `Was ${fmtWhen(ev.s, ev.e)} · tap the new time`;
@@ -658,7 +815,7 @@
     const btn = $('spConfirmBook');
     btn.disabled = true; btn.textContent = s.resched ? 'Rescheduling…' : 'Booking…';
     const url = s.resched ? `/api/scheduling/admin/bookings/${encodeURIComponent(s.resched.bookingId)}/reschedule` : '/api/scheduling/admin/bookings';
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       contactId: s.contact.id, eventTypeId: $('spCal').value,
       startAt: s.pick.toISOString(), durationMinutes: +$('spDur').value, calendarUserId: s.bookOn || s.whos?.[0] || undefined,
     }) }).catch(() => null);
@@ -684,7 +841,7 @@
     if (!root) return;
     root.classList.remove('show');
     $('spConfirm').classList.remove('show');
-    hideDetail();
+    hideDetail(); $('spNew')?.classList.remove('show');
     s.pick = null;
     document.body.style.overflow = '';
     const cb = s.onDone; s.onDone = null;

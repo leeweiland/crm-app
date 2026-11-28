@@ -1258,7 +1258,12 @@ function praAppBridgeUser(req) {
   // panel is this CRM contact card, read and edited live (Lee, 2026-11-24).
   // GET /api/calls-sheet/options: the Enrolled popup's program / payment lists
   // (the app's Details panel opens this same popup, 2026-11-24).
-  const ok = (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || path === "/api/calls-sheet/options" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
+  // + the staff Calendar in the app (2026-11-28): same scheduler endpoints
+  // the CRM's Calendar page uses (view calendars, book / reschedule /
+  // cancel consults, manual events).
+  const sched = (req.method === "GET" && (path === "/api/scheduling/admin/my-calendar" || path === "/api/scheduling/admin/event-types" || path === "/api/scheduling/admin/staff-calendars" || path === "/api/inbox/conversations"))
+    || (req.method === "POST" && (path === "/api/scheduling/admin/bookings" || path === "/api/scheduling/admin/manual-event" || path === "/api/scheduling/admin/manual-event/delete" || /^\/api\/scheduling\/admin\/bookings\/[^/]+\/(reschedule|cancel)$/.test(path)));
+  const ok = sched || (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || path === "/api/calls-sheet/options" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
   if (!ok) return null;
   // Which app admin did it (x-pra-app-actor), so "recorded by" shows their name.
   const actor = String(req.headers["x-pra-app-actor"] || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);
