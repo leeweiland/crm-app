@@ -150,6 +150,7 @@ window.EnrollPopup = (function () {
     backdropEl.className = "enroll-modal-backdrop show";
     backdropEl.innerHTML = `
       <div class="pra-panel modal-box">
+        <button type="button" class="popup-x" id="epCloseX" title="Close">&times;</button>
         <div class="pra-h2" style="margin-bottom:4px" id="epTitle">${KIND_TITLES[initialKind]}</div>
         <div class="pra-muted" style="font-size:.82rem;margin-bottom:12px">${esc([contact.first, contact.last].filter(Boolean).join(" ") || "This contact")} -- <span id="epSubtitle">${KIND_SUBTITLES[initialKind]}</span></div>
 
@@ -347,6 +348,7 @@ window.EnrollPopup = (function () {
       document.body.appendChild(box);
     });
     backdropEl.querySelector("#epCancelBtn").onclick = requestClose;
+    backdropEl.querySelector("#epCloseX").onclick = requestClose;
     backdropEl.addEventListener("click", (e) => { if (e.target === backdropEl) requestClose(); });
     backdropEl.querySelector("#epSaveBtn").onclick = async () => {
       const btn = backdropEl.querySelector("#epSaveBtn"), msg = backdropEl.querySelector("#epMsg");

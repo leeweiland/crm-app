@@ -124,7 +124,7 @@ async function renewalRows(start, end, program, fresh) {
       if (k !== "new" && k !== "renewal") continue;
       if ((e.programType || prog) !== program) continue;
       const s = ymd(e.start), en = ymd(e.end);
-      if (en) blocks.push({ kind: k, start: s, end: en, amount: num(e.amount), program: e.program || "" });
+      if (en) blocks.push({ kind: k, start: s, end: en, amount: num(e.amount), program: e.program || "", soldOn: ymd(e.enrolledOn) || ymd(e.at) || s });
     }
     const curEnd = ymd(c.cur_end), curStart = ymd(c.cur_start);
     if (curEnd && prog === program && !blocks.some(b => b.end === curEnd)) blocks.push({ kind: "current", start: curStart, end: curEnd, amount: 0, program: "" });
@@ -138,14 +138,14 @@ async function renewalRows(start, end, program, fresh) {
         const winLo = addDaysYmd(b.end, -75), winHi = addDaysYmd(b.end, 120);
         const cands = (renewByContact.get(c.id) || []).filter(r => r.d >= winLo && r.d <= winHi && (!ymd(r.end) || ymd(r.end) > b.end));
         const pick = cands.find(r => ymd(r.start) || ymd(r.end)) || cands[0];
-        if (pick) next = { start: ymd(pick.start), end: ymd(pick.end), amount: cands.reduce((s, r) => s + (r.amt || 0), 0), program: "" };
+        if (pick) next = { start: ymd(pick.start), end: ymd(pick.end), amount: cands.reduce((s, r) => s + (r.amt || 0), 0), program: "", soldOn: pick.d };
       }
       out.push({ contactId: c.id, first: c.first || "", last: c.last || "", email: c.email || "", phone: c.phone || "", status: c.status || "",
         programType: prog, oldStart: b.start, oldEnd: b.end, oldProgram: b.program,
-        newStart: next?.start || "", newEnd: next?.end || "", revenue: next ? next.amount : 0, renewed: !!next });
+        newStart: next?.start || "", newEnd: next?.end || "", revenue: next ? next.amount : 0, renewed: !!next, renewedOn: next?.soldOn || "" });
     });
   }
-  return out.sort((a, b) => a.oldEnd.localeCompare(b.oldEnd));
+  return out.sort((a, b) => (b.renewedOn || b.oldEnd).localeCompare(a.renewedOn || a.oldEnd));
 }
 
 // Booked online calls + gym sessions in [start, end] (calendar day of startAt, Anchorage).
@@ -173,10 +173,10 @@ function bookingRows(start, end) {
       bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, hostUserId: hostOf(b.calendarId), timezone: b.timezone || "",
       kind: isGym ? "gym" : "online", eventName: et.name || et.title || "", status: b.status || "confirmed",
       first: c.first || nf || "", last: c.last || nl.join(" "), email: c.email || b.email || "", phone: c.phone || b.phone || "",
-      contactStatus: c.status || "", application,
+      contactStatus: c.status || "", application, createdAt: b.createdAt || b.startAt,
     });
   }
-  return out.sort((a, b) => a.startAt.localeCompare(b.startAt));
+  return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.startAt.localeCompare(a.startAt));
 }
 
 // Money tiles -- the Reporting tab's own numbers for the same range.

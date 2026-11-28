@@ -1251,3 +1251,8 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* Inbox "Active" (away) and "via Gmail" toggles hidden everywhere (Lee, 2026-11-27);
    their saved settings keep working as they are. */
 #awayToggleBtn, #awayToggleLabel, #emailProviderToggleBtn, #emailProviderToggleLabel { display: none !important; }
+
+/* × close button at the top-right of popup boxes (Enroll / Hold) -- Lee, 2026-11-27. */
+.modal-box { position: relative; }
+.popup-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font-size: 1.15rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.popup-x:hover { border-color: var(--pra-blue); color: var(--pra-blue); }

@@ -36,8 +36,9 @@ window.HoldPopup = (function () {
     close();
     backdropEl = document.createElement("div");
     backdropEl.className = "enroll-modal-backdrop show";
-    backdropEl.innerHTML = `<div class="pra-panel modal-box">${html}</div>`;
+    backdropEl.innerHTML = `<div class="pra-panel modal-box"><button type="button" class="popup-x" title="Close">&times;</button>${html}</div>`;
     document.body.appendChild(backdropEl);
+    backdropEl.querySelector('.popup-x').onclick = close;
     backdropEl.addEventListener("click", e => { if (e.target === backdropEl) close(); });
     return backdropEl;
   }
