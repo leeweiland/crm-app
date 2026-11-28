@@ -391,7 +391,7 @@
   // Calendars shown = a multi-select of staff (My calendar + team), saved in
   // localStorage so it sticks across reloads (Lee, 2026-11-28). Each person
   // gets a color; Alexis's matches her Google Calendar teal.
-  const PALETTE = ['#009bff', '#3fa58f', '#d9a93b', '#7986cb', '#e67c73', '#b264d6', '#5fae4e'];
+  const PALETTE = ['#009bff', '#f08a4b', '#d9a93b', '#7986cb', '#e67c73', '#b264d6', '#5fae4e'];
   const WHO_KEY = 'spCalendars';
   let staffCache = null;
   async function setupWho() {
@@ -402,7 +402,8 @@
     const me = all.find(x => x.id === (window.crmMe?.id || staffCache.meId)) || all.find(x => x.email && x.email.toLowerCase() === myEmail);
     const rest = all.filter(x => x !== me);
     s.people = [...(me ? [{ ...me, name: 'My calendar' }] : []), ...rest]
-      .map((p, i) => ({ ...p, color: /alexis/i.test(p.name) ? '#3fa58f' : PALETTE[i % PALETTE.length] }));
+      // Alexis = aquamarine (goes with the gym-consult neon pink, Lee 2026-11-28).
+      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ee8d4', mix: .55 } : { ...p, color: PALETTE[i % PALETTE.length] });
     if (!s.people.length) s.people = [{ id: window.crmMe?.id || '', name: 'My calendar', kind: 'user', color: PALETTE[0] }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
     let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
@@ -557,7 +558,7 @@
       for (const e of r.d.events || []) {
         const ex = seen.get(e.id);
         if (ex) { (ex.also = ex.also || []).push(r.who); continue; }
-        const ev = { ...e, owner: r.who, ownerColor: p.color, s: new Date(e.start), e: new Date(e.end) };
+        const ev = { ...e, owner: r.who, ownerColor: p.color, ownerMix: p.mix, s: new Date(e.start), e: new Date(e.end) };
         seen.set(e.id, ev);
         s.events.push(ev);
       }
@@ -679,7 +680,7 @@
   // Pink edge = gym consults only (gym bookings, or a Google event called
   // "Gym consult..."), not personal gym stuff.
   const isGymEv = (e) => e.booking ? e.booking.kind === 'gym' : /gym\s*consult/i.test(e.title || '');
-  const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, .42)}${e.booking ? '' : `;border-left-color:${isGymEv(e) ? '#ff4fa3' : c}`}` : ''; };
+  const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, e.color ? .42 : (e.ownerMix || .42))}${e.booking ? '' : `;border-left-color:${isGymEv(e) ? '#ff4fa3' : c}`}` : ''; };
   const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
   // Google-style layout. Overlapping events that start within 30 min of
   // each other form a group and share the width (col / n). An event that
