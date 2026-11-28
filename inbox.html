@@ -122,9 +122,6 @@
      badge comment above) -- only the icon's COLOR changes with whether a
      booking exists, never the space it takes, so it can't shift anything
      else in the row left/right depending on which contacts have one. */
-  .convo-booking-mark { width: 16px; flex-shrink: 0; display: inline-flex; color: var(--pra-border); }
-  .convo-booking-mark.on { color: var(--pra-green); }
-  .convo-booking-mark svg { width: 15px; height: 15px; }
   /* Two rows, both plain single-line flex rows (never wrap) -- row 1 is
      identity + metadata (name, status, assigned, type, time), row 2 is the
      message preview + pin/star. Name and preview are the only two elements
@@ -659,7 +656,6 @@ const STAR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5
 // indicator (see convoRowHtml). SPARKLE_ICON/COPY_ICON/CALENDAR_ICON and
 // zoomLinkHtml() (the panel's own AI-draft/zoom/schedule icons) now live in
 // conversation-panel.js -- only this file's own sidebar-row icons stay here.
-const BOOKING_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4" stroke="var(--pra-black,#000)" stroke-width="1.8" stroke-linecap="round"/><path d="M7.5 13l2.7 2.7L16.5 9.5" stroke="var(--pra-black,#000)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 // WhatsApp-style read receipts, same as chat-app's: one grey check (sent),
 // two grey checks (delivered), two blue checks (read -- an email "opened"
 // event stands in for read, since SMS has no carrier-level read receipt).
@@ -1090,7 +1086,6 @@ function convoRowHtml(c) {
           ${c.pinned ? `<span class="convo-pinned-mark" title="Pinned">${PIN_ICON}</span>` : ''}
           <span class="convo-name">${escapeHtml(c.displayName)}</span>
           ${c.contactId ? convoStatusFieldHtml(c) : ''}
-          ${c.contactId ? `<span class="convo-booking-mark${c.hasUpcomingBooking ? ' on' : ''}" title="${c.hasUpcomingBooking ? 'Has an upcoming booking' : 'No upcoming booking'}">${BOOKING_ICON}</span>` : ''}
           ${c.contactId ? ownerFieldHtml(c.contact, 'convo-owner-field') : ''}
           ${c.contactId ? `<span class="pra-badge pra-badge-${c.contact?.programType || ''}" data-type-badge style="font-size:.56rem;padding:2px 7px">${typeBadgeInnerHtml(c.contact?.programType)}</span>` : ''}
           <div class="convo-time${hasUnread ? ' has-unread' : ''}">${fmtShort(c.lastAt)}</div>
