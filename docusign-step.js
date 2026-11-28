@@ -42,8 +42,8 @@ window.DocusignStep = (function () {
       if (!cfg.canEdit) return `<div class="ds-status">DocuSign isn't connected yet. Ask Lee to connect it.</div>`;
       return `<div class="ds-setup">
         <div><b>Connect DocuSign</b> (admin only)</div>
-        <label>App ID (Integration Key)</label><input class="pra-input" data-k="integrationKey" autocomplete="off" name="ds-app-id" placeholder="${cfg.keySet ? "saved" : "paste from DocuSign Apps and Keys"}">
-        <label>Secret key</label><input class="pra-input" data-k="secret" type="password" autocomplete="new-password" name="ds-app-secret" placeholder="${cfg.configured ? "saved" : "paste the secret key"}">
+        <label>App ID (Integration Key)</label><input class="pra-input" data-k="integrationKey" type="text" autocomplete="off" name="ds-app-id" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="${cfg.keySet ? "saved" : "paste from DocuSign Apps and Keys"}">
+        <label>Secret key</label><input class="pra-input" data-k="secret" type="text" style="-webkit-text-security:disc" autocomplete="off" name="ds-app-secret" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="${cfg.configured ? "saved" : "paste the secret key"}">
         <label>Account</label><select class="pra-select" data-k="env"><option value="demo"${cfg.env !== "prod" ? " selected" : ""}>Developer (testing)</option><option value="prod"${cfg.env === "prod" ? " selected" : ""}>Live (after go-live)</option></select>
         <label>Redirect URI to add in DocuSign</label><code>${esc(cfg.redirectUri)}</code>
         <div class="ds-row" style="margin-top:10px"><button type="button" class="ds-btn" data-a="save">Save</button>${cfg.configured ? `<a class="ds-btn" style="text-decoration:none" href="/api/docusign/connect" target="_blank" rel="noopener">Connect DocuSign</a>` : ""}${cfg.connected && cfg.env !== "prod" ? `<button type="button" class="ds-btn" data-a="warmup">Run go-live test calls</button>` : ""}</div>
@@ -69,7 +69,10 @@ window.DocusignStep = (function () {
     function wireSetup() {
       const save = root.querySelector('[data-a="save"]');
       if (save) save.onclick = async () => {
-        const body = {}; root.querySelectorAll(".ds-setup [data-k]").forEach(el => { body[el.dataset.k] = el.value; });
+        const body = {}; root.querySelectorAll(".ds-setup [data-k]").forEach(el => { body[el.dataset.k] = el.value.trim(); });
+        if (/@/.test(body.integrationKey || "")) { status("That's an email, not the App ID. A password manager may have filled it in: paste the Integration Key (it looks like 4cd4be06-...).", "err"); return; }
+        if (body.integrationKey && !/^[0-9a-f-]{36}$/i.test(body.integrationKey)) { status("The App ID should look like 4cd4be06-0626-40ce-... (36 characters).", "err"); return; }
+        if (body.secret && !/^[0-9a-f-]{36}$/i.test(body.secret)) { status("That doesn't look like a DocuSign secret key (36 characters like f7738d69-...). A password manager may have filled it in.", "err"); return; }
         try { await api("/api/docusign/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); render(); } catch (e) { status(esc(e.message), "err"); }
       };
       const warm = root.querySelector('[data-a="warmup"]');
