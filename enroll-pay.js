@@ -35,13 +35,13 @@ window.EnrollPay = (function () {
       .ep-pay { margin-top:10px; }
       .ep-cf { border:1px solid var(--pra-border,#2a2a33); border-radius:10px; background:#0b0b0e; margin-bottom:8px; overflow:hidden; }
       .ep-cf-row { display:flex; gap:8px; } .ep-cf-row .ep-cf { flex:1; min-width:0; }
-      .ep-pay-btn { display:block; width:100%; border:0; border-radius:10px; padding:14px 12px; margin-top:4px; background:#16a34a; color:#fff; font:inherit; font-weight:800; font-size:1rem; letter-spacing:.02em; cursor:pointer; transition:background .15s, box-shadow .15s; }
+      .ep-pay-btn { display:inline-block; width:auto; border:0; border-radius:8px; padding:8px 16px; margin-top:2px; background:#16a34a; color:#fff; font:inherit; font-weight:700; font-size:.86rem; cursor:pointer; transition:background .15s, box-shadow .15s; }
       .ep-pay-btn:hover { filter:brightness(1.08); }
       .ep-pay-btn:disabled { opacity:.55; cursor:default; }
       .ep-pay-btn.glow { background:#22c55e; box-shadow:0 0 14px rgba(34,197,94,.9), 0 0 30px rgba(34,197,94,.5); animation:epGlow 1.6s ease-in-out infinite; }
       @keyframes epGlow { 50% { box-shadow:0 0 22px rgba(34,197,94,1), 0 0 44px rgba(34,197,94,.6); } }
-      .ep-pay-apps { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
-      .ep-pay-app { flex:1; min-width:120px; text-align:center; padding:10px; border-radius:10px; border:1px solid var(--pra-blue,#009bff); color:var(--pra-blue,#009bff); text-decoration:none; font-weight:700; font-size:.9rem; }
+      .ep-pay-apps { display:inline-flex; gap:8px; flex-wrap:wrap; margin:2px 0 0 6px; vertical-align:top; }
+      .ep-pay-app { display:inline-block; text-align:center; padding:7px 14px; border-radius:8px; border:1px solid var(--pra-blue,#009bff); color:var(--pra-blue,#009bff); text-decoration:none; font-weight:700; font-size:.86rem; }
       .ep-pay-app:hover { background:rgba(0,155,255,.12); color:#fff; }
       .ep-pay-status { margin-top:8px; font-size:.84rem; line-height:1.4; }
       .ep-pay-status.wait { color:#ffd36b; } .ep-pay-status.ok { color:#4ade80; font-weight:700; } .ep-pay-status.err { color:#ff6b6b; }
