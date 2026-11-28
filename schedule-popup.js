@@ -532,7 +532,7 @@
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
         ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span>${esc([b.email, b.phone].filter(Boolean).join(' · '))}</div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
-        ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span>${esc(b.notes)}</div>` : ''}
+        ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span><span style="white-space:pre-wrap;font-weight:400">${esc(b.notes)}</span></div>` : ''}
         <div class="sp-app"><span class="k" style="color:var(--pra-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Application</span>
           ${b.application?.length ? b.application.map(x => `<div class="q">${esc(String(x.q).trim())}</div><div class="a">${esc(String(x.a).trim())}</div>`).join('') : '<div class="pra-muted" style="font-size:.82rem;margin-top:6px">No application on file.</div>'}
         </div>`;

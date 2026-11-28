@@ -1855,6 +1855,24 @@ export async function handleSchedulingRequest(req, res, url) {
   // Calendar page (2026-11-28): Google events that are CRM bookings carry
   // the booking (lead, application, ids) so a tap can show details and
   // cancel / reschedule. Matched by the Google event id saved on the booking.
+  function notesToApplication(notes, et) {
+    const text = String(notes);
+    const labels = (et.questions || []).filter(q => !CORE_QUESTION_TYPES.includes(q.type) && q.label).map(q => String(q.label).trim());
+    const hits = [];
+    for (const l of labels) { const i = text.indexOf(l + ":"); if (i >= 0) hits.push({ l, i }); }
+    hits.sort((a, b) => a.i - b.i);
+    if (hits.length) {
+      const out = [];
+      const pre = text.slice(0, hits[0].i).trim();
+      if (pre) out.push({ q: "Notes", a: pre });
+      hits.forEach((h, k) => { const a = text.slice(h.i + h.l.length + 1, k + 1 < hits.length ? hits[k + 1].i : text.length).trim(); if (a) out.push({ q: h.l, a }); });
+      return out;
+    }
+    // No labels known: "Question:\nAnswer" blocks split by blank lines.
+    const blocks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    const out = blocks.map(s => { const m = s.match(/^([^\n]{2,300}?):\s*\n([\s\S]+)$/); return m ? { q: m[1].trim(), a: m[2].trim() } : null; });
+    return out.every(Boolean) ? out : [];
+  }
   // Google's event palette (colorId -> color), same for every account.
   const GCAL_EVENT_COLORS = { 1: "#7986cb", 2: "#33b679", 3: "#8e24aa", 4: "#e67c73", 5: "#f6bf26", 6: "#f4511e", 7: "#039be5", 8: "#616161", 9: "#3f51b5", 10: "#0b8043", 11: "#d50000" };
   function attachBookingsToEvents(events, hostUserId, calendarId) {
@@ -1882,13 +1900,18 @@ export async function handleSchedulingRequest(req, res, url) {
       let fa = b.formAnswers, labels = b.formAnswerLabels;
       if ((!fa || !Object.keys(fa).length) && et.linkedFormId) { const l = linkedFormAnswers(et, b.contactId); if (l) { fa = l.formAnswers; labels = l.formAnswerLabels; } }
       const codeKeys = new Set(Object.keys(labels || {}).filter(k => labels[k]));
-      const application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
+      let application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
+      let notes = b.notes || "";
+      // The calendar's own questions are saved as `notes` text
+      // ("Question:\nAnswer" blocks, or one run-on line on older bookings):
+      // split them back into questions by the event type's question labels.
+      if (!application.length && notes) { const parsed = notesToApplication(notes, et); if (parsed.length) { application = parsed; notes = ""; } }
       const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
       ev.booking = {
         bookingId: b.id, contactId: b.contactId || null, eventTypeId: b.eventTypeId, eventName: et.name || et.title || "",
         kind: /gym/i.test(`${et.name || ""} ${et.slug || ""}`) ? "gym" : "online", startAt: b.startAt, endAt: b.endAt || "", hostUserId,
         first: c.first || nf || "", last: c.last || nl.join(" "), email: c.email || b.email || "", phone: c.phone || b.phone || "",
-        contactStatus: c.status || "", source: b.source || "", notes: b.notes || "", application,
+        contactStatus: c.status || "", source: b.source || "", notes, application,
       };
     }
   }
