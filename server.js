@@ -29,6 +29,7 @@ import { handleTrackingRequest } from "./tracking_backend.js";
 import { handleFormsRequest } from "./forms_backend.js";
 import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_backend.js";
 import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
+import { handleDocusignRequest } from "./docusign_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
 import "./strength_protocol.js"; // registers the Bodyweight Strength Protocol funnel
 import { handleSchedulingRequest } from "./scheduling_backend.js";
@@ -237,6 +238,7 @@ createServer(async (req, res) => {
   if (await handleTrackingRequest(req, res, url)) return;
   if (await handleProductFunnels(req, res, url)) return;
   if (await handleEnrollPayRequest(req, res, url)) return;
+  if (await handleDocusignRequest(req, res, url)) return;
   if (await handleChallengeRequest(req, res, url)) return;
   if (await handleFormsRequest(req, res, url)) return;
   if (await handleSchedulingRequest(req, res, url)) return;
