@@ -517,6 +517,29 @@ for (const id of ['lgStart', 'lgEnd']) document.getElementById(id).onchange = ()
   loadAll();
 };
 document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; store.set('logs.tab', state.tab); loadAll(); });
+// Swipe left / right on the page = next / previous tab (Lee, 2026-11-27).
+// Horizontal and clearly sideways only, so vertical scrolling is untouched.
+function goTab(step) {
+  const btns = [...document.querySelectorAll('#lgTabs .tab-btn')];
+  const i = btns.findIndex(b => b.dataset.tab === state.tab);
+  const next = btns[i + step];
+  if (!next) return;
+  next.click();
+  next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+}
+let tabSwipe = null;
+const swipeArea = document.querySelector('.app-main');
+swipeArea.addEventListener('touchstart', (e) => {
+  if (e.target.closest('.lg-overlay, .tabs, input, select, textarea, .mobile-select-menu')) { tabSwipe = null; return; }
+  const t = e.touches[0]; tabSwipe = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+swipeArea.addEventListener('touchend', (e) => {
+  if (!tabSwipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - tabSwipe.x, dy = t.clientY - tabSwipe.y;
+  tabSwipe = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+  goTab(dx < 0 ? 1 : -1);
+}, { passive: true });
 
 // ── money tiles ──────────────────────────────────────────────────────────
 let kpiData = null, kpiKey = '';
