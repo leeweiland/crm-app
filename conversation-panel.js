@@ -1804,6 +1804,7 @@
             <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
           </span>
           <div class="chat-panel-sub">
+            <div class="cph-main">
             <div class="cph-full cph-contact">${contact?.email ? escapeHtml(contact.email) : ''}${phoneLink ? `<span class="cph-phone-inline">${contact?.email ? ' · ' : ''}${phoneLink}</span>` : ''}</div>
             ${state.upcomingBooking ? `<div class="cph-full cph-booking">${bookingLinkHtml()}</div>` : ''}
             <div class="cph-left cph-timezoom">${[
@@ -1813,14 +1814,15 @@
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
               zoomLinkHtml(config.currentUser),
             ].filter(Boolean).join(' · ')}</div>
+            <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
+            <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
+            </div>
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
             <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
             </div>
-            <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
-            <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
           </div>
         </div>
       ` : '';

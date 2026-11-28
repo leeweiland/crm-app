@@ -46,7 +46,7 @@
   /* The rows glow ~10px past their own box -- the sticky header (and the
      sticky column headers) paint black a little wider than the content so
      no glow shows beside them while the rows scroll under (Lee, 2026-11-27). */
-  .lg-sticky::before { content: ""; position: absolute; top: -30px; bottom: 0; left: -32px; right: -32px; background: var(--pra-black-soft); z-index: -1; pointer-events: none; }
+  .lg-sticky { box-shadow: 0 0 0 32px var(--pra-black-soft); clip-path: inset(-30px -32px 0 -32px); }
   .lg-table thead th { box-shadow: 0 -12px 0 var(--pra-black-soft); }
   .lg-table thead th:first-child { box-shadow: 0 -12px 0 var(--pra-black-soft), -32px 0 0 var(--pra-black-soft), -32px -12px 0 var(--pra-black-soft); }
   .lg-table thead th:last-child { box-shadow: 0 -12px 0 var(--pra-black-soft), 32px 0 0 var(--pra-black-soft), 32px -12px 0 var(--pra-black-soft); }

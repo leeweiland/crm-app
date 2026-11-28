@@ -738,6 +738,38 @@ document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
   else if (isActivity) loadActivity();
   else loadItems();
 });
+// Swipe left / right = next / previous tab, same as Logs (Lee, 2026-11-28).
+// Clearly sideways swipes only; never inside an open chat, a popup, a form
+// field or anything that scrolls sideways itself (tab bar, filter chips).
+(() => {
+  const area = document.querySelector('.app-main');
+  if (!area) return;
+  const scrollsX = (el) => {
+    for (let n = el; n && n !== area; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  };
+  let start = null;
+  area.addEventListener('touchstart', (e) => {
+    start = null;
+    if (e.touches.length !== 1) return;
+    if (document.getElementById('chatView')?.classList.contains('thread-open')) return;
+    if (e.target.closest('.chat-panel, .pra-modal, [role="dialog"], .mobile-select-menu, input, select, textarea, [contenteditable]') || scrollsX(e.target)) return;
+    const t = e.touches[0]; start = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  area.addEventListener('touchend', (e) => {
+    if (!start) return;
+    const t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const btns = [...document.querySelectorAll('.tabs .tab-btn')];
+    const next = btns[btns.findIndex(b => b.classList.contains('active')) + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    next.click();
+    next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, { passive: true });
+})();
 
 // ── Away toggle -- self-service switch that hands a user's own leads to
 // AI Active until they flip back. Only ever shown to a user an admin has
