@@ -78,8 +78,10 @@ async function linkRows(rows) {
     return { r, c };
   });
 }
+// The CRM contact's own name wins over whatever was typed on the sheet row
+// (Lee, 2026-11-27: "Dora Deniz" on the sheet is the contact Dora Laureano).
 const sheetPerson = ({ r, c }) => ({
-  contactId: c?.id || null, first: r.first || c?.first || "", last: r.last || c?.last || "",
+  contactId: c?.id || null, first: c?.first || r.first || "", last: c?.last || r.last || "",
   email: r.email || c?.email || "", phone: c?.phone || r.phone || "", status: c?.status || "",
 });
 
