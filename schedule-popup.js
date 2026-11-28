@@ -47,16 +47,24 @@
   .sp-overlay .cal-slot:nth-child(2n) { border-bottom-color: rgba(255,255,255,.08); }
   .sp-overlay .cal-slot:hover { background: rgba(0,155,255,.14); }
   .sp-overlay .cal-slot.past { background: rgba(255,255,255,.025); cursor: default; }
-  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid rgba(0,0,0,.55); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
+  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid var(--pra-panel); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
   .sp-overlay .cal-ev:hover { filter: brightness(1.2); z-index: 5; }
   .sp-overlay .cal-ev.bk { background: #11425f; border-left-color: #39ff14; }
   .sp-overlay .cal-ev.bk.gym { border-left-color: #ff4fa3; }
+  .sp-who { position: relative; }
+  .sp-who-btn { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 !important; }
+  .sp-who-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 25; min-width: 220px; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.6); padding: 6px; }
+  .sp-who-menu.show { display: block; }
+  .sp-who-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: .84rem; user-select: none; }
+  .sp-who-item:hover { background: rgba(0,155,255,.12); }
+  .sp-who-item input { width: 16px; height: 16px; margin: 0; accent-color: var(--pra-blue); }
+  .sp-who-item i { width: 11px; height: 11px; border-radius: 3px; flex: none; }
   .sp-overlay .cal-ev-acts { position: absolute; top: 3px; right: 3px; display: flex; gap: 3px; }
   .sp-overlay .cal-ev-acts button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; font-size: .8rem; line-height: 1; }
   .sp-overlay .cal-ev-acts button:hover { border-color: #009bff; }
   .sp-overlay .cal-ev-acts button.del:hover { border-color: #ff4d3d; color: #ff4d3d; }
   .sp-overlay .cal-ev-acts svg { width: 13px; height: 13px; }
-  .sp-overlay .cal-ev b { display: block; font-size: .64rem; color: #9fd3ff; font-weight: 700; }
+  .sp-overlay .cal-ev b { display: block; font-size: .64rem; color: rgba(255,255,255,.72); font-weight: 700; }
   .sp-overlay .cal-ev.pick { pointer-events: none; background: rgba(57,255,20,.2); border-left-color: #39ff14; color: #fff; box-shadow: 0 0 10px rgba(57,255,20,.35); z-index: 3; }
   .sp-overlay .cal-ev.pick b { color: #b6ff9c; }
   .sp-overlay .cal-now { position: absolute; left: 0; right: 0; height: 2px; background: #ff4d3d; z-index: 2; pointer-events: none; }
@@ -95,6 +103,7 @@
     .sp-close { width: 28px; height: 28px; font-size: .95rem; }
     .sp-overlay .cal-bar { gap: 6px; padding: 6px 10px 8px; }
     .sp-overlay .cal-bar select { max-width: 32%; font-size: .72rem; padding: 5px 6px; }
+    .sp-who { max-width: 32%; } .sp-who-btn { max-width: 100%; font-size: .72rem !important; }
     .sp-overlay .cal-label { order: 9; flex-basis: 100%; font-size: .85rem; }
     .sp-overlay .cal-mday { min-height: 64px; }
     .sp-overlay .cal-mev { display: none; }
@@ -138,7 +147,7 @@
       <button type="button" class="sp-close" id="spClose" title="Close">&times;</button>
     </div>
     <div class="cal-bar">
-      <select class="pra-select" id="spWho" title="Whose calendar"></select>
+      <div class="sp-who" id="spWhoWrap"><button type="button" class="cal-btn sp-who-btn" id="spWhoBtn" title="Which calendars to show">My calendar &#9662;</button><div class="sp-who-menu" id="spWhoMenu"></div></div>
       <select class="pra-select" id="spCal" title="Which booking calendar"></select>
       <select class="pra-select" id="spDur">
         <option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option>
@@ -170,7 +179,7 @@
   let root = null;
   const $ = (id) => document.getElementById(id);
   const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30, SLOT_PX = 48;
-  const s = { who: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0, resched: null, onDone: null, page: false };
+  const s = { whos: [], forceWho: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0, resched: null, onDone: null, page: false };
   const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const sameDay = (a, b) => a.toDateString() === b.toDateString();
@@ -257,7 +266,7 @@
     const { contactId, kind = 'online', resched = null, usage = null, onDone = null } = opts || {};
     if (!contactId) return toast('Match this conversation to a contact first', true);
     s.resched = resched; s.onDone = onDone;
-    if (resched?.hostUserId) s.who = resched.hostUserId;
+    s.forceWho = resched?.hostUserId || '';
     const r = await fetch('/api/contacts/' + encodeURIComponent(contactId)).catch(() => null);
     if (!r || !r.ok) return toast('Could not open this contact', true);
     s.contact = (await r.json()).contact;
@@ -285,14 +294,45 @@
     document.body.style.overflow = 'hidden';
     loadCal(true);
   }
+  // Calendars shown = a multi-select of staff (My calendar + team), saved in
+  // localStorage so it sticks across reloads (Lee, 2026-11-28). Each person
+  // gets a color; Alexis's matches her Google Calendar teal.
+  const PALETTE = ['#009bff', '#3fa58f', '#d9a93b', '#7986cb', '#e67c73', '#b264d6', '#5fae4e'];
+  const WHO_KEY = 'spCalendars';
   async function setupWho() {
     await window.crmNavReady;
     const me = window.crmMe || {};
     const team = (window.crmTeamUsers || []).filter(u => u.id !== me.id);
-    const whoSel = $('spWho');
-    whoSel.innerHTML = `<option value="${esc(me.id || '')}">My calendar</option>` + team.map(u => `<option value="${esc(u.id)}">${esc(`${u.first || ''} ${u.last || ''}`.trim())}'s calendar</option>`).join('');
-    if (s.who && [...whoSel.options].some(o => o.value === s.who)) whoSel.value = s.who; else s.who = whoSel.value;
-    whoSel.onchange = () => { s.who = whoSel.value; s.pick = null; showConfirm(); loadCal(false); };
+    s.people = [{ id: me.id || '', name: 'My calendar' }, ...team.map(u => ({ id: u.id, name: `${u.first || ''} ${u.last || ''}`.trim() || u.email || 'Team member' }))]
+      .map((p, i) => ({ ...p, color: /alexis/i.test(p.name) ? '#3fa58f' : PALETTE[i % PALETTE.length] }));
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
+    let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
+    if (!whos.length) whos = [s.people[0].id];
+    if (s.forceWho && s.people.some(p => p.id === s.forceWho) && !whos.includes(s.forceWho)) whos = [...whos, s.forceWho];
+    s.whos = whos;
+    s.bookOn = s.forceWho && whos.includes(s.forceWho) ? s.forceWho : whos[0];
+    paintWho();
+    if (!s.whoWired) {
+      s.whoWired = true;
+      $('spWhoBtn').onclick = (e) => { e.stopPropagation(); $('spWhoMenu').classList.toggle('show'); };
+      document.addEventListener('mousedown', (e) => { if (!e.target.closest('#spWhoWrap')) $('spWhoMenu').classList.remove('show'); });
+      $('spWhoMenu').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-who]');
+        if (!cb) return;
+        let next = cb.checked ? [...s.whos, cb.dataset.who] : s.whos.filter(id => id !== cb.dataset.who);
+        if (!next.length) { cb.checked = true; return toast('Keep at least one calendar on', true); }
+        s.whos = s.people.map(p => p.id).filter(id => next.includes(id));
+        if (!s.whos.includes(s.bookOn)) s.bookOn = s.whos[0];
+        try { localStorage.setItem(WHO_KEY, JSON.stringify(s.whos)); } catch {}
+        paintWho(); s.pick = null; showConfirm(); loadCal(false);
+      });
+    }
+  }
+  const person = (id) => (s.people || []).find(p => p.id === id) || { id, name: 'Calendar', color: PALETTE[0] };
+  function paintWho() {
+    const on = s.whos.map(person);
+    $('spWhoBtn').innerHTML = `${esc(on.length === 1 ? on[0].name : `${on.length} calendars`)} &#9662;`;
+    $('spWhoMenu').innerHTML = s.people.map(p => `<label class="sp-who-item"><input type="checkbox" data-who="${esc(p.id)}"${s.whos.includes(p.id) ? ' checked' : ''}/><i style="background:${p.color}"></i>${esc(p.name)}</label>`).join('');
   }
 
   // ── Page mode (calendar.html, Lee 2026-11-28) ─────────────────────────
@@ -396,19 +436,29 @@
     const [a, b] = visibleRange();
     const seq = ++s.loadSeq;
     renderCal(scrollToMorning);
-    try {
-      const res = await fetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}${s.who ? `&userId=${encodeURIComponent(s.who)}` : ''}`);
-      const d = await res.json();
-      if (seq !== s.loadSeq) return;
-      if (!res.ok) throw new Error(d.error || 'Could not load the calendar');
-      s.events = (d.events || []).map(e => ({ ...e, s: new Date(e.start), e: new Date(e.end) }));
-      s.calendarId = d.calendarId || '';
-      $('spSub').textContent = d.mode === 'busy' ? 'Busy times only' : '';
-    } catch (e) {
-      if (seq !== s.loadSeq) return;
-      s.events = [];
-      $('spSub').textContent = e.message;
+    const whos = [...(s.whos || [''])];
+    const results = await Promise.all(whos.map(async (who) => {
+      try {
+        const res = await fetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}${who ? `&userId=${encodeURIComponent(who)}` : ''}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Could not load the calendar');
+        return { who, d };
+      } catch (e) { return { who, err: e.message }; }
+    }));
+    if (seq !== s.loadSeq) return;
+    const seen = new Set(), notes = [];
+    s.events = [];
+    for (const r of results) {
+      const p = person(r.who);
+      if (r.err) { notes.push(`${p.name}: ${r.err}`); continue; }
+      if (r.d.mode === 'busy') notes.push(`${p.name}: busy times only`);
+      for (const e of r.d.events || []) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        s.events.push({ ...e, owner: r.who, ownerColor: p.color, s: new Date(e.start), e: new Date(e.end) });
+      }
     }
+    $('spSub').textContent = notes.join(' · ');
     renderCal(false);
   }
   function renderCal(scrollToMorning) {
@@ -455,16 +505,18 @@
       const dayTo = new Date(d); dayTo.setHours(HOUR_TO, 0, 0, 0);
       const dayEvs = s.events.filter(e => !e.allDay && e.s < dayTo && e.e > dayFrom).map(e => ({ e, s0: +(e.s < dayFrom ? dayFrom : e.s), e0: +(e.e > dayTo ? dayTo : e.e) }));
       layoutOverlaps(dayEvs);
-      // Events share the column side by side when they overlap (like Google
-      // Calendar); a strip on the right stays open so a time under a long
-      // block can still be tapped.
-      const SPAN = 86;
+      // Google Calendar style: events that start together share the width;
+      // one that starts later inside another sits on top of it, indented,
+      // with a thin outline. A strip on the right stays open so a time under
+      // a long block can still be tapped.
+      const SPAN = 90, INDENT = 12;
       for (const x of dayEvs) {
         const e = x.e, i = s.events.indexOf(e);
         const top = (x.s0 - dayFrom) / 60000 * pxPerMin, h = Math.max(18, (x.e0 - x.s0) / 60000 * pxPerMin - 2);
-        const w = SPAN / x.n, left = w * x.col;
+        const D = x.depth * INDENT;
+        const left = `calc(${D}px + (${SPAN}% - ${D}px) * ${x.col / x.n} + 1px)`, width = `calc((${SPAN}% - ${D}px) / ${x.n} - 2px)`;
         const acts = e.booking && h >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
-        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:calc(${left}% + 2px);right:auto;width:calc(${w}% - 3px);z-index:${1 + x.col}${acts ? ';padding-right:56px' : ''}${evStyle(e)}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
+        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:${left};right:auto;width:${width};z-index:${1 + x.depth * 10 + x.col}${acts ? ';padding-right:56px' : ''}${evStyle(e)}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
       }
       if (s.pick && sameDay(s.pick, d)) {
         const mins = +$('spDur').value;
@@ -482,14 +534,19 @@
     if (!s.pick) { box.classList.remove('show'); return; }
     const mins = +$('spDur').value;
     const et = s.cals.find(e => e.id === $('spCal').value);
-    const whoName = $('spWho').selectedOptions[0]?.textContent || 'My calendar';
+    const onList = (s.whos || []).map(person);
+    const onHtml = onList.length > 1
+      ? `<select class="pra-select" id="spOn" style="margin-top:4px;max-width:100%">${onList.map(p => `<option value="${esc(p.id)}"${p.id === s.bookOn ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
+      : esc(person(s.bookOn || s.whos?.[0]).name);
     const when = `${s.pick.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}, ${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}`;
     $('spConfirmHead').textContent = s.resched ? 'Move this booking?' : 'Book this time?';
     $('spConfirmText').innerHTML = `
       <div class="sp-modal-row"><span class="k">Who</span><b>${esc(contactName() || s.contact?.email || '')}</b></div>
       <div class="sp-modal-row"><span class="k">${s.resched ? 'New time' : 'When'}</span><b class="g">${esc(when)}</b></div>
       ${s.resched ? `<div class="sp-modal-row"><span class="k">Was</span>${esc(fmtWhen(new Date(s.resched.startAt), s.resched.endAt ? new Date(s.resched.endAt) : null))}</div>` : ''}
-      <div class="sp-modal-row"><span class="k">Calendar</span>${esc(et?.name || 'consult')} · ${esc(whoName)}</div>`;
+      <div class="sp-modal-row"><span class="k">Calendar</span>${esc(et?.name || 'consult')}</div>
+      <div class="sp-modal-row"><span class="k">On whose calendar</span>${onHtml}</div>`;
+    const onSel = $('spOn'); if (onSel) onSel.onchange = () => { s.bookOn = onSel.value; };
     $('spConfirmBook').disabled = false;
     $('spConfirmBook').onclick = book;
     $('spConfirmCancel').style.display = '';
@@ -499,22 +556,41 @@
   const fmtWhen = (a, b) => `${a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(a)}${b ? ' – ' + fmtT(b) : ''}`;
   const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : e.title;
   // Google's own event color when one is set (border = gym pink / online green for CRM bookings).
-  const evStyle = (e) => e.color ? `;background:${e.color}33;border-left-color:${e.booking ? '' : e.color}` : '';
+  const mixHex = (hex, t) => { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return hex; const base = [17, 19, 24]; const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, k) => Math.round(base[k] + (v - base[k]) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+  const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, .42)}${e.booking ? '' : `;border-left-color:${c}`}` : ''; };
   const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
-  // Greedy columns per overlapping cluster: each event gets col + n (cols in its cluster).
+  // Google-style layout. Overlapping events that start within 30 min of
+  // each other form a group and share the width (col / n). An event that
+  // starts 30+ min into another one opens a new group one level deeper
+  // (depth -> indent), drawn on top.
+  const NEST_MS = 30 * 60000;
   function layoutOverlaps(evs) {
     evs.sort((a, b) => a.s0 - b.s0 || b.e0 - a.e0);
-    let cluster = [], colsEnd = [], clusterEnd = -Infinity;
-    const flush = () => { for (const x of cluster) x.n = colsEnd.length; cluster = []; colsEnd = []; };
+    const groups = [];
     for (const x of evs) {
-      if (cluster.length && x.s0 >= clusterEnd) flush();
-      if (!cluster.length) clusterEnd = x.e0;
-      let c = colsEnd.findIndex(end => end <= x.s0);
-      if (c < 0) { c = colsEnd.length; colsEnd.push(0); }
-      colsEnd[c] = x.e0; x.col = c; cluster.push(x);
-      clusterEnd = Math.max(clusterEnd, x.e0);
+      let g = null;
+      for (let k = groups.length - 1; k >= 0; k--) {
+        const G = groups[k];
+        if (x.s0 - G.start >= NEST_MS) break;
+        if (G.items.some(y => y.e0 > x.s0)) { g = G; break; }
+      }
+      if (!g) {
+        let d = -1;
+        for (const G of groups) for (const y of G.items) if (y.e0 > x.s0) d = Math.max(d, y.depth);
+        g = { start: x.s0, depth: d + 1, items: [] };
+        groups.push(g);
+      }
+      x.depth = g.depth; g.items.push(x);
     }
-    flush();
+    for (const G of groups) {
+      const colsEnd = [];
+      for (const x of G.items) {
+        let c = colsEnd.findIndex(end => end <= x.s0);
+        if (c < 0) { c = colsEnd.length; colsEnd.push(0); }
+        colsEnd[c] = x.e0; x.col = c;
+      }
+      for (const x of G.items) x.n = colsEnd.length;
+    }
   }
 
   // ── Event details: tap any event ──────────────────────────────────────
@@ -563,6 +639,7 @@
     if (b.contactId) { const r = await fetch('/api/contacts/' + encodeURIComponent(b.contactId)).catch(() => null); if (r && r.ok) ct = (await r.json()).contact; }
     s.contact = ct || { id: b.contactId, first: b.first, last: b.last, email: b.email, phone: b.phone };
     s.resched = { bookingId: b.bookingId, eventTypeId: b.eventTypeId, startAt: b.startAt, endAt: b.endAt, hostUserId: b.hostUserId };
+    if (b.hostUserId && s.whos.includes(b.hostUserId)) s.bookOn = b.hostUserId;
     const sel = $('spCal');
     if ([...sel.options].some(o => o.value === b.eventTypeId)) sel.value = b.eventTypeId;
     sel.disabled = true;
@@ -583,7 +660,7 @@
     const url = s.resched ? `/api/scheduling/admin/bookings/${encodeURIComponent(s.resched.bookingId)}/reschedule` : '/api/scheduling/admin/bookings';
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       contactId: s.contact.id, eventTypeId: $('spCal').value,
-      startAt: s.pick.toISOString(), durationMinutes: +$('spDur').value, calendarUserId: s.who || undefined,
+      startAt: s.pick.toISOString(), durationMinutes: +$('spDur').value, calendarUserId: s.bookOn || s.whos?.[0] || undefined,
     }) }).catch(() => null);
     btn.disabled = false; btn.textContent = s.resched ? 'Reschedule' : 'Book';
     const d = r ? await r.json().catch(() => ({})) : {};
