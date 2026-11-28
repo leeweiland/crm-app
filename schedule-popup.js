@@ -646,7 +646,14 @@
       grid += '</div>';
     }
     body.innerHTML = head + grid + '</div>';
-    if (scrollToMorning) body.scrollTop = (8 - HOUR_FROM) * 2 * slotPx;
+    // Opening on a range that holds today lands on the current time (an hour
+    // of context above it) instead of 8am; other weeks/days still open at 8am.
+    if (scrollToMorning) {
+      const nowH = today.getHours() + today.getMinutes() / 60;
+      const showsToday = days.some(d => sameDay(d, today));
+      const startH = showsToday ? Math.max(HOUR_FROM, Math.min(HOUR_TO - 1, nowH - 1)) : 8;
+      body.scrollTop = (startH - HOUR_FROM) * (60 / SLOT_MIN) * slotPx;
+    }
   }
   function showConfirm() {
     const box = $('spConfirm');
