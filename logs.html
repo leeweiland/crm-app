@@ -608,17 +608,18 @@ function renderTableInner() {
       </tbody></table></div>`);
   } else if (t.endsWith('renew')) {
     const today = akToday(), soon = addDays(today, 14);
-    const renewed = rows.filter(r => r.renewed), total = renewed.reduce((s, r) => s + (r.revenue || 0), 0);
-    body.innerHTML = headHtml(rows.length, revHtml(total)) + (!rows.length ? empty('No blocks ending in this range.') : `
+    const entered = rows.filter(r => r.entered), total = entered.reduce((s, r) => s + (r.revenue || 0), 0);
+    const waiting = rows.filter(r => !r.renewed).length;
+    body.innerHTML = headHtml(entered.length, revHtml(total) + (waiting ? `${dot}${waiting} not renewed` : ''), `<button class="pra-btn pra-btn-sm" data-enroll="renewal">+ Renew</button>`) + (!rows.length ? empty('No renewals entered and no blocks ending in this range.') : `
       <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Status</th><th>Old start</th><th>Old end</th><th>New start</th><th>New end</th><th class="num">Revenue</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
         const endCls = r.renewed ? '' : r.oldEnd < today ? 'lg-late' : r.oldEnd <= soon ? 'lg-soon' : '';
         return `<tr class="lg-row">${nameCells(r)}
-          <td class="muted" style="font-size:.76rem">${esc(r.status || '')}</td>
-          <td class="nowrap">${fmtDay(r.oldStart)}</td>
-          <td class="nowrap ${endCls}">${fmtDay(r.oldEnd)}</td>
-          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newStart) : 'Not renewed'}</td>
-          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? fmtDay(r.newEnd) : '—'}</td>
+          <td class="muted" style="font-size:.76rem">${r.entered ? `<span class="lg-renewed">Renewed ${fmtDay(r.renewedOn)}</span>` : esc(r.status || '')}</td>
+          <td class="nowrap">${r.oldStart ? fmtDay(r.oldStart) : '<span class="muted">—</span>'}</td>
+          <td class="nowrap ${endCls}">${r.oldEnd ? fmtDay(r.oldEnd) : '<span class="muted">—</span>'}</td>
+          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed ? (r.newStart ? fmtDay(r.newStart) : '—') : 'Not renewed'}</td>
+          <td class="nowrap ${r.renewed ? 'lg-renewed' : 'muted'}">${r.renewed && r.newEnd ? fmtDay(r.newEnd) : '—'}</td>
           <td class="num lg-money">${r.renewed ? money(r.revenue) : '<span class="muted">—</span>'}</td>
           <td class="num">${r.renewed ? '' : `<button class="lg-chip renew" data-renew="${esc(r.contactId)}">Renew</button>`}</td></tr>`;
       }).join('')}
@@ -801,7 +802,7 @@ async function loadPick(append) {
 }
 function openSearch(kind) {
   searchKind = kind;
-  document.getElementById('lgSearchTitle').textContent = kind === 'travel' ? 'Travel sale' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
+  document.getElementById('lgSearchTitle').textContent = kind === 'renewal' ? 'Renew' : kind === 'travel' ? 'Travel sale' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
   const st = document.getElementById('pkStatus');
   if (st.options.length <= 1 && allStatuses.length) st.insertAdjacentHTML('beforeend', allStatuses.map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join(''));
   const ow = document.getElementById('pkOwner');

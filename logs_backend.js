@@ -103,14 +103,35 @@ async function travelRows(start, end, fresh) {
     start: ymd(x.r.start), end: ymd(x.r.end), amount: x.r.amt || 0 })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// Renewal reminder sheet: every client block (current START/END DATE or a
-// logged new/renewal block) whose END date falls in [start, end], with the
-// renewal that followed it -- from enrollment history or the sheet's
-// RENEWALS & PAYOFFS tab (paid between ~2 months before and ~4 months after
-// the old end).
+// Renewals (Lee, 2026-11-27):
+//   1. every renewal / payoff ENTERED in the range -- the sheet's RENEWALS &
+//      PAYOFFS rows dated in [start, end], the same rows behind Revenue
+//      Entered, newest first (entered: true; these alone make the revenue);
+//   2. then the reminder list: client blocks (current START/END DATE or a
+//      logged new/renewal block) whose END date falls in [start, end] and
+//      that haven't been renewed yet (or were renewed outside the range).
 async function renewalRows(start, end, program, fresh) {
   const data = await callsTrackingRows(fresh);
+  const entered = (await linkRows((data[program]?.renew || []).filter(x => x.d >= start && x.d <= end))).map(x => ({
+    ...sheetPerson(x), programType: program, oldStart: "", oldEnd: "", oldProgram: "",
+    newStart: ymd(x.r.start), newEnd: ymd(x.r.end), revenue: x.r.amt || 0, renewed: true, entered: true, renewedOn: x.r.d,
+  }));
+  const { out: reminders, blocksByContact } = await renewalReminderRows(start, end, program, fresh, data);
+  // The block each entered renewal followed, from the reminder scan's blocks.
+  for (const e of entered) {
+    const prev = e.contactId && (blocksByContact.get(e.contactId) || [])
+      .filter(b => !(b.start === e.newStart && b.end === e.newEnd) && (!e.newEnd || b.end < e.newEnd) && b.end <= addDaysYmd(e.renewedOn, 120)).pop();
+    if (prev) { e.oldStart = prev.start; e.oldEnd = prev.end; e.oldProgram = prev.program; }
+  }
+  // A reminder whose renewal was entered in this range is already above.
+  const rest = reminders.filter(r => !(r.renewed && r.renewedOn >= start && r.renewedOn <= end));
+  entered.sort((a, b) => b.renewedOn.localeCompare(a.renewedOn));
+  rest.sort((a, b) => Number(a.renewed) - Number(b.renewed) || b.oldEnd.localeCompare(a.oldEnd));
+  return [...entered, ...rest];
+}
+async function renewalReminderRows(start, end, program, fresh, data) {
   const lo = addDaysYmd(start, -75), hi = addDaysYmd(end, 120);
+  const blocksByContact = new Map();
   const sheetRenew = (await linkRows((data[program]?.renew || []).filter(x => x.d >= lo && x.d <= hi))).filter(x => x.c);
   const renewByContact = new Map();
   for (const x of sheetRenew) { const a = renewByContact.get(x.c.id) || []; a.push(x.r); renewByContact.set(x.c.id, a); }
@@ -131,6 +152,7 @@ async function renewalRows(start, end, program, fresh) {
     const byKey = new Map();
     for (const b of blocks) { const k = `${b.start}|${b.end}`; const prev = byKey.get(k); if (!prev || (!prev.amount && b.amount)) byKey.set(k, b); }
     const sorted = [...byKey.values()].sort((a, b) => a.end.localeCompare(b.end) || (a.start || "").localeCompare(b.start || ""));
+    blocksByContact.set(c.id, sorted);
     sorted.forEach((b, i) => {
       if (b.end < start || b.end > end) return;
       let next = sorted.slice(i + 1).find(n => n.kind === "renewal" && (!n.start || n.start >= (b.start || "")));
@@ -145,7 +167,7 @@ async function renewalRows(start, end, program, fresh) {
         newStart: next?.start || "", newEnd: next?.end || "", revenue: next ? next.amount : 0, renewed: !!next, renewedOn: next?.soldOn || "" });
     });
   }
-  return out.sort((a, b) => (b.renewedOn || b.oldEnd).localeCompare(a.renewedOn || a.oldEnd));
+  return { out, blocksByContact };
 }
 
 // Booked online calls + gym sessions in [start, end] (calendar day of startAt, Anchorage).
