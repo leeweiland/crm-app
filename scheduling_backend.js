@@ -1073,12 +1073,15 @@ async function syncBookingToCalendar(booking, et, calendar) {
   let lastError = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
+      // Extra invitees typed on the Calendar's New event (inviteEmails) get
+      // the staff event (2026-11-28).
+      const invites = (booking.inviteEmails || []).map(email => ({ email }));
       const created = await createCalendarEvent({
         summary: buildCalendarTitle(booking),
         description: guestCalendarId ? buildStaffCalendarDescription(booking) : buildCalendarDescription(booking),
         startISO: booking.startAt, durationMinutes: et.durationMinutes,
-        attendees: guestCalendarId ? [] : [{ email: booking.email, name: booking.name }], timezone,
-        calendarId, sendUpdates: guestCalendarId ? "none" : "all",
+        attendees: guestCalendarId ? invites : [{ email: booking.email, name: booking.name }, ...invites], timezone,
+        calendarId, sendUpdates: guestCalendarId && !invites.length ? "none" : "all",
       });
       booking.calendarEventId = created.id; booking.calendarId = calendarId; booking.calendarError = null;
       if (guestCalendarId) await syncGuestInvite(booking, et, guestCalendarId, timezone);
@@ -1931,6 +1934,12 @@ export async function handleSchedulingRequest(req, res, url) {
     const x = extraCalendars().find(c => c.email.toLowerCase() === e);
     return x ? { id: "cal:" + x.email, email: x.email, calendarEmail: x.email, first: x.name, last: "" } : null;
   }
+  // "a@x.com, b@y.com" (or an array) -> lowercase unique emails; null if one is malformed.
+  function cleanInviteEmails(v) {
+    const list = (Array.isArray(v) ? v : String(v || "").split(/[\s,;]+/)).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    if (list.some(e => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) return null;
+    return [...new Set(list)].slice(0, 25);
+  }
   function calendarTarget(id, me) {
     if (String(id || "").startsWith("cal:")) return extraCalendarPerson(id);
     return staffCalendarUser(id, me);
@@ -1964,9 +1973,11 @@ export async function handleSchedulingRequest(req, res, url) {
   // A plain event on a staff calendar (no lead, no notifications). Tagged
   // praCrm=manual so only these can be deleted from the CRM.
   if (p === "/api/scheduling/admin/manual-event" && req.method === "POST") {
-    const { calendarUserId, title, startAt, durationMinutes, description } = await readJsonBody(req);
+    const { calendarUserId, title, startAt, durationMinutes, description, inviteEmails } = await readJsonBody(req);
     const host = calendarTarget(calendarUserId, me);
     if (!host) return sendJson(res, 404, { error: "No such calendar" });
+    const invites = cleanInviteEmails(inviteEmails);
+    if (invites === null) return sendJson(res, 400, { error: "Check the invite emails" });
     const start = new Date(startAt), mins = Math.max(5, Math.min(24 * 60, Number(durationMinutes) || 30));
     if (!String(title || "").trim() || isNaN(start)) return sendJson(res, 400, { error: "Title and start time are required" });
     try {
@@ -1977,7 +1988,8 @@ export async function handleSchedulingRequest(req, res, url) {
         start: { dateTime: start.toISOString() }, end: { dateTime: new Date(+start + mins * 60000).toISOString() },
         extendedProperties: { private: { praCrm: "manual", by: `${me.first || ""} ${me.last || ""}`.trim() } },
       };
-      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?sendUpdates=none`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (invites.length) body.attendees = invites.map(email => ({ email }));
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events?sendUpdates=${invites.length ? "all" : "none"}`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json();
       if (!r.ok) return sendJson(res, 502, { error: d.error?.message || "Could not create the event" });
       return sendJson(res, 200, { ok: true, eventId: d.id, calendarId: calId });
@@ -2048,9 +2060,11 @@ export async function handleSchedulingRequest(req, res, url) {
   // time is booked as picked (staff can see their own calendar), and the
   // Google event goes on the booking staff member's calendar.
   if (p === "/api/scheduling/admin/bookings" && req.method === "POST") {
-    const { contactId, eventTypeId, startAt, durationMinutes, notes, calendarUserId } = await readJsonBody(req);
+    const { contactId, eventTypeId, startAt, durationMinutes, notes, calendarUserId, inviteEmails } = await readJsonBody(req);
     const host = staffCalendarUser(calendarUserId, me);
     if (!host) return sendJson(res, 404, { error: "No such team member" });
+    const invites = cleanInviteEmails(inviteEmails);
+    if (invites === null) return sendJson(res, 400, { error: "Check the invite emails" });
     const et = getEventTypes().find(e => e.id === eventTypeId);
     if (!et) return sendJson(res, 404, { error: "Calendar not found" });
     const contact = contactId ? getContactById(contactId) : null;
@@ -2072,7 +2086,7 @@ export async function handleSchedulingRequest(req, res, url) {
       timezone: tz, status: "confirmed", calendarEventId: null, calendarId: calendar.email, calendarError: null,
       eventTypeSlug: et.slug, calendarTimezone: tz,
       cancelToken: randomBytes(24).toString("hex"), remindersSent: [],
-      bookedBy: me.id, source: "staff",
+      bookedBy: me.id, source: "staff", inviteEmails: invites.filter(e => e !== String(contact.email || "").trim().toLowerCase()),
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), cancelledAt: null,
     };
     const linked = linkedFormAnswers(et, contact.id);

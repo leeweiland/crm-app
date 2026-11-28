@@ -111,6 +111,8 @@
   .sp-overlay .sp-app .q:first-of-type { margin-top: 10px; }
   .sp-overlay .sp-app .a { font-weight: 400; font-size: .88rem; margin-top: 4px; line-height: 1.45; white-space: pre-wrap; color: #d6d8de; }
   .sp-overlay .sp-modal-btns.top { justify-content: flex-start; margin: 0 0 14px; }
+  .sp-overlay .sp-modal-btns.one-line { flex-wrap: nowrap; }
+  .sp-overlay .sp-modal-btns.one-line .pra-btn { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
   .sp-overlay .sp-done { text-align: center; padding: 8px 0 2px; }
   .sp-overlay .sp-done .tick { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 10px; border: 2px solid #39ff14; color: #39ff14; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; box-shadow: 0 0 14px rgba(57,255,20,.45); }
   @media (max-width: 900px) {
@@ -725,7 +727,7 @@
       <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>`;
     if (b) {
       const canEnroll = !!window.EnrollPopup && b.contactId;
-      html = html.replace('</div>', `</div><div class="sp-modal-btns top"><button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button>${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button></div>`);
+      html = html.replace('</div>', `</div><div class="sp-modal-btns top one-line">${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}<button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel</button></div>`);
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
         ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span><div class="sp-contact">${b.email ? `<a href="mailto:${esc(b.email)}" data-d="email">${esc(b.email)}</a>` : ''}${b.phone ? `<button type="button" class="sp-sms" data-d="sms"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>SMS</button><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}" data-d="call">${esc(b.phone)}</a>` : ''}</div></div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
@@ -772,6 +774,7 @@
         <div class="sp-field" style="flex:.8"><span class="k">Length</span><select class="pra-select" id="spNDur">${durs.map(m => `<option value="${m}">${m} min</option>`).join('')}</select></div>
       </div>
       <div class="sp-field"><span class="k">On whose calendar</span><select class="pra-select" id="spNOn"></select></div>
+      <div class="sp-field"><span class="k">Invite</span><input class="pra-input" id="spNInvite" type="text" inputmode="email" autocomplete="off" placeholder="Email addresses, comma separated (optional)"/></div>
       <div class="sp-modal-btns"><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-n="x">Cancel</button><button type="button" class="pra-btn pra-btn-sm" id="spNGo">Book</button></div>`;
     $('spNType').onchange = () => syncNew(true);
     $('spNOn').onchange = () => { s.bookOn = $('spNOn').value; };
@@ -852,16 +855,20 @@
     if (!manual && !nw.contact) { $('spNSearch').focus(); return toast("Search for who you're booking", true); }
     const title = $('spNTitle').value.trim();
     if (manual && !title) { $('spNTitle').focus(); return toast('Give the event a title', true); }
+    // Invitees get a Google Calendar invite (any event type).
+    const invites = $('spNInvite').value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    const bad = invites.find(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+    if (bad) { $('spNInvite').focus(); return toast(`"${bad}" isn't an email address`, true); }
     const btn = $('spNGo'); btn.disabled = true; btn.textContent = manual ? 'Creating…' : 'Booking…';
     const r = await apiFetch(manual ? '/api/scheduling/admin/manual-event' : '/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manual
-      ? { calendarUserId: on, title, startAt: start.toISOString(), durationMinutes: mins, description: $('spNNotes').value }
-      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on }) }).catch(() => null);
+      ? { calendarUserId: on, title, startAt: start.toISOString(), durationMinutes: mins, description: $('spNNotes').value, inviteEmails: invites }
+      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on, inviteEmails: invites }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     btn.disabled = false;
     if (!r || !r.ok) { syncNew(false); return toast(d.error || (manual ? 'Could not create the event' : 'Could not book'), true); }
     s.bookOn = on;
     const who = manual ? title : (`${nw.contact.first || ''} ${nw.contact.last || ''}`.trim() || nw.contact.email || '');
-    $('spNewBox').innerHTML = `<div class="sp-done"><div class="tick">&#10003;</div><b>${manual ? 'Event created' : 'Booked'}</b><div class="sp-modal-row">${esc(who)} · ${esc(fmtWhen(start, new Date(+start + mins * 60000)))}</div><div class="pra-muted" style="font-size:.78rem">${manual ? 'On ' + esc(person(on).name) : 'Confirmation and reminders go out like a normal booking.'}</div></div><div class="sp-modal-btns" style="justify-content:center"><button type="button" class="pra-btn pra-btn-sm" data-n="x">Done</button></div>`;
+    $('spNewBox').innerHTML = `<div class="sp-done"><div class="tick">&#10003;</div><b>${manual ? 'Event created' : 'Booked'}</b><div class="sp-modal-row">${esc(who)} · ${esc(fmtWhen(start, new Date(+start + mins * 60000)))}</div><div class="pra-muted" style="font-size:.78rem">${manual ? 'On ' + esc(person(on).name) : 'Confirmation and reminders go out like a normal booking.'}${invites.length ? `<br>Invited: ${esc(invites.join(', '))}` : ''}</div></div><div class="sp-modal-btns" style="justify-content:center"><button type="button" class="pra-btn pra-btn-sm" data-n="x">Done</button></div>`;
     loadCal(false); setTimeout(() => loadCal(false), 4000); setTimeout(() => loadCal(false), 12000);
   }
 
