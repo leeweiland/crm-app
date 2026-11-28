@@ -50,14 +50,24 @@
   .sp-overlay .cal-dayhead b { display: block; margin: 3px auto 0; width: 32px; height: 32px; line-height: 32px; border-radius: 50%; font-size: 1rem; color: var(--pra-white); letter-spacing: 0; }
   .sp-overlay .cal-dayhead.today b { background: var(--pra-blue); color: #fff; }
   .sp-overlay .cal-allday { font-size: .66rem; background: rgba(0,155,255,.18); color: #cfe9ff; border-radius: 5px; padding: 2px 5px; margin: 3px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
-  .sp-overlay .cal-time { height: 96px; font-size: .66rem; color: var(--pra-dim); text-align: right; padding-right: 8px; transform: translateY(-7px); }
+  .sp-overlay .cal-time { height: calc(var(--sp-slot, 48px) * 2); font-size: .66rem; color: var(--pra-dim); text-align: right; padding-right: 8px; transform: translateY(-7px); }
   .sp-overlay .cal-col { position: relative; border-left: 1px solid var(--pra-border); }
-  .sp-overlay .cal-slot { height: 48px; border-bottom: 1px solid rgba(255,255,255,.035); cursor: pointer; }
+  .sp-overlay .cal-slot { height: var(--sp-slot, 48px); border-bottom: 1px solid rgba(255,255,255,.035); cursor: pointer; }
   .sp-overlay .cal-slot:nth-child(2n) { border-bottom-color: rgba(255,255,255,.08); }
   .sp-overlay .cal-slot:hover { background: rgba(0,155,255,.14); }
   .sp-overlay .cal-slot.past { background: rgba(255,255,255,.025); cursor: default; }
-  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid var(--pra-panel); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
+  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid var(--pra-panel); border-left: 3px solid #009bff; border-radius: 6px; padding: 3px 6px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
   .sp-overlay .cal-ev:hover { filter: brightness(1.2); z-index: 5; }
+  .sp-overlay .cal-ev { container-type: inline-size; }
+  .sp-overlay .cal-ev-in { min-width: 0; overflow: hidden; }
+  .sp-overlay .cal-ev-in.has-acts { padding-right: 52px; }
+  .sp-overlay .cal-ev.one .cal-ev-in { white-space: nowrap; text-overflow: ellipsis; }
+  .sp-overlay .cal-ev .tt { display: block; font-weight: 700; overflow-wrap: anywhere; }
+  .sp-overlay .cal-ev .tm2 { display: block; font-size: .64rem; font-weight: 600; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-overlay .cal-ev.one .tm { font-size: .66rem; color: rgba(255,255,255,.7); font-weight: 600; }
+  @container (max-width: 170px) { .sp-overlay .cal-ev-acts { display: none; } .sp-overlay .cal-ev-in.has-acts { padding-right: 0; } }
+  .sp-overlay .cal-whohead { text-align: center; padding: 10px 4px 8px; font-size: .74rem; font-weight: 700; color: var(--pra-white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-overlay .cal-whohead i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
   .sp-overlay .cal-ev.bk { background: #11425f; border-left-color: #39ff14; }
   .sp-overlay .cal-ev.bk.gym { border-left-color: #ff4fa3; }
   .sp-who { position: relative; }
@@ -197,7 +207,11 @@
 
   let root = null;
   const $ = (id) => document.getElementById(id);
-  const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30, SLOT_PX = 48;
+  const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30;
+  // Pinch (phone) / Ctrl+scroll (computer) zooms the half-hour row height,
+  // like Google Calendar; saved per device.
+  const ZOOM_KEY = 'spZoom', ZMIN = 22, ZMAX = 150;
+  let slotPx = (() => { const v = +localStorage.getItem(ZOOM_KEY); return v >= ZMIN && v <= ZMAX ? v : 48; })();
   const s = { whos: [], forceWho: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0, resched: null, onDone: null, page: false };
   const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -246,14 +260,48 @@
       const sl = e.target.closest('[data-slot]');
       if (!sl) return;
       if (sl.classList.contains('past')) { toast('That time has already passed', true); return; }
+      if (sl.dataset.who && (s.whos || []).includes(sl.dataset.who)) s.bookOn = sl.dataset.who;
       if (s.page && !s.resched) { openNew(new Date(sl.dataset.slot)); return; }
       if (!s.contact) { toast("Search for who you're booking first", true); $('spSearch').focus(); return; }
       s.pick = new Date(sl.dataset.slot);
       renderCal(false); showConfirm();
     });
-    let swipe0 = null;
-    $('spBody').addEventListener('touchstart', (e) => { const t = e.touches[0]; swipe0 = { x: t.clientX, y: t.clientY }; }, { passive: true });
-    $('spBody').addEventListener('touchend', (e) => {
+    let swipe0 = null, pinch = null;
+    const bodyEl = $('spBody');
+    bodyEl.style.setProperty('--sp-slot', slotPx + 'px');
+    const headH = () => bodyEl.querySelector('.cal-head')?.offsetHeight || 0;
+    function zoomTo(px, focalClientY) {
+      px = Math.max(ZMIN, Math.min(ZMAX, px));
+      const rect = bodyEl.getBoundingClientRect(), midY = focalClientY - rect.top, H = headH();
+      const slots = (bodyEl.scrollTop + midY - H) / slotPx;
+      slotPx = px;
+      bodyEl.style.setProperty('--sp-slot', px + 'px');
+      bodyEl.scrollTop = slots * px + H - midY;
+    }
+    bodyEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        const [a, b] = e.touches;
+        pinch = { d0: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), px0: slotPx };
+        swipe0 = null;
+        return;
+      }
+      if (e.touches.length === 1 && !pinch) { const t = e.touches[0]; swipe0 = { x: t.clientX, y: t.clientY }; }
+    }, { passive: true });
+    bodyEl.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const [a, b] = e.touches;
+      zoomTo(pinch.px0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d0, (a.clientY + b.clientY) / 2);
+    }, { passive: false });
+    bodyEl.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(slotPx * Math.exp(-e.deltaY * 0.004), e.clientY);
+      clearTimeout(bodyEl._zt); bodyEl._zt = setTimeout(endZoom, 250);
+    }, { passive: false });
+    function endZoom() { try { localStorage.setItem(ZOOM_KEY, String(Math.round(slotPx))); } catch {} const st = bodyEl.scrollTop; renderCal(false); bodyEl.scrollTop = st; }
+    bodyEl.addEventListener('touchend', (e) => {
+      if (pinch) { if (e.touches.length < 2) { pinch = null; swipe0 = null; endZoom(); } return; }
       if (!swipe0) return;
       const t = e.changedTouches[0], dx = t.clientX - swipe0.x, dy = t.clientY - swipe0.y;
       swipe0 = null;
@@ -476,16 +524,18 @@
       } catch (e) { return { who, err: e.message }; }
     }));
     if (seq !== s.loadSeq) return;
-    const seen = new Set(), notes = [];
+    const seen = new Map(), notes = [];
     s.events = [];
     for (const r of results) {
       const p = person(r.who);
       if (r.err) { notes.push(`${p.name}: ${r.err}`); continue; }
       if (r.d.mode === 'busy') notes.push(`${p.name}: busy times only`);
       for (const e of r.d.events || []) {
-        if (seen.has(e.id)) continue;
-        seen.add(e.id);
-        s.events.push({ ...e, owner: r.who, ownerColor: p.color, s: new Date(e.start), e: new Date(e.end) });
+        const ex = seen.get(e.id);
+        if (ex) { (ex.also = ex.also || []).push(r.who); continue; }
+        const ev = { ...e, owner: r.who, ownerColor: p.color, s: new Date(e.start), e: new Date(e.end) };
+        seen.set(e.id, ev);
+        s.events.push(ev);
       }
     }
     $('spSub').textContent = notes.join(' · ');
@@ -515,25 +565,36 @@
       return;
     }
     const days = s.view === 'day' ? [a] : Array.from({ length: 7 }, (_, i) => addD(a, i));
-    const cols = `56px repeat(${days.length}, minmax(0, 1fr))`;
+    // Day view with several calendars: one column per person, side by side
+    // (like Google's day view), instead of stacking everyone's events.
+    const perPerson = s.view === 'day' && (s.whos || []).length > 1;
+    const colsList = perPerson ? s.whos.map(w => ({ d: a, who: w })) : days.map(d => ({ d, who: null }));
+    const onCol = (e, c) => !c.who || e.owner === c.who || (e.also || []).includes(c.who);
+    const cols = `56px repeat(${colsList.length}, minmax(0, 1fr))`;
     const slotsPerDay = (HOUR_TO - HOUR_FROM) * 60 / SLOT_MIN;
-    const head = `<div class="cal-head" style="grid-template-columns:${cols}"><div></div>` + days.map(d => {
-      const all = s.events.filter(e => e.allDay && e.s < addD(d, 1) && e.e > d);
-      return `<div class="cal-dayhead${sameDay(d, today) ? ' today' : ''}">${d.toLocaleDateString([], { weekday: 'short' })}<b>${d.getDate()}</b>${all.map(e => `<div class="cal-allday" data-ev="${s.events.indexOf(e)}" style="cursor:pointer">${esc(e.title)}</div>`).join('')}</div>`;
+    const allDayHtml = (c) => s.events.filter(e => e.allDay && e.s < addD(c.d, 1) && e.e > c.d && onCol(e, c)).map(e => `<div class="cal-allday" data-ev="${s.events.indexOf(e)}" style="cursor:pointer">${esc(e.title)}</div>`).join('');
+    const head = `<div class="cal-head" style="grid-template-columns:${cols}"><div></div>` + colsList.map(c => {
+      if (c.who) { const pp = person(c.who); return `<div class="cal-whohead" title="${esc(pp.name)}"><i style="background:${pp.color}"></i>${esc(pp.name)}${allDayHtml(c)}</div>`; }
+      return `<div class="cal-dayhead${sameDay(c.d, today) ? ' today' : ''}">${c.d.toLocaleDateString([], { weekday: 'short' })}<b>${c.d.getDate()}</b>${allDayHtml(c)}</div>`;
     }).join('') + '</div>';
     let grid = `<div class="cal-grid" style="grid-template-columns:${cols}"><div>`;
     for (let h = HOUR_FROM; h < HOUR_TO; h++) grid += `<div class="cal-time">${h === HOUR_FROM ? '' : new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>`;
     grid += '</div>';
-    const pxPerMin = SLOT_PX / SLOT_MIN;
-    for (const d of days) {
+    // Positions in half-hour units x var(--sp-slot), so pinch zoom only
+    // changes one CSS variable.
+    const U = (ms) => ms / 60000 / SLOT_MIN;
+    const topCss = (ms) => `calc(var(--sp-slot) * ${U(ms).toFixed(4)})`;
+    const hCss = (ms) => `max(18px, calc(var(--sp-slot) * ${U(ms).toFixed(4)} - 2px))`;
+    for (const c of colsList) {
+      const d = c.d;
       grid += '<div class="cal-col">';
       for (let i = 0; i < slotsPerDay; i++) {
         const t = new Date(d); t.setHours(HOUR_FROM, i * SLOT_MIN, 0, 0);
-        grid += `<div class="cal-slot${t < today ? ' past' : ''}" data-slot="${t.toISOString()}"></div>`;
+        grid += `<div class="cal-slot${t < today ? ' past' : ''}" data-slot="${t.toISOString()}"${c.who ? ` data-who="${esc(c.who)}"` : ''}></div>`;
       }
       const dayFrom = new Date(d); dayFrom.setHours(HOUR_FROM, 0, 0, 0);
       const dayTo = new Date(d); dayTo.setHours(HOUR_TO, 0, 0, 0);
-      const dayEvs = s.events.filter(e => !e.allDay && e.s < dayTo && e.e > dayFrom).map(e => ({ e, s0: +(e.s < dayFrom ? dayFrom : e.s), e0: +(e.e > dayTo ? dayTo : e.e) }));
+      const dayEvs = s.events.filter(e => !e.allDay && e.s < dayTo && e.e > dayFrom && onCol(e, c)).map(e => ({ e, s0: +(e.s < dayFrom ? dayFrom : e.s), e0: +(e.e > dayTo ? dayTo : e.e) }));
       layoutOverlaps(dayEvs);
       // Google Calendar style: events that start together share the width;
       // one that starts later inside another sits on top of it, indented,
@@ -542,22 +603,25 @@
       const SPAN = 90, INDENT = 12;
       for (const x of dayEvs) {
         const e = x.e, i = s.events.indexOf(e);
-        const top = (x.s0 - dayFrom) / 60000 * pxPerMin, h = Math.max(18, (x.e0 - x.s0) / 60000 * pxPerMin - 2);
+        const hPx = U(x.e0 - x.s0) * slotPx;
         const D = x.depth * INDENT;
         const left = `calc(${D}px + (${SPAN}% - ${D}px) * ${x.col / x.n} + 1px)`, width = `calc((${SPAN}% - ${D}px) / ${x.n} - 2px)`;
-        const acts = e.booking && h >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
-        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:${left};right:auto;width:${width};z-index:${1 + x.depth * 10 + x.col}${acts ? ';padding-right:56px' : ''}${evStyle(e)}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
+        const acts = e.booking && hPx >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
+        // Short events: title first on one line ("Neils, 8:30 AM") so the
+        // name is what shows, like Google; taller ones: time, then title.
+        const one = hPx < 40;
+        const inner = one ? `${esc(evTitle(e))}<span class="tm">, ${fmtT(e.s)}</span>` : `<span class="tt">${esc(evTitle(e))}</span><span class="tm2">${fmtT(e.s)} – ${fmtT(e.e)}</span>`;
+        grid += `<div class="cal-ev${one ? ' one' : ''}${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${topCss(x.s0 - dayFrom)};height:${hCss(x.e0 - x.s0)};left:${left};right:auto;width:${width};z-index:${1 + x.depth * 10 + x.col}${evStyle(e)}"><div class="cal-ev-in${acts ? ' has-acts' : ''}">${inner}</div>${acts}</div>`;
       }
-      if (s.pick && sameDay(s.pick, d)) {
+      if (s.pick && sameDay(s.pick, d) && (!c.who || c.who === s.bookOn)) {
         const mins = +$('spDur').value;
-        const top = (s.pick - dayFrom) / 60000 * pxPerMin, h = mins * pxPerMin - 2;
-        grid += `<div class="cal-ev pick" style="top:${top}px;height:${h}px"><b>${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}</b>${esc(contactName())}</div>`;
+        grid += `<div class="cal-ev pick" style="top:${topCss(s.pick - dayFrom)};height:${hCss(mins * 60000)}"><b>${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}</b>${esc(contactName())}</div>`;
       }
-      if (sameDay(d, today) && today > dayFrom && today < dayTo) grid += `<div class="cal-now" style="top:${(today - dayFrom) / 60000 * pxPerMin}px"></div>`;
+      if (sameDay(d, today) && today > dayFrom && today < dayTo) grid += `<div class="cal-now" style="top:${topCss(today - dayFrom)}"></div>`;
       grid += '</div>';
     }
     body.innerHTML = head + grid + '</div>';
-    if (scrollToMorning) body.scrollTop = (8 - HOUR_FROM) * 2 * SLOT_PX;
+    if (scrollToMorning) body.scrollTop = (8 - HOUR_FROM) * 2 * slotPx;
   }
   function showConfirm() {
     const box = $('spConfirm');
