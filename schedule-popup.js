@@ -47,9 +47,16 @@
   .sp-overlay .cal-slot:nth-child(2n) { border-bottom-color: rgba(255,255,255,.08); }
   .sp-overlay .cal-slot:hover { background: rgba(0,155,255,.14); }
   .sp-overlay .cal-slot.past { background: rgba(255,255,255,.025); cursor: default; }
-  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: rgba(0,155,255,.22); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; pointer-events: none; }
+  .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid rgba(0,0,0,.55); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
+  .sp-overlay .cal-ev:hover { filter: brightness(1.2); z-index: 5; }
+  .sp-overlay .cal-ev.bk { background: #11425f; border-left-color: #39ff14; }
+  .sp-overlay .cal-ev-acts { position: absolute; top: 3px; right: 3px; display: flex; gap: 3px; }
+  .sp-overlay .cal-ev-acts button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; font-size: .8rem; line-height: 1; }
+  .sp-overlay .cal-ev-acts button:hover { border-color: #009bff; }
+  .sp-overlay .cal-ev-acts button.del:hover { border-color: #ff4d3d; color: #ff4d3d; }
+  .sp-overlay .cal-ev-acts svg { width: 13px; height: 13px; }
   .sp-overlay .cal-ev b { display: block; font-size: .64rem; color: #9fd3ff; font-weight: 700; }
-  .sp-overlay .cal-ev.pick { background: rgba(57,255,20,.2); border-left-color: #39ff14; color: #fff; box-shadow: 0 0 10px rgba(57,255,20,.35); z-index: 3; }
+  .sp-overlay .cal-ev.pick { pointer-events: none; background: rgba(57,255,20,.2); border-left-color: #39ff14; color: #fff; box-shadow: 0 0 10px rgba(57,255,20,.35); z-index: 3; }
   .sp-overlay .cal-ev.pick b { color: #b6ff9c; }
   .sp-overlay .cal-now { position: absolute; left: 0; right: 0; height: 2px; background: #ff4d3d; z-index: 2; pointer-events: none; }
   .sp-overlay .cal-month { display: grid; grid-template-columns: repeat(7, 1fr); }
@@ -61,10 +68,21 @@
   .sp-overlay .cal-mday.today .cal-mnum { background: var(--pra-blue); color: #fff; }
   .sp-overlay .cal-mev { font-size: .66rem; background: rgba(0,155,255,.18); border-radius: 4px; padding: 1px 5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sp-overlay .cal-mmore { font-size: .64rem; color: var(--pra-dim); margin-top: 2px; }
-  .sp-overlay .cal-confirm { display: none; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--pra-border); background: var(--pra-panel-2); }
-  .sp-overlay .cal-confirm.show { display: flex; }
-  .sp-overlay .cal-confirm span { flex: 1; min-width: 0; font-size: .86rem; }
-  .sp-overlay .cal-confirm span b { color: #39ff14; }
+  .sp-overlay .sp-modal { position: absolute; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .sp-overlay .sp-modal.show { display: flex; }
+  .sp-overlay .sp-modal-box { width: 100%; max-width: 440px; max-height: 100%; overflow: auto; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 18px rgba(0,155,255,.45); border-radius: 14px; padding: 18px; box-sizing: border-box; }
+  .sp-overlay .sp-modal-h { display: flex; align-items: flex-start; gap: 10px; font-weight: 700; font-size: 1.02rem; margin-bottom: 10px; }
+  .sp-overlay .sp-modal-h span { flex: 1; min-width: 0; }
+  .sp-overlay .sp-modal-row { font-size: .86rem; margin: 6px 0; line-height: 1.4; word-break: break-word; }
+  .sp-overlay .sp-modal-row .k { color: var(--pra-dim); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; display: block; }
+  .sp-overlay .sp-modal-row b.g { color: #39ff14; }
+  .sp-overlay .sp-modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .sp-overlay .sp-modal-btns .danger { border-color: #ff4d3d !important; color: #ff4d3d !important; background: transparent !important; }
+  .sp-overlay .sp-app { margin-top: 12px; border-top: 1px solid var(--pra-border); padding-top: 10px; }
+  .sp-overlay .sp-app .q { color: var(--pra-dim); font-size: .74rem; margin-top: 8px; }
+  .sp-overlay .sp-app .a { font-size: .86rem; white-space: pre-wrap; }
+  .sp-overlay .sp-done { text-align: center; padding: 8px 0 2px; }
+  .sp-overlay .sp-done .tick { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 10px; border: 2px solid #39ff14; color: #39ff14; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; box-shadow: 0 0 14px rgba(57,255,20,.45); }
   @media (max-width: 900px) {
     .sp-sheet { width: calc(100vw - 40px); height: calc(100vh - 40px); height: calc(100dvh - 40px); }
   }
@@ -133,11 +151,17 @@
       </div>
     </div>
     <div class="cal-body" id="spBody"></div>
-    <div class="cal-confirm" id="spConfirm">
-      <span id="spConfirmText"></span>
-      <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="spConfirmCancel">Cancel</button>
-      <button type="button" class="pra-btn pra-btn-sm" id="spConfirmBook">Book</button>
+    <div class="sp-modal" id="spConfirm">
+      <div class="sp-modal-box" id="spConfirmBox">
+        <div class="sp-modal-h"><span id="spConfirmHead">Book this time?</span></div>
+        <div id="spConfirmText"></div>
+        <div class="sp-modal-btns">
+          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="spConfirmCancel">Cancel</button>
+          <button type="button" class="pra-btn pra-btn-sm" id="spConfirmBook">Book</button>
+        </div>
+      </div>
     </div>
+    <div class="sp-modal" id="spDetail"><div class="sp-modal-box" id="spDetailBox"></div></div>
   </div>`;
 
   let root = null;
@@ -181,6 +205,10 @@
     if (host) wireSearch();
     $('spClose').onclick = () => close();
     $('spBody').addEventListener('click', (e) => {
+      const act = e.target.closest('[data-ev-cancel],[data-ev-resched]');
+      if (act) { e.stopPropagation(); const ev = s.events[+(act.dataset.evCancel ?? act.dataset.evResched)]; return act.dataset.evCancel != null ? cancelBooking(ev) : startResched(ev); }
+      const evEl = e.target.closest('[data-ev]');
+      if (evEl) return showDetail(s.events[+evEl.dataset.ev]);
       const md = e.target.closest('[data-mday]');
       if (md) { s.anchor = new Date(md.dataset.mday); s.view = 'day'; loadCal(true); return; }
       const sl = e.target.closest('[data-slot]');
@@ -205,6 +233,15 @@
     $('spToday').onclick = () => { s.anchor = new Date(); loadCal(true); };
     $('spDur').onchange = () => { renderCal(false); showConfirm(); };
     $('spConfirmCancel').onclick = () => { s.pick = null; renderCal(false); showConfirm(); };
+    $('spConfirm').addEventListener('mousedown', (e) => { if (e.target.id === 'spConfirm') $('spConfirmCancel').click(); });
+    $('spDetail').addEventListener('mousedown', (e) => { if (e.target.id === 'spDetail') hideDetail(); });
+    $('spDetailBox').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-d]');
+      if (!b) return;
+      const ev = s.detail; hideDetail();
+      if (b.dataset.d === 'resched') startResched(ev);
+      else if (b.dataset.d === 'cancel') cancelBooking(ev);
+    });
     $('spConfirmBook').onclick = book;
   }
   function step(n) {
@@ -327,6 +364,7 @@
   }
   function setContact(ct, keepText) {
     s.contact = ct || null;
+    if (s.resched) { s.resched = null; $('spCal').disabled = false; setDurFromCal(); }
     const wrap = $('spSearchWrap'), inp = $('spSearch');
     wrap.classList.toggle('picked', !!ct);
     if (ct) {
@@ -362,8 +400,7 @@
       if (!res.ok) throw new Error(d.error || 'Could not load the calendar');
       s.events = (d.events || []).map(e => ({ ...e, s: new Date(e.start), e: new Date(e.end) }));
       s.calendarId = d.calendarId || '';
-      const whoName = $('spWho').selectedOptions[0]?.textContent || 'Calendar';
-      $('spSub').textContent = `${whoName}: ${s.calendarId}${d.mode === 'busy' ? ' (busy times only)' : ''}`;
+      $('spSub').textContent = d.mode === 'busy' ? 'Busy times only' : '';
     } catch (e) {
       if (seq !== s.loadSeq) return;
       s.events = [];
@@ -387,7 +424,7 @@
         const evs = s.events.filter(e => e.s < addD(day, 1) && e.e > day);
         html += `<div class="cal-mday${day.getMonth() !== s.anchor.getMonth() ? ' other' : ''}${sameDay(day, today) ? ' today' : ''}" data-mday="${day.toISOString()}">
           <span class="cal-mnum">${day.getDate()}</span>
-          ${evs.slice(0, 3).map(e => `<div class="cal-mev">${e.allDay ? '' : fmtT(e.s) + ' '}${esc(e.title)}</div>`).join('')}
+          ${evs.slice(0, 3).map(e => `<div class="cal-mev">${e.allDay ? '' : fmtT(e.s) + ' '}${esc(evTitle(e))}</div>`).join('')}
           ${evs.length > 3 ? `<div class="cal-mmore">+${evs.length - 3} more</div>` : ''}
         </div>`;
       }
@@ -399,7 +436,7 @@
     const slotsPerDay = (HOUR_TO - HOUR_FROM) * 60 / SLOT_MIN;
     const head = `<div class="cal-head" style="grid-template-columns:${cols}"><div></div>` + days.map(d => {
       const all = s.events.filter(e => e.allDay && e.s < addD(d, 1) && e.e > d);
-      return `<div class="cal-dayhead${sameDay(d, today) ? ' today' : ''}">${d.toLocaleDateString([], { weekday: 'short' })}<b>${d.getDate()}</b>${all.map(e => `<div class="cal-allday">${esc(e.title)}</div>`).join('')}</div>`;
+      return `<div class="cal-dayhead${sameDay(d, today) ? ' today' : ''}">${d.toLocaleDateString([], { weekday: 'short' })}<b>${d.getDate()}</b>${all.map(e => `<div class="cal-allday" data-ev="${s.events.indexOf(e)}" style="cursor:pointer">${esc(e.title)}</div>`).join('')}</div>`;
     }).join('') + '</div>';
     let grid = `<div class="cal-grid" style="grid-template-columns:${cols}"><div>`;
     for (let h = HOUR_FROM; h < HOUR_TO; h++) grid += `<div class="cal-time">${h === HOUR_FROM ? '' : new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>`;
@@ -413,10 +450,18 @@
       }
       const dayFrom = new Date(d); dayFrom.setHours(HOUR_FROM, 0, 0, 0);
       const dayTo = new Date(d); dayTo.setHours(HOUR_TO, 0, 0, 0);
-      for (const e of s.events.filter(e => !e.allDay && e.s < dayTo && e.e > dayFrom)) {
-        const s0 = e.s < dayFrom ? dayFrom : e.s, e0 = e.e > dayTo ? dayTo : e.e;
-        const top = (s0 - dayFrom) / 60000 * pxPerMin, h = Math.max(18, (e0 - s0) / 60000 * pxPerMin - 2);
-        grid += `<div class="cal-ev" style="top:${top}px;height:${h}px"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(e.title)}</div>`;
+      const dayEvs = s.events.filter(e => !e.allDay && e.s < dayTo && e.e > dayFrom).map(e => ({ e, s0: +(e.s < dayFrom ? dayFrom : e.s), e0: +(e.e > dayTo ? dayTo : e.e) }));
+      layoutOverlaps(dayEvs);
+      // Events share the column side by side when they overlap (like Google
+      // Calendar); a strip on the right stays open so a time under a long
+      // block can still be tapped.
+      const SPAN = 86;
+      for (const x of dayEvs) {
+        const e = x.e, i = s.events.indexOf(e);
+        const top = (x.s0 - dayFrom) / 60000 * pxPerMin, h = Math.max(18, (x.e0 - x.s0) / 60000 * pxPerMin - 2);
+        const w = SPAN / x.n, left = w * x.col;
+        const acts = e.booking && h >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
+        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:calc(${left}% + 2px);right:auto;width:calc(${w}% - 3px);z-index:${1 + x.col}${acts ? ';padding-right:56px' : ''}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
       }
       if (s.pick && sameDay(s.pick, d)) {
         const mins = +$('spDur').value;
@@ -434,8 +479,101 @@
     if (!s.pick) { box.classList.remove('show'); return; }
     const mins = +$('spDur').value;
     const et = s.cals.find(e => e.id === $('spCal').value);
-    $('spConfirmText').innerHTML = `${s.resched ? 'Move' : 'Book'} <b>${esc(et?.name || 'consult')}</b> with ${esc(contactName())} · ${s.pick.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}`;
+    const whoName = $('spWho').selectedOptions[0]?.textContent || 'My calendar';
+    const when = `${s.pick.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}, ${fmtT(s.pick)} – ${fmtT(new Date(+s.pick + mins * 60000))}`;
+    $('spConfirmHead').textContent = s.resched ? 'Move this booking?' : 'Book this time?';
+    $('spConfirmText').innerHTML = `
+      <div class="sp-modal-row"><span class="k">Who</span><b>${esc(contactName() || s.contact?.email || '')}</b></div>
+      <div class="sp-modal-row"><span class="k">${s.resched ? 'New time' : 'When'}</span><b class="g">${esc(when)}</b></div>
+      ${s.resched ? `<div class="sp-modal-row"><span class="k">Was</span>${esc(fmtWhen(new Date(s.resched.startAt), s.resched.endAt ? new Date(s.resched.endAt) : null))}</div>` : ''}
+      <div class="sp-modal-row"><span class="k">Calendar</span>${esc(et?.name || 'consult')} · ${esc(whoName)}</div>`;
+    $('spConfirmBook').disabled = false;
+    $('spConfirmBook').onclick = book;
+    $('spConfirmCancel').style.display = '';
+    $('spConfirmBook').textContent = s.resched ? 'Reschedule' : 'Book';
     box.classList.add('show');
+  }
+  const fmtWhen = (a, b) => `${a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(a)}${b ? ' – ' + fmtT(b) : ''}`;
+  const evTitle = (e) => e.booking ? `${`${e.booking.first} ${e.booking.last}`.trim() || e.title}${e.booking.eventName ? ' · ' + e.booking.eventName : ''}` : e.title;
+  const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
+  // Greedy columns per overlapping cluster: each event gets col + n (cols in its cluster).
+  function layoutOverlaps(evs) {
+    evs.sort((a, b) => a.s0 - b.s0 || b.e0 - a.e0);
+    let cluster = [], colsEnd = [], clusterEnd = -Infinity;
+    const flush = () => { for (const x of cluster) x.n = colsEnd.length; cluster = []; colsEnd = []; };
+    for (const x of evs) {
+      if (cluster.length && x.s0 >= clusterEnd) flush();
+      if (!cluster.length) clusterEnd = x.e0;
+      let c = colsEnd.findIndex(end => end <= x.s0);
+      if (c < 0) { c = colsEnd.length; colsEnd.push(0); }
+      colsEnd[c] = x.e0; x.col = c; cluster.push(x);
+      clusterEnd = Math.max(clusterEnd, x.e0);
+    }
+    flush();
+  }
+
+  // ── Event details: tap any event ──────────────────────────────────────
+  function hideDetail() { $('spDetail').classList.remove('show'); s.detail = null; }
+  function showDetail(ev) {
+    if (!ev) return;
+    s.detail = ev;
+    const b = ev.booking;
+    const when = ev.allDay ? ev.s.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) + ' · all day' : fmtWhen(ev.s, ev.e);
+    const strip = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+    let html = `<div class="sp-modal-h"><span>${esc(b ? (`${b.first} ${b.last}`.trim() || ev.title) : ev.title)}</span><button type="button" class="sp-close" data-d="x" title="Close" style="display:block">&times;</button></div>
+      <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>`;
+    if (b) {
+      html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
+        ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span>${esc([b.email, b.phone].filter(Boolean).join(' · '))}</div>` : ''}
+        ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
+        ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span>${esc(b.notes)}</div>` : ''}
+        <div class="sp-app"><span class="k" style="color:var(--pra-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Application</span>
+          ${b.application?.length ? b.application.map(x => `<div class="q">${esc(x.q)}</div><div class="a">${esc(x.a)}</div>`).join('') : '<div class="pra-muted" style="font-size:.82rem;margin-top:6px">No application on file.</div>'}
+        </div>
+        <div class="sp-modal-btns">
+          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button>
+          <button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button>
+        </div>`;
+    } else {
+      if (ev.location) html += `<div class="sp-modal-row"><span class="k">Where</span>${esc(ev.location)}</div>`;
+      if (ev.description) html += `<div class="sp-modal-row"><span class="k">Details</span><span style="white-space:pre-wrap">${esc(strip(ev.description))}</span></div>`;
+      html += `<div class="pra-muted" style="font-size:.76rem;margin-top:12px">Google Calendar event (not a CRM booking).</div>`;
+    }
+    $('spDetailBox').innerHTML = html;
+    $('spDetail').classList.add('show');
+  }
+  async function cancelBooking(ev) {
+    const b = ev?.booking;
+    if (!b) return;
+    const name = `${b.first} ${b.last}`.trim() || 'this';
+    if (!confirm(`Cancel ${name}'s ${b.eventName || 'consult'} on ${fmtWhen(ev.s, ev.e)}? This removes it from the calendar and notifies them per that calendar's cancellation settings.`)) return;
+    const r = await fetch(`/api/scheduling/admin/bookings/${encodeURIComponent(b.bookingId)}/cancel`, { method: 'POST' }).catch(() => null);
+    if (!r || !r.ok) return toast('Could not cancel the booking', true);
+    toast('Booking canceled');
+    s.events = s.events.filter(x => x !== ev); renderCal(false);
+    loadCal(false);
+    if (!s.page) s.onDone?.(true);
+  }
+  async function startResched(ev) {
+    const b = ev?.booking;
+    if (!b) return;
+    let ct = null;
+    if (b.contactId) { const r = await fetch('/api/contacts/' + encodeURIComponent(b.contactId)).catch(() => null); if (r && r.ok) ct = (await r.json()).contact; }
+    s.contact = ct || { id: b.contactId, first: b.first, last: b.last, email: b.email, phone: b.phone };
+    s.resched = { bookingId: b.bookingId, eventTypeId: b.eventTypeId, startAt: b.startAt, endAt: b.endAt, hostUserId: b.hostUserId };
+    const sel = $('spCal');
+    if ([...sel.options].some(o => o.value === b.eventTypeId)) sel.value = b.eventTypeId;
+    sel.disabled = true;
+    const mins = b.endAt ? Math.round((Date.parse(b.endAt) - Date.parse(b.startAt)) / 60000) : 0;
+    const dur = $('spDur');
+    if (mins > 0) { if (![...dur.options].some(o => o.value === String(mins))) dur.insertAdjacentHTML('beforeend', `<option value="${mins}">${mins} min</option>`); dur.value = String(mins); }
+    if (s.page) {
+      $('spSearchWrap').classList.add('picked');
+      $('spSearch').value = `Moving: ${contactName()}`;
+      $('spTitle').textContent = `Was ${fmtWhen(ev.s, ev.e)} · tap the new time`;
+    }
+    toast(`Tap the new time for ${contactName() || 'them'}`);
+    s.pick = null; showConfirm(); renderCal(false);
   }
   async function book() {
     const btn = $('spConfirmBook');
@@ -447,15 +585,27 @@
     }) }).catch(() => null);
     btn.disabled = false; btn.textContent = s.resched ? 'Reschedule' : 'Book';
     const d = r ? await r.json().catch(() => ({})) : {};
-    if (!r || !r.ok) return toast(d.error || 'Could not book', true);
+    if (!r || !r.ok) { $('spConfirmBook').textContent = s.resched ? 'Reschedule' : 'Book'; return toast(d.error || 'Could not book', true); }
     toast(s.resched ? 'Rescheduled' : 'Booked');
-    if (s.page) { setContact(null); loadCal(false); setTimeout(() => loadCal(false), 4000); return; }
+    if (s.page) {
+      // Clear "it saved" moment: a check + what was booked, then the real
+      // event loads into the calendar (the Google event lands a few seconds later).
+      const mins = +$('spDur').value;
+      $('spConfirmHead').textContent = '';
+      $('spConfirmText').innerHTML = `<div class="sp-done"><div class="tick">&#10003;</div><b>${s.resched ? 'Rescheduled' : 'Booked'}</b><div class="sp-modal-row">${esc(contactName())} · ${esc(fmtWhen(s.pick, new Date(+s.pick + mins * 60000)))}</div><div class="pra-muted" style="font-size:.78rem">Confirmation and reminders go out like a normal booking.</div></div>`;
+      $('spConfirmCancel').style.display = 'none';
+      $('spConfirmBook').textContent = 'Done';
+      $('spConfirmBook').onclick = () => { $('spConfirmBook').onclick = book; setContact(null); };
+      loadCal(false); setTimeout(() => loadCal(false), 4000); setTimeout(() => loadCal(false), 12000);
+      return;
+    }
     close(true);
   }
   function close(changed) {
     if (!root) return;
     root.classList.remove('show');
     $('spConfirm').classList.remove('show');
+    hideDetail();
     s.pick = null;
     document.body.style.overflow = '';
     const cb = s.onDone; s.onDone = null;

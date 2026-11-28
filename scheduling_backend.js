@@ -4,7 +4,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, updateJsonArrayRecordsByIds, USERS_FILE } from "./auth_backend.js";
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
-import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById } from "./contacts_db.js";
+import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById, getContactsMapByIds } from "./contacts_db.js";
 import { STATUSES_FILE } from "./statuses_backend.js";
 import { logMessage } from "./message_log.js";
 import { fireTrigger } from "./automations_backend.js";
@@ -1852,6 +1852,34 @@ export async function handleSchedulingRequest(req, res, url) {
   }
 
   // ── Staff scheduling from Logs (Lee, 2026-11-27) ──────────────────────
+  // Calendar page (2026-11-28): Google events that are CRM bookings carry
+  // the booking (lead, application, ids) so a tap can show details and
+  // cancel / reschedule. Matched by the Google event id saved on the booking.
+  function attachBookingsToEvents(events, hostUserId) {
+    const ids = new Set(events.map(e => e.id));
+    const list = (readJson(BOOKINGS_FILE, []) || []).filter(b => b.status === "confirmed" && b.calendarEventId && ids.has(b.calendarEventId));
+    if (!list.length) return;
+    const ets = new Map(getEventTypes().map(e => [e.id, e]));
+    const contacts = getContactsMapByIds(list.map(b => b.contactId));
+    const byEvent = new Map(list.map(b => [b.calendarEventId, b]));
+    for (const ev of events) {
+      const b = byEvent.get(ev.id);
+      if (!b) continue;
+      const et = ets.get(b.eventTypeId) || {};
+      const c = contacts.get(b.contactId) || {};
+      let fa = b.formAnswers, labels = b.formAnswerLabels;
+      if ((!fa || !Object.keys(fa).length) && et.linkedFormId) { const l = linkedFormAnswers(et, b.contactId); if (l) { fa = l.formAnswers; labels = l.formAnswerLabels; } }
+      const codeKeys = new Set(Object.keys(labels || {}).filter(k => labels[k]));
+      const application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
+      const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
+      ev.booking = {
+        bookingId: b.id, contactId: b.contactId || null, eventTypeId: b.eventTypeId, eventName: et.name || et.title || "",
+        kind: /gym/i.test(`${et.name || ""} ${et.slug || ""}`) ? "gym" : "online", startAt: b.startAt, endAt: b.endAt || "", hostUserId,
+        first: c.first || nf || "", last: c.last || nl.join(" "), email: c.email || b.email || "", phone: c.phone || b.phone || "",
+        contactStatus: c.status || "", source: b.source || "", notes: b.notes || "", application,
+      };
+    }
+  }
   // A team member's calendar (default: the logged-in person).
   function staffCalendarUser(userId, me) {
     if (!userId || userId === me.id) return me;
@@ -1878,7 +1906,9 @@ export async function handleSchedulingRequest(req, res, url) {
         const events = (d.items || []).filter(e => e.status !== "cancelled" && !(e.attendees || []).some(a => a.self && a.responseStatus === "declined")).map(e => ({
           id: e.id, title: e.summary || "(busy)", allDay: !!e.start?.date,
           start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
+          description: String(e.description || "").slice(0, 2000), location: e.location || "",
         }));
+        attachBookingsToEvents(events, who.id);
         return sendJson(res, 200, { calendarId, mode: "events", events });
       }
       const busy = await fetchFreeBusy(new Date(timeMin).toISOString(), new Date(timeMax).toISOString(), calendarId);
