@@ -442,7 +442,7 @@ window.EnrollPopup = (function () {
 
     // Step 3. DocuSign (docusign-step.js), CRM only.
     if (!window.PRA_CRM_API_BASE) {
-      const loadDs = window.DocusignStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/docusign-step.js?v=2"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const loadDs = window.DocusignStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/docusign-step.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       loadDs.then(() => {
         if (!backdropEl || !window.DocusignStep) return;
         backdropEl.querySelector("#epDsWrap").hidden = false;
