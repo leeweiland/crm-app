@@ -69,9 +69,10 @@
   .chat-resize-handle::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px; background: var(--pra-border); }
   .chat-resize-handle:hover::after, .chat-resize-handle.dragging::after { left: 0; width: 6px; background: var(--pra-blue); opacity: .5; }
   .chat-sidebar-search { padding: 10px; border-bottom: 1px solid var(--pra-border); flex-shrink: 0; }
+  .chat-sidebar-search .pra-input { font-size: .968rem; padding: 11px 13px; } /* 10% bigger (Lee, 2026-11-28) */
   .convo-list { flex: 1; overflow-y: auto; }
 
-  .convo-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--pra-border); cursor: pointer; }
+  .convo-row { display: flex; align-items: center; gap: 10px; padding: 13px 12px; /* 10% taller (Lee, 2026-11-28) */ border-bottom: 1px solid var(--pra-border); cursor: pointer; }
   .convo-row:hover { background: rgba(255,255,255,0.03); }
   .convo-row.selected { background: var(--pra-blue-dim); border-left: 3px solid var(--pra-blue); padding-left: 9px; }
   .convo-row.pinned { background: rgba(0,155,255,0.04); }
@@ -244,7 +245,7 @@
     .tabs { margin-bottom: 0; gap: 2px; flex-wrap: nowrap; overflow-x: auto; }
     .tab-btn { font-size: .74rem; padding: 6px 9px; white-space: nowrap; }
     .chat-sidebar-search { padding: 6px 8px; border-bottom: 0; }
-    .chat-sidebar-search .pra-input { font-size: .78rem; padding: 6px 10px; }
+    .chat-sidebar-search .pra-input { font-size: .86rem; padding: 6.6px 11px; }
     .chat-sidebar-filters { padding: 0 8px 6px; }
     /* Each filter box fits its own words ("Email & SMS" was cut off). */
     .chat-sidebar-filters .mobile-select-anchor { flex: 0 0 auto !important; min-width: 0 !important; max-width: none !important; width: auto; }
