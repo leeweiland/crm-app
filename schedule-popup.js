@@ -50,6 +50,7 @@
   .sp-overlay .cal-ev { position: absolute; left: 3px; right: 3px; background: #0d3a5c; border: 1px solid rgba(0,0,0,.55); border-left: 3px solid #009bff; border-radius: 6px; padding: 4px 7px; font-size: .76rem; line-height: 1.25; overflow: hidden; color: #e8f4ff; cursor: pointer; box-sizing: border-box; }
   .sp-overlay .cal-ev:hover { filter: brightness(1.2); z-index: 5; }
   .sp-overlay .cal-ev.bk { background: #11425f; border-left-color: #39ff14; }
+  .sp-overlay .cal-ev.bk.gym { border-left-color: #ff4fa3; }
   .sp-overlay .cal-ev-acts { position: absolute; top: 3px; right: 3px; display: flex; gap: 3px; }
   .sp-overlay .cal-ev-acts button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; font-size: .8rem; line-height: 1; }
   .sp-overlay .cal-ev-acts button:hover { border-color: #009bff; }
@@ -79,8 +80,10 @@
   .sp-overlay .sp-modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
   .sp-overlay .sp-modal-btns .danger { border-color: #ff4d3d !important; color: #ff4d3d !important; background: transparent !important; }
   .sp-overlay .sp-app { margin-top: 12px; border-top: 1px solid var(--pra-border); padding-top: 10px; }
-  .sp-overlay .sp-app .q { color: var(--pra-dim); font-size: .74rem; margin-top: 8px; }
-  .sp-overlay .sp-app .a { font-size: .86rem; white-space: pre-wrap; }
+  .sp-overlay .sp-app .q { font-weight: 700; font-size: .88rem; margin-top: 16px; line-height: 1.35; color: var(--pra-white); }
+  .sp-overlay .sp-app .q:first-of-type { margin-top: 10px; }
+  .sp-overlay .sp-app .a { font-weight: 400; font-size: .88rem; margin-top: 4px; line-height: 1.45; white-space: pre-wrap; color: #d6d8de; }
+  .sp-overlay .sp-modal-btns.top { justify-content: flex-start; margin: 0 0 14px; }
   .sp-overlay .sp-done { text-align: center; padding: 8px 0 2px; }
   .sp-overlay .sp-done .tick { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 10px; border: 2px solid #39ff14; color: #39ff14; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; box-shadow: 0 0 14px rgba(57,255,20,.45); }
   @media (max-width: 900px) {
@@ -461,7 +464,7 @@
         const top = (x.s0 - dayFrom) / 60000 * pxPerMin, h = Math.max(18, (x.e0 - x.s0) / 60000 * pxPerMin - 2);
         const w = SPAN / x.n, left = w * x.col;
         const acts = e.booking && h >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
-        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:calc(${left}% + 2px);right:auto;width:calc(${w}% - 3px);z-index:${1 + x.col}${acts ? ';padding-right:56px' : ''}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
+        grid += `<div class="cal-ev${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${top}px;height:${h}px;left:calc(${left}% + 2px);right:auto;width:calc(${w}% - 3px);z-index:${1 + x.col}${acts ? ';padding-right:56px' : ''}${evStyle(e)}"><b>${fmtT(e.s)} – ${fmtT(e.e)}</b>${esc(evTitle(e))}${acts}</div>`;
       }
       if (s.pick && sameDay(s.pick, d)) {
         const mins = +$('spDur').value;
@@ -494,7 +497,9 @@
     box.classList.add('show');
   }
   const fmtWhen = (a, b) => `${a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(a)}${b ? ' – ' + fmtT(b) : ''}`;
-  const evTitle = (e) => e.booking ? `${`${e.booking.first} ${e.booking.last}`.trim() || e.title}${e.booking.eventName ? ' · ' + e.booking.eventName : ''}` : e.title;
+  const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : e.title;
+  // Google's own event color when one is set (border = gym pink / online green for CRM bookings).
+  const evStyle = (e) => e.color ? `;background:${e.color}33;border-left-color:${e.booking ? '' : e.color}` : '';
   const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
   // Greedy columns per overlapping cluster: each event gets col + n (cols in its cluster).
   function layoutOverlaps(evs) {
@@ -523,16 +528,13 @@
     let html = `<div class="sp-modal-h"><span>${esc(b ? (`${b.first} ${b.last}`.trim() || ev.title) : ev.title)}</span><button type="button" class="sp-close" data-d="x" title="Close" style="display:block">&times;</button></div>
       <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>`;
     if (b) {
+      html = html.replace('</div>', `</div><div class="sp-modal-btns top"><button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button></div>`);
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
         ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span>${esc([b.email, b.phone].filter(Boolean).join(' · '))}</div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
         ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span>${esc(b.notes)}</div>` : ''}
         <div class="sp-app"><span class="k" style="color:var(--pra-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Application</span>
-          ${b.application?.length ? b.application.map(x => `<div class="q">${esc(x.q)}</div><div class="a">${esc(x.a)}</div>`).join('') : '<div class="pra-muted" style="font-size:.82rem;margin-top:6px">No application on file.</div>'}
-        </div>
-        <div class="sp-modal-btns">
-          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button>
-          <button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button>
+          ${b.application?.length ? b.application.map(x => `<div class="q">${esc(String(x.q).trim())}</div><div class="a">${esc(String(x.a).trim())}</div>`).join('') : '<div class="pra-muted" style="font-size:.82rem;margin-top:6px">No application on file.</div>'}
         </div>`;
     } else {
       if (ev.location) html += `<div class="sp-modal-row"><span class="k">Where</span>${esc(ev.location)}</div>`;

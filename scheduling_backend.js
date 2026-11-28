@@ -1855,13 +1855,25 @@ export async function handleSchedulingRequest(req, res, url) {
   // Calendar page (2026-11-28): Google events that are CRM bookings carry
   // the booking (lead, application, ids) so a tap can show details and
   // cancel / reschedule. Matched by the Google event id saved on the booking.
-  function attachBookingsToEvents(events, hostUserId) {
+  // Google's event palette (colorId -> color), same for every account.
+  const GCAL_EVENT_COLORS = { 1: "#7986cb", 2: "#33b679", 3: "#8e24aa", 4: "#e67c73", 5: "#f6bf26", 6: "#f4511e", 7: "#039be5", 8: "#616161", 9: "#3f51b5", 10: "#0b8043", 11: "#d50000" };
+  function attachBookingsToEvents(events, hostUserId, calendarId) {
     const ids = new Set(events.map(e => e.id));
-    const list = (readJson(BOOKINGS_FILE, []) || []).filter(b => b.status === "confirmed" && b.calendarEventId && ids.has(b.calendarEventId));
-    if (!list.length) return;
+    // Match by the Google event id saved on the booking; else (older
+    // bookings, a failed id save) a confirmed booking at the same start on
+    // this calendar.
+    const cal = String(calendarId || "").toLowerCase();
+    const all = (readJson(BOOKINGS_FILE, []) || []).filter(b => b.status === "confirmed" && b.startAt);
+    const byEvent = new Map();
+    for (const b of all) { if (b.calendarEventId && ids.has(b.calendarEventId)) byEvent.set(b.calendarEventId, b); if (b.guestEventId && ids.has(b.guestEventId) && !byEvent.has(b.guestEventId)) byEvent.set(b.guestEventId, b); }
+    const used = new Set([...byEvent.values()].map(b => b.id));
+    const byStart = new Map();
+    for (const b of all) if (!used.has(b.id) && String(b.calendarId || "").toLowerCase() === cal) byStart.set(Math.round(Date.parse(b.startAt) / 60000), b);
+    for (const ev of events) if (!byEvent.has(ev.id) && !ev.allDay) { const b = byStart.get(Math.round(Date.parse(ev.start) / 60000)); if (b) { byEvent.set(ev.id, b); byStart.delete(Math.round(Date.parse(ev.start) / 60000)); } }
+    if (!byEvent.size) return;
+    const list = [...byEvent.values()];
     const ets = new Map(getEventTypes().map(e => [e.id, e]));
     const contacts = getContactsMapByIds(list.map(b => b.contactId));
-    const byEvent = new Map(list.map(b => [b.calendarEventId, b]));
     for (const ev of events) {
       const b = byEvent.get(ev.id);
       if (!b) continue;
@@ -1907,8 +1919,9 @@ export async function handleSchedulingRequest(req, res, url) {
           id: e.id, title: e.summary || "(busy)", allDay: !!e.start?.date,
           start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
           description: String(e.description || "").slice(0, 2000), location: e.location || "",
+          color: e.colorId ? (GCAL_EVENT_COLORS[e.colorId] || "") : "",
         }));
-        attachBookingsToEvents(events, who.id);
+        attachBookingsToEvents(events, who.id, calendarId);
         return sendJson(res, 200, { calendarId, mode: "events", events });
       }
       const busy = await fetchFreeBusy(new Date(timeMin).toISOString(), new Date(timeMax).toISOString(), calendarId);
