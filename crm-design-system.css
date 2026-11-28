@@ -1248,3 +1248,6 @@ body { margin: 0; }
 html.pra-app .inbox-title-row > :not(.app-switch) { display: none !important; }
 html.pra-app .inbox-title-row { justify-content: center; }
 html.pra-app .lg-sticky > .pra-h1 { display: none; }
+/* Inbox "Active" (away) and "via Gmail" toggles hidden everywhere (Lee, 2026-11-27);
+   their saved settings keep working as they are. */
+#awayToggleBtn, #awayToggleLabel, #emailProviderToggleBtn, #emailProviderToggleLabel { display: none !important; }
