@@ -197,8 +197,8 @@ export async function handleDocusignRequest(req, res, url) {
       const staffRole = tpl.roles.find(r => r !== clientRole) || null;
       const s = b.snapshot || {};
       const name = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email;
-      const vals = { name, first: contact.first || "", last: contact.last || "", email: contact.email, phone: contact.phone || "", program: s.programLabel || s.program || "", amount: s.amount ? `$${Number(s.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : "", startDate: s.startDateLong || s.startDate || "", endDate: s.endDateLong || s.endDate || "", enrollDate: s.enrollDateLong || s.enrollDate || "", bonus: s.bonus && s.bonus !== "0" ? String(s.bonus) : "" };
-      vals.startShort = shortDate(s.startDate); vals.endShort = shortDate(s.endDate); vals.program = s.program || "";
+      const vals = { name, first: contact.first || "", last: contact.last || "", email: contact.email, phone: contact.phone || "", program: s.programLabel || s.program || "", amount: s.amount ? `$${Number(s.amount).toLocaleString("en-US", { minimumFractionDigits: Number(s.amount) % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : "", startDate: s.startDateLong || s.startDate || "", endDate: s.endDateLong || s.endDate || "", enrollDate: s.enrollDateLong || s.enrollDate || "", bonus: s.bonus && s.bonus !== "0" ? String(s.bonus) : "" };
+      vals.startShort = shortDate(s.startDate); vals.endShort = shortDate(s.endDate); vals.programLabel = s.programLabel || s.program || ""; vals.program = s.program || "";
       const fixed = TEMPLATE_FILL[tpl.name.toUpperCase().trim()] ? TEMPLATE_FILL[tpl.name.toUpperCase().trim()](vals) : null;
       const tabsFor = (role) => {
         let textTabs = [];
