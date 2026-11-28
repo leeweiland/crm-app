@@ -9,7 +9,7 @@
 //   money tiles       ads_backend.js fetchAdsReport (same numbers as Reporting)
 // The enrollment scan is one async Postgres query (never a walk of the
 // in-memory contacts cache), cached for a minute.
-import { readJson, sendJson, getSessionUser } from "./auth_backend.js";
+import { readJson, sendJson, getSessionUser, USERS_FILE } from "./auth_backend.js";
 import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers } from "./scheduling_backend.js";
 import { getContactsMapByIds, contactsPool } from "./contacts_db.js";
 import { fetchAdsReport, callsTrackingRows } from "./ads_backend.js";
@@ -154,6 +154,9 @@ function bookingRows(start, end) {
   const fromMs = Date.parse(start + "T00:00:00-09:00") - DAY, toMs = Date.parse(end + "T23:59:59-09:00") + DAY;
   const list = (readJson(BOOKINGS_FILE, []) || []).filter(b => b.eventTypeId && b.startAt && (() => { const t = Date.parse(b.startAt); return t >= fromMs && t <= toMs; })());
   const contacts = getContactsMapByIds(list.map(b => b.contactId));
+  // Which staff member's calendar each booking sits on (Reschedule opens there).
+  const users = readJson(USERS_FILE, []);
+  const hostOf = (cal) => { const c = String(cal || "").toLowerCase(); return (users.find(u => String(u.calendarEmail || u.email || "").toLowerCase() === c) || {}).id || ""; };
   const out = [];
   for (const b of list) {
     const localDay = new Date(Date.parse(b.startAt) - 9 * 3600 * 1000).toISOString().slice(0, 10); // AK day, close enough for a log
@@ -167,7 +170,7 @@ function bookingRows(start, end) {
     const application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
     const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
     out.push({
-      bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, timezone: b.timezone || "",
+      bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, hostUserId: hostOf(b.calendarId), timezone: b.timezone || "",
       kind: isGym ? "gym" : "online", eventName: et.name || et.title || "", status: b.status || "confirmed",
       first: c.first || nf || "", last: c.last || nl.join(" "), email: c.email || b.email || "", phone: c.phone || b.phone || "",
       contactStatus: c.status || "", application,

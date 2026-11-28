@@ -781,6 +781,7 @@ function visibleRange() {
 }
 async function openScheduler(contactId, kind, resched) {
   sched.resched = resched || null;
+  if (resched?.hostUserId) sched.who = resched.hostUserId;
   const r = await fetch('/api/contacts/' + contactId);
   if (!r.ok) return window.showToast?.('Could not open this contact', true);
   sched.contact = (await r.json()).contact;
