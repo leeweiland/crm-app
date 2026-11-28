@@ -103,6 +103,7 @@ const TEMPLATE_FILL = {
     const mo = monthsOf(v.program), staff = [];
     const dur = { 4: "Text tab 7", 6: "Text tab 8", 12: "Text tab 23" }[mo];
     staff.push({ tabLabel: dur || "Text tab 9", value: "X" });
+    if (mo === 4) staff.push({ tabLabel: "Text tab 34", value: "X" }); // two boxes stacked on "4 months"; tab 34 is the visible one
     staff.push({ tabLabel: /modified/i.test(v.program) ? "Text tab 19" : "Text tab 35", value: "X" });
     if (v.programLabel) staff.push({ tabLabel: "Text tab 32", value: v.programLabel });
     if (v.amount) staff.push({ tabLabel: "Text tab 25", value: v.amount });
