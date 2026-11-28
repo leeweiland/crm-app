@@ -403,7 +403,7 @@
     const rest = all.filter(x => x !== me);
     s.people = [...(me ? [{ ...me, name: 'My calendar' }] : []), ...rest]
       // Alexis = aquamarine (goes with the gym-consult neon pink, Lee 2026-11-28).
-      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ee8d4', mix: .55 } : { ...p, color: PALETTE[i % PALETTE.length] });
+      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ec8f0', mix: .55 } : { ...p, color: PALETTE[i % PALETTE.length] });
     if (!s.people.length) s.people = [{ id: window.crmMe?.id || '', name: 'My calendar', kind: 'user', color: PALETTE[0] }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
     let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
