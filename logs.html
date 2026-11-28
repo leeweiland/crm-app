@@ -734,7 +734,7 @@ document.getElementById('lgBody').addEventListener('click', (e) => {
   if (el.dataset.enroll) return openSearch(el.dataset.enroll);
   if (el.dataset.renew) return enroll(el.dataset.renew, 'renewal');
   if (el.dataset.cancel) return cancelConsult(el);
-  if (el.dataset.enrollRow) return enroll(el.dataset.enrollRow, null);
+  if (el.dataset.enrollRow) return enroll(el.dataset.enrollRow, 'new');
   if (el.dataset.resched != null) { const row = state.rows[+el.dataset.resched]; return openScheduler(row.contactId, TABS[state.tab].kind, row); }
 });
 

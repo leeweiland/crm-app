@@ -325,7 +325,7 @@ window.EnrollPopup = (function () {
       const box = document.createElement("div");
       box.className = "modal-backdrop";
       box.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)";
-      box.innerHTML = `<div class="pra-card" style="max-width:440px;width:calc(100% - 32px);padding:20px;border:1px solid #ff9f1c66">
+      box.innerHTML = `<div class="pra-card" style="position:relative;max-width:440px;width:calc(100% - 32px);padding:20px;border:1px solid #ff9f1c66"><button type="button" class="popup-x" data-a="keep" title="Close">&times;</button>
         <div style="font-weight:800;font-size:1rem;margin-bottom:10px">Mark ${esc(contact.first || "them")} as No Media?</div>
         <div style="font-size:.86rem;line-height:1.5;color:var(--pra-white)">
           <p style="margin:0 0 8px">Did you have a thorough conversation with them about media?</p>
