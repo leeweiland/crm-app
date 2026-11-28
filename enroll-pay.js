@@ -17,12 +17,24 @@ window.EnrollPay = (function () {
   const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const timeOf = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 
+  // [label, website, Android package, Android link the app may claim]. On
+  // Android the button is an intent: link naming the app, so Chrome hands it
+  // to the installed app and falls back to the website if the app doesn't
+  // take it (Lee, 2026-11-28: SwipeSimple on Android opened the browser).
   const SELLER_APPS = {
-    Venmo: ["Open Venmo", "https://account.venmo.com/"],
-    Wise: ["Open Wise", "https://wise.com/home"],
-    SwipeSimple: ["Open SwipeSimple", "https://swipesimple.com/companies/1571767"],
-    Melio: ["Open Melio", "https://app.meliopayments.com/"],
+    Kurv: ["Open Kurv", "https://kurv.app/", "com.kurv.app", "https://kurv.app/"],
+    Venmo: ["Open Venmo", "https://account.venmo.com/", "com.venmo", "venmo://"],
+    Wise: ["Open Wise", "https://wise.com/home", "com.transferwise.android", "https://wise.com/home"],
+    SwipeSimple: ["Open SwipeSimple", "https://swipesimple.com/companies/1571767", "com.cardflight.swipesimple", "https://swipesimple.com/"],
+    Melio: ["Open Melio", "https://app.meliopayments.com/", "com.meliopayments.app", "https://app.meliopayments.com/"],
   };
+  const isAndroid = /Android/i.test(navigator.userAgent || "");
+  function appHref(app) {
+    if (!isAndroid || !app[2]) return app[1];
+    const m = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(app[3] || app[1]);
+    if (!m) return app[1];
+    return `intent://${m[2]}#Intent;scheme=${m[1]};package=${app[2]};S.browser_fallback_url=${encodeURIComponent(app[1])};end`;
+  }
   // Which of "our details" a processor needs before it can send anything.
   const NEEDS = { Venmo: ["venmo"], Wise: ["wiseLink"], Zelle: ["zelle"], "Bank Transfer": ["bank"] };
   const DETAIL_LABELS = { venmo: "Our Venmo username or phone", wiseLink: "Our Wise payment link", wiseDetails: "Wise bank details (optional, added under the link)", zelle: "Our Zelle email or phone", bank: "Our bank transfer details" };
@@ -251,7 +263,7 @@ window.EnrollPay = (function () {
         ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font-family:inherit;font-size:.86rem;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
         ${need.length ? detailsEditor(need) : ""}
-        ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${app[1]}" target="_blank" rel="noopener">${esc(app[0])}</a></div>` : ""}
+        ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${esc(appHref(app))}"${isAndroid ? "" : ` target="_blank" rel="noopener"`}>${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-hint">Type card in Kurv opens Kurv's card page already filled in with the amount; the enrollment saves by itself once Kurv has the payment.</div>` : ""}
         ${proc === "Paypal" || proc === "Kurv" ? "" : (hasSend || app ? `<div class="ep-pay-hint">Not confirmed automatically: click Save once the money is in.</div>` : "")}
