@@ -41,6 +41,29 @@ window.EnrollPopup = (function () {
     return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
   }
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  // Payment dropdown = the processors the payment box (enroll-pay.js) knows,
+  // most automatic first; Stripe and Shopify are off (Lee, 2026-11-28). Any
+  // other option saved in Settings stays at the end.
+  const PAY_ORDER = ["Paypal", "Kurv", "Venmo", "Wise", "SwipeSimple", "Melio", "Zelle", "Bank Transfer", "NA"];
+  function payChoices(saved) {
+    const extra = (saved || []).filter(o => !PAY_ORDER.some(p => p.toLowerCase() === String(o).toLowerCase()) && !/^(stripe|shopify)$/i.test(o));
+    return [...PAY_ORDER, ...extra];
+  }
+  let payScript = null;
+  // CRM only: the PRA app's Details panel (PRA_CRM_API_BASE) keeps the plain
+  // dropdown, its CRM proxy doesn't pass the payment endpoints.
+  function loadPayBox() {
+    if (window.PRA_CRM_API_BASE) return Promise.reject(new Error("not in the PRA app"));
+    if (window.EnrollPay) return Promise.resolve(window.EnrollPay);
+    if (!payScript) payScript = new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = "/enroll-pay.js?v=1";
+      s.onload = () => window.EnrollPay ? res(window.EnrollPay) : rej(new Error("no EnrollPay"));
+      s.onerror = () => { payScript = null; rej(new Error("enroll-pay.js didn't load")); };
+      document.head.appendChild(s);
+    });
+    return payScript;
+  }
   function toast(msg, isError) { if (window.showToast) window.showToast(msg, isError); }
 
   // "2026-09-22" -> "September 22, 2026" -- the sheet-write flow step just
@@ -189,7 +212,8 @@ window.EnrollPopup = (function () {
         </div>
         <div class="field">
           <label class="pra-label">Payment</label>
-          <select class="pra-select" id="epPayment">${paymentOptions.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>
+          <select class="pra-select" id="epPayment">${payChoices(paymentOptions).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>
+          <div id="epPayBox"></div>
         </div>
         <div class="field">
           <label class="pra-label">Notes</label>
@@ -306,6 +330,45 @@ window.EnrollPopup = (function () {
     backdropEl.querySelector("#epStartDate").addEventListener("change", applyEndDateSuggestion);
     renderProgramOptions();
 
+    // Payment box under the dropdown (enroll-pay.js): card boxes / payment
+    // link / pay details / open the processor, per processor. When PayPal or
+    // Kurv confirms the payment, the enrollment saves by itself.
+    const paySel = backdropEl.querySelector("#epPayment");
+    const amountEl = backdropEl.querySelector("#epAmount");
+    let payBox = null, payWaiting = false, paidRec = null;
+    function payValidate() {
+      if (!(Number(amountEl.value) > 0)) return "Enter the amount first";
+      if (!programSel.value) return "Pick the program first";
+      if (filledNames().some(n => !n.last)) return "Every added name needs a last name";
+      return null;
+    }
+    function applyPaid(rec) {
+      paidRec = rec;
+      amountEl.value = Number(rec.paidAmount || rec.amount).toFixed(2);
+      const val = rec.processor === "kurv" ? "Kurv" : "Paypal";
+      if ([...paySel.options].some(o => o.value === val)) paySel.value = val;
+    }
+    loadPayBox().then(EP => {
+      if (!backdropEl || !document.body.contains(paySel)) return;
+      payBox = EP.mount(backdropEl.querySelector("#epPayBox"), {
+        contact, crmApi, toast,
+        getAmount: () => Number(amountEl.value),
+        getProgram: () => programSel.value,
+        validate: payValidate,
+        onWaitingChange: (w) => { payWaiting = w; },
+        onPaid: (rec) => { applyPaid(rec); doSave(rec); },
+      });
+      payBox.render(paySel.value);
+      paySel.addEventListener("change", () => payBox.render(paySel.value));
+      payBox.resume().then(rec => {
+        if (!rec || !backdropEl) return;
+        applyPaid(rec);
+        const m = backdropEl.querySelector("#epMsg");
+        m.innerHTML = `<span style="color:#4ade80;font-weight:700">Paid $${esc(Number(rec.paidAmount || rec.amount).toFixed(2))} on ${esc(new Date(rec.paidAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}. Check the details and Save to enroll.</span>`;
+        if (rec.program && [...programSel.options].some(o => o.value === rec.program)) { programSel.value = rec.program; applyEndDateSuggestion(); }
+      });
+    }).catch(() => { /* plain dropdown */ });
+
     // Closing WITHOUT saving means this contact does NOT get enrolled --
     // confirm that's really the intent rather than silently dropping
     // whatever was already filled in, same as any other "you're about to
@@ -314,7 +377,10 @@ window.EnrollPopup = (function () {
     function requestClose() {
       const verb = selectedKind === "renewal" ? "record this renewal" : selectedKind === "travel" ? "record this travel booking" : "enroll this contact";
       if (selectedKind === "manual") { close(); return; } // nothing was filled in -- no need to confirm
-      if (confirm(`Are you sure you don't want to ${verb}?`)) close();
+      const ask = payWaiting
+        ? "They haven't paid yet. If you close this, the enrollment won't save by itself -- once they pay, opening Enroll for them again shows it as paid. Close anyway?"
+        : `Are you sure you don't want to ${verb}?`;
+      if (confirm(ask)) { payBox && payBox.destroy(); close(); }
     }
     // No media: checking it asks first -- most students who say no to media
     // haven't heard why it matters (Lee, 2026-11-24).
@@ -350,7 +416,10 @@ window.EnrollPopup = (function () {
     backdropEl.querySelector("#epCancelBtn").onclick = requestClose;
     backdropEl.querySelector("#epCloseX").onclick = requestClose;
     backdropEl.addEventListener("click", (e) => { if (e.target === backdropEl) requestClose(); });
-    backdropEl.querySelector("#epSaveBtn").onclick = async () => {
+    backdropEl.querySelector("#epSaveBtn").onclick = () => doSave();
+    // paid: the payment record when the payment box (enroll-pay.js) just took
+    // the money -- marked recorded once the enrollment is saved.
+    async function doSave(paid) {
       const btn = backdropEl.querySelector("#epSaveBtn"), msg = backdropEl.querySelector("#epMsg");
       // Manual: status only. No programType, no sale fields -- the earlier
       // enrollment's own values stay exactly as they were on the contact.
@@ -415,10 +484,13 @@ window.EnrollPopup = (function () {
         const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", programType: customFieldsPatch.enrollProgramType, customFieldsPatch }) });
         if (!r.ok) { btn.disabled = false; msg.textContent = "Could not save"; return; }
         toast(selectedKind === "renewal" ? "Renewal recorded -- adding it to the sheet now" : selectedKind === "travel" ? "Travel booking recorded -- adding it to the sheet now" : "Enrolled -- recording the sale in the sheet now");
+        const rec = paid || paidRec;
+        if (rec && payBox) await payBox.markRecorded(rec.id);
+        payBox && payBox.destroy();
         opts.onCommitted && opts.onCommitted(selectedKind);
         close();
       } catch { btn.disabled = false; msg.textContent = "Could not reach the server"; }
-    };
+    }
   }
 
   return { open };
