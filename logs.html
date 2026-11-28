@@ -500,6 +500,7 @@ function renderKpis(loading) {
       <div class="kpi-gap"></div>
       ${row('Cash Collected (processors)', money(d.cash))}
       ${row('of which new business', money(d.newCash), 'sub')}
+      ${d.nonProc != null ? row('Non-Processors Entered', money(d.nonProc)) + row('Processors + Non-Processors', money((d.cash || 0) + d.nonProc)) + row('New Business Processors + Non-Processors', money((d.newCash || 0) + (d.nonProcNew || 0))) : ''}
       ${row('True ROAS', ratio(d.newCash, d.spend), 'roas-row')}
       ${row('True MAR', ratio(d.cash, d.spend), 'mar-row')}
     </div>`;

@@ -1,6 +1,7 @@
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
 import { financialsDbAvailable } from "./financials_db.js";
 import { processorCashSplit } from "./processor_split.js";
+import { nonProcessorEntered } from "./nonprocessor_cash.js";
 import { billsForRange } from "./bills_sheet.js";
 import { getConversionSettings, getGoogleAdsAccessToken } from "./conversions_backend.js";
 import { FLOWS_FILE, RUNS_FILE } from "./flows_backend.js";
@@ -800,6 +801,14 @@ export async function fetchAdsReport(period, customStart, customEnd) {
         processorCash = { unassigned: split.unmatched + split.other.total };
       }
     } catch (e) { console.error("[ads] processor cash:", e.message); }
+    // Entered on CALLS TRACKING but paid outside the processors (Zelle, bank
+    // transfer, ...) -- nonprocessor_cash.js.
+    try {
+      const np = await nonProcessorEntered(await loadCallsTracking(), startStr, endStr, crmStartMs, crmEndMs);
+      o.nonProc = np.online.total; o.nonProcNew = np.online.new;
+      g.nonProc = np.gym.total; g.nonProcNew = np.gym.new;
+      combined.nonProc = np.combined.total; combined.nonProcNew = np.combined.new;
+    } catch (e) { console.error("[ads] non-processor cash:", e.message); }
   }
 
   // Monthly bills from the FINANCIALS sheet, prorated to this range

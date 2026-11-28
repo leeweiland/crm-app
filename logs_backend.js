@@ -212,7 +212,7 @@ async function kpis(start, end) {
   const r = await fetchAdsReport("custom", start, end);
   if (!r.ok) throw new Error(r.error || "report failed");
   const pick = (s) => ({ bills: s.bills ?? null, spend: s.spend || 0, revenue: s.all || 0, newRevenue: s.coll || 0,
-    cash: s.procCash ?? null, newCash: s.procNew ?? null });
+    cash: s.procCash ?? null, newCash: s.procNew ?? null, nonProc: s.nonProc ?? null, nonProcNew: s.nonProcNew ?? null });
   const data = { online: pick(r.online), gym: pick(r.gym), combined: pick(r.combined), salesError: r.salesError || null, liveSpendError: r.liveSpendError || null };
   kpiCache.set(key, { at: Date.now(), data });
   if (kpiCache.size > 50) kpiCache.delete(kpiCache.keys().next().value);

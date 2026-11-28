@@ -795,6 +795,11 @@ function adsSegmentCardHtml(title, data) {
   if (data.procCash != null) rows.push(
     ['Cash Collected (processors)', fmtMoney(data.procCash), ''],
     ['  of which new business', fmtMoney(data.procNew || 0), ''],
+    ...(data.nonProc != null ? [
+      ['Non-Processors Entered', fmtMoney(data.nonProc), ''],
+      ['Processors + Non-Processors', fmtMoney(data.procCash + data.nonProc), ''],
+      ['New Business Processors + Non-Processors', fmtMoney((data.procNew || 0) + (data.nonProcNew || 0)), ''],
+    ] : []),
     ['True ROAS', fmtRatio(data.spend ? (data.procNew || 0) / data.spend : 0), 'roas-row'],
     ['True MAR', fmtRatio(data.spend ? data.procCash / data.spend : 0), 'mar-row'],
   );
