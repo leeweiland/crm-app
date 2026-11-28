@@ -42,8 +42,8 @@ window.DocusignStep = (function () {
       if (!cfg.canEdit) return `<div class="ds-status">DocuSign isn't connected yet. Ask Lee to connect it.</div>`;
       return `<div class="ds-setup">
         <div><b>Connect DocuSign</b> (admin only)</div>
-        <label>App ID (Integration Key)</label><input class="pra-input" data-k="integrationKey" placeholder="${cfg.keySet ? "saved" : "paste from DocuSign Apps and Keys"}">
-        <label>Secret key</label><input class="pra-input" data-k="secret" type="password" placeholder="${cfg.configured ? "saved" : "paste the secret key"}">
+        <label>App ID (Integration Key)</label><input class="pra-input" data-k="integrationKey" autocomplete="off" name="ds-app-id" placeholder="${cfg.keySet ? "saved" : "paste from DocuSign Apps and Keys"}">
+        <label>Secret key</label><input class="pra-input" data-k="secret" type="password" autocomplete="new-password" name="ds-app-secret" placeholder="${cfg.configured ? "saved" : "paste the secret key"}">
         <label>Account</label><select class="pra-select" data-k="env"><option value="demo"${cfg.env !== "prod" ? " selected" : ""}>Developer (testing)</option><option value="prod"${cfg.env === "prod" ? " selected" : ""}>Live (after go-live)</option></select>
         <label>Redirect URI to add in DocuSign</label><code>${esc(cfg.redirectUri)}</code>
         <div class="ds-row" style="margin-top:10px"><button type="button" class="ds-btn" data-a="save">Save</button>${cfg.configured ? `<a class="ds-btn" style="text-decoration:none" href="/api/docusign/connect" target="_blank" rel="noopener">Connect DocuSign</a>` : ""}${cfg.connected && cfg.env !== "prod" ? `<button type="button" class="ds-btn" data-a="warmup">Run go-live test calls</button>` : ""}</div>
