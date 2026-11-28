@@ -77,11 +77,42 @@
     .sp-overlay .cal-label { order: 9; flex-basis: 100%; font-size: .85rem; }
     .sp-overlay .cal-mday { min-height: 64px; }
     .sp-overlay .cal-mev { display: none; }
+  }
+  /* Page mode (calendar.html): the same calendar, not a popup, with a lead
+     search in the top bar. */
+  .sp-overlay.sp-page { position: relative; inset: auto; z-index: auto; background: none; display: flex; height: 100%; }
+  .sp-overlay.sp-page .sp-sheet { width: 100%; height: 100%; box-shadow: none; }
+  .sp-page .sp-close { display: none; }
+  .sp-search { position: relative; flex: 1; min-width: 0; max-width: 460px; display: none; }
+  .sp-page .sp-search { display: block; }
+  .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
+  .sp-search input { width: 100%; padding: 8px 34px 8px 12px; font-size: .86rem; }
+  .sp-search .sp-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--pra-panel-2); color: var(--pra-white); cursor: pointer; display: none; }
+  .sp-search.picked .sp-clear { display: block; }
+  .sp-search.picked input { border-color: #39ff14; box-shadow: 0 0 8px rgba(57,255,20,.35); font-weight: 700; }
+  .sp-results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.6); max-height: 360px; overflow: auto; display: none; }
+  .sp-results.show { display: block; }
+  .sp-res { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--pra-border); font-size: .84rem; }
+  .sp-res:last-child { border-bottom: 0; }
+  .sp-res:hover, .sp-res.on { background: rgba(0,155,255,.14); }
+  .sp-res b { font-weight: 700; }
+  .sp-res .sp-res-tag { font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 6px; border: 1px solid var(--pra-border); color: var(--pra-dim); text-transform: uppercase; }
+  .sp-res .sp-res-sub { display: block; font-size: .72rem; color: var(--pra-dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-res-empty { padding: 12px; font-size: .8rem; color: var(--pra-dim); }
+  @media (max-width: 700px) {
+    .sp-page .sp-bar { flex-wrap: wrap; }
+    .sp-page .sp-title { flex-basis: 100%; order: 2; }
+    .sp-search { max-width: none; }
   }`;
 
   const HTML = `
   <div class="sp-sheet">
     <div class="sp-bar">
+      <div class="sp-search" id="spSearchWrap">
+        <input class="pra-input" id="spSearch" placeholder="Search who you're booking: name, email or phone…" autocomplete="off"/>
+        <button type="button" class="sp-clear" id="spClear" title="Clear">&times;</button>
+        <div class="sp-results" id="spResults"></div>
+      </div>
       <div class="sp-title"><span id="spTitle">Schedule</span><span class="sp-sub" id="spSub"></span></div>
       <button type="button" class="sp-close" id="spClose" title="Close">&times;</button>
     </div>
@@ -112,7 +143,7 @@
   let root = null;
   const $ = (id) => document.getElementById(id);
   const HOUR_FROM = 6, HOUR_TO = 22, SLOT_MIN = 30, SLOT_PX = 48;
-  const s = { who: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0, resched: null, onDone: null };
+  const s = { who: '', contact: null, kind: 'online', cals: [], view: 'week', anchor: new Date(), events: [], pick: null, calendarId: '', loadSeq: 0, resched: null, onDone: null, page: false };
   const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const sameDay = (a, b) => a.toDateString() === b.toDateString();
@@ -139,14 +170,15 @@
     return [s0, addD(s0, 42)];
   }
 
-  function build() {
+  function build(host) {
     if (root) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     root = document.createElement('div');
-    root.className = 'pra-root sp-overlay'; root.id = 'spOverlay';
+    root.className = 'pra-root sp-overlay' + (host ? ' sp-page show' : ''); root.id = 'spOverlay';
     root.innerHTML = HTML;
-    document.body.appendChild(root);
-    root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
+    (host || document.body).appendChild(root);
+    root.addEventListener('mousedown', (e) => { if (e.target === root && !s.page) close(); });
+    if (host) wireSearch();
     $('spClose').onclick = () => close();
     $('spBody').addEventListener('click', (e) => {
       const md = e.target.closest('[data-mday]');
@@ -154,6 +186,7 @@
       const sl = e.target.closest('[data-slot]');
       if (!sl) return;
       if (sl.classList.contains('past')) { toast('That time has already passed', true); return; }
+      if (!s.contact) { toast("Search for who you're booking first", true); $('spSearch').focus(); return; }
       s.pick = new Date(sl.dataset.slot);
       renderCal(false); showConfirm();
     });
@@ -195,13 +228,7 @@
     const sel = $('spCal');
     sel.innerHTML = s.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('');
     sel.onchange = () => { setDurFromCal(); renderCal(false); showConfirm(); };
-    await window.crmNavReady;
-    const me = window.crmMe || {};
-    const team = (window.crmTeamUsers || []).filter(u => u.id !== me.id);
-    const whoSel = $('spWho');
-    whoSel.innerHTML = `<option value="${esc(me.id || '')}">My calendar</option>` + team.map(u => `<option value="${esc(u.id)}">${esc(`${u.first || ''} ${u.last || ''}`.trim())}'s calendar</option>`).join('');
-    if (s.who && [...whoSel.options].some(o => o.value === s.who)) whoSel.value = s.who; else s.who = whoSel.value;
-    whoSel.onchange = () => { s.who = whoSel.value; s.pick = null; showConfirm(); loadCal(false); };
+    await setupWho();
     if (resched && [...sel.options].some(o => o.value === resched.eventTypeId)) sel.value = resched.eventTypeId;
     setDurFromCal();
     sel.disabled = !!resched;
@@ -218,6 +245,105 @@
     document.body.style.overflow = 'hidden';
     loadCal(true);
   }
+  async function setupWho() {
+    await window.crmNavReady;
+    const me = window.crmMe || {};
+    const team = (window.crmTeamUsers || []).filter(u => u.id !== me.id);
+    const whoSel = $('spWho');
+    whoSel.innerHTML = `<option value="${esc(me.id || '')}">My calendar</option>` + team.map(u => `<option value="${esc(u.id)}">${esc(`${u.first || ''} ${u.last || ''}`.trim())}'s calendar</option>`).join('');
+    if (s.who && [...whoSel.options].some(o => o.value === s.who)) whoSel.value = s.who; else s.who = whoSel.value;
+    whoSel.onchange = () => { s.who = whoSel.value; s.pick = null; showConfirm(); loadCal(false); };
+  }
+
+  // ── Page mode (calendar.html, Lee 2026-11-28) ─────────────────────────
+  // The calendar is always showing; search a lead in the top bar, then tap
+  // a time. Every active booking calendar is listed; the lead's program
+  // (gym / online) picks the default.
+  const isGymCal = (e) => /gym/i.test(`${e.name || ''} ${e.slug || ''}`);
+  async function mountPage(host) {
+    if (root) return;
+    s.page = true;
+    build(host);
+    $('spTitle').textContent = '';
+    if (!eventTypesCache) await consultCalendars('online');
+    s.cals = [...eventTypesCache].sort((a, b) => isGymCal(a) - isGymCal(b));
+    const sel = $('spCal');
+    sel.innerHTML = s.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('');
+    sel.onchange = () => { setDurFromCal(); renderCal(false); showConfirm(); };
+    setDurFromCal();
+    await setupWho();
+    s.view = window.innerWidth < 700 ? 'day' : 'week';
+    s.anchor = new Date();
+    loadCal(true);
+  }
+  let searchTimer = null, searchSeq = 0, results = [], resIdx = -1;
+  function wireSearch() {
+    const inp = $('spSearch'), box = $('spResults');
+    inp.addEventListener('input', () => {
+      if (s.contact) setContact(null, true);
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 220);
+    });
+    inp.addEventListener('focus', () => { if (!s.contact && inp.value.trim()) runSearch(); });
+    inp.addEventListener('keydown', (e) => {
+      if (!box.classList.contains('show')) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); resIdx = Math.max(0, Math.min(results.length - 1, resIdx + (e.key === 'ArrowDown' ? 1 : -1))); paintResults(); }
+      else if (e.key === 'Enter' && results[resIdx]) { e.preventDefault(); pickResult(results[resIdx]); }
+      else if (e.key === 'Escape') box.classList.remove('show');
+    });
+    box.addEventListener('mousedown', (e) => { const el = e.target.closest('[data-res]'); if (el) { e.preventDefault(); pickResult(results[+el.dataset.res]); } });
+    document.addEventListener('mousedown', (e) => { if (!e.target.closest('#spSearchWrap')) box.classList.remove('show'); });
+    $('spClear').onclick = () => { setContact(null); inp.focus(); };
+  }
+  async function runSearch() {
+    const q = $('spSearch').value.trim(), box = $('spResults');
+    if (!q) { box.classList.remove('show'); return; }
+    const seq = ++searchSeq;
+    box.innerHTML = '<div class="sp-res-empty">Searching…</div>'; box.classList.add('show');
+    try {
+      const d = await (await fetch('/api/inbox/conversations?' + new URLSearchParams({ filter: 'everyContact', search: q, limit: 12, offset: 0 }))).json();
+      if (seq !== searchSeq) return;
+      const seen = new Set();
+      results = (d.conversations || []).filter(c => c.contactId && !seen.has(c.contactId) && seen.add(c.contactId));
+      resIdx = results.length ? 0 : -1;
+      paintResults();
+    } catch { if (seq === searchSeq) box.innerHTML = '<div class="sp-res-empty">Could not search.</div>'; }
+  }
+  function paintResults() {
+    const box = $('spResults');
+    if (!results.length) { box.innerHTML = '<div class="sp-res-empty">No matches.</div>'; return; }
+    box.innerHTML = results.map((c, i) => {
+      const ct = c.contact || {};
+      const name = `${ct.first || ''} ${ct.last || ''}`.trim() || c.displayName || '(no name)';
+      return `<div class="sp-res${i === resIdx ? ' on' : ''}" data-res="${i}"><b>${esc(name)}</b>${ct.programType ? `<span class="sp-res-tag">${esc(ct.programType)}</span>` : ''}${ct.status ? `<span class="sp-res-tag">${esc(ct.status)}</span>` : ''}<span class="sp-res-sub">${esc([ct.email, ct.phone].filter(Boolean).join(' · ') || 'No email or phone')}</span></div>`;
+    }).join('');
+    box.querySelector('.sp-res.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  async function pickResult(c) {
+    $('spResults').classList.remove('show');
+    const r = await fetch('/api/contacts/' + encodeURIComponent(c.contactId)).catch(() => null);
+    if (!r || !r.ok) return toast('Could not open this contact', true);
+    setContact((await r.json()).contact);
+  }
+  function setContact(ct, keepText) {
+    s.contact = ct || null;
+    const wrap = $('spSearchWrap'), inp = $('spSearch');
+    wrap.classList.toggle('picked', !!ct);
+    if (ct) {
+      inp.value = contactName() || ct.email || ct.phone || '';
+      inp.blur();
+      const want = /gym/i.test(ct.programType || '');
+      const et = s.cals.find(e => isGymCal(e) === want);
+      if (et) { $('spCal').value = et.id; setDurFromCal(); }
+      $('spTitle').textContent = [ct.email, ct.phone].filter(Boolean).join(' · ');
+      toast(`Tap an open time for ${contactName() || 'them'}`);
+    } else {
+      if (!keepText) inp.value = '';
+      $('spTitle').textContent = '';
+    }
+    s.pick = null; showConfirm(); renderCal(false);
+  }
+
   function setDurFromCal() {
     const et = s.cals.find(e => e.id === $('spCal').value);
     const dur = $('spDur');
@@ -323,6 +449,7 @@
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r || !r.ok) return toast(d.error || 'Could not book', true);
     toast(s.resched ? 'Rescheduled' : 'Booked');
+    if (s.page) { setContact(null); loadCal(false); setTimeout(() => loadCal(false), 4000); return; }
     close(true);
   }
   function close(changed) {
@@ -335,5 +462,5 @@
     cb?.(!!changed);
   }
 
-  window.SchedulePopup = { open, close };
+  window.SchedulePopup = { open, close, mountPage };
 })();

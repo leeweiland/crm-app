@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Calendar — CRM</title>
+<link rel="stylesheet" href="/crm-design-system.css"/>
+<style>
+  /* Calendar (Lee, 2026-11-28): the Logs scheduler as its own page -- your
+     (or a teammate's) Google Calendar, a search bar to pick the lead, tap a
+     time to book. */
+  .app-main { max-width: none; display: flex; flex-direction: column; height: 100vh; height: 100dvh; box-sizing: border-box; }
+  .cal-page-head { flex: none; }
+  #calHost { flex: 1; min-height: 0; }
+  @media (max-width: 900px) { .cal-page-head .pra-h1 { font-size: 1.4rem; margin-bottom: 8px !important; } }
+  html.pra-app .cal-page-head .pra-h1 { display: none; }
+</style>
+</head>
+<body>
+<div class="pra-root">
+  <div class="app-shell">
+    <div class="app-sidebar" id="appSidebar"></div>
+    <div class="app-main">
+      <div class="cal-page-head">
+        <div class="pra-h1" style="margin-bottom:14px">Calendar</div>
+      </div>
+      <div id="calHost"></div>
+    </div>
+  </div>
+</div>
+<script src="/crm-nav.js"></script>
+<script src="/schedule-popup.js"></script>
+<script>
+  window.SchedulePopup.mountPage(document.getElementById('calHost'));
+</script>
+</body>
+</html>

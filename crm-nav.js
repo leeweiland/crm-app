@@ -10,11 +10,12 @@ if (window.crmAppMode) {
   const addAppSwitch = () => {
     const path = location.pathname;
     const host = path === "/inbox.html" ? document.querySelector(".inbox-title-row")
-      : path === "/logs.html" ? document.querySelector(".lg-sticky") : null;
+      : path === "/logs.html" ? document.querySelector(".lg-sticky")
+      : path === "/calendar.html" ? document.querySelector(".cal-page-head") : null;
     if (!host || host.querySelector(".app-switch")) return;
     const sw = document.createElement("div");
     sw.className = "app-switch";
-    sw.innerHTML = `<a href="/inbox.html"${path === "/inbox.html" ? ' class="on"' : ""}>Inbox</a><a href="/logs.html"${path === "/logs.html" ? ' class="on"' : ""}>Logs</a>`;
+    sw.innerHTML = `<a href="/inbox.html"${path === "/inbox.html" ? ' class="on"' : ""}>Inbox</a><a href="/logs.html"${path === "/logs.html" ? ' class="on"' : ""}>Logs</a><a href="/calendar.html"${path === "/calendar.html" ? ' class="on"' : ""}>Calendar</a>`;
     host.prepend(sw);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAppSwitch); else addAppSwitch();
@@ -53,6 +54,7 @@ window.crmNavReady = (async function () {
     { href: "/workflows.html", label: "SMS Sequences" },
     { href: "/ai-agents.html", label: "AI Agents" },
     { href: "/logs.html", label: "Logs" },
+    { href: "/calendar.html", label: "Calendar" },
     { href: "/reporting.html", label: "Reporting" },
     { href: "/financials.html", label: "Financials" },
     { href: "/connect-email.html", label: "Connect Email" },
@@ -101,14 +103,16 @@ window.crmNavReady = (async function () {
   // just Inbox + Contacts.
   const navPerms = navPermRes.ok ? await navPermRes.json() : { user: [], superuser: [] };
   const allowedHrefs = me.role === "admin" ? null : new Set(navPerms[me.role] || []);
-  let visibleItems = allowedHrefs ? NAV_ITEMS.filter(item => allowedHrefs.has(item.href)) : NAV_ITEMS;
+  // Calendar (the Logs scheduler on its own page) goes with Logs access.
+  const canSee = (href) => !allowedHrefs || allowedHrefs.has(href) || (href === "/calendar.html" && allowedHrefs.has("/logs.html"));
+  let visibleItems = NAV_ITEMS.filter(item => canSee(item.href));
   // PRA Inbox Android app (see crmAppMode below): the menu holds only the
   // Inbox (plus Log out), and any other page bounces back to it. Contact
   // detail pages stay reachable from a thread's "Open Full Page".
   if (window.crmAppMode) {
     // Logs too (Lee, 2026-11-27), if this user's role may see it.
-    visibleItems = [{ href: "/inbox.html", label: "Inbox" }, ...(!allowedHrefs || allowedHrefs.has("/logs.html") ? [{ href: "/logs.html", label: "Logs" }] : [])];
-    if (!["/inbox.html", "/logs.html", "/contact-detail.html", "/summary-image.html"].includes(location.pathname)) { location.href = "/inbox.html"; return; }
+    visibleItems = [{ href: "/inbox.html", label: "Inbox" }, ...(canSee("/logs.html") ? [{ href: "/logs.html", label: "Logs" }, { href: "/calendar.html", label: "Calendar" }] : [])];
+    if (!["/inbox.html", "/logs.html", "/calendar.html", "/contact-detail.html", "/summary-image.html"].includes(location.pathname)) { location.href = "/inbox.html"; return; }
   }
   // A logo replaces the text wordmark entirely rather than sitting next to
   // it -- matches how the booking page's branding works (logo present hides
@@ -123,7 +127,7 @@ window.crmNavReady = (async function () {
   // directly on a URL their role isn't allowed (typed in, bookmarked, an
   // old link) gets bounced to the first tab they DO have, same as an
   // expired session bouncing to login above.
-  if (allowedHrefs && !allowedHrefs.has(effectivePath) && visibleItems.length) {
+  if (allowedHrefs && !canSee(effectivePath) && visibleItems.length) {
     location.href = visibleItems[0].href;
     return;
   }
