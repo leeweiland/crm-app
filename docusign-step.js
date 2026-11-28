@@ -31,6 +31,12 @@ window.DocusignStep = (function () {
     document.head.appendChild(st);
   }
 
+  // Open DocuSign: the app on Android (intent naming com.docusign.ink, website
+  // fallback); the website everywhere else.
+  function openHref() {
+    const web = "https://apps.docusign.com/send/home";
+    return /Android/i.test(navigator.userAgent) ? `intent://apps.docusign.com/send/home#Intent;scheme=https;package=com.docusign.ink;S.browser_fallback_url=${encodeURIComponent(web)};end` : web;
+  }
   // ctx: { contact, crmApi, getSnapshot(), getKind(), getSheet() }
   function mount(root, ctx) {
     injectStyles();
@@ -59,6 +65,7 @@ window.DocusignStep = (function () {
       root.innerHTML = `<div class="ds-row">
           <select class="pra-select" data-k="tpl"><option value="">No agreement</option>${list.map(t => `<option value="${esc(t.id)}"${pick && pick.id === t.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
           <button type="button" class="ds-btn" data-a="send">Send agreement</button>
+          <a class="ds-btn ds-open" href="${openHref()}"${/Android/i.test(navigator.userAgent) ? "" : ' target="_blank" rel="noopener"'} style="text-decoration:none;background:transparent;border:1px solid #7c3aed;color:#c4b5fd">Open DocuSign</a>
         </div>
         <div class="ds-status"></div>
         ${cfg.canEdit ? `<details style="margin-top:8px;font-size:.76rem;color:var(--pra-dim,#9a9aa5)"><summary>DocuSign settings</summary>${setupBox()}</details>` : ""}`;

@@ -92,6 +92,47 @@ function valueFor(label, v) {
   return null;
 }
 
+// Lee's three templates have unnamed boxes ("Text tab 7", "Text 1cbe..."), so
+// each one was matched by position to the label printed next to it on the
+// PDF (2026-11-28). Tick-boxes get "X"; the rest gets a value. Anything not
+// listed stays for PRA STAFF to type while signing.
+const shortDate = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ""); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ""; };
+function monthsOf(program) { let m = /(\d+)\s*year/i.exec(program || ""); if (m) return +m[1] * 12; m = /(\d+)\s*month/i.exec(program || ""); return m ? +m[1] : null; }
+const TEMPLATE_FILL = {
+  "PRA ONLINE AGREEMENT": (v) => {
+    const mo = monthsOf(v.program), staff = [];
+    const dur = { 4: "Text tab 7", 6: "Text tab 8", 12: "Text tab 23" }[mo];
+    staff.push({ tabLabel: dur || "Text tab 9", value: "X" });
+    staff.push({ tabLabel: /modified/i.test(v.program) ? "Text tab 19" : "Text tab 35", value: "X" });
+    if (v.programLabel) staff.push({ tabLabel: "Text tab 32", value: v.programLabel });
+    if (v.amount) staff.push({ tabLabel: "Text tab 25", value: v.amount });
+    if (v.startShort) staff.push({ tabLabel: "Text tab 31", value: v.startShort });
+    if (v.endShort) staff.push({ tabLabel: "Text tab 30", value: `Ends ${v.endShort}` });
+    return { staff, client: [] };
+  },
+  "PRA GYM AGREEMENT": (v) => {
+    const mo = monthsOf(v.program), staff = [];
+    if (mo === 12) staff.push({ tabLabel: "Text 1cbec695-1b71-47d2-8373-b2f1bf21d7fe", value: "X" });
+    else if (mo) { staff.push({ tabLabel: "Text d2042d4e-c1bf-4faf-bf2d-6233527329e1", value: "X" }); staff.push({ tabLabel: "Text c76b6b6f-0a4e-495d-977f-b848f915fbd2", value: `${mo} months` }); }
+    if (v.amount) staff.push({ tabLabel: "Text 61bd27db-fa56-480d-a65d-4273d964c346", value: v.amount });
+    if (v.startShort) staff.push({ tabLabel: "Text 9fb5e37c-3187-49ef-b243-9c5e3f9a7dad", value: v.startShort });
+    if (v.endShort) staff.push({ tabLabel: "Text 4f242eb7-e50a-42e2-a26d-097f8255d1a3", value: `Ends ${v.endShort}` });
+    const client = [];
+    if (v.name) { client.push({ tabLabel: "Text 3e2817ad-1980-47ee-978b-c219ec3509bb", value: v.name }); client.push({ tabLabel: "Text 1f68c486-2aaf-4f50-bcf4-66e7c7180471", value: v.name }); }
+    if (v.email) { client.push({ tabLabel: "Text 88926118-e9db-48f5-9afe-83c083ed8c27", value: v.email }); client.push({ tabLabel: "Text 24622afa-12e4-4616-91cc-2147dafddf76", value: v.email }); }
+    if (v.phone) client.push({ tabLabel: "Text 28717525-7cda-4a24-8d1f-2a944fb11370", value: v.phone });
+    return { staff, client };
+  },
+  "PRA ONLINE RENEWAL AGREEMENT": (v) => {
+    const mo = monthsOf(v.program), staff = [];
+    if (mo === 6) staff.push({ tabLabel: "Text 8cf1a2e2-caa3-4969-afa9-b0b1f09f957c", value: "X" });
+    else if (mo === 12) staff.push({ tabLabel: "Text 8d341acf-4317-44fe-9a56-85972d4c7898", value: "X" });
+    else if (mo) { staff.push({ tabLabel: "Text cafcc492-377c-49a8-8e12-2b013122e2c7", value: "X" }); staff.push({ tabLabel: "Text 93037854-8a1f-4dee-a37b-f6235b6cbce0", value: `${mo} months` }); }
+    staff.push({ tabLabel: /modified/i.test(v.program) ? "Text 459345b0-8f16-419b-86cf-d6222cf0c100" : "Text 1aae2acf-1c19-49cf-997b-677885a46b6c", value: "X" });
+    return { staff, client: [] };
+  },
+};
+
 function readEnvelopes() { return readJson(ENVELOPES_FILE, []); }
 function saveEnvelope(rec) { const all = readEnvelopes(); all.push(rec); writeJson(ENVELOPES_FILE, all.slice(-2000)); }
 const staffName = (me) => me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || "");
@@ -157,15 +198,29 @@ export async function handleDocusignRequest(req, res, url) {
       const s = b.snapshot || {};
       const name = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email;
       const vals = { name, first: contact.first || "", last: contact.last || "", email: contact.email, phone: contact.phone || "", program: s.programLabel || s.program || "", amount: s.amount ? `$${Number(s.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : "", startDate: s.startDateLong || s.startDate || "", endDate: s.endDateLong || s.endDate || "", enrollDate: s.enrollDateLong || s.enrollDate || "", bonus: s.bonus && s.bonus !== "0" ? String(s.bonus) : "" };
+      vals.startShort = shortDate(s.startDate); vals.endShort = shortDate(s.endDate); vals.program = s.program || "";
+      const fixed = TEMPLATE_FILL[tpl.name.toUpperCase().trim()] ? TEMPLATE_FILL[tpl.name.toUpperCase().trim()](vals) : null;
       const tabsFor = (role) => {
-        const textTabs = [];
-        for (const t of tpl.labels.filter(x => x.role === role && x.kind === "textTabs")) { const v = valueFor(t.label, vals); if (v) textTabs.push({ tabLabel: t.label, value: String(v) }); }
+        let textTabs = [];
+        if (fixed) textTabs = role === staffRole ? fixed.staff : fixed.client;
+        else for (const t of tpl.labels.filter(x => x.role === role && x.kind === "textTabs")) { const v = valueFor(t.label, vals); if (v) textTabs.push({ tabLabel: t.label, value: String(v) }); }
+        textTabs = textTabs.filter(t => t.value);
         return textTabs.length ? { textTabs } : undefined;
       };
       const staffEmail = me.email;
       const roles = [];
       if (staffRole) roles.push({ roleName: staffRole, name: staffName(me) || "PRA Staff", email: staffEmail, clientUserId: me.id, ...(tabsFor(staffRole) ? { tabs: tabsFor(staffRole) } : {}) });
       roles.push({ roleName: clientRole, name, email: contact.email, ...(tabsFor(clientRole) ? { tabs: tabsFor(clientRole) } : {}) });
+      // Admin check: draft:true builds the envelope without sending it, reads
+      // back what got filled in, then deletes the draft.
+      if (b.draft && isAdmin(me)) {
+        const d = await ds("POST", "/envelopes", { templateId: tpl.id, templateRoles: roles, status: "created" });
+        const rec = await ds("GET", `/envelopes/${d.envelopeId}/recipients?include_tabs=true`);
+        const filled = [];
+        for (const sg of rec.signers || []) for (const t of sg.tabs?.textTabs || []) if (t.value) filled.push({ role: sg.roleName, label: t.tabLabel, value: t.value });
+        try { await ds("PUT", "/folders/recyclebin", { envelopeIds: [d.envelopeId] }); } catch { /* draft stays in Drafts */ }
+        return sendJson(res, 200, { ok: true, draft: true, filled });
+      }
       const env = await ds("POST", "/envelopes", { templateId: tpl.id, templateRoles: roles, status: "sent" });
       const rec = { id: randomUUID(), envelopeId: env.envelopeId, contactId: contact.id, templateId: tpl.id, templateName: tpl.name, by: staffName(me), byId: me.id, staffEmail, sentAt: nowIso(), status: "sent", filled: Object.fromEntries(Object.entries(vals).filter(([, v]) => v)) };
       saveEnvelope(rec);
