@@ -221,25 +221,25 @@ window.EnrollPay = (function () {
             ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
             : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
           const r = await sendMessage(text, `How to pay by Venmo: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the money is in Venmo.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the money is in Venmo.`, "wait");
           await savePending();
           return;
         }
         if (processor === "Wise") {
           const r = await sendMessage(`Hi ${first()}, you can pay $${money(amount)} for ${program} through Wise here: ${d.wiseLink}${d.wiseDetails ? `\n\nOr by bank transfer:\n${d.wiseDetails}` : ""}`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the money is in Wise.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the money is in Wise.`, "wait");
           await savePending();
           return;
         }
         if (processor === "Zelle") {
           const r = await sendMessage(`Hi ${first()}, to pay $${money(amount)} for ${program} by Zelle, send it to ${d.zelle} (Pacific Rim Athletics) with the note "${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}".`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the Zelle payment is in.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the Zelle payment is in.`, "wait");
           await savePending();
           return;
         }
         if (processor === "Bank Transfer") {
           const r = await sendMessage(`Hi ${first()}, here are the bank transfer details for ${program} ($${money(amount)}):\n${d.bank}\n\nPlease put your name in the reference.`, `Bank transfer details: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the transfer is in.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the transfer is in.`, "wait");
           await savePending();
           return;
         }
@@ -277,7 +277,7 @@ window.EnrollPay = (function () {
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${esc(appHref(app))}"${isAndroid ? "" : ` target="_blank" rel="noopener"`}>${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-hint">Type card in Kurv opens Kurv's card page already filled in with the amount; the enrollment saves by itself once Kurv has the payment.</div>` : ""}
-        ${proc === "Paypal" || proc === "Kurv" ? "" : proc === "Cash" ? `<div class="ep-pay-hint">Cash in hand: click Enroll below.</div>` : (hasSend || app ? `<div class="ep-pay-hint">The CRM can't see this money: click Enroll below once it's in. If you don't, a green banner reminds you.</div>` : "")}
+        ${proc === "Paypal" || proc === "Kurv" ? "" : proc === "Cash" ? `<div class="ep-pay-hint">Cash in hand: finish in Step 2 below.</div>` : (hasSend || app ? `<div class="ep-pay-hint">The CRM can't see this money: finish in Step 2 below once it's in. If you don't, a green banner reminds you.</div>` : "")}
         <div class="ep-pay-status"></div>
       </div>`;
       const btn = root.querySelector(".ep-pay-btn");

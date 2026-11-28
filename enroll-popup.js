@@ -69,7 +69,7 @@ window.EnrollPopup = (function () {
     if (window.EnrollPay) return Promise.resolve(window.EnrollPay);
     if (!payScript) payScript = new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = "/enroll-pay.js?v=6";
+      s.src = "/enroll-pay.js?v=7";
       s.onload = () => window.EnrollPay ? res(window.EnrollPay) : rej(new Error("no EnrollPay"));
       s.onerror = () => { payScript = null; rej(new Error("enroll-pay.js didn't load")); };
       document.head.appendChild(s);
@@ -142,6 +142,8 @@ window.EnrollPopup = (function () {
   // students showed up as Online in the student app. Its handling below
   // stays only so an old forceKind:"manual" can't break the popup.
   const KIND_LABELS = { new: "New Enrollment", renewal: "Renewal", travel: "Travel" };
+  // Step 2 button wording per type (Lee, 2026-11-28).
+  const KIND_BUTTONS = { new: "Enroll", renewal: "Renew", travel: "Travel", manual: "Enroll" };
   const KIND_TITLES = { new: "Record Enrollment", renewal: "Record Renewal", travel: "Record Travel Booking", manual: "Mark as Enrolled" };
   // What each kind does on Save, spelled out right under the toggle so it's
   // never a surprise which sheet is about to get a new row -- see each
@@ -254,7 +256,7 @@ window.EnrollPopup = (function () {
 
         <div class="ep-step">Step 2. Enroll Them Into System</div>
         <div class="btn-row" style="display:flex;gap:10px;margin-top:16px">
-          <button class="pra-btn" id="epSaveBtn" style="flex:1">Enroll</button>
+          <button class="pra-btn" id="epSaveBtn" style="flex:1">${KIND_BUTTONS[initialKind] || "Enroll"}</button>
           <button class="pra-btn pra-btn-ghost" id="epCancelBtn">Cancel</button>
         </div>
         <div class="pra-muted" id="epMsg" style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
@@ -268,6 +270,7 @@ window.EnrollPopup = (function () {
     backdropEl.querySelectorAll('input[name="epKind"]').forEach(r => r.addEventListener("change", () => {
       selectedKind = r.value;
       titleEl.textContent = KIND_TITLES[selectedKind];
+      backdropEl.querySelector("#epSaveBtn").textContent = KIND_BUTTONS[selectedKind] || "Enroll";
       subtitleEl.innerHTML = KIND_SUBTITLES[selectedKind];
       backdropEl.querySelector("#epFields").style.display = selectedKind === "manual" ? "none" : "";
       backdropEl.querySelectorAll(".enroll-kind-option").forEach(o => o.classList.toggle("checked", o.querySelector("input").checked));
@@ -427,11 +430,11 @@ window.EnrollPopup = (function () {
         const when = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         if (rec.status === "paid") {
           applyPaid(rec);
-          m.innerHTML = `<span style="color:#4ade80;font-weight:700">Paid $${esc(Number(rec.paidAmount || rec.amount).toFixed(2))} on ${esc(when(rec.paidAt))}. Check the details and click Enroll.</span>`;
+          m.innerHTML = `<span style="color:#4ade80;font-weight:700">Paid $${esc(Number(rec.paidAmount || rec.amount).toFixed(2))} on ${esc(when(rec.paidAt))}. Check the details and finish in Step 2.</span>`;
           if (!rec.snapshot && rec.program && [...programSel.options].some(o => o.value === rec.program)) { programSel.value = rec.program; applyEndDateSuggestion(); }
         } else if (rec.status === "pending") {
           paidRec = rec; // Enroll marks this one done
-          m.innerHTML = `<span style="color:#ffd36b;font-weight:700">Saved ${esc(when(rec.createdAt))}: $${esc(Number(rec.amount).toFixed(2))} by ${esc(rec.processorLabel || rec.processor)}. Click Enroll once the money is in.</span>`;
+          m.innerHTML = `<span style="color:#ffd36b;font-weight:700">Saved ${esc(when(rec.createdAt))}: $${esc(Number(rec.amount).toFixed(2))} by ${esc(rec.processorLabel || rec.processor)}. Finish in Step 2 once the money is in.</span>`;
         }
       });
     }).catch(() => { /* plain dropdown */ });
