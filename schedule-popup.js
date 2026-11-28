@@ -98,7 +98,7 @@
   .sp-overlay .cal-mmore { font-size: .64rem; color: var(--pra-dim); margin-top: 2px; }
   .sp-overlay .sp-modal { position: absolute; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px; }
   .sp-overlay .sp-modal.show { display: flex; }
-  .sp-overlay .sp-modal-box { width: 100%; max-width: 440px; max-height: 100%; overflow: auto; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 18px rgba(0,155,255,.45); border-radius: 14px; padding: 18px; box-sizing: border-box; }
+  .sp-overlay .sp-modal-box { width: 100%; max-width: 500px; max-height: 100%; overflow: auto; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 18px rgba(0,155,255,.45); border-radius: 14px; padding: 18px; box-sizing: border-box; }
   .sp-overlay .sp-modal-h { display: flex; align-items: flex-start; gap: 10px; font-weight: 700; font-size: 1.02rem; margin-bottom: 10px; }
   .sp-overlay .sp-modal-h span { flex: 1; min-width: 0; }
   .sp-overlay .sp-modal-row { font-size: .86rem; margin: 6px 0; line-height: 1.4; word-break: break-word; }
@@ -142,7 +142,21 @@
   .sp-overlay .sp-field-row { display: flex; gap: 8px; }
   @media (max-width: 700px) { .sp-overlay .sp-field-row { flex-wrap: wrap; } .sp-overlay .sp-field-row .sp-field:first-child { flex-basis: 100%; } }
   .sp-overlay .sp-field .sp-search { display: block; max-width: none; }
-  .sp-overlay #spNewBox { overflow: auto; }
+  .sp-overlay #spNewBox { overflow: auto; max-width: 580px; }
+  .sp-overlay #spDetailBox { max-width: 660px; }
+  .sp-overlay .sp-contact { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sp-overlay .sp-contact a { color: var(--pra-blue); text-decoration: none; font-weight: 700; }
+  .sp-overlay .sp-contact a:hover { text-decoration: underline; }
+  .sp-overlay .sp-sms { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font: 700 .78rem var(--font-primary); cursor: pointer; }
+  .sp-overlay .sp-sms:hover { border-color: var(--pra-blue); }
+  .sp-overlay .sp-enroll { border-color: #39ff14 !important; color: #39ff14 !important; background: transparent !important; }
+  /* Phones: chips show just the name (time is on the grid already), and the
+     reschedule / cancel buttons sit bottom right. */
+  @media (max-width: 700px) {
+    .sp-overlay .cal-ev .tm2, .sp-overlay .cal-ev.one .tm { display: none; }
+    .sp-overlay .cal-ev-acts { top: auto; bottom: 3px; right: 3px; }
+    .sp-overlay .cal-ev-in.has-acts { padding-right: 0; }
+  }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
   .sp-search input { width: 100%; padding: 8px 34px 8px 12px; font-size: .86rem; }
   .sp-search .sp-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--pra-panel-2); color: var(--pra-white); cursor: pointer; display: none; }
@@ -319,7 +333,15 @@
     $('spDetailBox').addEventListener('click', (e) => {
       const b = e.target.closest('[data-d]');
       if (!b) return;
-      const ev = s.detail; hideDetail();
+      const ev = s.detail, bk = ev?.booking;
+      // Email / SMS open the CRM chat panel and the phone the CRM caller when
+      // the page provides them (CRM Calendar); otherwise mailto/sms/tel.
+      if (b.dataset.d === 'email' && window.SchedulePopupOpenChat && bk?.contactId) { e.preventDefault(); hideDetail(); return window.SchedulePopupOpenChat(bk.contactId, 'email'); }
+      if (b.dataset.d === 'sms') { hideDetail(); if (window.SchedulePopupOpenChat && bk?.contactId) return window.SchedulePopupOpenChat(bk.contactId, 'sms'); location.href = 'sms:' + String(bk?.phone || '').replace(/[^\d+]/g, ''); return; }
+      if (b.dataset.d === 'call' && window.SchedulePopupCall && bk?.contactId) { e.preventDefault(); return window.SchedulePopupCall(bk.contactId, String(bk.phone || '').replace(/[^\d+]/g, ''), b, `${bk.first || ''} ${bk.last || ''}`.trim()); }
+      if (b.dataset.d === 'email' || b.dataset.d === 'call') return;
+      if (b.dataset.d === 'enroll') { hideDetail(); return window.EnrollPopup.open(bk.contactId, { forceKind: 'new', onCommitted: () => toast('Saved') }); }
+      hideDetail();
       if (b.dataset.d === 'resched') startResched(ev);
       else if (b.dataset.d === 'cancel') cancelBooking(ev);
       else if (b.dataset.d === 'delmanual') deleteManual(ev);
@@ -606,7 +628,7 @@
         const hPx = U(x.e0 - x.s0) * slotPx;
         const D = x.depth * INDENT;
         const left = `calc(${D}px + (${SPAN}% - ${D}px) * ${x.col / x.n} + 1px)`, width = `calc((${SPAN}% - ${D}px) / ${x.n} - 2px)`;
-        const acts = e.booking && hPx >= 26 ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
+        const acts = e.booking && hPx >= (window.innerWidth < 700 ? 46 : 26) ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
         // Short events: title first on one line ("Neils, 8:30 AM") so the
         // name is what shows, like Google; taller ones: time, then title.
         const one = hPx < 40;
@@ -652,7 +674,9 @@
   const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : e.title;
   // Google's own event color when one is set (border = gym pink / online green for CRM bookings).
   const mixHex = (hex, t) => { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return hex; const base = [17, 19, 24]; const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, k) => Math.round(base[k] + (v - base[k]) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
-  const isGymEv = (e) => e.booking ? e.booking.kind === 'gym' : /gym/i.test(e.title || '');
+  // Pink edge = gym consults only (gym bookings, or a Google event called
+  // "Gym consult..."), not personal gym stuff.
+  const isGymEv = (e) => e.booking ? e.booking.kind === 'gym' : /gym\s*consult/i.test(e.title || '');
   const evStyle = (e) => { const c = e.color || e.ownerColor; return c ? `;background:${mixHex(c, .42)}${e.booking ? '' : `;border-left-color:${isGymEv(e) ? '#ff4fa3' : c}`}` : ''; };
   const RESCHED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg>';
   // Google-style layout. Overlapping events that start within 30 min of
@@ -700,9 +724,10 @@
     let html = `<div class="sp-modal-h"><span>${esc(b ? (`${b.first} ${b.last}`.trim() || ev.title) : ev.title)}</span><button type="button" class="sp-close" data-d="x" title="Close" style="display:block">&times;</button></div>
       <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>`;
     if (b) {
-      html = html.replace('</div>', `</div><div class="sp-modal-btns top"><button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button></div>`);
+      const canEnroll = !!window.EnrollPopup && b.contactId;
+      html = html.replace('</div>', `</div><div class="sp-modal-btns top"><button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button>${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel booking</button></div>`);
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
-        ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span>${esc([b.email, b.phone].filter(Boolean).join(' · '))}</div>` : ''}
+        ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span><div class="sp-contact">${b.email ? `<a href="mailto:${esc(b.email)}" data-d="email">${esc(b.email)}</a>` : ''}${b.phone ? `<button type="button" class="sp-sms" data-d="sms"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>SMS</button><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}" data-d="call">${esc(b.phone)}</a>` : ''}</div></div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
         ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span><span style="white-space:pre-wrap;font-weight:400">${esc(b.notes)}</span></div>` : ''}
         <div class="sp-app"><span class="k" style="color:var(--pra-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Application</span>

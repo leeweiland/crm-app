@@ -10,7 +10,7 @@
 // The enrollment scan is one async Postgres query (never a walk of the
 // in-memory contacts cache), cached for a minute.
 import { readJson, sendJson, getSessionUser, USERS_FILE } from "./auth_backend.js";
-import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers } from "./scheduling_backend.js";
+import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers, notesToApplication } from "./scheduling_backend.js";
 import { getContactsMapByIds, contactsPool } from "./contacts_db.js";
 import { fetchAdsReport, callsTrackingRows } from "./ads_backend.js";
 
@@ -191,7 +191,11 @@ function bookingRows(start, end) {
     let fa = b.formAnswers, labels = b.formAnswerLabels;
     if ((!fa || !Object.keys(fa).length) && et.linkedFormId) { const l = linkedFormAnswers(et, b.contactId); if (l) { fa = l.formAnswers; labels = l.formAnswerLabels; } }
     const codeKeys = new Set(Object.keys(labels || {}).filter(k => labels[k]));
-    const application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
+    let application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
+    // Calendars that ask their own questions (3 ONLINE BOOKING & APPLICATION)
+    // keep the answers in booking.notes, not formAnswers -- those showed
+    // "No application on file" (2026-11-28).
+    if (!application.length && b.notes) { const parsed = notesToApplication(b.notes, et); application = parsed.length ? parsed : [{ q: "Notes", a: String(b.notes) }]; }
     const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
     out.push({
       bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, hostUserId: hostOf(b.calendarId), timezone: b.timezone || "",

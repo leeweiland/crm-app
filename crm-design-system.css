@@ -607,10 +607,12 @@ body { margin: 0; }
    scoping this to .pra-root alone left every modal's own scrollable content
    (a long step-config panel, a tall dropdown, etc) with the plain unstyled
    browser scrollbar instead of this theme's. */
-.pra-root ::-webkit-scrollbar, .modal-backdrop ::-webkit-scrollbar { width: 8px; height: 8px; }
-.pra-root ::-webkit-scrollbar-track, .modal-backdrop ::-webkit-scrollbar-track { background: transparent; }
-.pra-root ::-webkit-scrollbar-thumb, .modal-backdrop ::-webkit-scrollbar-thumb { background: #2a2a33; border-radius: 8px; }
-.pra-root ::-webkit-scrollbar-thumb:hover, .modal-backdrop ::-webkit-scrollbar-thumb:hover { background: #3a3a45; }
+.pra-root ::-webkit-scrollbar, .modal-backdrop ::-webkit-scrollbar, .enroll-modal-backdrop ::-webkit-scrollbar { width: 8px; height: 8px; }
+.pra-root ::-webkit-scrollbar-track, .modal-backdrop ::-webkit-scrollbar-track, .enroll-modal-backdrop ::-webkit-scrollbar-track { background: transparent; }
+.pra-root ::-webkit-scrollbar-thumb, .modal-backdrop ::-webkit-scrollbar-thumb, .enroll-modal-backdrop ::-webkit-scrollbar-thumb { background: #2a2a33; border-radius: 8px; }
+.pra-root ::-webkit-scrollbar-thumb:hover, .modal-backdrop ::-webkit-scrollbar-thumb:hover, .enroll-modal-backdrop ::-webkit-scrollbar-thumb:hover { background: #3a3a45; }
+/* Enroll / Renew / Travel popup: a comfortable desktop width (2026-11-28). */
+.enroll-modal-backdrop .modal-box { max-width: 640px; }
 
 /* Below this width, stack the whole campaign creator vertically in the
    requested order: visual editor (be-canvas-wrap) -> elements palette

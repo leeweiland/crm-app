@@ -627,6 +627,28 @@ function extractBookingIdentity(questions, answers) {
 // for both the Google Calendar event description and the Inbox log entry,
 // and kept on the booking record as `notes` so sendBookingConfirmation's
 // existing "Notes:" block in the confirmation email needs no changes.
+// The calendar's own questions are saved on the booking as `notes` text
+// ("Question:\nAnswer" blocks, or one run-on line on older bookings):
+// split them back into {q, a} by the event type's question labels. Used by
+// the Calendar's event details and the Logs application accordion.
+export function notesToApplication(notes, et) {
+  const text = String(notes);
+  const labels = (et.questions || []).filter(q => !CORE_QUESTION_TYPES.includes(q.type) && q.label).map(q => String(q.label).trim());
+  const hits = [];
+  for (const l of labels) { const i = text.indexOf(l + ":"); if (i >= 0) hits.push({ l, i }); }
+  hits.sort((a, b) => a.i - b.i);
+  if (hits.length) {
+    const out = [];
+    const pre = text.slice(0, hits[0].i).trim();
+    if (pre) out.push({ q: "Notes", a: pre });
+    hits.forEach((h, k) => { const a = text.slice(h.i + h.l.length + 1, k + 1 < hits.length ? hits[k + 1].i : text.length).trim(); if (a) out.push({ q: h.l, a }); });
+    return out;
+  }
+  // No labels known: "Question:\nAnswer" blocks split by blank lines.
+  const blocks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const out = blocks.map(s => { const m = s.match(/^([^\n]{2,300}?):\s*\n([\s\S]+)$/); return m ? { q: m[1].trim(), a: m[2].trim() } : null; });
+  return out.every(Boolean) ? out : [];
+}
 function formatExtraAnswers(questions, answers) {
   return (questions || [])
     .filter(q => !CORE_QUESTION_TYPES.includes(q.type) && (answers || {})[q.id] !== undefined && (answers || {})[q.id] !== "")
@@ -1855,24 +1877,6 @@ export async function handleSchedulingRequest(req, res, url) {
   // Calendar page (2026-11-28): Google events that are CRM bookings carry
   // the booking (lead, application, ids) so a tap can show details and
   // cancel / reschedule. Matched by the Google event id saved on the booking.
-  function notesToApplication(notes, et) {
-    const text = String(notes);
-    const labels = (et.questions || []).filter(q => !CORE_QUESTION_TYPES.includes(q.type) && q.label).map(q => String(q.label).trim());
-    const hits = [];
-    for (const l of labels) { const i = text.indexOf(l + ":"); if (i >= 0) hits.push({ l, i }); }
-    hits.sort((a, b) => a.i - b.i);
-    if (hits.length) {
-      const out = [];
-      const pre = text.slice(0, hits[0].i).trim();
-      if (pre) out.push({ q: "Notes", a: pre });
-      hits.forEach((h, k) => { const a = text.slice(h.i + h.l.length + 1, k + 1 < hits.length ? hits[k + 1].i : text.length).trim(); if (a) out.push({ q: h.l, a }); });
-      return out;
-    }
-    // No labels known: "Question:\nAnswer" blocks split by blank lines.
-    const blocks = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-    const out = blocks.map(s => { const m = s.match(/^([^\n]{2,300}?):\s*\n([\s\S]+)$/); return m ? { q: m[1].trim(), a: m[2].trim() } : null; });
-    return out.every(Boolean) ? out : [];
-  }
   // Google's event palette (colorId -> color), same for every account.
   const GCAL_EVENT_COLORS = { 1: "#7986cb", 2: "#33b679", 3: "#8e24aa", 4: "#e67c73", 5: "#f6bf26", 6: "#f4511e", 7: "#039be5", 8: "#616161", 9: "#3f51b5", 10: "#0b8043", 11: "#d50000" };
   function attachBookingsToEvents(events, hostUserId, calendarId) {

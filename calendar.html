@@ -14,6 +14,15 @@
   #calHost { flex: 1; min-height: 0; }
   @media (max-width: 900px) { .cal-page-head .pra-h1 { font-size: 1.4rem; margin-bottom: 8px !important; } }
   html.pra-app .cal-page-head .pra-h1 { display: none; }
+  /* Chat panel from an event's Email / SMS (same as Logs). */
+  .lg-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
+  .lg-overlay.show { display: flex; }
+  .lg-sheet { width: min(1100px, calc(100vw - 100px)); height: calc(100vh - 100px); height: calc(100dvh - 100px); background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .lg-sheet-close { position: absolute; top: 10px; right: 12px; z-index: 5; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font-size: 1.1rem; cursor: pointer; }
+  .lg-sheet-close:hover { border-color: var(--pra-blue); }
+  #calChatPanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .enroll-modal-backdrop .modal-box { box-sizing: border-box; }
+  @media (max-width: 900px) { .lg-sheet { width: calc(100vw - 40px); height: calc(100vh - 40px); height: calc(100dvh - 40px); } }
 </style>
 </head>
 <body>
@@ -28,10 +37,53 @@
     </div>
   </div>
 </div>
+<div class="pra-root lg-overlay" id="calChatOverlay">
+  <div class="lg-sheet">
+    <button class="lg-sheet-close" id="calChatClose" title="Close">&times;</button>
+    <div id="calChatPanel"></div>
+  </div>
+</div>
 <script src="/crm-nav.js"></script>
+<script src="/contact-time.js"></script>
+<script src="/voice-player.js"></script>
+<script src="/conversation-panel.js"></script>
+<script src="/call-popup.js"></script>
+<script src="/enroll-popup.js"></script>
+<script src="/hold-popup.js"></script>
+<script src="/inline-edit.js"></script>
 <script src="/schedule-popup.js"></script>
 <script>
   window.SchedulePopup.mountPage(document.getElementById('calHost'));
+  // An event's Email / SMS open the chat panel (like Logs); its phone number
+  // rings through the CRM caller.
+  let panel = null, panelContact = null, allStatuses = [];
+  fetch('/api/statuses').then(r => r.ok ? r.json() : { statuses: [] }).then(d => { allStatuses = d.statuses || []; }).catch(() => {});
+  window.SchedulePopupOpenChat = async (contactId, channel) => {
+    await window.crmNavReady;
+    const r = await fetch('/api/contacts/' + encodeURIComponent(contactId));
+    if (!r.ok) return window.showToast?.('Could not open this contact', true);
+    panelContact = (await r.json()).contact;
+    document.getElementById('calChatOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    if (!panel) panel = ConversationPanel.init(document.getElementById('calChatPanel'), {
+      layout: 'full',
+      get allStatuses() { return allStatuses; },
+      get currentUser() { return window.crmMe || null; },
+      get teamUsers() { return window.crmTeamUsers || []; },
+      getContact: () => panelContact,
+      getDisplayName: () => `${panelContact?.first || ''} ${panelContact?.last || ''}`.trim(),
+      onBack: closeChat,
+      onOpenContactOverlay: (id) => window.open('/contact-detail.html?id=' + encodeURIComponent(id), '_blank'),
+    });
+    panel.switchContact(contactId, {});
+    if (channel) panel.setComposeChannel(channel);
+    await panel.loadThread();
+    if (channel) setTimeout(() => document.querySelector('#calChatPanel textarea, #calChatPanel [contenteditable="true"]')?.focus(), 50);
+  };
+  window.SchedulePopupCall = (contactId, phone, anchorEl, name) => window.CallPopup ? window.CallPopup.open({ contactId, phone, anchorEl, name }) : (location.href = 'tel:' + phone);
+  function closeChat() { document.getElementById('calChatOverlay').classList.remove('show'); document.body.style.overflow = ''; }
+  document.getElementById('calChatClose').onclick = closeChat;
+  document.getElementById('calChatOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'calChatOverlay') closeChat(); });
 </script>
 </body>
 </html>
