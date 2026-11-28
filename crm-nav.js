@@ -3,6 +3,22 @@
 // appendUserAgent). Set before anything else so the nav filter below and
 // the bell/push block at the bottom of this file can read it.
 window.crmAppMode = /PRAInboxApp/.test(navigator.userAgent);
+// App: the Inbox / Logs pages open on two centered buttons instead of the
+// page title (+ the Inbox's Active / via Gmail toggles) -- Lee, 2026-11-27.
+if (window.crmAppMode) {
+  document.documentElement.classList.add("pra-app");
+  const addAppSwitch = () => {
+    const path = location.pathname;
+    const host = path === "/inbox.html" ? document.querySelector(".inbox-title-row")
+      : path === "/logs.html" ? document.querySelector(".lg-sticky") : null;
+    if (!host || host.querySelector(".app-switch")) return;
+    const sw = document.createElement("div");
+    sw.className = "app-switch";
+    sw.innerHTML = `<a href="/inbox.html"${path === "/inbox.html" ? ' class="on"' : ""}>Inbox</a><a href="/logs.html"${path === "/logs.html" ? ' class="on"' : ""}>Logs</a>`;
+    host.prepend(sw);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAppSwitch); else addAppSwitch();
+}
 // Hover (computer) / long-press (phone, Inbox app) any icon to see its label.
 if (!document.getElementById('pra-icon-tips-js')) {
   const s = document.createElement('script'); s.id = 'pra-icon-tips-js'; s.src = '/icon-tips.js?v=1';

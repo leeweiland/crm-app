@@ -1240,3 +1240,11 @@ body { margin: 0; }
 .sms-bubble:has(.vp) { min-width: min(240px, 100%); }
 .sms-bubble .vp { min-width: 0; width: 100%; max-width: 280px; }
 .sms-bubble .vp + * { margin-top: 6px; }
+
+/* PRA Inbox app: Inbox | Logs buttons replace the page title (crm-nav.js). */
+.app-switch { display: flex; justify-content: center; gap: 8px; width: 100%; margin: 2px 0 8px; }
+.app-switch a { min-width: 112px; text-align: center; padding: 7px 18px; border-radius: 10px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-dim); font: 700 .9rem var(--font-primary); text-decoration: none; }
+.app-switch a.on { background: var(--pra-blue); border-color: var(--pra-blue); color: #fff; box-shadow: 0 0 10px rgba(0,155,255,.5); }
+html.pra-app .inbox-title-row > :not(.app-switch) { display: none !important; }
+html.pra-app .inbox-title-row { justify-content: center; }
+html.pra-app .lg-sticky > .pra-h1 { display: none; }
