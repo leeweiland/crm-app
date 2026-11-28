@@ -373,7 +373,6 @@ export async function handleContactsRequest(req, res, url) {
   // transaction, so it costs about what a single contact edit does; refuses
   // very large targets rather than block the server's one thread on them.
   if (p === "/api/contacts/bulk-assign" && req.method === "POST") {
-    if (!isAdmin(me)) return sendJson(res, 403, { error: "Only admins can change contact assignment" });
     const body = await readJsonBody(req);
     const ownerId = body.ownerId || null;
     if (ownerId && !readJson(USERS_FILE, []).some(u => u.id === ownerId && !u.archived)) return sendJson(res, 400, { error: "Unknown or archived user" });
@@ -562,15 +561,12 @@ export async function handleContactsRequest(req, res, url) {
       // object, which always carries the CURRENT ownerId, so this rejected
       // every save a non-admin made from them (403 "Only admins..."). If the
       // current owner can't be looked up, stay strict.
-      if ("ownerId" in body && !isAdmin(me)) {
-        const cur = getContactByIdSqlite(contactMatch[1]);
-        if (!cur || (body.ownerId ?? null) !== (cur.ownerId ?? null)) return sendJson(res, 403, { error: "Only admins can change contact assignment" });
-      }
+      // (Assignment is open to every staff member since 2026-11-27, Lee.)
       const allowed = ["type", "programType", "accountName", "first", "last", "email", "phone", "status", "tags", "listIds", "customFields", "ownerId", "emailOptOut", "smsOptOut", "testContact"];
       let prevListIds, prevTags, prevStatus, prevNoMedia;
       const updated = updateContactByField("id", contactMatch[1], (contact) => {
         prevListIds = [...contact.listIds]; prevTags = [...contact.tags]; prevStatus = contact.status; prevNoMedia = contact.customFields?.noMedia || "";
-        for (const k of allowed) if (k in body && !(k === "ownerId" && !isAdmin(me))) contact[k] = body[k]; // (guard above already refuses a real reassignment; this makes it hold even against a stale owner lookup)
+        for (const k of allowed) if (k in body) contact[k] = body[k];
         // customFieldsPatch: merge just these fields into what is stored NOW, so a
         // panel that only edited END DATE can't overwrite a different custom field
         // that changed elsewhere since the panel loaded (plain customFields above

@@ -183,11 +183,8 @@ window.crmNavReady = (async function () {
 // just this UI) -- everyone else sees the current assignee as plain text.
 function ownerFieldHtml(contact, extraClass) {
   const teamUsers = window.crmTeamUsers || [];
-  const isAdmin = window.crmMe?.role === "admin";
-  if (!isAdmin) {
-    const owner = teamUsers.find(u => u.id === contact?.ownerId);
-    return `<span class="owner-field-label${extraClass ? ' ' + extraClass : ''}">${owner ? escapeHtmlForOwnerField(owner.first) : 'Unassigned'}</span>`;
-  }
+  // Every staff member can assign, not just admins (Lee, 2026-11-27) -- the
+  // old read-only label also showed the full word "Unassigned" on phones.
   const options = `<option value="">Unassigned</option>` + teamUsers.map(u =>
     `<option value="${u.id}" ${contact?.ownerId === u.id ? 'selected' : ''}>${escapeHtmlForOwnerField(u.first)} ${escapeHtmlForOwnerField(u.last)}</option>`
   ).join('');
@@ -196,7 +193,7 @@ function ownerFieldHtml(contact, extraClass) {
 function escapeHtmlForOwnerField(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
 // Call once after inserting ownerFieldHtml() output into the DOM -- wires
 // every unwired owner-field-select inside `root` (defaults to the whole
-// page). No-op for non-admins (there's no <select> to wire, just the label).
+// page).
 function wireOwnerFields(root, onSaved) {
   (root || document).querySelectorAll('.owner-field-select:not([data-owner-wired])').forEach(sel => {
     sel.dataset.ownerWired = "1";

@@ -973,10 +973,6 @@ async function openAddToModal(target, subtitle) {
   addToTarget = target;
   document.getElementById('addToModalSubtitle').textContent = subtitle || '';
   document.getElementById('addToTypeSelect').value = 'automation';
-  // Reassigning a contact's owner is admin-only server-side (contacts_backend.js);
-  // don't offer it to staff who'd just get a 403.
-  const ownerOpt = document.querySelector('#addToTypeSelect option[value="owner"]');
-  if (ownerOpt) ownerOpt.hidden = ownerOpt.disabled = window.crmMe?.role !== 'admin';
   await renderAddToItemOptions();
   document.getElementById('addToModal').classList.add('show');
 }
