@@ -249,7 +249,7 @@ window.EnrollPay = (function () {
       root.innerHTML = `<div class="ep-pay">
         ${proc === "Paypal" && cfg.paypalClientId ? `<div id="epCfNumber" class="ep-cf"></div><div class="ep-cf-row"><div id="epCfExpiry" class="ep-cf"></div><div id="epCfCvv" class="ep-cf"></div></div>` : ""}
         ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button>` : ""}
-        ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font:inherit;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
+        ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font-family:inherit;font-size:.86rem;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
         ${need.length ? detailsEditor(need) : ""}
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${app[1]}" target="_blank" rel="noopener">${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}

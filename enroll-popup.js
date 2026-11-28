@@ -57,7 +57,7 @@ window.EnrollPopup = (function () {
     if (window.EnrollPay) return Promise.resolve(window.EnrollPay);
     if (!payScript) payScript = new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = "/enroll-pay.js?v=3";
+      s.src = "/enroll-pay.js?v=4";
       s.onload = () => window.EnrollPay ? res(window.EnrollPay) : rej(new Error("no EnrollPay"));
       s.onerror = () => { payScript = null; rej(new Error("enroll-pay.js didn't load")); };
       document.head.appendChild(s);
