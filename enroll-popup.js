@@ -44,6 +44,18 @@ window.EnrollPopup = (function () {
   // Payment dropdown = the processors the payment box (enroll-pay.js) knows,
   // most automatic first; Stripe and Shopify are off (Lee, 2026-11-28). Any
   // other option saved in Settings stays at the end.
+  // Program prices (Lee, 2026-11-28) -- Amount Paid fills in from the Program
+  // dropdown until someone types their own amount. Renewals: 6 months is
+  // $2,800 online / $1,600 gym.
+  const PROGRAM_PRICES = {
+    online: { "1Year Standard": 7800, "6 Month Standard": 5800, "4 Month Standard": 3800, "4 Month Modified": 2800, "Retreat": 1500, "Renewal 6 Month Standard": 2800 },
+    gym: { "1Year Standard": 3000, "6 Month Standard": 2000, "4 Month Standard": 1600 },
+  };
+  const RENEWAL_PRICES = { online: { "Renewal 6 Month Standard": 2800, "6 Month Standard": 2800 }, gym: { "6 Month Standard": 1600 } };
+  const RENEWAL_PROGRAM = { online: "Renewal 6 Month Standard", gym: "6 Month Standard" };
+  // The sheet's own dropdowns (and every past row) say "1Year Standard"; only
+  // the label gets the space.
+  const programLabel = (o) => o === "1Year Standard" ? "1 Year Standard" : o;
   const PAY_ORDER = ["Paypal", "Kurv", "Venmo", "Wise", "SwipeSimple", "Melio", "Zelle", "Bank Transfer", "NA"];
   function payChoices(saved) {
     const extra = (saved || []).filter(o => !PAY_ORDER.some(p => p.toLowerCase() === String(o).toLowerCase()) && !/^(stripe|shopify)$/i.test(o));
@@ -305,9 +317,27 @@ window.EnrollPopup = (function () {
     function renderProgramOptions() {
       const sheet = backdropEl.querySelector('input[name="epSheet"]:checked').value;
       const prev = programSel.value;
-      programSel.innerHTML = programOptions[sheet].map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("");
+      programSel.innerHTML = programOptions[sheet].map(o => `<option value="${esc(o)}">${esc(programLabel(o))}</option>`).join("");
       if (programOptions[sheet].includes(prev)) programSel.value = prev;
       applyEndDateSuggestion();
+      applyPrice();
+    }
+    // Amount Paid follows the program (and Renewal) until it's typed by hand.
+    const amountInput = backdropEl.querySelector("#epAmount");
+    let amountTouched = false, renewalPicked = false;
+    amountInput.addEventListener("input", () => { amountTouched = true; });
+    function applyPrice() {
+      if (amountTouched) return;
+      const sheet = backdropEl.querySelector('input[name="epSheet"]:checked').value;
+      const table = selectedKind === "renewal" ? RENEWAL_PRICES[sheet] : PROGRAM_PRICES[sheet];
+      const price = table && table[programSel.value];
+      amountInput.value = price ? String(price) : "";
+    }
+    function pickRenewalProgram() {
+      if (selectedKind !== "renewal" || renewalPicked) return;
+      const sheet = backdropEl.querySelector('input[name="epSheet"]:checked').value;
+      const want = RENEWAL_PROGRAM[sheet];
+      if (want && programOptions[sheet].includes(want)) { programSel.value = want; renewalPicked = true; applyEndDateSuggestion(); }
     }
     // Bonus Months push the End Date out by that many months on top of the
     // program length; a hand-typed End Date shifts by the change too.
@@ -325,10 +355,13 @@ window.EnrollPopup = (function () {
       if (endDateTouched && endDateEl.value && next !== appliedBonus) { endDateEl.value = addMonths(endDateEl.value, next - appliedBonus); appliedBonus = next; }
       else applyEndDateSuggestion();
     });
-    backdropEl.querySelectorAll('input[name="epSheet"]').forEach(r => r.onchange = renderProgramOptions);
-    programSel.addEventListener("change", applyEndDateSuggestion);
+    backdropEl.querySelectorAll('input[name="epSheet"]').forEach(r => r.onchange = () => { renewalPicked = false; renderProgramOptions(); pickRenewalProgram(); applyPrice(); });
+    programSel.addEventListener("change", () => { applyEndDateSuggestion(); applyPrice(); });
+    backdropEl.querySelectorAll('input[name="epKind"]').forEach(r => r.addEventListener("change", () => { renewalPicked = false; pickRenewalProgram(); applyPrice(); }));
     backdropEl.querySelector("#epStartDate").addEventListener("change", applyEndDateSuggestion);
     renderProgramOptions();
+    pickRenewalProgram();
+    applyPrice();
 
     // Payment box under the dropdown (enroll-pay.js): card boxes / payment
     // link / pay details / open the processor, per processor. When PayPal or
@@ -344,6 +377,7 @@ window.EnrollPopup = (function () {
     }
     function applyPaid(rec) {
       paidRec = rec;
+      amountTouched = true;
       amountEl.value = Number(rec.paidAmount || rec.amount).toFixed(2);
       const val = rec.processor === "kurv" ? "Kurv" : "Paypal";
       if ([...paySel.options].some(o => o.value === val)) paySel.value = val;
