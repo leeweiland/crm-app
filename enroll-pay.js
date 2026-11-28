@@ -25,7 +25,7 @@ window.EnrollPay = (function () {
   };
   // Which of "our details" a processor needs before it can send anything.
   const NEEDS = { Venmo: ["venmo"], Wise: ["wiseLink"], Zelle: ["zelle"], "Bank Transfer": ["bank"] };
-  const DETAIL_LABELS = { venmo: "Our Venmo username (no @)", wiseLink: "Our Wise payment link", wiseDetails: "Wise bank details (optional, added under the link)", zelle: "Our Zelle email or phone", bank: "Our bank transfer details" };
+  const DETAIL_LABELS = { venmo: "Our Venmo username or phone", wiseLink: "Our Wise payment link", wiseDetails: "Wise bank details (optional, added under the link)", zelle: "Our Zelle email or phone", bank: "Our bank transfer details" };
 
   function injectStyles() {
     if (document.getElementById("epPayStyles")) return;
@@ -191,9 +191,17 @@ window.EnrollPay = (function () {
           return;
         }
         if (processor === "Venmo") {
-          const user = d.venmo.replace(/^@/, "");
-          const link = `https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(`${program} - ${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")}`)}`;
-          const r = await sendMessage(`Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: ${link}`, `Your Venmo payment link: ${program}`);
+          const user = d.venmo.replace(/^@/, "").trim();
+          const note = `${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}`;
+          // A phone number can't go in a venmo.com link (usernames only), so
+          // the message tells them who to Venmo instead.
+          const digits = user.replace(/\D/g, "");
+          const isPhone = /^[\d\s()+.-]+$/.test(user) && digits.length >= 10;
+          const phone = isPhone ? (digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : user) : "";
+          const text = isPhone
+            ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
+            : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
+          const r = await sendMessage(text, `How to pay by Venmo: ${program}`);
           setStatus(`${sentLine(r)}. Click Save once the money is in Venmo.`, "wait");
           return;
         }
