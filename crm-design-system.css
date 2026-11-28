@@ -1243,8 +1243,8 @@ body { margin: 0; }
 
 /* PRA Inbox app: Inbox | Logs buttons replace the page title (crm-nav.js). */
 .app-switch { display: flex; justify-content: center; gap: 8px; width: 100%; margin: 2px 0 8px; }
-.app-switch a { min-width: 112px; text-align: center; padding: 7px 18px; border-radius: 10px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-dim); font: 700 .9rem var(--font-primary); text-decoration: none; }
-.app-switch a.on { background: var(--pra-blue); border-color: var(--pra-blue); color: #fff; box-shadow: 0 0 10px rgba(0,155,255,.5); }
+.app-switch a { min-width: 86px; text-align: center; padding: 5px 14px; border-radius: 9px; border: 1px solid rgba(0,155,255,.45); background: transparent; color: rgba(0,155,255,.7); font: 700 .8rem var(--font-primary); text-decoration: none; }
+.app-switch a.on { border-color: #009bff; color: #009bff; box-shadow: 0 0 10px rgba(0,155,255,.6); }
 html.pra-app .inbox-title-row > :not(.app-switch) { display: none !important; }
 html.pra-app .inbox-title-row { justify-content: center; }
 html.pra-app .lg-sticky > .pra-h1 { display: none; }

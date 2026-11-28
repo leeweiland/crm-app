@@ -167,7 +167,7 @@ function bookingRows(start, end) {
     const application = Object.entries(fa || {}).filter(([k, v]) => v !== "" && v != null && !codeKeys.has(k)).map(([q, a]) => ({ q, a: Array.isArray(a) ? a.join(", ") : String(a) }));
     const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
     out.push({
-      bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, timezone: b.timezone || "",
+      bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, timezone: b.timezone || "",
       kind: isGym ? "gym" : "online", eventName: et.name || et.title || "", status: b.status || "confirmed",
       first: c.first || nf || "", last: c.last || nl.join(" "), email: c.email || b.email || "", phone: c.phone || b.phone || "",
       contactStatus: c.status || "", application,

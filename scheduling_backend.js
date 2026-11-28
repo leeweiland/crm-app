@@ -1947,6 +1947,55 @@ export async function handleSchedulingRequest(req, res, url) {
     return sendJson(res, 200, { ok: true, booking: { id: booking.id, startAt: booking.startAt, endAt: booking.endAt } });
   }
 
+  // Reschedule a booking from Logs: same booking, new time. The old Google
+  // event is removed and a new one made on the chosen staff calendar,
+  // reminders reset for the new time, the lead gets an updated confirmation,
+  // and the thread notes the move.
+  const reschedMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/reschedule$/);
+  if (reschedMatch && req.method === "POST") {
+    const { startAt, durationMinutes, calendarUserId } = await readJsonBody(req);
+    const current = readJson(BOOKINGS_FILE, []).find(b => b.id === reschedMatch[1]);
+    if (!current) return sendJson(res, 404, { error: "Booking not found" });
+    if (current.status !== "confirmed") return sendJson(res, 400, { error: "This booking was canceled" });
+    const et = getEventTypes().find(e => e.id === current.eventTypeId);
+    if (!et) return sendJson(res, 404, { error: "Calendar not found" });
+    const start = new Date(startAt);
+    if (isNaN(start.getTime())) return sendJson(res, 400, { error: "startAt is required" });
+    const host = staffCalendarUser(calendarUserId, me);
+    if (!host) return sendJson(res, 404, { error: "No such team member" });
+    const minutes = Number(durationMinutes) > 0 ? Number(durationMinutes) : Math.max(5, Math.round((Date.parse(current.endAt) - Date.parse(current.startAt)) / 60000)) || et.durationMinutes || 30;
+    const end = new Date(start.getTime() + minutes * 60000);
+    const baseCalendar = resolveCalendarForEventType(et) || {};
+    const calendar = { ...baseCalendar, email: host.calendarEmail || host.email };
+    const oldEvent = { id: current.calendarEventId, cal: current.calendarId, gid: current.guestEventId, gcal: current.guestCalendarId };
+    const by = `${me.first || ""} ${me.last || ""}`.trim() || me.email;
+    const [updated] = updateJsonArrayRecordsByIds(BOOKINGS_FILE, [current.id], (b) => {
+      b.previousStartAt = b.startAt;
+      b.startAt = start.toISOString(); b.endAt = end.toISOString();
+      b.calendarEventId = null; b.calendarId = calendar.email; b.calendarError = null;
+      b.guestEventId = null; b.guestCalendarId = null; b.guestCalendarError = null;
+      b.remindersSent = [];
+      b.rescheduledAt = new Date().toISOString(); b.rescheduledBy = me.id;
+      b.updatedAt = new Date().toISOString();
+      return b;
+    });
+    if (!updated) return sendJson(res, 500, { error: "Could not save the new time" });
+    if (oldEvent.id) deleteCalendarEvent(oldEvent.id, oldEvent.cal).catch(() => {});
+    if (oldEvent.gid) deleteCalendarEvent(oldEvent.gid, oldEvent.gcal).catch(() => {});
+    const tz = current.timezone || eventTypeAvailability(et, baseCalendar).timezone;
+    const when = formatWhenInZone(start, tz), was = formatWhenInZone(new Date(current.startAt), tz);
+    logMessage({
+      channel: "booking", direction: "outbound", contactId: current.contactId,
+      sourceType: "booking", sourceId: current.id,
+      subject: `Rescheduled: ${et.name}`, body: `${when} (was ${was}) -- rescheduled by ${by}`,
+      bodyPreview: `${when} (was ${was})`.slice(0, 200), status: "sent",
+    });
+    const contact = current.contactId ? getContactById(current.contactId) : null;
+    if (contact) sendBookingConfirmation(updated, et, contact).catch(() => {});
+    syncBookingToCalendarInBackground(updated, et, calendar);
+    return sendJson(res, 200, { ok: true, booking: { id: updated.id, startAt: updated.startAt, endAt: updated.endAt } });
+  }
+
   if (p === "/api/scheduling/admin/bookings" && req.method === "GET") {
     // Optional contactId filter -- the chat panel's own booking badge needs
     // just one contact's bookings, not the whole business's, on every open.

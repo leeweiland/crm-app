@@ -96,6 +96,17 @@
   .lg-cancel { position: absolute; top: -9px; right: 14px; z-index: 3; border: 1px solid #ff4d3d; background: #1a0d0e; color: #fff; border-radius: 999px; padding: 2px 10px; font: 700 .66rem var(--font-primary); letter-spacing: .04em; cursor: pointer; box-shadow: 0 0 8px rgba(255,77,61,.55); }
   .lg-cancel:hover { background: #ff4d3d; }
   .lg-cancel:disabled { opacity: .5; cursor: default; }
+  /* Consult actions: enroll $, cancel x, reschedule. */
+  .lg-table td.c-acts { text-align: right; white-space: nowrap; width: 1%; }
+  .lg-acts { display: inline-flex; gap: 6px; justify-content: flex-end; }
+  .lg-ico { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #009bff; background: transparent; color: #009bff; box-shadow: 0 0 8px rgba(0,155,255,.5); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: 800 .95rem var(--font-primary); padding: 0; flex-shrink: 0; }
+  .lg-ico svg { width: 16px; height: 16px; }
+  .lg-ico:hover { background: rgba(0,155,255,.15); }
+  .lg-ico.enroll { color: #39ff14; border-color: #39ff14; box-shadow: 0 0 8px rgba(57,255,20,.45); }
+  .lg-ico.enroll:hover { background: rgba(57,255,20,.12); }
+  .lg-ico.cancel { color: #ff4d3d; border-color: #ff4d3d; box-shadow: 0 0 8px rgba(255,77,61,.5); }
+  .lg-ico.cancel:hover { background: rgba(255,77,61,.12); }
+  .lg-table tr.cancel .lg-ico { opacity: 1; }
   .lg-chip.renew { border-color: #009bff; box-shadow: 0 0 10px rgba(0,155,255,.65); }
   .lg-chip.renew:hover { background: rgba(0,155,255,.15); color: #fff; }
   .lg-chip.open { border-color: var(--pra-blue); color: var(--pra-blue); background: var(--pra-blue-dim); }
@@ -149,6 +160,13 @@
     .lg-table tr.lg-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; background: var(--pra-panel); border: 1px solid #009bff; box-shadow: 0 0 14px rgba(0,155,255,.55); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
     .lg-table tr.lg-row td, .lg-table tr.lg-row td:first-child, .lg-table tr.lg-row td:last-child { box-shadow: none; }
     .lg-table tr.lg-row td { width: auto !important; min-width: 0 !important; max-width: none !important; }
+    /* Consult card: date time [$ x ↻] / first last application / email sms phone */
+    .lg-table.consults tr.lg-row { grid-template-areas: "date time acts" "first last app" "email sms phone"; }
+    .lg-table.consults td.c-date { grid-area: date; } .lg-table.consults td.c-time { grid-area: time; } .lg-table.consults td.c-acts { grid-area: acts; text-align: right; }
+    .lg-table.consults td.c-first { grid-area: first; } .lg-table.consults td.c-last { grid-area: last; } .lg-table.consults td.c-app { grid-area: app; }
+    .lg-table.consults td.c-email { grid-area: email; } .lg-table.consults td.c-sms { grid-area: sms; } .lg-table.consults td.c-phone { grid-area: phone; }
+    .lg-table.consults td.c-acts::before { display: none; }
+    .lg-ico { width: 30px; height: 30px; }
     .lg-table tr.lg-row.open { border-color: #009bff; border-radius: 12px 12px 0 0; margin-bottom: 0; border-bottom: none; }
     .lg-table tr.lg-row td { display: block; border: none !important; background: none !important; padding: 0; border-radius: 0 !important; min-width: 0; overflow-wrap: anywhere; }
     .lg-table tr.lg-row td::before { content: attr(data-l); display: block; font-size: .55rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); font-weight: 700; margin-bottom: 3px; }
@@ -430,6 +448,8 @@ const ICON = {
   mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
   sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  resched: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9h18"/><path d="M15.5 14.5a3.5 3.5 0 1 1-1-2.5"/><path d="M15 10.8v1.8h-1.8"/></svg>',
   chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
 };
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -567,12 +587,12 @@ function loadAll(fresh) {
   else loadRows(fresh);
 }
 
-const nameCells = (r) => `<td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.first || '—')}</span></td><td><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.last || '')}</span></td>`;
+const nameCells = (r) => `<td class="c-first"><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.first || '—')}</span></td><td class="c-last"><span class="lg-name" data-open="${esc(r.contactId || '')}">${esc(r.last || '')}</span></td>`;
 function contactCells(r) {
   return `
-    <td>${r.email ? `<button class="lg-link" data-mail="${esc(r.contactId || '')}" title="Email ${esc(r.email)}">${esc(r.email)}</button>` : '<span class="muted">—</span>'}</td>
-    <td>${r.contactId && r.phone ? `<button class="lg-chip" data-sms="${esc(r.contactId)}">${ICON.sms}SMS</button>` : '<span class="muted">—</span>'}</td>
-    <td class="nowrap">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}</td>`;
+    <td class="c-email">${r.email ? `<button class="lg-link" data-mail="${esc(r.contactId || '')}" title="Email ${esc(r.email)}">${esc(r.email)}</button>` : '<span class="muted">—</span>'}</td>
+    <td class="c-sms">${r.contactId && r.phone ? `<button class="lg-chip" data-sms="${esc(r.contactId)}">${ICON.sms}SMS</button>` : '<span class="muted">—</span>'}</td>
+    <td class="nowrap c-phone">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}</td>`;
 }
 // "ONLINE ENROLLMENTS:  4 · $10,900 revenue" in the sticky header. The title
 // column is a fixed width so the numbers sit in the same place on every tab.
@@ -614,20 +634,23 @@ function renderTableInner() {
   if (TABS[t].kind) {
     const canceled = rows.filter(r => r.status === 'cancelled').length;
     body.innerHTML = headHtml(rows.length - canceled, canceled ? `${dot}${canceled} canceled` : '', `<button class="pra-btn pra-btn-sm" data-schedule="${TABS[t].kind}">+ Schedule</button>`) + (!rows.length ? empty(`No ${TABS[t].title.toLowerCase()} booked in this range.`) : `
-      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Date</th><th>Time</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th></tr></thead><tbody>
+      <div class="lg-scroll"><table class="lg-table consults"><thead><tr><th>Date</th><th>Time</th><th>First</th><th>Last</th><th>Application</th><th>Email</th><th>SMS</th><th>Phone</th><th></th></tr></thead><tbody>
       ${rows.map((r, i) => {
         const d = new Date(r.startAt);
         const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Anchorage' });
         const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Anchorage' });
         const open = state.open.has(i);
-        const canCancel = r.status !== 'cancelled' && Date.parse(r.startAt) > Date.now();
+        const live = r.status !== 'cancelled', canCancel = live && Date.parse(r.startAt) > Date.now();
+        const nm = esc(`${r.first} ${r.last}`.trim()), when = esc(`${day} ${time}`);
+        const acts = `<td class="c-acts"><div class="lg-acts">${r.contactId ? `<button class="lg-ico enroll" data-enroll-row="${esc(r.contactId)}" title="Enroll / renew">$</button>` : ''}${canCancel ? `<button class="lg-ico cancel" data-cancel="${esc(r.bookingId)}" data-cname="${nm}" data-when="${when}" title="Cancel">${ICON.x}</button>` : ''}${live && r.contactId ? `<button class="lg-ico resched" data-resched="${i}" title="Reschedule">${ICON.resched}</button>` : ''}</div></td>`;
         return `<tr class="lg-row${open ? ' open' : ''}${r.status === 'cancelled' ? ' cancel' : ''}" ${r.status === 'cancelled' ? 'title="Canceled"' : ''}>
-          <td class="nowrap">${canCancel ? `<button class="lg-cancel" data-cancel="${esc(r.bookingId)}" data-cname="${esc(`${r.first} ${r.last}`.trim())}" data-when="${esc(`${day} ${time}`)}">Cancel</button>` : ''}${day}</td>
-          <td class="nowrap">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
+          <td class="nowrap c-date">${day}</td>
+          <td class="nowrap c-time">${time} <span class="muted" style="font-size:.72rem">AK</span></td>
           ${nameCells(r)}
-          <td><button class="lg-chip${open ? ' open' : ''}" data-acc="${i}">Application ${ICON.chev}</button></td>
+          <td class="c-app"><button class="lg-chip${open ? ' open' : ''}" data-acc="${i}">Application ${ICON.chev}</button></td>
           ${contactCells(r)}
-        </tr>${open ? `<tr class="lg-acc"><td colspan="8">${appHtml(r)}</td></tr>` : ''}`;
+          ${acts}
+        </tr>${open ? `<tr class="lg-acc"><td colspan="9">${appHtml(r)}</td></tr>` : ''}`;
       }).join('')}
       </tbody></table></div>`);
   } else if (t.endsWith('enroll')) {
@@ -701,7 +724,7 @@ document.getElementById('lgHead').addEventListener('click', (e) => {
   if (el.dataset.schedule) return openSearch('schedule:' + el.dataset.schedule);
 });
 document.getElementById('lgBody').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel]');
+  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel],[data-enroll-row],[data-resched]');
   if (!el) return;
   if (el.dataset.acc != null) { const i = +el.dataset.acc; state.open.has(i) ? state.open.delete(i) : state.open.add(i); renderTable(); return; }
   if (el.dataset.open) return openChat(el.dataset.open, null);
@@ -711,6 +734,8 @@ document.getElementById('lgBody').addEventListener('click', (e) => {
   if (el.dataset.enroll) return openSearch(el.dataset.enroll);
   if (el.dataset.renew) return enroll(el.dataset.renew, 'renewal');
   if (el.dataset.cancel) return cancelConsult(el);
+  if (el.dataset.enrollRow) return enroll(el.dataset.enrollRow, null);
+  if (el.dataset.resched != null) { const row = state.rows[+el.dataset.resched]; return openScheduler(row.contactId, TABS[state.tab].kind, row); }
 });
 
 // Cancel a booked consult -- same as the chat panel's Cancel Booking: removes
@@ -754,7 +779,8 @@ function visibleRange() {
   const s0 = addD(first, -first.getDay());
   return [s0, addD(s0, 42)];
 }
-async function openScheduler(contactId, kind) {
+async function openScheduler(contactId, kind, resched) {
+  sched.resched = resched || null;
   const r = await fetch('/api/contacts/' + contactId);
   if (!r.ok) return window.showToast?.('Could not open this contact', true);
   sched.contact = (await r.json()).contact;
@@ -762,7 +788,7 @@ async function openScheduler(contactId, kind) {
   sched.cals = await consultCalendars(kind);
   if (!sched.cals.length) return window.showToast?.(`No active ${kind === 'gym' ? 'gym' : 'online'} calendar found`, true);
   const nm = `${sched.contact.first || ''} ${sched.contact.last || ''}`.trim() || sched.contact.email || '';
-  document.getElementById('lgSchedTitle').textContent = `${kind === 'gym' ? 'Gym consult' : 'Online call'} · ${nm}`;
+  document.getElementById('lgSchedTitle').textContent = `${resched ? 'Reschedule' : kind === 'gym' ? 'Gym consult' : 'Online call'} · ${nm}`;
   const sel = document.getElementById('lgSchedCal');
   sel.innerHTML = sched.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('');
   sel.onchange = () => { setDurFromCal(); renderCal(); };
@@ -774,8 +800,16 @@ async function openScheduler(contactId, kind) {
   if (sched.who && [...whoSel.options].some(o => o.value === sched.who)) whoSel.value = sched.who; else sched.who = whoSel.value;
   whoSel.onchange = () => { sched.who = whoSel.value; sched.pick = null; showConfirm(); loadCal(false); };
   setDurFromCal();
+  sel.disabled = !!resched;
+  if (resched) {
+    if ([...sel.options].some(o => o.value === resched.eventTypeId)) sel.value = resched.eventTypeId;
+    const mins = resched.endAt ? Math.round((Date.parse(resched.endAt) - Date.parse(resched.startAt)) / 60000) : 0;
+    const dur = document.getElementById('lgSchedDur');
+    if (mins > 0) { if (![...dur.options].some(o => o.value === String(mins))) dur.insertAdjacentHTML('beforeend', `<option value="${mins}">${mins} min</option>`); dur.value = String(mins); }
+  }
+  document.getElementById('calConfirmBook').textContent = resched ? 'Reschedule' : 'Book';
   sched.view = window.innerWidth < 700 ? 'day' : 'week';
-  sched.anchor = new Date(); sched.pick = null;
+  sched.anchor = resched && Date.parse(resched.startAt) > Date.now() ? new Date(resched.startAt) : new Date(); sched.pick = null;
   document.getElementById('lgSchedOverlay').classList.add('show');
   document.body.style.overflow = 'hidden';
   loadCal(true);
@@ -872,7 +906,7 @@ function showConfirm() {
   const mins = +document.getElementById('lgSchedDur').value;
   const et = sched.cals.find(e => e.id === document.getElementById('lgSchedCal').value);
   const nm = `${sched.contact?.first || ''} ${sched.contact?.last || ''}`.trim();
-  document.getElementById('calConfirmText').innerHTML = `Book <b>${esc(et?.name || 'consult')}</b> with ${esc(nm)} · ${sched.pick.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(sched.pick)} – ${fmtT(new Date(+sched.pick + mins * 60000))}`;
+  document.getElementById('calConfirmText').innerHTML = `${sched.resched ? 'Move' : 'Book'} <b>${esc(et?.name || 'consult')}</b> with ${esc(nm)} · ${sched.pick.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(sched.pick)} – ${fmtT(new Date(+sched.pick + mins * 60000))}`;
   box.classList.add('show');
 }
 document.getElementById('calBody').addEventListener('click', (e) => {
@@ -901,15 +935,16 @@ document.getElementById('lgSchedDur').onchange = () => { renderCal(false); showC
 document.getElementById('calConfirmCancel').onclick = () => { sched.pick = null; renderCal(false); showConfirm(); };
 document.getElementById('calConfirmBook').onclick = async () => {
   const btn = document.getElementById('calConfirmBook');
-  btn.disabled = true; btn.textContent = 'Booking…';
-  const r = await fetch('/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+  btn.disabled = true; btn.textContent = sched.resched ? 'Rescheduling…' : 'Booking…';
+  const url = sched.resched ? `/api/scheduling/admin/bookings/${encodeURIComponent(sched.resched.bookingId)}/reschedule` : '/api/scheduling/admin/bookings';
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     contactId: sched.contact.id, eventTypeId: document.getElementById('lgSchedCal').value,
     startAt: sched.pick.toISOString(), durationMinutes: +document.getElementById('lgSchedDur').value, calendarUserId: sched.who || undefined,
   }) }).catch(() => null);
-  btn.disabled = false; btn.textContent = 'Book';
+  btn.disabled = false; btn.textContent = sched.resched ? 'Reschedule' : 'Book';
   const d = r ? await r.json().catch(() => ({})) : {};
   if (!r || !r.ok) return window.showToast?.(d.error || 'Could not book', true);
-  window.showToast?.('Booked');
+  window.showToast?.(sched.resched ? 'Rescheduled' : 'Booked');
   closeScheduler();
 };
 function closeScheduler() {
@@ -1053,7 +1088,7 @@ document.getElementById('lgSearchResults').addEventListener('click', (e) => {
 });
 function enroll(contactId, kind) {
   if (!window.EnrollPopup) return window.showToast?.('Enroll popup not loaded', true);
-  window.EnrollPopup.open(contactId, { forceKind: kind, onCommitted: () => { window.showToast?.('Saved'); setTimeout(() => { kpiKey = ''; loadAll(true); }, 1500); } });
+  window.EnrollPopup.open(contactId, { ...(kind ? { forceKind: kind } : {}), onCommitted: () => { window.showToast?.('Saved'); setTimeout(() => { kpiKey = ''; loadAll(true); }, 1500); } });
 }
 
 loadAll();
