@@ -27,7 +27,7 @@ if (!document.getElementById('pra-icon-tips-js')) {
 }
 // Green "finish this enrollment" banner (payments waiting on the Enroll click).
 if (!document.getElementById('pra-enroll-banner-js')) {
-  const s = document.createElement('script'); s.id = 'pra-enroll-banner-js'; s.src = '/enroll-banner.js?v=1';
+  const s = document.createElement('script'); s.id = 'pra-enroll-banner-js'; s.src = '/enroll-banner.js?v=2';
   (document.head || document.documentElement).appendChild(s);
 }
 // Status history panel (clock button next to a contact's status dropdown).

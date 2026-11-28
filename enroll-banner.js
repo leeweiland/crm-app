@@ -23,7 +23,8 @@
     st.id = "praEnrollBannerCss";
     st.textContent = `
       #praEnrollBanners { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:2050; display:flex; flex-direction:column; gap:8px; width:min(720px, calc(100% - 20px)); }
-      .peb { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#16a34a; color:#fff; border-radius:12px; padding:10px 12px 10px 14px; box-shadow:0 6px 24px rgba(0,0,0,.45), 0 0 14px rgba(34,197,94,.5); font-size:.9rem; line-height:1.35; }
+      .peb { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#16a34a; color:#fff; border-radius:12px; padding:10px 12px 10px 14px; box-shadow:0 6px 24px rgba(0,0,0,.45), 0 0 14px rgba(34,197,94,.5); font-family:"Century Gothic", Poppins, "Trebuchet MS", sans-serif; font-size:.9rem; line-height:1.35; }
+      body:has(.enroll-modal-backdrop) #praEnrollBanners { display:none; }
       .peb-text { flex:1; min-width:200px; }
       .peb-text b { font-weight:800; }
       .peb button { border:0; border-radius:8px; padding:7px 14px; font:inherit; font-weight:800; font-size:.84rem; cursor:pointer; }
