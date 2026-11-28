@@ -66,7 +66,7 @@ async function templates(force) {
     let labels = [];
     try {
       const rec = await ds("GET", `/templates/${t.templateId}/recipients?include_tabs=true`);
-      for (const s of rec.signers || []) for (const kind of ["textTabs", "numberTabs", "dateTabs"]) for (const tab of s.tabs?.[kind] || []) if (tab.tabLabel) labels.push({ role: s.roleName, label: tab.tabLabel, kind });
+      for (const s of rec.signers || []) for (const kind of ["textTabs", "numberTabs", "dateTabs", "checkboxTabs"]) for (const tab of s.tabs?.[kind] || []) if (tab.tabLabel) labels.push({ role: s.roleName, label: tab.tabLabel, kind });
     } catch { /* roles only */ }
     list.push({ id: t.templateId, name: t.name, roles: signers.map(s => s.roleName).filter(Boolean), labels });
   }
@@ -80,10 +80,17 @@ async function templates(force) {
 // CRM fills was given a name in the DocuSign template itself (pra_* for PRA
 // STAFF's boxes, client_* for the client's), so any template that uses these
 // names works -- moving boxes or adding a new agreement needs no code change.
-//   pra_duration_4mo / _6mo / _12mo (or _1yr) / _custom + _custom_text
-//   pra_type_regular / pra_type_modified          (ticks get "X")
+//   pra_duration_4mo / _6mo / _12mo (or _1yr) / _custom   (tick-boxes)
+//   pra_duration_custom_text
+//   pra_type_regular / pra_type_modified                   (tick-boxes)
+//   pra_client_name (PRA STAFF's name box at the top of each agreement)
 //   pra_program  pra_total  pra_total_notes  pra_start_date  pra_start_notes
-//   client_name  client_print_name  client_email  client_email_2  client_phone
+//   pra_pay1_amount  pra_pay1_notes        (from Step 1: amount + how they paid)
+//   client_name  client_print_name  client_card_name  client_email  client_email_2
+//   client_phone  client_height_weight  client_health  (CRM contact fields)
+// Tick-boxes come from checkboxTabs and get selected; a text box with the same
+// name would get "X". Address / city / state / zip / emergency contact aren't
+// stored in the CRM, so those stay for the client to type.
 // Anything without a name stays for PRA STAFF to type while signing.
 const shortDate = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ""); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ""; };
 function monthsOf(program) { let m = /(\d+)\s*year/i.exec(program || ""); if (m) return +m[1] * 12; m = /(\d+)\s*month/i.exec(program || ""); return m ? +m[1] : null; }
@@ -98,9 +105,16 @@ function namedValues(v, has) {
   out.pra_total = v.amount;
   out.pra_start_date = v.startShort;
   if (v.endShort) out[has("pra_start_notes") ? "pra_start_notes" : "pra_total_notes"] = `Ends ${v.endShort}`;
-  out.client_name = v.name; out.client_print_name = v.name;
+  out.pra_client_name = v.name;
+  if (v.amount) {
+    out.pra_pay1_amount = v.amount;
+    out.pra_pay1_notes = [`Paid ${v.todayShort}`, v.paymentLabel].filter(Boolean).join(" – ");
+  }
+  out.client_name = v.name; out.client_print_name = v.name; out.client_card_name = v.name;
   out.client_email = v.email; out.client_email_2 = v.email;
   out.client_phone = v.phone;
+  out.client_height_weight = v.heightWeight;
+  out.client_health = v.health;
   return out;
 }
 
@@ -170,11 +184,23 @@ export async function handleDocusignRequest(req, res, url) {
       const name = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email;
       const vals = { name, first: contact.first || "", last: contact.last || "", email: contact.email, phone: contact.phone || "", program: s.programLabel || s.program || "", amount: s.amount ? `$${Number(s.amount).toLocaleString("en-US", { minimumFractionDigits: Number(s.amount) % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : "", startDate: s.startDateLong || s.startDate || "", endDate: s.endDateLong || s.endDate || "", enrollDate: s.enrollDateLong || s.enrollDate || "", bonus: s.bonus && s.bonus !== "0" ? String(s.bonus) : "" };
       vals.startShort = shortDate(s.startDate); vals.endShort = shortDate(s.endDate); vals.programLabel = s.programLabel || s.program || ""; vals.program = s.program || "";
+      vals.todayShort = shortDate(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Anchorage" }).format(new Date()));
+      vals.paymentLabel = ({ Paypal: "PayPal", Na: "", NA: "" })[s.payment] ?? (s.payment || "");
+      // Application answers already on the contact (two copies of each field exist).
+      const cf = contact.customFields || {};
+      const firstOf = (...ids) => ids.map(id => String(cf[id] || "").trim()).find(Boolean) || "";
+      vals.heightWeight = firstOf("ec728712-751a-43bd-aeba-a23760e50eb1", "dd61181b-0980-4ed2-a45b-0cf01a844a76").slice(0, 200);
+      vals.health = firstOf("dfa5fac1-3d6f-4db5-8ccd-7a0d858f1f8b", "c2c0b3e5-a831-4bd9-bff6-cf0948923686").slice(0, 300);
       const names = new Set(tpl.labels.map(x => x.label));
       const named = namedValues(vals, (n) => names.has(n));
       const tabsFor = (role) => {
-        const textTabs = tpl.labels.filter(x => x.role === role && x.kind === "textTabs" && named[x.label]).map(x => ({ tabLabel: x.label, value: String(named[x.label]) }));
-        return textTabs.length ? { textTabs } : undefined;
+        const mine = tpl.labels.filter(x => x.role === role && named[x.label]);
+        const textTabs = mine.filter(x => x.kind === "textTabs").map(x => ({ tabLabel: x.label, value: String(named[x.label]) }));
+        const checkboxTabs = mine.filter(x => x.kind === "checkboxTabs").map(x => ({ tabLabel: x.label, selected: "true" }));
+        const tabs = {};
+        if (textTabs.length) tabs.textTabs = textTabs;
+        if (checkboxTabs.length) tabs.checkboxTabs = checkboxTabs;
+        return Object.keys(tabs).length ? tabs : undefined;
       };
       const staffEmail = me.email;
       const roles = [];
@@ -186,7 +212,10 @@ export async function handleDocusignRequest(req, res, url) {
         const d = await ds("POST", "/envelopes", { templateId: tpl.id, templateRoles: roles, status: "created" });
         const rec = await ds("GET", `/envelopes/${d.envelopeId}/recipients?include_tabs=true`);
         const filled = [];
-        for (const sg of rec.signers || []) for (const t of sg.tabs?.textTabs || []) if (t.value) filled.push({ role: sg.roleName, label: t.tabLabel, value: t.value });
+        for (const sg of rec.signers || []) {
+          for (const t of sg.tabs?.textTabs || []) if (t.value) filled.push({ role: sg.roleName, label: t.tabLabel, value: t.value });
+          for (const t of sg.tabs?.checkboxTabs || []) if (String(t.selected) === "true") filled.push({ role: sg.roleName, label: t.tabLabel, value: "ticked" });
+        }
         try { await ds("PUT", "/folders/recyclebin", { envelopeIds: [d.envelopeId] }); } catch { /* draft stays in Drafts */ }
         return sendJson(res, 200, { ok: true, draft: true, filled });
       }
