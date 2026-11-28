@@ -57,7 +57,7 @@ window.EnrollPopup = (function () {
     if (window.EnrollPay) return Promise.resolve(window.EnrollPay);
     if (!payScript) payScript = new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = "/enroll-pay.js?v=2";
+      s.src = "/enroll-pay.js?v=1";
       s.onload = () => window.EnrollPay ? res(window.EnrollPay) : rej(new Error("no EnrollPay"));
       s.onerror = () => { payScript = null; rej(new Error("enroll-pay.js didn't load")); };
       document.head.appendChild(s);
@@ -241,7 +241,6 @@ window.EnrollPopup = (function () {
           <button class="pra-btn" id="epSaveBtn" style="flex:1">Save</button>
           <button class="pra-btn pra-btn-ghost" id="epCancelBtn">Cancel</button>
         </div>
-        <a href="#" id="epSaveOnly" hidden>Save without taking payment</a>
         <div class="pra-muted" id="epMsg" style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
       </div>
     `;
@@ -353,9 +352,6 @@ window.EnrollPopup = (function () {
       if (!backdropEl || !document.body.contains(paySel)) return;
       payBox = EP.mount(backdropEl.querySelector("#epPayBox"), {
         contact, crmApi, toast,
-        actionBtn: backdropEl.querySelector("#epSaveBtn"),
-        saveOnlyEl: backdropEl.querySelector("#epSaveOnly"),
-        save: () => doSave(),
         getAmount: () => Number(amountEl.value),
         getProgram: () => programSel.value,
         validate: payValidate,
@@ -421,7 +417,6 @@ window.EnrollPopup = (function () {
     backdropEl.querySelector("#epCloseX").onclick = requestClose;
     backdropEl.addEventListener("click", (e) => { if (e.target === backdropEl) requestClose(); });
     backdropEl.querySelector("#epSaveBtn").onclick = () => doSave();
-    backdropEl.querySelector("#epSaveOnly").onclick = (e) => { e.preventDefault(); doSave(); };
     // paid: the payment record when the payment box (enroll-pay.js) just took
     // the money -- marked recorded once the enrollment is saved.
     async function doSave(paid) {

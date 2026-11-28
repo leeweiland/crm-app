@@ -35,10 +35,11 @@ window.EnrollPay = (function () {
       .ep-pay { margin-top:10px; }
       .ep-cf { border:1px solid var(--pra-border,#2a2a33); border-radius:10px; background:#0b0b0e; margin-bottom:8px; overflow:hidden; }
       .ep-cf-row { display:flex; gap:8px; } .ep-cf-row .ep-cf { flex:1; min-width:0; }
-      .pra-btn.ep-act-green { background:#16a34a !important; border-color:#16a34a !important; color:#fff !important; }
-      .pra-btn.ep-act-glow { background:#22c55e !important; border-color:#22c55e !important; color:#fff !important; box-shadow:0 0 12px rgba(34,197,94,.9), 0 0 24px rgba(34,197,94,.45); animation:epGlow 1.6s ease-in-out infinite; }
-      @keyframes epGlow { 50% { box-shadow:0 0 18px rgba(34,197,94,1), 0 0 34px rgba(34,197,94,.55); } }
-      #epSaveOnly:not([hidden]) { display:block; text-align:center; font-size:.76rem; color:var(--pra-dim,#9a9aa5); margin-top:8px; }
+      .ep-pay-btn { display:block; width:100%; border:0; border-radius:10px; padding:14px 12px; margin-top:4px; background:#16a34a; color:#fff; font:inherit; font-weight:800; font-size:1rem; letter-spacing:.02em; cursor:pointer; transition:background .15s, box-shadow .15s; }
+      .ep-pay-btn:hover { filter:brightness(1.08); }
+      .ep-pay-btn:disabled { opacity:.55; cursor:default; }
+      .ep-pay-btn.glow { background:#22c55e; box-shadow:0 0 14px rgba(34,197,94,.9), 0 0 30px rgba(34,197,94,.5); animation:epGlow 1.6s ease-in-out infinite; }
+      @keyframes epGlow { 50% { box-shadow:0 0 22px rgba(34,197,94,1), 0 0 44px rgba(34,197,94,.6); } }
       .ep-pay-apps { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
       .ep-pay-app { flex:1; min-width:120px; text-align:center; padding:10px; border-radius:10px; border:1px solid var(--pra-blue,#009bff); color:var(--pra-blue,#009bff); text-decoration:none; font-weight:700; font-size:.9rem; }
       .ep-pay-app:hover { background:rgba(0,155,255,.12); color:#fff; }
@@ -66,44 +67,19 @@ window.EnrollPay = (function () {
   }
 
   // ctx: { contact, crmApi, getAmount(), getProgram(), validate() -> error|null,
-  //        onPaid(payment), onWaitingChange(bool), toast(msg, isErr),
-  //        actionBtn (the popup's bottom Save button), saveOnlyEl, save() }
-  // The bottom button IS the payment button (Lee, 2026-11-28): its label
-  // follows the processor and the card boxes -- Submit payment now / Send
-  // payment link / Send pay details / Save.
+  //        onPaid(payment), onWaitingChange(bool), toast(msg, isErr) }
   function mount(root, ctx) {
     injectStyles();
     const api = (path, opts) => ctx.crmApi(path, opts).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j; });
     if (!cfgPromise) cfgPromise = api("/api/enroll-pay/config").catch(e => { cfgPromise = null; throw e; });
-    let cfg = null, processor = null, waiting = null, pollTimer = null, cardFields = null, cardFilled = false, busy = false, renderSeq = 0, detailsSent = false;
-    const btn = ctx.actionBtn;
-    // What the bottom button does right now.
-    function action() {
-      if (!cfg) return { label: "Save", fn: ctx.save };
-      if (waiting) return { label: "Waiting for payment...", disabled: true };
-      const need = (NEEDS[processor] || []).some(k => !String(cfg.details[k] || "").trim());
-      if (processor === "Paypal" && cfg.paypalClientId) return cardFilled ? { label: "Submit payment now", cls: "ep-act-glow", fn: () => onButton("send") } : { label: "Send payment link (SMS &amp; email)", cls: "ep-act-green", fn: () => onButton("send") };
-      if (processor === "Kurv" && cfg.kurv) return { label: "Send payment link (SMS &amp; email)", cls: "ep-act-green", fn: () => onButton("send") };
-      if (["Venmo", "Wise", "Zelle", "Bank Transfer"].includes(processor) && !need && !detailsSent) return { label: processor === "Wise" ? "Send payment link (SMS &amp; email)" : "Send pay details (SMS &amp; email)", cls: "ep-act-green", fn: () => onButton("send") };
-      return { label: detailsSent ? "Paid, save enrollment" : "Save", fn: ctx.save };
-    }
-    function updateAction() {
-      if (!btn || !alive()) return;
-      const a = action();
-      btn.innerHTML = a.label;
-      btn.classList.toggle("ep-act-green", a.cls === "ep-act-green");
-      btn.classList.toggle("ep-act-glow", a.cls === "ep-act-glow");
-      btn.disabled = !!a.disabled || busy;
-      btn.onclick = a.fn || null;
-      if (ctx.saveOnlyEl) ctx.saveOnlyEl.hidden = a.fn === ctx.save;
-    }
+    let cfg = null, processor = null, waiting = null, pollTimer = null, cardFields = null, cardFilled = false, busy = false, renderSeq = 0;
     const alive = () => document.body.contains(root);
 
     function setStatus(text, kind) {
       const el = root.querySelector(".ep-pay-status");
       if (el) { el.className = "ep-pay-status" + (kind ? " " + kind : ""); el.innerHTML = text || ""; }
     }
-    function setWaiting(p) { waiting = p; ctx.onWaitingChange && ctx.onWaitingChange(!!p); updateAction(); }
+    function setWaiting(p) { waiting = p; ctx.onWaitingChange && ctx.onWaitingChange(!!p); }
 
     // Kurv has no "paid" notice on this plan, so the CRM asks Kurv only when
     // something happens -- the Kurv window closes, Alexis comes back to the
@@ -154,7 +130,7 @@ window.EnrollPay = (function () {
       stopPoll(); setWaiting(null);
       const via = { card: "card", paypal: "PayPal", venmo: "Venmo", apple_pay: "Apple Pay", google_pay: "Google Pay", kurv: "Kurv" }[payment.paidVia] || "";
       setStatus(`Paid $${money(payment.paidAmount || payment.amount)}${via ? ` (${esc(via)})` : ""}. Saving the enrollment...`, "ok");
-      if (btn) { btn.disabled = true; btn.innerHTML = "Saving..."; }
+      const btn = root.querySelector(".ep-pay-btn"); if (btn) btn.disabled = true;
       ctx.onPaid(payment);
     }
 
@@ -184,6 +160,7 @@ window.EnrollPay = (function () {
       const d = cfg.details;
       busy = true;
       let charging = false;
+      const btn = root.querySelector(".ep-pay-btn");
       if (btn) btn.disabled = true;
       try {
         if (processor === "Paypal" && cardFilled && cardFields) {
@@ -225,26 +202,22 @@ window.EnrollPay = (function () {
             ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
             : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
           const r = await sendMessage(text, `How to pay by Venmo: ${program}`);
-          setStatus(`${sentLine(r)}. Click Paid, save enrollment once the money is in Venmo.`, "wait");
-          detailsSent = true;
+          setStatus(`${sentLine(r)}. Click Save once the money is in Venmo.`, "wait");
           return;
         }
         if (processor === "Wise") {
           const r = await sendMessage(`Hi ${first()}, you can pay $${money(amount)} for ${program} through Wise here: ${d.wiseLink}${d.wiseDetails ? `\n\nOr by bank transfer:\n${d.wiseDetails}` : ""}`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Click Paid, save enrollment once the money is in Wise.`, "wait");
-          detailsSent = true;
+          setStatus(`${sentLine(r)}. Click Save once the money is in Wise.`, "wait");
           return;
         }
         if (processor === "Zelle") {
           const r = await sendMessage(`Hi ${first()}, to pay $${money(amount)} for ${program} by Zelle, send it to ${d.zelle} (Pacific Rim Athletics) with the note "${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}".`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Click Paid, save enrollment once the Zelle payment is in.`, "wait");
-          detailsSent = true;
+          setStatus(`${sentLine(r)}. Click Save once the Zelle payment is in.`, "wait");
           return;
         }
         if (processor === "Bank Transfer") {
           const r = await sendMessage(`Hi ${first()}, here are the bank transfer details for ${program} ($${money(amount)}):\n${d.bank}\n\nPlease put your name in the reference.`, `Bank transfer details: ${program}`);
-          setStatus(`${sentLine(r)}. Click Paid, save enrollment once the transfer is in.`, "wait");
-          detailsSent = true;
+          setStatus(`${sentLine(r)}. Click Save once the transfer is in.`, "wait");
           return;
         }
       } catch (e) {
@@ -252,7 +225,7 @@ window.EnrollPay = (function () {
         setStatus(esc(e.message || "Something went wrong"), "err");
       } finally {
         busy = false;
-        if (!charging) updateAction();
+        if (btn && !charging) btn.disabled = false;
       }
     }
 
@@ -266,23 +239,26 @@ window.EnrollPay = (function () {
     async function render(proc) {
       const seq = ++renderSeq;
       processor = proc;
-      cardFields = null; cardFilled = false; detailsSent = false;
+      cardFields = null; cardFilled = false;
       if (!cfg) { try { cfg = await cfgPromise; } catch { root.innerHTML = ""; return; } }
       if (seq !== renderSeq || !alive()) return;
       const need = (NEEDS[proc] || []).filter(k => !String(cfg.details[k] || "").trim());
+      const sendLabel = proc === "Zelle" || proc === "Bank Transfer" ? "Send pay details (SMS &amp; email)" : "Send payment link (SMS &amp; email)";
       const hasSend = (proc === "Paypal" && cfg.paypalClientId) || (proc === "Kurv" && cfg.kurv) || ["Venmo", "Wise", "Zelle", "Bank Transfer"].includes(proc);
       const app = SELLER_APPS[proc];
       root.innerHTML = `<div class="ep-pay">
         ${proc === "Paypal" && cfg.paypalClientId ? `<div id="epCfNumber" class="ep-cf"></div><div class="ep-cf-row"><div id="epCfExpiry" class="ep-cf"></div><div id="epCfCvv" class="ep-cf"></div></div>` : ""}
+        ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font:inherit;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
         ${need.length ? detailsEditor(need) : ""}
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${app[1]}" target="_blank" rel="noopener">${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-hint">Type card in Kurv opens Kurv's card page already filled in with the amount; the enrollment saves by itself once Kurv has the payment.</div>` : ""}
-        ${proc === "Paypal" || proc === "Kurv" ? "" : (hasSend || app ? `<div class="ep-pay-hint">Not confirmed automatically: save once the money is in.</div>` : "")}
+        ${proc === "Paypal" || proc === "Kurv" ? "" : (hasSend || app ? `<div class="ep-pay-hint">Not confirmed automatically: click Save once the money is in.</div>` : "")}
         <div class="ep-pay-status"></div>
       </div>`;
-      updateAction();
+      const btn = root.querySelector(".ep-pay-btn");
+      if (btn) btn.onclick = () => onButton("send");
       const kt = root.querySelector('[data-a="kurvType"]');
       if (kt) kt.onclick = () => onButton("type");
       const sd = root.querySelector('[data-a="saveDetails"]');
@@ -300,7 +276,13 @@ window.EnrollPay = (function () {
       let pp;
       try { pp = await loadSdk(cfg.paypalClientId); } catch { setStatus("PayPal card boxes didn't load. Payment links still work.", "err"); return; }
       if (seq !== renderSeq || !alive()) return;
-      const setFilled = (f) => { if (f !== cardFilled) { cardFilled = f; updateAction(); } };
+      const btn = root.querySelector(".ep-pay-btn");
+      const setFilled = (f) => {
+        cardFilled = f;
+        if (!btn) return;
+        btn.classList.toggle("glow", f);
+        btn.innerHTML = f ? "Submit payment now" : "Send payment link (SMS &amp; email)";
+      };
       let cf;
       try {
         cf = pp.CardFields({
@@ -314,10 +296,10 @@ window.EnrollPay = (function () {
               paidNow(j.payment);
             } catch (e) {
               setStatus(esc(e.message || "The card was declined."), "err");
-              updateAction();
+              if (btn) btn.disabled = false;
             }
           },
-          onError: () => { setStatus("The card payment didn't go through. Check the details or try another card.", "err"); updateAction(); },
+          onError: () => { setStatus("The card payment didn't go through. Check the details or try another card.", "err"); if (btn) btn.disabled = false; },
           inputEvents: {
             onChange: (data) => {
               const f = data && (data.fields || data);
