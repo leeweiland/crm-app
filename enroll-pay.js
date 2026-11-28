@@ -84,6 +84,13 @@ window.EnrollPay = (function () {
     injectStyles();
     const api = (path, opts) => ctx.crmApi(path, opts).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j; });
     if (!cfgPromise) cfgPromise = api("/api/enroll-pay/config").catch(e => { cfgPromise = null; throw e; });
+    let pendingRec = null; // the saved "pending" enrollment for a manual processor
+    async function savePending() {
+      try {
+        const { payment } = await api("/api/enroll-pay/pending-save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount: ctx.getAmount(), program: ctx.getProgram(), processor, snapshot: ctx.getSnapshot && ctx.getSnapshot(), replaceId: pendingRec && pendingRec.id }) });
+        pendingRec = payment;
+      } catch { /* the popup still works; just no banner */ }
+    }
     let cfg = null, processor = null, waiting = null, pollTimer = null, cardFields = null, cardFilled = false, busy = false, renderSeq = 0;
     const alive = () => document.body.contains(root);
 
@@ -189,7 +196,7 @@ window.EnrollPay = (function () {
           // Kurv" opens it pre-filled in its own window (no message sent).
           const typeHere = processor === "Kurv" && mode === "type";
           const win = typeHere ? window.open("about:blank", "kurvPay", "width=520,height=760") : null;
-          const { payment } = await api("/api/enroll-pay/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount, program, processor: processor === "Paypal" ? "paypal" : "kurv" }) });
+          const { payment } = await api("/api/enroll-pay/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount, program, processor: processor === "Paypal" ? "paypal" : "kurv", snapshot: ctx.getSnapshot && ctx.getSnapshot() }) });
           if (typeHere) {
             if (win) { win.location.href = payment.url; watchKurvWindow(win); } else window.open(payment.url, "_blank");
             poll(payment);
@@ -214,22 +221,26 @@ window.EnrollPay = (function () {
             ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
             : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
           const r = await sendMessage(text, `How to pay by Venmo: ${program}`);
-          setStatus(`${sentLine(r)}. Click Save once the money is in Venmo.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the money is in Venmo.`, "wait");
+          await savePending();
           return;
         }
         if (processor === "Wise") {
           const r = await sendMessage(`Hi ${first()}, you can pay $${money(amount)} for ${program} through Wise here: ${d.wiseLink}${d.wiseDetails ? `\n\nOr by bank transfer:\n${d.wiseDetails}` : ""}`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Click Save once the money is in Wise.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the money is in Wise.`, "wait");
+          await savePending();
           return;
         }
         if (processor === "Zelle") {
           const r = await sendMessage(`Hi ${first()}, to pay $${money(amount)} for ${program} by Zelle, send it to ${d.zelle} (Pacific Rim Athletics) with the note "${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}".`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Click Save once the Zelle payment is in.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the Zelle payment is in.`, "wait");
+          await savePending();
           return;
         }
         if (processor === "Bank Transfer") {
           const r = await sendMessage(`Hi ${first()}, here are the bank transfer details for ${program} ($${money(amount)}):\n${d.bank}\n\nPlease put your name in the reference.`, `Bank transfer details: ${program}`);
-          setStatus(`${sentLine(r)}. Click Save once the transfer is in.`, "wait");
+          setStatus(`${sentLine(r)}. Saved as pending: click Enroll once the transfer is in.`, "wait");
+          await savePending();
           return;
         }
       } catch (e) {
@@ -266,11 +277,16 @@ window.EnrollPay = (function () {
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${esc(appHref(app))}"${isAndroid ? "" : ` target="_blank" rel="noopener"`}>${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-hint">Type card in Kurv opens Kurv's card page already filled in with the amount; the enrollment saves by itself once Kurv has the payment.</div>` : ""}
-        ${proc === "Paypal" || proc === "Kurv" ? "" : (hasSend || app ? `<div class="ep-pay-hint">Not confirmed automatically: click Save once the money is in.</div>` : "")}
+        ${proc === "Paypal" || proc === "Kurv" ? "" : proc === "Cash" ? `<div class="ep-pay-hint">Cash in hand: click Enroll below.</div>` : (hasSend || app ? `<div class="ep-pay-hint">The CRM can't see this money: click Enroll below once it's in. If you don't, a green banner reminds you.</div>` : "")}
         <div class="ep-pay-status"></div>
       </div>`;
       const btn = root.querySelector(".ep-pay-btn");
       if (btn) btn.onclick = () => onButton("send");
+      root.querySelectorAll(".ep-pay-app[href]").forEach(a => a.addEventListener("click", () => {
+        // Charging in SwipeSimple / Melio happens outside the CRM: keep the
+        // form as pending so the banner reminds if Enroll isn't clicked.
+        if (["SwipeSimple", "Melio"].includes(processor) && !ctx.validate()) savePending();
+      }));
       const kt = root.querySelector('[data-a="kurvType"]');
       if (kt) kt.onclick = () => onButton("type");
       const sd = root.querySelector('[data-a="saveDetails"]');
@@ -299,7 +315,7 @@ window.EnrollPay = (function () {
       try {
         cf = pp.CardFields({
           createOrder: async () => {
-            const j = await api("/api/enroll-pay/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount: ctx.getAmount(), program: ctx.getProgram() }) });
+            const j = await api("/api/enroll-pay/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount: ctx.getAmount(), program: ctx.getProgram(), snapshot: ctx.getSnapshot && ctx.getSnapshot() }) });
             return j.id;
           },
           onApprove: async (data) => {
@@ -334,12 +350,14 @@ window.EnrollPay = (function () {
 
     // A payment already made (popup closed before it landed) or a link still
     // out for this contact.
-    async function resume() {
+    async function resume(id) {
       try {
-        const { payment } = await api(`/api/enroll-pay/pending?contactId=${encodeURIComponent(ctx.contact.id)}`);
+        const { payment } = await api(`/api/enroll-pay/pending?contactId=${encodeURIComponent(ctx.contact.id)}${id ? `&id=${encodeURIComponent(id)}` : ""}`);
         if (!payment || !alive()) return null;
         if (payment.status === "paid") return payment;
+        if (payment.status === "pending") { pendingRec = payment; return payment; }
         if (payment.processor === "paypal" || payment.processor === "kurv") { poll(payment); setStatus(`Link sent ${timeOf(payment.sentAt)} ($${money(payment.amount)}). Waiting for the payment, this saves by itself once they pay.`, "wait"); }
+        return payment;
       } catch { /* nothing pending */ }
       return null;
     }
@@ -348,6 +366,8 @@ window.EnrollPay = (function () {
       render,
       resume,
       isWaiting: () => !!waiting,
+      lastRec: () => pendingRec,
+      setPending: (rec) => { pendingRec = rec; },
       markRecorded: (id) => api(`/api/enroll-pay/recorded/${id}`, { method: "POST" }).catch(() => {}),
       destroy: () => { stopPoll(); waiting = null; clearInterval(winTimer); window.removeEventListener("focus", onFocus); },
     };

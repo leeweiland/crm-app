@@ -169,8 +169,34 @@ function logPaid(rec) {
 
 function publicRec(r) {
   if (!r) return null;
-  return { id: r.id, contactId: r.contactId, processor: r.processor, method: r.method, amount: r.amount, program: r.program, status: r.status, url: r.url || null, sentAt: r.sentAt || null, paidAt: r.paidAt || null, paidAmount: r.paidAmount || null, paidVia: r.paidVia || null, recordedAt: r.recordedAt || null, createdAt: r.createdAt };
+  return { id: r.id, contactId: r.contactId, processor: r.processor, method: r.method, amount: r.amount, program: r.program, status: r.status, url: r.url || null, sentAt: r.sentAt || null, paidAt: r.paidAt || null, paidAmount: r.paidAmount || null, paidVia: r.paidVia || null, recordedAt: r.recordedAt || null, createdAt: r.createdAt, name: r.name || "", by: r.by || "", byId: r.byId || null, processorLabel: PROC_LABEL[r.processor] || r.processor, snapshot: r.snapshot || null, remindAt: r.remindAt || null };
 }
+// The popup's whole form, saved with the payment so the enrollment can be
+// finished later without retyping (banner Enroll Now / reopening Enroll).
+function cleanSnapshot(snap) {
+  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(snap)) {
+    if (k === "__proto__") continue;
+    if (v == null || typeof v === "string" || typeof v === "number" || typeof v === "boolean") out[k] = typeof v === "string" ? v.slice(0, 2000) : v;
+    else if (Array.isArray(v)) out[k] = v.slice(0, 20).map(x => ({ first: String(x?.first || "").slice(0, 80), last: String(x?.last || "").slice(0, 80) }));
+  }
+  return out;
+}
+// Next 9:00 AM in Anchorage (Lee + Alexis), as an ISO time.
+function next9am() {
+  const now = new Date();
+  for (let add = 0; add < 3; add++) {
+    for (let h = 0; h < 24; h++) {
+      const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, h, 0, 0));
+      const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Anchorage", hour: "numeric", hour12: false }).formatToParts(t);
+      const hr = Number(parts.find(x => x.type === "hour")?.value);
+      if (hr === 9 && t.getTime() > now.getTime() + 60000) return t.toISOString();
+    }
+  }
+  return new Date(Date.now() + 12 * 3600e3).toISOString();
+}
+const PROC_LABEL = { paypal: "PayPal", kurv: "Kurv" };
 const staffName = (me) => me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || "");
 
 // ── Public pay page ─────────────────────────────────────────────────────
@@ -282,12 +308,12 @@ export async function handleEnrollPayRequest(req, res, url) {
 
     // Card typed into the popup: create + capture through PayPal card fields.
     if (p === "/api/enroll-pay/order" && req.method === "POST") {
-      const { contactId, amount, program } = await readJsonBody(req);
+      const { contactId, amount, program, snapshot } = await readJsonBody(req);
       const contact = contactId && getContactById(contactId);
       const amt = Math.round(Number(amount) * 100) / 100;
       if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
       if (!(amt > 0)) return sendJson(res, 400, { error: "Enter the amount first" });
-      const rec = addRecord({ id: randomUUID(), contactId, processor: "paypal", method: "card", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "created", createdAt: nowIso() });
+      const rec = addRecord({ id: randomUUID(), contactId, processor: "paypal", method: "card", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "created", snapshot: cleanSnapshot(snapshot), createdAt: nowIso() });
       return sendJson(res, 200, { id: await createPaypalOrder(rec), recId: rec.id });
     }
     if (p === "/api/enroll-pay/capture" && req.method === "POST") {
@@ -301,13 +327,13 @@ export async function handleEnrollPayRequest(req, res, url) {
     // Payment link (PayPal page or Kurv). The popup sends the message itself
     // through /api/inbox/send, so it shows in the thread like any other text.
     if (p === "/api/enroll-pay/link" && req.method === "POST") {
-      const { contactId, amount, program, processor } = await readJsonBody(req);
+      const { contactId, amount, program, processor, snapshot } = await readJsonBody(req);
       const contact = contactId && getContactById(contactId);
       const amt = Math.round(Number(amount) * 100) / 100;
       if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
       if (!(amt > 0)) return sendJson(res, 400, { error: "Enter the amount first" });
       if (!["paypal", "kurv"].includes(processor)) return sendJson(res, 400, { error: "Links are only for PayPal and Kurv" });
-      const rec = { id: randomUUID(), token: randomBytes(18).toString("base64url"), contactId, processor, method: "link", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "sent", createdAt: nowIso(), sentAt: nowIso() };
+      const rec = { id: randomUUID(), token: randomBytes(18).toString("base64url"), contactId, processor, method: "link", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "sent", snapshot: cleanSnapshot(snapshot), createdAt: nowIso(), sentAt: nowIso() };
       rec.url = processor === "paypal" ? `${publicBase()}/pay/${rec.token}` : await createKurvLink(rec);
       addRecord(rec);
       return sendJson(res, 200, { ok: true, payment: publicRec(rec) });
@@ -324,11 +350,46 @@ export async function handleEnrollPayRequest(req, res, url) {
     if (p === "/api/enroll-pay/pending" && req.method === "GET") {
       const contactId = url.searchParams.get("contactId");
       const since = Date.now() - 3 * 86400000;
-      const mine = readRecords().filter(r => r.contactId === contactId && !r.recordedAt && !r.cancelledAt && new Date(r.createdAt).getTime() > since && (r.status === "paid" || r.status === "sent"));
+      const mine = readRecords().filter(r => r.contactId === contactId && !r.recordedAt && !r.cancelledAt && new Date(r.createdAt).getTime() > since && (r.status === "paid" || r.status === "sent" || r.status === "pending"));
       mine.sort((a, b) => (a.status === "paid") - (b.status === "paid") || String(a.createdAt).localeCompare(String(b.createdAt)));
+      const want = url.searchParams.get("id");
+      if (want) { const r = mine.find(x => x.id === want); if (r) { mine.length = 0; mine.push(r); } }
       let rec = mine[mine.length - 1] || null;
       if (rec && rec.processor === "kurv" && rec.status !== "paid") rec = await checkKurv(rec);
       return sendJson(res, 200, { payment: publicRec(rec) });
+    }
+    // Manual processor (Zelle, Venmo, Wise, bank, SwipeSimple, Melio, Cash):
+    // the CRM can't see the money, so the form is saved as "pending" and the
+    // green banner asks to confirm 2 hours later, then every 9 AM.
+    if (p === "/api/enroll-pay/pending-save" && req.method === "POST") {
+      const { contactId, amount, program, processor, snapshot, replaceId } = await readJsonBody(req);
+      const contact = contactId && getContactById(contactId);
+      if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
+      const fields = { amount: Math.round(Number(amount) * 100) / 100 || 0, program: String(program || "").slice(0, 120), processor: String(processor || "").slice(0, 40), snapshot: cleanSnapshot(snapshot) };
+      if (replaceId) {
+        const r = updateRecord(replaceId, x => x.status === "pending" && x.contactId === contactId ? { ...x, ...fields } : x);
+        if (r && r.status === "pending") return sendJson(res, 200, { ok: true, payment: publicRec(r) });
+      }
+      const rec = addRecord({ id: randomUUID(), contactId, method: "manual", ...fields, name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "pending", createdAt: nowIso(), sentAt: nowIso(), remindAt: new Date(Date.now() + 2 * 3600e3).toISOString() });
+      return sendJson(res, 200, { ok: true, payment: publicRec(rec) });
+    }
+    // Green banner: payments to finish enrolling -- paid PayPal/Kurv that
+    // weren't saved yet, and manual ones due for a check. Read on page load
+    // only. Staff see their own; admins see everyone's.
+    if (p === "/api/enroll-pay/banner" && req.method === "GET") {
+      const since = Date.now() - 14 * 86400000, now = Date.now();
+      let list = readRecords().filter(r => !r.recordedAt && !r.cancelledAt && new Date(r.createdAt).getTime() > since && (isAdmin(me) || r.byId === me.id));
+      // Kurv links can't tell us they're paid: look once per 10 min at most.
+      for (const r of list.filter(x => x.processor === "kurv" && x.status === "sent")) {
+        if (Date.now() - (kurvChecked.get(r.id) || 0) > 600000) { kurvChecked.delete(r.id); try { Object.assign(r, await checkKurv(r)); } catch { /* next time */ } }
+      }
+      list = list.filter(r => r.status === "paid" || (r.status === "pending" && new Date(r.remindAt || 0).getTime() <= now));
+      return sendJson(res, 200, { items: list.map(publicRec) });
+    }
+    const snz = /^\/api\/enroll-pay\/snooze\/([0-9a-f-]{36})$/.exec(p);
+    if (snz && req.method === "POST") {
+      const rec = updateRecord(snz[1], r => ({ ...r, remindAt: next9am() }));
+      return rec ? sendJson(res, 200, { ok: true, remindAt: rec.remindAt }) : sendJson(res, 404, { error: "Not found" });
     }
     const rm = /^\/api\/enroll-pay\/(recorded|cancel)\/([0-9a-f-]{36})$/.exec(p);
     if (rm && req.method === "POST") {

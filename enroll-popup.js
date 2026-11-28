@@ -56,9 +56,9 @@ window.EnrollPopup = (function () {
   // The sheet's own dropdowns (and every past row) say "1Year Standard"; only
   // the label gets the space.
   const programLabel = (o) => o === "1Year Standard" ? "1 Year Standard" : o;
-  const PAY_ORDER = ["Paypal", "Kurv", "Venmo", "Wise", "SwipeSimple", "Melio", "Zelle", "Bank Transfer", "NA"];
+  const PAY_ORDER = ["Paypal", "Kurv", "Venmo", "Wise", "SwipeSimple", "Melio", "Zelle", "Bank Transfer", "Cash"];
   function payChoices(saved) {
-    const extra = (saved || []).filter(o => !PAY_ORDER.some(p => p.toLowerCase() === String(o).toLowerCase()) && !/^(stripe|shopify)$/i.test(o));
+    const extra = (saved || []).filter(o => !PAY_ORDER.some(p => p.toLowerCase() === String(o).toLowerCase()) && !/^(stripe|shopify|na)$/i.test(o));
     return [...PAY_ORDER, ...extra];
   }
   let payScript = null;
@@ -69,7 +69,7 @@ window.EnrollPopup = (function () {
     if (window.EnrollPay) return Promise.resolve(window.EnrollPay);
     if (!payScript) payScript = new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = "/enroll-pay.js?v=5";
+      s.src = "/enroll-pay.js?v=6";
       s.onload = () => window.EnrollPay ? res(window.EnrollPay) : rej(new Error("no EnrollPay"));
       s.onerror = () => { payScript = null; rej(new Error("enroll-pay.js didn't load")); };
       document.head.appendChild(s);
@@ -122,6 +122,7 @@ window.EnrollPopup = (function () {
       .ep-add-name { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:12px; border:2px dashed var(--pra-blue); border-radius:10px; background:rgba(0,155,255,.08); color:var(--pra-blue); font:inherit; font-weight:800; font-size:.95rem; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; }
       .ep-add-name:hover { background:rgba(0,155,255,.18); color:#fff; }
       .ep-add-plus { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:var(--pra-blue); color:#fff; font-size:1.3rem; line-height:1; }
+      .ep-step { margin:18px 0 10px; padding-top:14px; border-top:1px solid var(--pra-border); font-weight:800; font-size:1rem; color:#fff; letter-spacing:.02em; }
       .ep-family-label { font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:8px; }
     `;
     document.head.appendChild(st);
@@ -219,17 +220,12 @@ window.EnrollPopup = (function () {
           <select class="pra-select" id="epProgram"></select>
         </div>
         <div class="field">
-          <label class="pra-label">Amount Paid</label>
-          <input class="pra-input" id="epAmount" type="number" min="0" step="0.01" placeholder="0.00"/>
-        </div>
-        <div class="field">
-          <label class="pra-label">Payment</label>
-          <select class="pra-select" id="epPayment">${payChoices(paymentOptions).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>
-          <div id="epPayBox"></div>
-        </div>
-        <div class="field">
           <label class="pra-label">Notes</label>
           <textarea class="pra-input" id="epNotes" rows="2" placeholder="Leave blank to leave the sheet's Notes cell untouched"></textarea>
+        </div>
+        <div class="field">
+          <label class="pra-label">Enrollment Date</label>
+          <input class="pra-input" id="epEnrollDate" type="date" value="${today}"/>
         </div>
         <div class="field">
           <label class="pra-label">Start Date</label>
@@ -243,14 +239,22 @@ window.EnrollPopup = (function () {
           <label class="pra-label">End Date</label>
           <input class="pra-input" id="epEndDate" type="date"/>
         </div>
+
+        <div class="ep-step">Step 1. Collect Payment</div>
         <div class="field">
-          <label class="pra-label">Enrollment Date</label>
-          <input class="pra-input" id="epEnrollDate" type="date" value="${today}"/>
+          <label class="pra-label">Amount Paid</label>
+          <input class="pra-input" id="epAmount" type="number" min="0" step="0.01" placeholder="0.00"/>
+        </div>
+        <div class="field">
+          <label class="pra-label">Payment</label>
+          <select class="pra-select" id="epPayment">${payChoices(paymentOptions).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>
+          <div id="epPayBox"></div>
         </div>
         </div>
 
+        <div class="ep-step">Step 2. Enroll Them Into System</div>
         <div class="btn-row" style="display:flex;gap:10px;margin-top:16px">
-          <button class="pra-btn" id="epSaveBtn" style="flex:1">Save</button>
+          <button class="pra-btn" id="epSaveBtn" style="flex:1">Enroll</button>
           <button class="pra-btn pra-btn-ghost" id="epCancelBtn">Cancel</button>
         </div>
         <div class="pra-muted" id="epMsg" style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
@@ -375,6 +379,27 @@ window.EnrollPopup = (function () {
       if (filledNames().some(n => !n.last)) return "Every added name needs a last name";
       return null;
     }
+    // The whole form, saved with a payment so it can be finished later
+    // (banner Enroll Now / reopening Enroll) without retyping.
+    function getSnapshot() {
+      const v = (id) => backdropEl.querySelector(id).value;
+      return { kind: selectedKind, sheet: backdropEl.querySelector('input[name="epSheet"]:checked').value, names: filledNames(), program: programSel.value, amount: amountEl.value, payment: paySel.value, notes: v("#epNotes"), enrollDate: v("#epEnrollDate"), startDate: v("#epStartDate"), bonus: v("#epBonusMonths"), endDate: endDateEl.value, noMedia: backdropEl.querySelector("#epNoMedia").checked };
+    }
+    function fillFromSnapshot(sn) {
+      if (!sn) return;
+      const kindR = backdropEl.querySelector(`input[name="epKind"][value="${sn.kind}"]`);
+      if (kindR && !kindR.checked) { kindR.checked = true; kindR.dispatchEvent(new Event("change")); }
+      const sheetR = backdropEl.querySelector(`input[name="epSheet"][value="${sn.sheet}"]`);
+      if (sheetR && !sheetR.checked) { sheetR.checked = true; renderProgramOptions(); }
+      if (Array.isArray(sn.names) && sn.names.length) { nameRows = sn.names.map(n => ({ first: n.first || "", last: n.last || "" })); renderNames(); }
+      if (sn.program && [...programSel.options].some(o => o.value === sn.program)) programSel.value = sn.program;
+      const set = (id, val) => { if (val != null && val !== "") backdropEl.querySelector(id).value = val; };
+      set("#epNotes", sn.notes); set("#epEnrollDate", sn.enrollDate); set("#epStartDate", sn.startDate); set("#epBonusMonths", sn.bonus);
+      if (sn.endDate) { endDateEl.value = sn.endDate; endDateTouched = true; }
+      if (sn.amount) { amountEl.value = sn.amount; amountTouched = true; }
+      if (sn.payment && [...paySel.options].some(o => o.value === sn.payment)) { paySel.value = sn.payment; payBox && payBox.render(paySel.value); }
+      if (sn.noMedia) backdropEl.querySelector("#epNoMedia").checked = true;
+    }
     function applyPaid(rec) {
       paidRec = rec;
       amountTouched = true;
@@ -386,6 +411,7 @@ window.EnrollPopup = (function () {
       if (!backdropEl || !document.body.contains(paySel)) return;
       payBox = EP.mount(backdropEl.querySelector("#epPayBox"), {
         contact, crmApi, toast,
+        getSnapshot,
         getAmount: () => Number(amountEl.value),
         getProgram: () => programSel.value,
         validate: payValidate,
@@ -394,12 +420,19 @@ window.EnrollPopup = (function () {
       });
       payBox.render(paySel.value);
       paySel.addEventListener("change", () => payBox.render(paySel.value));
-      payBox.resume().then(rec => {
+      payBox.resume(opts.paymentId).then(rec => {
         if (!rec || !backdropEl) return;
-        applyPaid(rec);
+        fillFromSnapshot(rec.snapshot);
         const m = backdropEl.querySelector("#epMsg");
-        m.innerHTML = `<span style="color:#4ade80;font-weight:700">Paid $${esc(Number(rec.paidAmount || rec.amount).toFixed(2))} on ${esc(new Date(rec.paidAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}. Check the details and Save to enroll.</span>`;
-        if (rec.program && [...programSel.options].some(o => o.value === rec.program)) { programSel.value = rec.program; applyEndDateSuggestion(); }
+        const when = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        if (rec.status === "paid") {
+          applyPaid(rec);
+          m.innerHTML = `<span style="color:#4ade80;font-weight:700">Paid $${esc(Number(rec.paidAmount || rec.amount).toFixed(2))} on ${esc(when(rec.paidAt))}. Check the details and click Enroll.</span>`;
+          if (!rec.snapshot && rec.program && [...programSel.options].some(o => o.value === rec.program)) { programSel.value = rec.program; applyEndDateSuggestion(); }
+        } else if (rec.status === "pending") {
+          paidRec = rec; // Enroll marks this one done
+          m.innerHTML = `<span style="color:#ffd36b;font-weight:700">Saved ${esc(when(rec.createdAt))}: $${esc(Number(rec.amount).toFixed(2))} by ${esc(rec.processorLabel || rec.processor)}. Click Enroll once the money is in.</span>`;
+        }
       });
     }).catch(() => { /* plain dropdown */ });
 
@@ -518,7 +551,7 @@ window.EnrollPopup = (function () {
         const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", programType: customFieldsPatch.enrollProgramType, customFieldsPatch }) });
         if (!r.ok) { btn.disabled = false; msg.textContent = "Could not save"; return; }
         toast(selectedKind === "renewal" ? "Renewal recorded -- adding it to the sheet now" : selectedKind === "travel" ? "Travel booking recorded -- adding it to the sheet now" : "Enrolled -- recording the sale in the sheet now");
-        const rec = paid || paidRec;
+        const rec = paid || paidRec || (payBox && payBox.lastRec());
         if (rec && payBox) await payBox.markRecorded(rec.id);
         payBox && payBox.destroy();
         opts.onCommitted && opts.onCommitted(selectedKind);
