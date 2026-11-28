@@ -2,7 +2,7 @@
 // Payment dropdown depends on the processor picked (Lee, 2026-11-28):
 //   Paypal       card boxes; empty -> green "Send payment link (SMS & email)",
 //                filled -> glowing "Submit payment now" (charged right here)
-//   Kurv         "Send payment link (SMS & email)" + Open Kurv
+//   Kurv         "Send payment link (SMS & email)" + "Type card in Kurv" (pre-filled Kurv window)
 //   Venmo        "Send payment link (SMS & email)" (prefilled Venmo link) + Open Venmo
 //   Wise         "Send payment link (SMS & email)" (Wise link / bank details) + Open Wise
 //   SwipeSimple  Open SwipeSimple        Melio  Open Melio
@@ -18,7 +18,6 @@ window.EnrollPay = (function () {
   const timeOf = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 
   const SELLER_APPS = {
-    Kurv: ["Open Kurv", "https://kurv.app/"],
     Venmo: ["Open Venmo", "https://account.venmo.com/"],
     Wise: ["Open Wise", "https://wise.com/home"],
     SwipeSimple: ["Open SwipeSimple", "https://swipesimple.com/companies/1571767"],
@@ -82,10 +81,41 @@ window.EnrollPay = (function () {
     }
     function setWaiting(p) { waiting = p; ctx.onWaitingChange && ctx.onWaitingChange(!!p); }
 
+    // Kurv has no "paid" notice on this plan, so the CRM asks Kurv only when
+    // something happens -- the Kurv window closes, Alexis comes back to the
+    // CRM tab, or she clicks Check payment -- never on a timer (Lee,
+    // 2026-11-28: every 15s is wasteful). PayPal's check below only reads
+    // the CRM's own record (PayPal's capture lands there), no PayPal call.
+    let kurvWin = null, winTimer = null;
+    const onFocus = () => { if (waiting && waiting.processor === "kurv") checkOnce(); };
+    async function checkOnce() {
+      if (!waiting || !alive()) return;
+      const p = waiting;
+      setStatus("Checking Kurv for the payment...", "wait");
+      try {
+        const { payment } = await api(`/api/enroll-pay/status/${p.id}`);
+        if (payment && payment.status === "paid") { paidNow(payment); return; }
+      } catch { /* fall through */ }
+      if (waiting && waiting.id === p.id) kurvWaitingStatus(p, true);
+    }
+    function kurvWaitingStatus(p, checked) {
+      setStatus(`${checked ? "Not in Kurv yet. " : ""}Waiting for the $${money(p.amount)} Kurv payment. It's checked when the Kurv window closes or you come back here. <a href="#" data-a="checkKurv">Check payment</a>`, "wait");
+      const a = root.querySelector('[data-a="checkKurv"]');
+      if (a) a.onclick = (e) => { e.preventDefault(); checkOnce(); };
+    }
+    function watchKurvWindow(w) {
+      kurvWin = w;
+      clearInterval(winTimer);
+      // window.closed is a local check, no network.
+      winTimer = setInterval(() => { if (!alive()) { clearInterval(winTimer); return; } if (kurvWin && kurvWin.closed) { clearInterval(winTimer); kurvWin = null; checkOnce(); } }, 1000);
+    }
+    window.addEventListener("focus", onFocus);
+
     function stopPoll() { clearTimeout(pollTimer); pollTimer = null; }
     function poll(p) {
       stopPoll();
       setWaiting(p);
+      if (p.processor === "kurv") { kurvWaitingStatus(p, false); return; }
       const tick = async () => {
         if (!alive() || !waiting || waiting.id !== p.id) return;
         try {
@@ -122,7 +152,7 @@ window.EnrollPay = (function () {
       return true;
     }
 
-    async function onButton() {
+    async function onButton(mode) {
       if (busy) return;
       setStatus("");
       if (!checkReady()) return;
@@ -143,10 +173,21 @@ window.EnrollPay = (function () {
         }
         if (processor === "Paypal" || processor === "Kurv") {
           setStatus("Making the link...", "wait");
+          // Kurv's page refuses to sit inside other sites, so "Type card in
+          // Kurv" opens it pre-filled in its own window (no message sent).
+          const typeHere = processor === "Kurv" && mode === "type";
+          const win = typeHere ? window.open("about:blank", "kurvPay", "width=520,height=760") : null;
           const { payment } = await api("/api/enroll-pay/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount, program, processor: processor === "Paypal" ? "paypal" : "kurv" }) });
+          if (typeHere) {
+            if (win) { win.location.href = payment.url; watchKurvWindow(win); } else window.open(payment.url, "_blank");
+            poll(payment);
+            return;
+          }
           const r = await sendMessage(`Hi ${first()}, here's your secure payment link for ${program} ($${money(amount)}): ${payment.url}`, `Your payment link: ${program}`);
-          setStatus(`${sentLine(r)} at ${timeOf(payment.sentAt)}. Waiting for the payment, this saves by itself once they pay.`, "wait");
           poll(payment);
+          if (processor === "Paypal") setStatus(`${sentLine(r)} at ${timeOf(payment.sentAt)}. Waiting for the payment, this saves by itself once they pay.`, "wait");
+          else setStatus(`${sentLine(r)} at ${timeOf(payment.sentAt)}. ` + root.querySelector(".ep-pay-status").innerHTML, "wait");
+          const a = root.querySelector('[data-a="checkKurv"]'); if (a) a.onclick = (e) => { e.preventDefault(); checkOnce(); };
           return;
         }
         if (processor === "Venmo") {
@@ -200,14 +241,18 @@ window.EnrollPay = (function () {
       root.innerHTML = `<div class="ep-pay">
         ${proc === "Paypal" && cfg.paypalClientId ? `<div id="epCfNumber" class="ep-cf"></div><div class="ep-cf-row"><div id="epCfExpiry" class="ep-cf"></div><div id="epCfCvv" class="ep-cf"></div></div>` : ""}
         ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button>` : ""}
+        ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font:inherit;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
         ${need.length ? detailsEditor(need) : ""}
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${app[1]}" target="_blank" rel="noopener">${esc(app[0])}</a></div>` : ""}
         ${proc === "Paypal" && cfg.paypalClientId ? `<div class="ep-pay-hint">Type their card to charge it now, or leave the boxes empty to text and email them a payment link (card, Apple Pay, Google Pay, PayPal or Venmo).</div>` : ""}
+        ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-hint">Type card in Kurv opens Kurv's card page already filled in with the amount; the enrollment saves by itself once Kurv has the payment.</div>` : ""}
         ${proc === "Paypal" || proc === "Kurv" ? "" : (hasSend || app ? `<div class="ep-pay-hint">Not confirmed automatically: click Save once the money is in.</div>` : "")}
         <div class="ep-pay-status"></div>
       </div>`;
       const btn = root.querySelector(".ep-pay-btn");
-      if (btn) btn.onclick = onButton;
+      if (btn) btn.onclick = () => onButton("send");
+      const kt = root.querySelector('[data-a="kurvType"]');
+      if (kt) kt.onclick = () => onButton("type");
       const sd = root.querySelector('[data-a="saveDetails"]');
       if (sd) sd.onclick = async () => {
         const body = {};
@@ -284,7 +329,7 @@ window.EnrollPay = (function () {
       resume,
       isWaiting: () => !!waiting,
       markRecorded: (id) => api(`/api/enroll-pay/recorded/${id}`, { method: "POST" }).catch(() => {}),
-      destroy: () => { stopPoll(); waiting = null; },
+      destroy: () => { stopPoll(); waiting = null; clearInterval(winTimer); window.removeEventListener("focus", onFocus); },
     };
   }
 

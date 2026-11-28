@@ -129,11 +129,11 @@ async function createKurvLink(rec) {
 }
 // Paid = a successful Kurv payment of exactly this amount made after the
 // link went out, not already claimed by another link. Checked at most every
-// 15s per record (the popup polls every few seconds).
+// 3s per record; the popup only asks when something happens.
 const kurvChecked = new Map();
 async function checkKurv(rec) {
   if (rec.status === "paid") return rec;
-  if (Date.now() - (kurvChecked.get(rec.id) || 0) < 15000) return rec;
+  if (Date.now() - (kurvChecked.get(rec.id) || 0) < 3000) return rec; // only asked on demand (window closed / focus / Check payment), never on a timer
   kurvChecked.set(rec.id, Date.now());
   const key = kurvKey();
   if (!key) return rec;
