@@ -690,3 +690,39 @@ if (window.crmAppMode) (function () {
   function boot() { load(); setInterval(load, 60000); document.addEventListener("visibilitychange", load); }
   if (document.body) boot(); else document.addEventListener("DOMContentLoaded", boot);
 })();
+
+// Refresh keeps the subtab you were on (Lee, 2026-11-29), on every page:
+// clicking a subtab (.tab-btn[data-tab], Reporting's journey subtabs)
+// remembers it for this page + URL in this browser tab (sessionStorage, so a
+// new tab still opens on the default); after a reload it's clicked again.
+// A URL that names its own tab (?tab= or #hash, e.g. Settings deep links) wins.
+(function rememberSubtabs() {
+  const GROUPS = [{ sel: ".tab-btn[data-tab]", attr: "tab" }, { sel: ".journey-subtab-btn[data-subtab]", attr: "subtab" }];
+  const key = "crm-subtab:" + location.pathname + location.search;
+  const read = () => { try { return JSON.parse(sessionStorage.getItem(key) || "{}"); } catch { return {}; } };
+  document.addEventListener("click", (e) => {
+    for (const g of GROUPS) {
+      const btn = e.target.closest?.(g.sel);
+      if (!btn || btn.closest(".modal-backdrop, .modal, [role=dialog]")) continue;
+      const saved = read(); saved[g.attr] = btn.dataset[g.attr];
+      try { sessionStorage.setItem(key, JSON.stringify(saved)); } catch {}
+    }
+  }, true);
+  if (new URLSearchParams(location.search).has("tab") || location.hash) return;
+  function restore() {
+    const saved = read();
+    GROUPS.forEach((g, i) => {
+      const val = saved[g.attr];
+      if (!val) return;
+      // Main tabs first, then subtabs inside them; retry briefly for pages that build their tabs late.
+      let tries = 0;
+      const attempt = () => {
+        const btn = [...document.querySelectorAll(g.sel)].find(b => b.dataset[g.attr] === val && !b.closest(".modal-backdrop, .modal, [role=dialog]"));
+        if (btn) { if (!btn.classList.contains("active")) btn.click(); return; }
+        if (++tries < 20) setTimeout(attempt, 100);
+      };
+      setTimeout(attempt, i * 150);
+    });
+  }
+  if (document.readyState === "complete") setTimeout(restore, 0); else window.addEventListener("load", () => setTimeout(restore, 0));
+})();
