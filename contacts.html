@@ -734,7 +734,6 @@ function renderManagedTable(kind, barId) {
       <td>${nameHtmlFn(item)}</td>
       ${countCell}
       <td style="white-space:nowrap;text-align:right">
-        ${cfg.hasEdit ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" data-edit="${item.id}">Edit</button>` : ''}
         ${cfg.hasAddTo ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" data-addto="${item.id}">Add to...</button>` : ''}
         <button class="pra-btn pra-btn-sm pra-btn-danger" data-del="${item.id}">Delete</button>
       </td>
@@ -768,14 +767,15 @@ function renderManagedTable(kind, barId) {
       lastCheckedIndex[kind] = idx;
     });
   });
-  if (cfg.hasEdit) body.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openEditSegment(items.find(i => i.id === btn.dataset.edit)));
   // Double-click a list/segment/tag name to rename it in place (same
   // rename-inline.js helper as Forms, Calendars, Flows...); a single click
   // opens its contacts, like the count links.
   const renameUrl = { list: id => `/api/lists/${id}`, tag: id => `/api/tags/${id}`, segment: id => `/api/segments/${id}` }[kind];
   body.querySelectorAll('[data-rename-item]').forEach(el => window.wireRenameCell(el, {
     getValue: () => items.find(i => i.id === el.dataset.renameItem)?.name || el.textContent,
-    navigate: () => openMembershipPanel(kind, items.find(i => i.id === el.dataset.renameItem)),
+    // A segment's name opens its filter to edit (Lee, 2026-11-29 -- replaces the Edit button);
+    // lists/tags open their contacts. The counts still open a segment's contacts.
+    navigate: () => (cfg.hasEdit ? openEditSegment : (it) => openMembershipPanel(kind, it))(items.find(i => i.id === el.dataset.renameItem)),
     save: async (name) => {
       try {
         const r = await fetch(renameUrl(el.dataset.renameItem), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
