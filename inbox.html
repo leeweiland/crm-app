@@ -88,7 +88,8 @@
      unread-count badge and time already say "needs a reply", the circle
      stays normal) -- only the status-colored outer glow remains. */
   .convo-avatar { border: none; color: var(--status-glow, var(--pra-blue)); box-shadow: 0 0 9px 2px var(--status-glow-soft, transparent); transition: box-shadow .15s, background .15s, color .15s; }
-  #chatStatusSelect, .convo-status-select { box-shadow: 0 0 0 2px var(--status-glow, transparent), 0 0 9px 2px var(--status-glow-soft, transparent); transition: box-shadow .15s; }
+  /* Statuses without their own color still glow #009bff so the status button stands out (Lee, 2026-11-29). */
+  #chatStatusSelect, .convo-status-select, #ovStatus { box-shadow: 0 0 0 2px var(--status-glow, #009bff), 0 0 9px 2px var(--status-glow-soft, #009bff88); transition: box-shadow .15s; }
   /* No flex-shrink:0 here (unlike the type badge/date below), but a real
      fixed width now (not just max-width, and no more per-row inline
      statusSelectWidthRule sizing-to-content) -- .convo-name is the row's
@@ -480,8 +481,6 @@
         <div class="pra-h2" id="contactOverlayName" style="min-width:0;overflow-wrap:anywhere">Contact</div>
         <span id="ovCreatedPill" style="flex-shrink:0"></span>
         <span id="ovRenewPill" style="flex-shrink:0"></span>
-        <select class="status-pill-select" id="ovStatus"></select>
-        <button type="button" class="sh-btn" id="ovStatusHistoryBtn" title="Status history" aria-label="Status history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>
         <span id="ovOptOutBadges" style="display:flex;gap:6px;flex-wrap:wrap"></span>
         <a id="ovFullPageLink" href="#" hidden></a>
       </div>
@@ -502,6 +501,14 @@
             <label class="pra-label"><input type="checkbox" id="ovEmailOptOut"/> Email opt-out</label>
             <label class="pra-label"><input type="checkbox" id="ovSmsOptOut"/> SMS opt-out</label>
           </div>
+        </div>
+      </section>
+      <div id="ovCfProgram"></div>
+      <section class="ov-sec">
+        <div class="ov-sec-head">Status</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <select class="status-pill-select" id="ovStatus"></select>
+          <button type="button" class="sh-btn" id="ovStatusHistoryBtn" title="Status history" aria-label="Status history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>
         </div>
       </section>
       <div id="ovCfTop"></div>
@@ -956,6 +963,10 @@ function convoQueryParams(offset) {
 // local update already shows the right thing; without this, that
 // background correctness check visibly flashed the ENTIRE list to empty
 // and back every single time, on top of whatever it actually changed.
+// Your own just-sent message, kept on the sidebar row for a minute so the
+// server's batched preview (up to ~5s behind) can't flip it back to the
+// previous message (Lee, 2026-11-29).
+const recentLocalSends = new Map();
 async function loadConversations(quiet) {
   const list = document.getElementById('chatSidebarList');
   if (!quiet) list.innerHTML = '<div class="pra-muted" style="padding:16px;font-size:.82rem">Loading…</div>';
@@ -982,6 +993,15 @@ async function loadConversations(quiet) {
       row.done = true; row.unreadCount = 0;
     }
     if (convoFilter === 'unresponded') conversations = conversations.filter(c => !recentlyConfirmedDone.has(c.contactId));
+  }
+  if (recentLocalSends.size) {
+    const now = Date.now();
+    for (const [id, sent] of recentLocalSends) {
+      const at = Date.parse(sent.lastAt);
+      if (now - at > 60000) { recentLocalSends.delete(id); continue; }
+      const row = conversations.find(c => c.contactId === id);
+      if (row && !(Date.parse(row.lastAt) >= at - 2000)) Object.assign(row, sent);
+    }
   }
   renderSidebar();
   if (initialContactId) {
@@ -1535,11 +1555,19 @@ function getChatPanelConfig() {
     get currentUser() { return currentUser; },
     get teamUsers() { return teamUsers; },
     layout: 'full',
+    detachedRoot: () => document.getElementById('contactOverlayModal'),
     getContact: () => selectedConvo?.contact,
     getDisplayName: () => selectedConvo?.displayName,
     showComposeToolbar: () => currentTab === 'primary',
     statusGlowStyle: (status) => `${avatarStyle(status)};${statusSelectWidthRule(status)}`,
     onBack: backToConvoList,
+    onMessageSent: (contactId, { channel, body, subject }) => {
+      const sent = { lastPreview: (channel === 'email' ? (subject || body) : body) || '', lastDirection: 'outbound', lastChannel: channel, lastStatus: 'sent', lastOpened: false, lastAt: new Date().toISOString() };
+      recentLocalSends.set(contactId, sent);
+      const row = conversations.find(x => x.contactId === contactId);
+      if (row) { Object.assign(row, sent); conversations = [row, ...conversations.filter(x => x !== row)]; renderSidebar(); }
+      setTimeout(() => loadConversations(true), 7000);
+    },
     onOpenContactOverlay: openContactOverlay,
     onOwnerChanged: applyOwnerChangeToConvoState,
     onProgramTypeChanged: (contactId, value) => {
@@ -1547,6 +1575,11 @@ function getChatPanelConfig() {
       if (row?.contact) row.contact.programType = value;
     },
     onStatusChanged: (contactId, status) => {
+      if (overlayContact?.id === contactId && document.getElementById('contactOverlayModal').classList.contains('show')) {
+        const sel = document.getElementById('ovStatus');
+        sel.value = status; overlayContact.status = status;
+        sel.setAttribute('style', `${avatarStyle(status)};${statusSelectWidthRule(status)}`);
+      }
       // A status change can auto-archive (STOP) or auto-hide (Blacklist)
       // the conversation -- loadConversations() below reconciles the
       // sidebar with whatever the backend actually did; dropConvoFromSidebar
@@ -1797,6 +1830,11 @@ function ovPullChatTop() {
   if (!fresh.length) return false;
   top.querySelectorAll(':scope > .chat-panel-header, :scope > .chat-panel-actions, :scope > .track-summary').forEach(n => n.remove());
   fresh.forEach(n => top.appendChild(n));
+  // The Tasks/Notes/Low Ticket/Calls/Application drawer opens at the top of
+  // the popup's scroll area while the popup is up (it used to open behind it).
+  const scroll = document.querySelector('#contactOverlayModal .ov-scroll');
+  const drawer = [...panel.children].find(n => n.matches('.chat-drawer'));
+  if (drawer) { scroll.querySelectorAll(':scope > .chat-drawer').forEach(n => n.remove()); scroll.insertBefore(drawer, scroll.firstChild); }
   const hdr = top.querySelector('.chat-panel-header');
   if (hdr && !hdr.querySelector('.ov-back-btn')) {
     const b = document.createElement('button');
@@ -1810,7 +1848,11 @@ function ovPullChatTop() {
 function ovReturnChatTop() {
   clearInterval(ovChatTopTimer); ovChatTopTimer = null;
   const panel = ovChatPanelEl(), top = document.getElementById('ovTop');
-  const mine = [...top.querySelectorAll(':scope > .chat-panel-header, :scope > .chat-panel-actions, :scope > .track-summary')];
+  const scroll = document.querySelector('#contactOverlayModal .ov-scroll');
+  const moved = [...top.querySelectorAll(':scope > .chat-panel-header, :scope > .chat-panel-actions, :scope > .track-summary')];
+  const drawer = scroll.querySelector(':scope > .chat-drawer');
+  // Back in the chat's own order: header, actions, drawer, email stats.
+  const mine = drawer ? [...moved.filter(n => !n.matches('.track-summary')), drawer, ...moved.filter(n => n.matches('.track-summary'))] : moved;
   if (!mine.length) return;
   mine.forEach(n => n.querySelectorAll('.ov-back-btn').forEach(b => b.remove()));
   const reRendered = panel && [...panel.children].some(n => n.matches('.chat-panel-header'));
@@ -1953,7 +1995,7 @@ function renderOverlayLists() {
 // (Blast, anything new) goes in Tags & technical details at the bottom.
 const OV_LONG_RE = /^(CAREER|CURRENT SITUATION\??|GOALS|INJURIES|READY TODAY\??|READYINESS LEVEL|READINESS LEVEL|WHAT HAVE THEY TRIED\??|WHAT HELP DO THEY WANT\??|PERSONALITY TYPE|STRESS)$/i;
 const OV_CF_GROUPS = [
-  { title: 'Program', wrap: 'ovCfTop', re: /^TYPE$/i },
+  { title: 'Program', wrap: 'ovCfProgram', re: /^TYPE$/i },
   { title: 'Enrollment, renewals, travel', wrap: 'ovCfTop', re: /^(START DATE|END DATE)$|ENROLL|RENEW|TRAVEL|RETREAT/i, history: true },
   { title: 'Application', wrap: 'ovCfTop', re: /^(APPLIED WHEN\??|WILL SCHEDULE|BIRTHDAY|AGE|HEIGHT|WEIGHT|AGE, HEIGHT, WEIGHT, ETC\.?|T SHIRT SIZE|FOOD RESTRICTIONS|FAMILY NAME|FAMILY MEMBERS)$/i, alsoLong: true },
   { title: 'Income', wrap: 'ovCfTop', re: /INCOME/i },
@@ -1991,11 +2033,11 @@ function ovEnrollHistoryHtml() {
 }
 function ovAutoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 320) + 'px'; }
 function renderOverlayCustomFields() {
-  const wraps = { ovCfTop: document.getElementById('ovCfTop'), ovCustomFieldsWrap: document.getElementById('ovCustomFieldsWrap') };
+  const wraps = { ovCfProgram: document.getElementById('ovCfProgram'), ovCfTop: document.getElementById('ovCfTop'), ovCustomFieldsWrap: document.getElementById('ovCustomFieldsWrap') };
   Object.values(wraps).forEach(w => { w.innerHTML = ''; });
   if (!overlayFields.length) return;
   const used = new Set();
-  const html = { ovCfTop: '', ovCustomFieldsWrap: '' };
+  const html = { ovCfProgram: '', ovCfTop: '', ovCustomFieldsWrap: '' };
   for (const g of OV_CF_GROUPS) {
     const lbl = (f) => String(f.label || '').trim();
     let fields = overlayFields.filter(f => !used.has(f.id) && (g.re.test(lbl(f)) || (g.alsoLong && OV_LONG_RE.test(lbl(f)))));

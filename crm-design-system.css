@@ -711,6 +711,10 @@ body { margin: 0; }
 #contactOverlayModal .ov-top .ov-back-btn { display: block; }
 #contactOverlayModal .ov-fallback-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--pra-border); }
 #contactOverlayModal .ov-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 24px; }
+/* A tab drawer (Tasks/Notes/Low Ticket/Calls/Application) opened from the popup shows at the top of its scroll area. */
+#contactOverlayModal .ov-scroll > .chat-drawer:has(.task-panel.open) { display: flex; flex-direction: column; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--pra-border); }
+#contactOverlayModal .ov-scroll > .chat-drawer .task-panel { position: static; display: none; width: auto; max-width: none; min-width: 0; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; z-index: auto; }
+#contactOverlayModal .ov-scroll > .chat-drawer .task-panel.open { display: flex; flex-direction: column; }
 @media (max-width: 900px) {
   #contactOverlayModal { padding: 0; padding-top: env(safe-area-inset-top); background: var(--pra-black-soft); }
   #contactOverlayModal .ov-box { max-width: none; width: 100vw; height: 100%; border-radius: 0; border: 0; box-shadow: none; }
@@ -1058,6 +1062,9 @@ body { margin: 0; }
 .msg-react-panel.copy-only .msg-react-row { display: none; }
 .msg-menu-item { display: block; width: 100%; margin-top: 4px; padding: 8px 14px; background: rgba(255,255,255,0.06); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; white-space: nowrap; }
 .msg-react-panel.copy-only .msg-menu-item, #composePasteMenu .msg-menu-item { margin-top: 0; }
+.compose-edit-row { display: flex; gap: 6px; }
+.compose-edit-row .msg-menu-item { width: auto; text-align: center; padding: 8px 12px; }
+.compose-edit-row .msg-menu-item[hidden] { display: none; }
 .msg-menu-item:hover { border-color: var(--pra-blue); }
 .task-panel-list { max-height: 220px; overflow-y: auto; margin-bottom: 10px; }
 .task-panel-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--pra-border); }

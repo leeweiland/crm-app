@@ -426,6 +426,9 @@
     _wireDelegatedPopoverHandler();
     container.classList.add('chat-panel');
     container.setAttribute('data-convo-panel-root', '');
+    // The contact popup borrows this panel's header/actions row (and the
+    // drawer they open) while it's up, so lookups fall back to the popup.
+    const cq = (sel) => container.querySelector(sel) || config.detachedRoot?.()?.querySelector(sel) || null;
 
     // Phones: while typing in the compose bar, slide the contact info
     // (header, Tasks/Notes/status row, email stats) up out of the way so the
@@ -445,7 +448,7 @@
     // to be covered. Same helper as chat-app's chat.html.
     let anchorRaf = 0;
     function holdThreadPosition() {
-      const th = container.querySelector('#chatThread');
+      const th = cq('#chatThread');
       if (!th) return;
       const dist = Math.max(0, th.scrollHeight - th.scrollTop - th.clientHeight);
       const fromBottom = dist < 60 ? 0 : dist;
@@ -458,14 +461,14 @@
       th.addEventListener('wheel', release, { passive: true });
       setTimeout(release, 2600);
       const step = () => {
-        const t = container.querySelector('#chatThread');
+        const t = cq('#chatThread');
         if (t) t.scrollTop = Math.max(0, t.scrollHeight - t.clientHeight - fromBottom);
         if (performance.now() < until) anchorRaf = requestAnimationFrame(step);
       };
       anchorRaf = requestAnimationFrame(step);
     }
     container.addEventListener('focusin', (e) => {
-      if (e.target.id === 'composeBody' && mkWhich && container.querySelector('#composeBar.mk-dock')) closeComposeMk(false);
+      if (e.target.id === 'composeBody' && mkWhich && cq('#composeBar.mk-dock')) closeComposeMk(false);
       if (!isPhone() || !e.target.closest('.compose-bar')) return;
       if (!container.classList.contains('compose-focused')) { fullViewportH = viewportH(); keyboardSeen = false; holdThreadPosition(); }
       container.classList.add('compose-focused');
@@ -479,7 +482,7 @@
     });
     container.addEventListener('focusout', () => {
       setTimeout(() => {
-        if (container.querySelector('#composeBar.mk-dock')) return; // emoji/GIF keyboard is up in the keyboard's place
+        if (cq('#composeBar.mk-dock')) return; // emoji/GIF keyboard is up in the keyboard's place
         if (!container.contains(document.activeElement) || !document.activeElement.closest('.compose-bar')) container.classList.remove('compose-focused');
       }, 0);
     });
@@ -493,7 +496,7 @@
     const setComposeMaxH = (px) => document.documentElement.style.setProperty('--compose-max-h', Math.max(120, Math.min(360, Math.round(px))) + 'px');
     try { const saved = Number(localStorage.getItem(COMPOSE_MAX_KEY)); if (saved) setComposeMaxH(saved); } catch {}
     function fitComposeBody() {
-      const ta = container.querySelector('#composeBody');
+      const ta = cq('#composeBody');
       if (!ta) return;
       ta.style.height = 'auto';
       const cs = getComputedStyle(ta);
@@ -520,8 +523,8 @@
       return { units, gsm, segs: units === 0 ? 0 : units <= one ? 1 : Math.ceil(units / per) };
     }
     function updateSmsCounter() {
-      const el = container.querySelector('#smsCharCounter');
-      const ta = container.querySelector('#composeBody');
+      const el = cq('#smsCharCounter');
+      const ta = cq('#composeBody');
       if (!el || !ta) return;
       if (state.contactId && state.composePendingMediaByContact[state.contactId]) {
         // A picture makes it one MMS: up to 1,600 characters, emoji fine, one price.
@@ -590,7 +593,7 @@
     // about to open, so only ever one is visible at a time.
     function closeAllActionPanels() {
       setDrawer(null);
-      ['bookingPanel'].forEach(id => container.querySelector('#' + id)?.classList.remove('open'));
+      ['bookingPanel'].forEach(id => cq('#' + id)?.classList.remove('open'));
     }
     // Tasks / Notes / Low Ticket / Calls / Application (Lee, 2026-11-27): the
     // open one fills the chat area from the buttons down to the reply bar
@@ -599,21 +602,21 @@
     // moves into #chatDrawer, so its own handlers keep working.
     const DRAWERS = { taskPanel: 'chatAddTaskBtn', notePanel: 'chatAddNoteBtn', purchasesPanel: 'chatPurchasesBtn', callsPanel: 'chatViewCallsBtn', appPanel: 'chatAppBtn' };
     function setDrawer(panelId) {
-      const drawer = container.querySelector('#chatDrawer');
+      const drawer = cq('#chatDrawer');
       for (const [id, btnId] of Object.entries(DRAWERS)) {
-        const p = container.querySelector('#' + id);
+        const p = cq('#' + id);
         const on = id === panelId && !!p;
         if (p) { p.classList.toggle('open', on); if (on && drawer && p.parentElement !== drawer) drawer.appendChild(p); }
-        container.querySelector('#' + btnId)?.classList.toggle('active', on);
+        cq('#' + btnId)?.classList.toggle('active', on);
       }
-      const open = !!(panelId && drawer && container.querySelector('#' + panelId));
+      const open = !!(panelId && drawer && cq('#' + panelId));
       container.classList.toggle('drawer-open', open);
       state.openDrawer = open ? panelId : null;
       if (drawer) drawer.scrollTop = 0;
     }
     function drawerToggle(panelId, forceOpen) {
       const opening = forceOpen === undefined ? state.openDrawer !== panelId : !!forceOpen;
-      if (opening) { container.querySelector('#bookingPanel')?.classList.remove('open'); setDrawer(panelId); }
+      if (opening) { cq('#bookingPanel')?.classList.remove('open'); setDrawer(panelId); }
       else if (state.openDrawer === panelId) setDrawer(null);
       return opening;
     }
@@ -647,7 +650,7 @@
       `;
     }
     async function renderTaskPanel() {
-      const list = container.querySelector('#taskPanelList');
+      const list = cq('#taskPanelList');
       if (!list) return;
       const contactId = state.contactId;
       const tasks = state.threadItems.filter(i => i.itemType === 'task').sort((a, b) => new Date(a.dueAt || a.createdAt) - new Date(b.dueAt || b.createdAt));
@@ -684,28 +687,28 @@
       });
     }
     function _toggleTaskPanel(forceOpen) {
-      if (!container.querySelector('#taskPanel')) return;
+      if (!cq('#taskPanel')) return;
       const opening = drawerToggle('taskPanel', forceOpen);
       if (opening) {
-        container.querySelector('#taskPanelTitle').value = '';
-        container.querySelector('#taskPanelDate').value = '';
-        container.querySelector('#taskPanelTime').value = '';
+        cq('#taskPanelTitle').value = '';
+        cq('#taskPanelDate').value = '';
+        cq('#taskPanelTime').value = '';
         renderTaskPanel();
       }
     }
     async function _submitNewTask() {
-      const titleEl = container.querySelector('#taskPanelTitle');
+      const titleEl = cq('#taskPanelTitle');
       const title = titleEl.value.trim();
       if (!title) { showToast('Title is required', true); return; }
-      const dateVal = container.querySelector('#taskPanelDate').value;
-      const timeVal = container.querySelector('#taskPanelTime').value;
+      const dateVal = cq('#taskPanelDate').value;
+      const timeVal = cq('#taskPanelTime').value;
       const dueAt = dateVal ? new Date(`${dateVal}T${timeVal || '00:00'}`).toISOString() : null;
       const r = await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'task', contactId: state.contactId, title, dueAt }) });
       const { task } = await r.json();
       state.threadItems.push({ ...task, itemType: 'task', at: task.dueAt || task.createdAt });
       titleEl.value = '';
-      container.querySelector('#taskPanelDate').value = '';
-      container.querySelector('#taskPanelTime').value = '';
+      cq('#taskPanelDate').value = '';
+      cq('#taskPanelTime').value = '';
       renderTaskPanel();
     }
 
@@ -720,7 +723,7 @@
       `;
     }
     function renderNotePanel() {
-      const list = container.querySelector('#notePanelList');
+      const list = cq('#notePanelList');
       if (!list) return;
       const notes = state.threadItems.filter(i => i.itemType === 'note').sort((a, b) => new Date(b.at) - new Date(a.at));
       list.innerHTML = notes.length ? notes.map(notePanelRowHtml).join('') : '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No notes yet.</div>';
@@ -777,7 +780,7 @@
       `;
     }
     function renderCallsPanel() {
-      const list = container.querySelector('#callsPanelList');
+      const list = cq('#callsPanelList');
       if (!list) return;
       const calls = state.threadItems.filter(i => i.itemType === 'call').sort((a, b) => new Date(b.at) - new Date(a.at));
       list.innerHTML = calls.length ? calls.map(callPanelRowHtml).join('') : '<div class="cd-empty">No calls yet.</div>';
@@ -800,7 +803,7 @@
       return out.sort((a, b) => new Date(b.at) - new Date(a.at));
     }
     function renderAppPanel() {
-      const list = container.querySelector('#appPanelList');
+      const list = cq('#appPanelList');
       if (!list) return;
       const apps = applicationList();
       list.innerHTML = apps.length ? apps.map((a, i) => `
@@ -813,7 +816,7 @@
     // ── Purchases popover (Lee, 2026-11-17): every product order for this
     // contact (GET /api/hc/purchases), with a Refund button for admins.
     async function renderPurchasesPanel() {
-      const list = container.querySelector('#purchasesPanelList');
+      const list = cq('#purchasesPanelList');
       if (!list || !state.contactId) return;
       list.innerHTML = '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">Loading…</div>';
       let d = { purchases: [], canRefund: false };
@@ -846,27 +849,27 @@
       });
     }
     function _togglePurchasesPanel(forceOpen) {
-      if (!container.querySelector('#purchasesPanel')) return;
+      if (!cq('#purchasesPanel')) return;
       if (drawerToggle('purchasesPanel', forceOpen)) renderPurchasesPanel();
     }
     function _toggleCallsPanel(forceOpen) {
-      if (!container.querySelector('#callsPanel')) return;
+      if (!cq('#callsPanel')) return;
       if (drawerToggle('callsPanel', forceOpen)) renderCallsPanel();
     }
     function _toggleAppPanel(forceOpen) {
-      if (!container.querySelector('#appPanel')) return;
+      if (!cq('#appPanel')) return;
       if (drawerToggle('appPanel', forceOpen)) renderAppPanel();
     }
     function _toggleNotePanel(forceOpen) {
-      if (!container.querySelector('#notePanel')) return;
+      if (!cq('#notePanel')) return;
       const opening = drawerToggle('notePanel', forceOpen);
       if (opening) {
-        container.querySelector('#notePanelText').value = '';
+        cq('#notePanelText').value = '';
         renderNotePanel();
       }
     }
     async function _submitNewNote() {
-      const textEl = container.querySelector('#notePanelText');
+      const textEl = cq('#notePanelText');
       const text = textEl.value.trim();
       if (!text) { showToast('Note text is required', true); return; }
       const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId: state.contactId, text }) });
@@ -887,7 +890,7 @@
       `;
     }
     async function renderSchedulePanel() {
-      const list = container.querySelector('#schedulePanelList');
+      const list = cq('#schedulePanelList');
       if (!list) return;
       const contactId = state.contactId;
       if (!contactId) { list.innerHTML = '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">Match this conversation to a contact first.</div>'; return; }
@@ -938,7 +941,7 @@
       return `<a href="#" id="chatBookingLink" class="chat-booking-link"><span class="cbl-name">${escapeHtml(b.eventType?.name || 'Booked call')}</span><span class="cbl-sep"> — </span><span class="cbl-when">${when}</span></a>`;
     }
     function renderBookingPanel() {
-      const list = container.querySelector('#bookingPanelList');
+      const list = cq('#bookingPanelList');
       if (!list) return;
       list.innerHTML = bookingPanelHtml();
       const reschedBtn = list.querySelector('#bookingPanelReschedBtn');
@@ -967,7 +970,7 @@
       };
     }
     function _toggleBookingPanel(forceOpen) {
-      const panel = container.querySelector('#bookingPanel');
+      const panel = cq('#bookingPanel');
       if (!panel) return;
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       if (opening) closeAllActionPanels();
@@ -1006,38 +1009,38 @@
       document.head.appendChild(sc);
     }
     function _toggleSchedulePanel(forceOpen) {
-      const panel = container.querySelector('#schedulePanel');
+      const panel = cq('#schedulePanel');
       if (!panel) return;
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       if (opening) closeAllActionPanels();
       panel.classList.toggle('open', opening);
       if (opening) {
-        container.querySelector('#schedulePanelTitle').value = '';
-        container.querySelector('#schedulePanelDate').value = '';
-        container.querySelector('#schedulePanelTime').value = '';
-        container.querySelector('#schedulePanelDuration').value = '30';
+        cq('#schedulePanelTitle').value = '';
+        cq('#schedulePanelDate').value = '';
+        cq('#schedulePanelTime').value = '';
+        cq('#schedulePanelDuration').value = '30';
         renderSchedulePanel();
       }
     }
     async function _submitNewMeeting() {
       const contactId = state.contactId;
       if (!contactId) { showToast('Match this conversation to a contact first', true); return; }
-      const dateVal = container.querySelector('#schedulePanelDate').value;
-      const timeVal = container.querySelector('#schedulePanelTime').value;
+      const dateVal = cq('#schedulePanelDate').value;
+      const timeVal = cq('#schedulePanelTime').value;
       if (!dateVal || !timeVal) { showToast('Pick a date and time', true); return; }
       const startISO = new Date(`${dateVal}T${timeVal}`).toISOString();
-      const durationMinutes = Number(container.querySelector('#schedulePanelDuration').value);
-      const title = container.querySelector('#schedulePanelTitle').value.trim();
-      const btn = container.querySelector('#schedulePanelAddBtn');
+      const durationMinutes = Number(cq('#schedulePanelDuration').value);
+      const title = cq('#schedulePanelTitle').value.trim();
+      const btn = cq('#schedulePanelAddBtn');
       btn.disabled = true; btn.textContent = 'Scheduling…';
       const r = await fetch('/api/meetings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId, startISO, durationMinutes, title: title || undefined }) });
       const d = await r.json();
       btn.disabled = false; btn.textContent = 'Schedule';
       if (!r.ok) { showToast(d.error || 'Could not schedule meeting', true); return; }
       showToast('Meeting scheduled');
-      container.querySelector('#schedulePanelTitle').value = '';
-      container.querySelector('#schedulePanelDate').value = '';
-      container.querySelector('#schedulePanelTime').value = '';
+      cq('#schedulePanelTitle').value = '';
+      cq('#schedulePanelDate').value = '';
+      cq('#schedulePanelTime').value = '';
       renderSchedulePanel();
       loadThread();
       config.onMeetingChanged?.(contactId);
@@ -1062,7 +1065,7 @@
       `;
     }
     async function renderComposeSchedulePanel() {
-      const list = container.querySelector('#composeSchedulePanelList');
+      const list = cq('#composeSchedulePanelList');
       if (!list) return;
       const contactId = state.contactId;
       if (!contactId) { list.innerHTML = '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">Match this conversation to a contact first.</div>'; return; }
@@ -1114,8 +1117,8 @@
       panel.style.visibility = '';
     }
     function _toggleComposeSchedulePanel(forceOpen) {
-      const panel = container.querySelector('#composeSchedulePanel');
-      const btn = container.querySelector('#composeSendBtn');
+      const panel = cq('#composeSchedulePanel');
+      const btn = cq('#composeSendBtn');
       if (!panel) return;
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       panel.classList.toggle('open', opening);
@@ -1129,27 +1132,27 @@
         // dates), silently pre-filling a time that had already passed.
         const now = new Date(Date.now() + 5 * 60000);
         const pad = (n) => String(n).padStart(2, '0');
-        container.querySelector('#composeScheduleDate').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-        container.querySelector('#composeScheduleTime').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        cq('#composeScheduleDate').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        cq('#composeScheduleTime').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
         renderComposeSchedulePanel();
       }
     }
     async function _submitScheduledSend() {
       const contactId = state.contactId;
       if (!contactId) { showToast('Match this conversation to a contact first', true); return; }
-      const bodyEl = container.querySelector('#composeBody');
+      const bodyEl = cq('#composeBody');
       const body = (bodyEl?.value || '').trim();
       const mediaUrl = state.composePendingMediaByContact[contactId];
       if (!body && !mediaUrl) { showToast('Write a message first', true); return; }
-      const dateVal = container.querySelector('#composeScheduleDate').value;
-      const timeVal = container.querySelector('#composeScheduleTime').value;
+      const dateVal = cq('#composeScheduleDate').value;
+      const timeVal = cq('#composeScheduleTime').value;
       if (!dateVal || !timeVal) { showToast('Pick a date and time', true); return; }
       const scheduledAt = new Date(`${dateVal}T${timeVal}`).toISOString();
       if (new Date(scheduledAt).getTime() <= Date.now()) { showToast('Pick a time in the future', true); return; }
-      const subject = state.composeChannel === 'email' ? container.querySelector('#composeSubject')?.value.trim() : undefined;
-      const fromUserId = state.composeChannel === 'email' ? container.querySelector('#composeFromUserId')?.value : undefined;
+      const subject = state.composeChannel === 'email' ? cq('#composeSubject')?.value.trim() : undefined;
+      const fromUserId = state.composeChannel === 'email' ? cq('#composeFromUserId')?.value : undefined;
       const isReply = state.composeChannel === 'email' && state.composeReplyTo;
-      const btn = container.querySelector('#composeScheduleConfirmBtn');
+      const btn = cq('#composeScheduleConfirmBtn');
       btn.disabled = true; btn.textContent = 'Scheduling…';
       // Wrapped -- an unhandled network failure here (a mid-deploy blip, a
       // dropped connection) used to leave the button stuck disabled on
@@ -1212,12 +1215,12 @@
     if (!window.PRAVoiceNote && !document.querySelector('script[src="/voice-note.js"]')) { const sc = document.createElement('script'); sc.src = '/voice-note.js'; document.head.appendChild(sc); }
     const vnActive = () => vnBusy || !!(window.PRAVoiceNote && window.PRAVoiceNote.isRecording());
     function vnSyncUi(label) {
-      const bar = container.querySelector('#composeBar');
+      const bar = cq('#composeBar');
       if (!bar) return;
       bar.classList.toggle('vn-rec', vnActive());
       bar.classList.toggle('vn-busy', vnBusy);
-      const t = container.querySelector('#composeVnTime'); if (t && window.PRAVoiceNote) t.textContent = window.PRAVoiceNote.fmt(vnSec);
-      const l = container.querySelector('#composeVnLabel'); if (l) l.textContent = label || (vnBusy ? 'Converting to text…' : 'Recording…');
+      const t = cq('#composeVnTime'); if (t && window.PRAVoiceNote) t.textContent = window.PRAVoiceNote.fmt(vnSec);
+      const l = cq('#composeVnLabel'); if (l) l.textContent = label || (vnBusy ? 'Converting to text…' : 'Recording…');
     }
     async function startVoiceNote() {
       if (vnActive() || !state.contactId) return;
@@ -1225,7 +1228,7 @@
       if (!window.PRAVoiceNote) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/voice-note.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
       vnSec = 0;
       try {
-        await window.PRAVoiceNote.start(sec => { vnSec = sec; vnSyncUi(); }, () => container.querySelector('#composeVnWave'));
+        await window.PRAVoiceNote.start(sec => { vnSec = sec; vnSyncUi(); }, () => cq('#composeVnWave'));
         vnSyncUi();
       } catch (e) {
         vnSyncUi();
@@ -1255,7 +1258,7 @@
         if (state.contactId !== forContact) throw new Error('Switched conversations -- voice note not sent');
         vnBusy = false;
         vnSyncUi();
-        const bodyEl = container.querySelector('#composeBody');
+        const bodyEl = cq('#composeBody');
         if (!bodyEl) throw new Error('Could not send');
         const text = d.text || 'Voice note';
         bodyEl.value = text;
@@ -1285,8 +1288,8 @@
     const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
     function renderEmojiGrid() {
-      const tabsEl = container.querySelector('#composeEmojiTabs');
-      const gridEl = container.querySelector('#composeEmojiGrid');
+      const tabsEl = cq('#composeEmojiTabs');
+      const gridEl = cq('#composeEmojiGrid');
       if (!tabsEl || !gridEl) return;
       const recents = mkRecentEmojis();
       const cats = (recents.length ? [['Recent', MK_CLOCK_SVG, recents]] : [])
@@ -1299,8 +1302,8 @@
       if (emojiPickMode === 'react') { closeComposeMk(false); sendQuickReaction(emoji); return; }
       // Stays open for the next emoji, like WhatsApp; on a phone the reply
       // box stays unfocused so the phone keyboard doesn't pop over it.
-      const bodyEl = container.querySelector('#composeBody');
-      if (bodyEl) insertAtCursor(bodyEl, emoji, !!container.querySelector('#composeBar.mk-dock'));
+      const bodyEl = cq('#composeBody');
+      if (bodyEl) insertAtCursor(bodyEl, emoji, !!cq('#composeBar.mk-dock'));
       try { localStorage.setItem('crm-emoji-recent', JSON.stringify([emoji, ...mkRecentEmojis().filter(x => x !== emoji)].slice(0, 32))); } catch {}
     }
     function insertAtCursor(el, text, noFocus) {
@@ -1326,13 +1329,13 @@
     }
     // Re-fit whenever the visible height changes, so the panel grows back
     // after the search keyboard closes.
-    const mkRefit = () => { if (container.querySelector('#composeBar.mk-dock')) container.style.setProperty('--mk-h', mkHeight() + 'px'); };
+    const mkRefit = () => { if (cq('#composeBar.mk-dock')) container.style.setProperty('--mk-h', mkHeight() + 'px'); };
     window.addEventListener('resize', mkRefit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', mkRefit);
     function openComposeMk(tab, { react = false } = {}) {
-      const panel = container.querySelector('#composeMkPanel');
-      const bar = container.querySelector('#composeBar');
-      const btn = container.querySelector('#composeMkBtn');
+      const panel = cq('#composeMkPanel');
+      const bar = cq('#composeBar');
+      const btn = cq('#composeMkBtn');
       if (!panel || !bar) return;
       if (!react) emojiPickMode = 'insert';
       panel.dataset.tab = tab;
@@ -1342,7 +1345,7 @@
       if (!react && tab !== 'attach') mkLastTab = tab;
       panel.querySelectorAll('.mk-tab').forEach(b => b.classList.toggle('active', b.dataset.mk === tab));
       if (!react && isPhone()) {
-        const th = container.querySelector('#chatThread');
+        const th = cq('#chatThread');
         const fromBottom = th ? th.scrollHeight - th.scrollTop - th.clientHeight : 0;
         ['left', 'top', 'maxHeight', 'visibility'].forEach(k => { panel.style[k] = ''; });
         container.style.setProperty('--mk-h', mkHeight() + 'px');
@@ -1357,13 +1360,13 @@
       }
       mkSync();
       if (tab === 'emoji') renderEmojiGrid();
-      if (tab === 'gif') { const si = container.querySelector('#composeGifSearch'); if (si && !si.value && mkGifQuery) si.value = mkGifQuery; loadGifs(si ? si.value.trim() : ''); }
-      if (tab === 'video') { const si = container.querySelector('#composeVideoSearch'); if (si && !si.value && mkVideoQuery) si.value = mkVideoQuery; loadMkVideos(si ? si.value.trim() : ''); }
-      if (tab === 'saved') { const si = container.querySelector('#composeSavedSearch'); if (si && !si.value && mkSavedQuery) si.value = mkSavedQuery; loadSaved(si ? si.value.trim() : ''); }
+      if (tab === 'gif') { const si = cq('#composeGifSearch'); if (si && !si.value && mkGifQuery) si.value = mkGifQuery; loadGifs(si ? si.value.trim() : ''); }
+      if (tab === 'video') { const si = cq('#composeVideoSearch'); if (si && !si.value && mkVideoQuery) si.value = mkVideoQuery; loadMkVideos(si ? si.value.trim() : ''); }
+      if (tab === 'saved') { const si = cq('#composeSavedSearch'); if (si && !si.value && mkSavedQuery) si.value = mkSavedQuery; loadSaved(si ? si.value.trim() : ''); }
     }
     function closeComposeMk(focusBody) {
-      const panel = container.querySelector('#composeMkPanel');
-      const bar = container.querySelector('#composeBar');
+      const panel = cq('#composeMkPanel');
+      const bar = cq('#composeBar');
       panel?.classList.remove('open', 'mk-react');
       emojiPickMode = 'insert';
       mkWhich = null;
@@ -1372,11 +1375,11 @@
         if (!focusBody && document.activeElement?.id !== 'composeBody') container.classList.remove('compose-focused');
       }
       mkSync();
-      if (focusBody) container.querySelector('#composeBody')?.focus();
+      if (focusBody) cq('#composeBody')?.focus();
     }
     function mkSync() {
-      const btn = container.querySelector('#composeMkBtn');
-      const kb = !!(mkWhich && container.querySelector('#composeBar.mk-dock'));
+      const btn = cq('#composeMkBtn');
+      const kb = !!(mkWhich && cq('#composeBar.mk-dock'));
       if (btn && btn.dataset.kb !== String(kb)) {
         btn.dataset.kb = String(kb);
         btn.innerHTML = kb ? MK_KEYBOARD_SVG : MK_STICKER_SVG;
@@ -1399,7 +1402,7 @@
     // search. Picking one puts its title + link into the reply box.
     let mkVideoItems = [], mkVideoSeq = 0;
     async function loadMkVideos(q) {
-      const list = container.querySelector('#composeVideoList');
+      const list = cq('#composeVideoList');
       if (!list) return;
       const scroll = list.parentElement;
       const seq = ++mkVideoSeq;
@@ -1420,9 +1423,9 @@
       scroll.scrollTop = 0;
     }
     function useVideo(v) {
-      const bodyEl = container.querySelector('#composeBody');
+      const bodyEl = cq('#composeBody');
       if (!bodyEl || !v) return;
-      const docked = !!container.querySelector('#composeBar.mk-dock');
+      const docked = !!cq('#composeBar.mk-dock');
       const before = bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length);
       insertAtCursor(bodyEl, (before && !/\n$/.test(before) ? '\n\n' : '') + v.title + '\n' + v.url, docked);
       closeComposeMk(!docked);
@@ -1432,7 +1435,7 @@
     // with this contact's first name. Anyone on the team can add one.
     let mkSavedItems = [], mkSavedSeq = 0;
     async function loadSaved(q) {
-      const list = container.querySelector('#composeSavedList');
+      const list = cq('#composeSavedList');
       if (!list) return;
       const seq = ++mkSavedSeq;
       mkSavedQuery = q;
@@ -1449,24 +1452,24 @@
         </div>`).join('') || `<div class="mk-empty">${q ? 'No saved responses match' : 'No saved responses yet -- add one below'}</div>`;
     }
     function useSaved(t) {
-      const bodyEl = container.querySelector('#composeBody');
+      const bodyEl = cq('#composeBody');
       if (!bodyEl || !t) return;
       const first = (getContact()?.first || '').trim();
       const text = first ? String(t.body).replaceAll('{first_name}', first) : String(t.body);
-      const docked = !!container.querySelector('#composeBar.mk-dock');
+      const docked = !!cq('#composeBar.mk-dock');
       insertAtCursor(bodyEl, text, docked);
       closeComposeMk(!docked);
     }
     async function addSaved() {
-      const nameEl = container.querySelector('#composeSavedName');
-      const bodyEl = container.querySelector('#composeSavedBody');
+      const nameEl = cq('#composeSavedName');
+      const bodyEl = cq('#composeSavedBody');
       const name = nameEl?.value.trim(), body = bodyEl?.value.trim();
       if (!name || !body) { showToast('Give it a name and the message text', true); return; }
       const r = await fetch('/api/sms-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, body }) }).catch(() => null);
       if (!r || !r.ok) { showToast('Could not save', true); return; }
       nameEl.value = ''; bodyEl.value = '';
-      container.querySelector('#composeSavedForm').style.display = 'none';
-      loadSaved(container.querySelector('#composeSavedSearch')?.value.trim() || '');
+      cq('#composeSavedForm').style.display = 'none';
+      loadSaved(cq('#composeSavedSearch')?.value.trim() || '');
     }
 
     // Attach tab: a picture or GIF from this device (MMS / email image).
@@ -1519,7 +1522,7 @@
       if (typeof showToast === 'function') showToast('Copied');
     }
     async function pasteIntoCompose() {
-      const bodyEl = container.querySelector('#composeBody');
+      const bodyEl = cq('#composeBody');
       if (!bodyEl) return;
       let text = '';
       try { if (navigator.clipboard?.readText) text = await navigator.clipboard.readText(); } catch {}
@@ -1541,7 +1544,7 @@
       panel.style.visibility = '';
     }
     function _toggleMsgReactPanel(forceOpen, x, y) {
-      const panel = container.querySelector('#msgReactPanel');
+      const panel = cq('#msgReactPanel');
       if (!panel) return;
       const opening = forceOpen === undefined ? !panel.classList.contains('open') : !!forceOpen;
       panel.classList.toggle('open', opening);
@@ -1566,7 +1569,7 @@
     }
     let gifLoadSeq = 0;
     async function loadGifs(q) {
-      const grid = container.querySelector('#composeGifGrid');
+      const grid = cq('#composeGifGrid');
       if (!grid) return;
       mkGifQuery = q || '';
       const seq = ++gifLoadSeq;
@@ -1618,8 +1621,8 @@
         state.composeChannel = channel;
         state.composeView = 'compose';
         render();
-        if (channel === 'email' && d.subject) container.querySelector('#composeSubject').value = d.subject;
-        container.querySelector('#composeBody').value = d.body || '';
+        if (channel === 'email' && d.subject) cq('#composeSubject').value = d.subject;
+        cq('#composeBody').value = d.body || '';
         fitComposeBody(); // AI Assist draft can be several lines
         if (d.buyingSignal) showToast('🔥 Buying signal detected — consider taking over');
       } catch {
@@ -1630,7 +1633,7 @@
       }
     }
     async function loadAiSummary(contactId) {
-      const panel = container.querySelector('#aiSummaryPanel');
+      const panel = cq('#aiSummaryPanel');
       if (!panel) return;
       try {
         const r = await fetch('/api/ai-agents/summarize', {
@@ -1659,7 +1662,7 @@
     // the handle on its top edge sets how tall it may GROW before it scrolls
     // inside (120-360px) -- a cap, never a starting size. Saved per device.
     function wireComposeResize() {
-      const handle = container.querySelector('#composeResizeHandle');
+      const handle = cq('#composeResizeHandle');
       if (!handle) return;
       handle.onpointerdown = (e) => {
         e.preventDefault();
@@ -1702,16 +1705,16 @@
       if (state.sendInFlight) return;
       state.sendInFlight = true;
       const contactId = state.contactId;
-      const bodyEl = container.querySelector('#composeBody');
+      const bodyEl = cq('#composeBody');
       const body = (bodyEl?.value || '').trim();
       const mediaUrl = contactId ? state.composePendingMediaByContact[contactId] : undefined;
       // A staged GIF makes an otherwise-empty message real and sendable
       // (a picture message legitimately has no text) -- text is only
       // required when there's no attachment to carry it instead.
       if ((!body && !mediaUrl) || !contactId) { state.sendInFlight = false; return; }
-      const subject = state.composeChannel === 'email' ? container.querySelector('#composeSubject')?.value.trim() : undefined;
-      const fromUserId = state.composeChannel === 'email' ? container.querySelector('#composeFromUserId')?.value : undefined;
-      const btn = container.querySelector('#composeSendBtn');
+      const subject = state.composeChannel === 'email' ? cq('#composeSubject')?.value.trim() : undefined;
+      const fromUserId = state.composeChannel === 'email' ? cq('#composeFromUserId')?.value : undefined;
+      const btn = cq('#composeSendBtn');
       btn.disabled = true; btn.textContent = '…';
       // Ticks up while the request is in flight so a genuinely slow (not
       // stuck) send reads as "still working" instead of looking frozen --
@@ -1740,6 +1743,7 @@
       }
       btn.disabled = false; btn.innerHTML = SEND_ICON;
       if (networkError || !r.ok) { showToast(d?.error || networkError?.message || 'Send failed', true); return; }
+      config.onMessageSent?.(contactId, { channel: state.composeChannel, body: body || (mediaUrl ? 'Picture' : ''), subject });
       // No "Sent" success toast here -- the message immediately appearing in
       // the thread below is already the confirmation; the toast (fixed
       // bottom-right) just sat as a redundant dark box on top of the Send
@@ -1913,7 +1917,12 @@
              Paste the last copied text -- e.g. a good text Alexis sent one
              lead, reused for another. -->
         <div class="task-panel msg-react-panel" id="composePasteMenu">
-          <button type="button" class="msg-menu-item" id="composePasteBtn">Paste</button>
+          <div class="compose-edit-row">
+            <button type="button" class="msg-menu-item" data-edit="cut">Cut</button>
+            <button type="button" class="msg-menu-item" data-edit="copy">Copy</button>
+            <button type="button" class="msg-menu-item" data-edit="paste" id="composePasteBtn">Paste</button>
+            <button type="button" class="msg-menu-item" data-edit="selectall">Select all</button>
+          </div>
         </div>
         ` : ''}
         <div class="compose-resize-handle" id="composeResizeHandle" title="Drag to resize"></div>
@@ -2031,7 +2040,7 @@
       `;
 
       const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'purchase', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType) || (i.itemType === 'call' && i.sourceType === 'crm_call')).sort((a, b) => new Date(a.at) - new Date(b.at));
-      const threadEl = container.querySelector('#chatThread');
+      const threadEl = cq('#chatThread');
       threadEl.innerHTML = items.length ? items.map((item, idx) => item.itemType === 'email' ? emailBubbleHtml(item, idx) : item.itemType === 'sms' ? smsBubbleHtml(item) : item.itemType === 'click' ? clickBubbleHtml(item) : noteBubbleHtml(item)).join('') : `<div class="pra-muted" style="text-align:center;padding:30px">${state.loading ? 'Loading…' : 'No messages yet.'}</div>`;
       threadEl.querySelectorAll('[data-email-toggle]').forEach(el => el.onclick = () => {
         const wasExpanded = el.classList.contains('expanded');
@@ -2050,8 +2059,8 @@
         storeChannel(state.contactId, 'email');
         state.composeView = 'compose';
         render();
-        const subjEl = container.querySelector('#composeSubject');
-        const bodyEl = container.querySelector('#composeBody');
+        const subjEl = cq('#composeSubject');
+        const bodyEl = cq('#composeBody');
         if (subjEl) subjEl.value = state.composeReplyTo.subject;
         if (bodyEl) { bodyEl.value = ''; bodyEl.focus(); fitComposeBody(); }
       });
@@ -2073,9 +2082,9 @@
           const text = bubble.textContent.trim();
           const inbound = !!bubble.closest('.bubble-row.inbound');
           reactingToText = text; copyingText = text;
-          const panel = container.querySelector('#msgReactPanel');
+          const panel = cq('#msgReactPanel');
           if (panel) panel.classList.toggle('copy-only', !inbound);
-          const copyBtn = container.querySelector('#msgCopyBtn');
+          const copyBtn = cq('#msgCopyBtn');
           if (copyBtn) copyBtn.style.display = text ? '' : 'none';
           if (!inbound && !text) return;
           _toggleMsgReactPanel(true, x, y);
@@ -2099,24 +2108,43 @@
           e.preventDefault();
           openMsgMenu(bubble, e.clientX, e.clientY);
         });
-        const msgCopyBtn = container.querySelector('#msgCopyBtn');
+        const msgCopyBtn = cq('#msgCopyBtn');
         if (msgCopyBtn) msgCopyBtn.onclick = () => { _toggleMsgReactPanel(false); copyMessageText(copyingText); };
         // Typing box: right-click (desktop) / long-press (phone) -> Paste.
-        const composePasteMenu = container.querySelector('#composePasteMenu');
-        const composeBodyForPaste = container.querySelector('#composeBody');
+        const composePasteMenu = cq('#composePasteMenu');
+        const composeBodyForPaste = cq('#composeBody');
         if (composePasteMenu && composeBodyForPaste) {
+          const syncEditMenu = () => {
+            const hasSel = composeBodyForPaste.selectionEnd > composeBodyForPaste.selectionStart;
+            composePasteMenu.querySelectorAll('[data-edit="cut"], [data-edit="copy"]').forEach(b => { b.hidden = !hasSel; });
+            composePasteMenu.querySelector('[data-edit="selectall"]').hidden = !composeBodyForPaste.value || (composeBodyForPaste.selectionStart === 0 && composeBodyForPaste.selectionEnd === composeBodyForPaste.value.length);
+          };
           composeBodyForPaste.addEventListener('contextmenu', (e) => {
             e.preventDefault();
             _toggleMsgReactPanel(false);
+            syncEditMenu();
             composePasteMenu.classList.add('open');
             placePanelAt(composePasteMenu, e.clientX, e.clientY);
           });
-          const pasteBtn = container.querySelector('#composePasteBtn');
-          if (pasteBtn) pasteBtn.onclick = () => { composePasteMenu.classList.remove('open'); pasteIntoCompose(); };
+          // Keep the typing box focused (and its selection) while tapping the menu.
+          composePasteMenu.addEventListener('pointerdown', (e) => e.preventDefault());
+          composePasteMenu.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => {
+            const ta = composeBodyForPaste, a = ta.selectionStart, b = ta.selectionEnd, picked = ta.value.slice(a, b);
+            if (btn.dataset.edit === 'selectall') { ta.focus(); ta.select(); syncEditMenu(); return; } // menu stays up for Cut/Copy
+            composePasteMenu.classList.remove('open');
+            if (btn.dataset.edit === 'paste') { pasteIntoCompose(); return; }
+            copyMessageText(picked);
+            if (btn.dataset.edit === 'cut') {
+              ta.setRangeText('', a, b, 'end'); ta.focus();
+              if (contactIdForDraft()) state.composeDraftByContact[contactIdForDraft()] = ta.value;
+              ta.dispatchEvent(new Event('input', { bubbles: true }));
+              fitComposeBody();
+            }
+          });
         }
-        const msgReactPanel = container.querySelector('#msgReactPanel');
+        const msgReactPanel = cq('#msgReactPanel');
         msgReactPanel?.querySelectorAll('.mab-emoji').forEach(btn => btn.onclick = () => { _toggleMsgReactPanel(false); sendQuickReaction(btn.dataset.emoji); });
-        const msgReactMoreBtn = container.querySelector('#msgReactMoreBtn');
+        const msgReactMoreBtn = cq('#msgReactMoreBtn');
         if (msgReactMoreBtn) msgReactMoreBtn.onclick = () => { _toggleMsgReactPanel(false); emojiPickMode = 'react'; _toggleComposeEmojiPanel(true); };
 
         container.querySelectorAll('.compose-channel-toggle [data-ch]').forEach(btn => btn.onclick = () => {
@@ -2128,27 +2156,27 @@
         container.querySelectorAll('.ai-gen-btn').forEach(btn => btn.onclick = () => generateAiContent(btn.dataset.aiCh, btn));
       }
       if (state.composeChannel === 'email' && state.composeReplyTo) {
-        const quoteFrame = container.querySelector('#composeQuoteFrame');
+        const quoteFrame = cq('#composeQuoteFrame');
         if (quoteFrame) quoteFrame.srcdoc = `<style>body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:8px;color:#333}</style>${state.composeReplyTo.quotedHtml}`;
-        const subjFill = container.querySelector('#composeSubject');
+        const subjFill = cq('#composeSubject');
         if (subjFill && !subjFill.value) subjFill.value = state.composeReplyTo.subject;
-        const quoteRemoveBtn = container.querySelector('#composeQuoteRemoveBtn');
+        const quoteRemoveBtn = cq('#composeQuoteRemoveBtn');
         if (quoteRemoveBtn) quoteRemoveBtn.onclick = () => { state.composeReplyTo = null; render(); };
       }
       if (state.composeView === 'summary') { if (contactId) loadAiSummary(contactId); }
       else {
         // Every keystroke saves into state (not just the DOM), keyed to
         // THIS contact -- see composeDraftByContact's own comment for why.
-        const bodyEl = container.querySelector('#composeBody');
+        const bodyEl = cq('#composeBody');
         if (bodyEl && contactId) bodyEl.addEventListener('input', () => { state.composeDraftByContact[contactId] = bodyEl.value; });
-        const sendBtn = container.querySelector('#composeSendBtn'); if (sendBtn) sendBtn.onclick = () => (vnActive() ? sendVoiceNote() : sendComposeMessage());
-        const voiceBtn = container.querySelector('#composeVoiceBtn'); if (voiceBtn) voiceBtn.onclick = (e) => { e.stopPropagation(); startVoiceNote(); };
-        const vnTrash = container.querySelector('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };
+        const sendBtn = cq('#composeSendBtn'); if (sendBtn) sendBtn.onclick = () => (vnActive() ? sendVoiceNote() : sendComposeMessage());
+        const voiceBtn = cq('#composeVoiceBtn'); if (voiceBtn) voiceBtn.onclick = (e) => { e.stopPropagation(); startVoiceNote(); };
+        const vnTrash = cq('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };
         vnSyncUi(); // a re-render mid-recording keeps the recording bar up
-        const scheduleBtn = container.querySelector('#composeScheduleBtn');
+        const scheduleBtn = cq('#composeScheduleBtn');
         if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); openSchedulePopup(); };
         // Send later: hold Send (phone) or right-click it (desktop).
-        const sendBtnEl = container.querySelector('#composeSendBtn');
+        const sendBtnEl = cq('#composeSendBtn');
         if (sendBtnEl) {
           let holdT = null;
           const openLater = () => { sendBtnEl.dataset.held = '1'; _toggleComposeSchedulePanel(true); };
@@ -2157,15 +2185,15 @@
           ['touchend', 'touchmove', 'touchcancel'].forEach(ev => sendBtnEl.addEventListener(ev, () => clearTimeout(holdT), { passive: true }));
           sendBtnEl.addEventListener('click', (e) => { if (sendBtnEl.dataset.held) { delete sendBtnEl.dataset.held; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
         }
-        const mkBtn = container.querySelector('#composeMkBtn');
+        const mkBtn = cq('#composeMkBtn');
         if (mkBtn) mkBtn.onclick = (e) => {
           e.stopPropagation();
           // Keyboard icon (phone, keyboard panel up) -> back to typing.
-          if (mkWhich && container.querySelector('#composeBar.mk-dock')) { closeComposeMk(true); return; }
+          if (mkWhich && cq('#composeBar.mk-dock')) { closeComposeMk(true); return; }
           if (mkWhich) { closeComposeMk(false); return; }
           openComposeMk(mkLastTab);
         };
-        const mkPanel = container.querySelector('#composeMkPanel');
+        const mkPanel = cq('#composeMkPanel');
         if (mkPanel) {
           // One delegated handler for every tap inside the panel.
           mkPanel.addEventListener('click', (e) => {
@@ -2188,27 +2216,27 @@
             }
             const saved = e.target.closest('.mk-saved');
             if (saved) { useSaved(mkSavedItems[Number(saved.dataset.i)]); return; }
-            if (e.target.closest('#composeSavedNewBtn')) { const f = container.querySelector('#composeSavedForm'); f.style.display = f.style.display === 'none' ? '' : 'none'; return; }
+            if (e.target.closest('#composeSavedNewBtn')) { const f = cq('#composeSavedForm'); f.style.display = f.style.display === 'none' ? '' : 'none'; return; }
             if (e.target.closest('#composeSavedAddBtn')) { addSaved(); return; }
             const tile = e.target.closest('#composeAttachTile');
             if (tile) { pickAttachment(tile); return; }
           });
           const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
-          container.querySelector('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
-          container.querySelector('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
-          container.querySelector('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
+          cq('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
+          cq('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
+          cq('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
         }
         // A re-render (new message, etc.) rebuilds the reply bar -- bring
         // back whichever keyboard tab was up.
         if (mkWhich) { const w = mkWhich, react = emojiPickMode === 'react'; mkWhich = null; openComposeMk(w, { react }); }
         else mkSync();
-        const attachmentRemoveBtn = container.querySelector('#composeAttachmentRemoveBtn');
+        const attachmentRemoveBtn = cq('#composeAttachmentRemoveBtn');
         if (attachmentRemoveBtn) attachmentRemoveBtn.onclick = () => { delete state.composePendingMediaByContact[contactId]; render(); };
       }
-      const backBtn = container.querySelector('#chatBackBtn');
+      const backBtn = cq('#chatBackBtn');
       if (backBtn) backBtn.onclick = () => config.onBack?.();
       wireComposeResize();
-      const zoomSendBtn = container.querySelector('#chatZoomSendBtn');
+      const zoomSendBtn = cq('#chatZoomSendBtn');
       if (zoomSendBtn) zoomSendBtn.onclick = async (e) => {
         e.preventDefault(); e.stopPropagation();
         const c = getContact(), cid = state.contactId, me = config.currentUser || {};
@@ -2227,7 +2255,7 @@ See you soon!`;
           try {
             const r = await fetch('/api/inbox/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             const d = await r.json().catch(() => ({}));
-            if (r.ok) sent.push(label);
+            if (r.ok) { sent.push(label); config.onMessageSent?.(cid, payload); }
             else failed.push(`${label} (${d.error === 'international_number_blocked' ? 'international number' : (d.error || 'failed')})`);
           } catch (err) { failed.push(`${label} (${err.message})`); }
         }));
@@ -2240,13 +2268,13 @@ See you soon!`;
         render();
         config.onThreadLoaded?.(state.threadItems);
       };
-      const bookingLink = container.querySelector('#chatBookingLink');
+      const bookingLink = cq('#chatBookingLink');
       if (bookingLink) bookingLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); _toggleBookingPanel(); };
-      container.querySelector('#chatAddTaskBtn').onclick = (e) => { e.stopPropagation(); _toggleTaskPanel(); };
-      container.querySelector('#chatAddNoteBtn').onclick = (e) => { e.stopPropagation(); _toggleNotePanel(); };
-      container.querySelector('#chatViewCallsBtn').onclick = (e) => { e.stopPropagation(); _toggleCallsPanel(); };
-      container.querySelector('#chatPurchasesBtn').onclick = (e) => { e.stopPropagation(); _togglePurchasesPanel(); };
-      container.querySelector('#chatAppBtn').onclick = (e) => { e.stopPropagation(); _toggleAppPanel(); };
+      cq('#chatAddTaskBtn').onclick = (e) => { e.stopPropagation(); _toggleTaskPanel(); };
+      cq('#chatAddNoteBtn').onclick = (e) => { e.stopPropagation(); _toggleNotePanel(); };
+      cq('#chatViewCallsBtn').onclick = (e) => { e.stopPropagation(); _toggleCallsPanel(); };
+      cq('#chatPurchasesBtn').onclick = (e) => { e.stopPropagation(); _togglePurchasesPanel(); };
+      cq('#chatAppBtn').onclick = (e) => { e.stopPropagation(); _toggleAppPanel(); };
       // A re-render (new message, etc.) keeps whichever drawer was open.
       container.classList.remove('drawer-open');
       if (state.openDrawer) {
@@ -2254,8 +2282,8 @@ See you soon!`;
         setDrawer(keep);
         ({ taskPanel: renderTaskPanel, notePanel: renderNotePanel, purchasesPanel: renderPurchasesPanel, callsPanel: renderCallsPanel, appPanel: renderAppPanel })[keep]?.();
       }
-      container.querySelector('#chatBookingBtn')?.addEventListener('click', (e) => { e.stopPropagation(); _toggleBookingPanel(); });
-      const nameLink = container.querySelector('#chatPanelNameLink');
+      cq('#chatBookingBtn')?.addEventListener('click', (e) => { e.stopPropagation(); _toggleBookingPanel(); });
+      const nameLink = cq('#chatPanelNameLink');
       if (nameLink && contactId) nameLink.onclick = () => config.onOpenContactOverlay?.(contactId);
       if (isFull) {
         wireOwnerFields(container, (id, ownerId) => {
@@ -2264,7 +2292,7 @@ See you soon!`;
           config.onOwnerChanged?.(id, ownerId);
         });
       }
-      const markDoneBtn = container.querySelector('#chatMarkDoneBtn');
+      const markDoneBtn = cq('#chatMarkDoneBtn');
       if (markDoneBtn) {
         markDoneBtn.onclick = () => {
           // Optimistic -- update the button, fire onDoneChanged (which is
@@ -2316,7 +2344,7 @@ See you soon!`;
         };
       });
       if (isFull && contactId) {
-        const typeBadge = container.querySelector('#chatPanelTypeBadge');
+        const typeBadge = cq('#chatPanelTypeBadge');
         if (typeBadge && typeof window.wireInlineEditClick === 'function') {
           window.wireInlineEditClick(typeBadge, {
             field: 'programType',
@@ -2325,16 +2353,16 @@ See you soon!`;
             onSaved: (value) => {
               const c2 = getContact();
               if (c2) c2.programType = value;
-              const badge = container.querySelector('#chatPanelTypeBadge');
+              const badge = cq('#chatPanelTypeBadge');
               if (badge) { badge.className = `pra-badge pra-badge-${value || ''}`; badge.textContent = value ? value : 'SET TYPE'; }
               config.onProgramTypeChanged?.(contactId, value);
             },
           });
         }
       }
-      const histBtn = container.querySelector('#chatStatusHistoryBtn');
+      const histBtn = cq('#chatStatusHistoryBtn');
       if (histBtn) histBtn.onclick = () => window.StatusHistory.toggle(histBtn, contactId);
-      const statusSel = container.querySelector('#chatStatusSelect');
+      const statusSel = cq('#chatStatusSelect');
       if (statusSel) {
         function openChatEnrollPopup(forceKind) {
           if (!contactId) return;
@@ -2393,7 +2421,7 @@ See you soon!`;
             });
         });
       }
-      const genSummaryBtn = container.querySelector('#chatGenSummaryImageBtn');
+      const genSummaryBtn = cq('#chatGenSummaryImageBtn');
       if (genSummaryBtn) {
         // Same dedicated-tab pattern as contact-detail.html's own button --
         // generation runs on gpt-image-2 and regularly takes 60-90s, so this
@@ -2529,7 +2557,7 @@ See you soon!`;
         // Cheap DOM patch, not a full render() -- deliberately, so an
         // in-progress compose draft in another tab/window isn't blown away
         // just because a teammate marked this same conversation done.
-        const btn = container.querySelector('#chatMarkDoneBtn');
+        const btn = cq('#chatMarkDoneBtn');
         if (btn) btn.textContent = markDoneLabel();
       }
       if (data.type === 'optOut') {
@@ -2539,7 +2567,7 @@ See you soon!`;
         // open shouldn't blow away an in-progress compose draft either.
         const c = getContact();
         if (c) c[data.field] = data.value;
-        const pill = container.querySelector(`.chat-optout-pill[data-optout-field="${data.field}"]`);
+        const pill = cq(`.chat-optout-pill[data-optout-field="${data.field}"]`);
         if (pill) {
           const label = data.field === 'emailOptOut' ? 'Email' : 'SMS';
           pill.classList.toggle('out', !!data.value);
