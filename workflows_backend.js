@@ -6,6 +6,7 @@ import { applyMergeTags } from "./block_editor_shared.js";
 import { sendSms } from "./sms_backend.js";
 import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 import { dripClock, dripAllowedSoFar } from "./automations_backend.js";
+import { latestOutboundSms, sourceStatusCounts } from "./messages_db.js";
 
 export const WORKFLOWS_FILE = "crm_workflows.json";
 // An sms step's failure retries up to this many times, waiting this long
@@ -431,6 +432,48 @@ export async function advanceDueWorkflowEnrollments() {
   }
 }
 
+// "If they reply" branch on an SMS step (Lee, 2026-11-29 -- same idea as the
+// email automations' reply branch): step.config.replySteps is a list of texts
+// sent, in order, when the contact texts back and the newest text we'd sent
+// them is that step's. Once per contact per step; the contact's place in the
+// main sequence is untouched (an Incoming SMS goal still does its own jump).
+const WF_REPLY_RUNS_FILE = "crm_wf_reply_runs.json";
+export async function handleSmsReply(contactId) {
+  if (!contactId) return;
+  const last = latestOutboundSms(contactId);
+  if (last?.source_type !== "workflow_step") return;
+  const [workflowId, stepId] = String(last.source_id || "").split(":");
+  const workflow = readJson(WORKFLOWS_FILE, []).find(w => w.id === workflowId);
+  const step = workflow?.steps?.find(s => s.id === stepId);
+  const replies = (step?.type === "sms" ? step.config?.replySteps || [] : []).filter(r => r.type === "sms" && (r.config?.body || r.config?.mediaUrl));
+  if (!workflow?.active || !replies.length) return;
+  const runs = readJson(WF_REPLY_RUNS_FILE, {});
+  const key = `${workflowId}:${stepId}:${contactId}`;
+  if (runs[key]) return;
+  runs[key] = new Date().toISOString();
+  writeJson(WF_REPLY_RUNS_FILE, runs);
+  const contact = getContact(contactId);
+  if (!contact?.phone) return;
+  const booking = resolveTokenBooking(contactId, null);
+  const et = booking ? readJson(EVENT_TYPES_FILE, []).find(e => e.id === booking.eventTypeId) : null;
+  for (const r of replies) {
+    let body = r.config.body || "";
+    if (booking && et) body = applyBookingTokens(body, getBookingTokenValues(booking, et));
+    const result = await sendSms({
+      to: contact.phone, body: applyMergeTags(body, contact), contactId: contact.id,
+      sourceType: "workflow_reply", sourceId: `${workflowId}:${r.id}`, mediaUrl: r.config.mediaUrl || undefined,
+    });
+    if (!result.ok) { console.error(`[workflows] reply text failed (${workflowId}:${r.id}):`, result.reason); break; }
+  }
+}
+function workflowReplySent(workflow) {
+  const out = {};
+  for (const s of workflow.steps || []) for (const r of s.config?.replySteps || []) {
+    try { out[r.id] = sourceStatusCounts("workflow_reply", `${workflow.id}:${r.id}`).filter(x => x.status !== "failed").reduce((a, x) => a + x.n, 0); } catch { out[r.id] = 0; }
+  }
+  return out;
+}
+
 function workflowStats(workflowId) {
   const enrollments = readJson(WF_ENROLLMENTS_FILE, []).filter(e => e.workflowId === workflowId);
   return {
@@ -502,7 +545,7 @@ export async function handleWorkflowsRequest(req, res, url) {
     const workflow = workflows.find(w => w.id === workflowMatch[1]);
     if (req.method === "GET") {
       if (!workflow) return sendJson(res, 404, { error: "Not found" });
-      return sendJson(res, 200, { workflow: { ...workflow, triggers: getWorkflowTriggers(workflow) }, stats: workflowStats(workflow.id), stepCounts: workflowStepCounts(workflow.id) });
+      return sendJson(res, 200, { workflow: { ...workflow, triggers: getWorkflowTriggers(workflow) }, stats: workflowStats(workflow.id), stepCounts: workflowStepCounts(workflow.id), replySent: workflowReplySent(workflow) });
     }
     if (req.method === "PATCH") {
       if (!workflow) return sendJson(res, 404, { error: "Not found" });

@@ -5,7 +5,7 @@ import { getContactById, findContactByPhoneDigits } from "./contacts_db.js";
 import { logMessage, updateMessageStatusByProviderId } from "./message_log.js";
 import { getBackgroundWorker } from "./background_worker_handle.js";
 import { getSmsWorker } from "./sms_worker_handle.js";
-import { checkConversionGoal } from "./workflows_backend.js";
+import { checkConversionGoal, handleSmsReply } from "./workflows_backend.js";
 import { getTwilioSettings, getPublicBaseUrl } from "./integrations_backend.js";
 import { recheckStopStatus, checkAutoTriggers } from "./compliance_backend.js";
 import { pushInboundSms } from "./crm_push.js";
@@ -204,6 +204,7 @@ export function processTwilioInboundMessage(from, body) {
     logMessage({ channel: "sms", direction: "inbound", contactId: contact.id, sourceType: "inbound", sourceId: null, to: twilioSettings.fromNumber || null, from, body, bodyPreview: body.slice(0, 140), status: "received" });
     checkConversionGoal("incoming_sms", contact.id);
     recheckStopStatus(contact.id);
+    handleSmsReply(contact.id).catch(e => console.error("[workflows] reply branch failed", e.message)); // after STOP handling, so an opt-out gets nothing
     checkAutoTriggers(contact.id);
     maybeCoverInboundReply(contact.id); // no-op unless this lead's owner is Away and an agent covers for them
   } else {

@@ -156,6 +156,14 @@ export function getMessageByProviderId(providerMessageId) {
   if (!providerMessageId) return null;
   return rowToMessage(q(`SELECT ${SELECT_COLS} FROM messages WHERE provider_message_id = $1 ORDER BY seq DESC LIMIT 1`, [providerMessageId])[0]);
 }
+// The newest text we sent this contact (any source) -- an SMS sequence's
+// "If they reply" branch only answers a reply to ITS text, not to a
+// teammate's later 1:1 text (messages_contact_seq index, newest first).
+export function latestOutboundSms(contactId) {
+  if (!contactId) return null;
+  return q(`SELECT source_type, source_id, created_at FROM messages
+             WHERE contact_id = $1 AND channel = 'sms' AND direction = 'outbound' ORDER BY seq DESC LIMIT 1`, [contactId])[0] || null;
+}
 export function providerIdsExisting(providerIds) {
   if (!providerIds?.length) return new Set();
   return new Set(q(`SELECT DISTINCT provider_message_id FROM messages WHERE provider_message_id = ANY($1)`, [providerIds]).map(r => r.provider_message_id));

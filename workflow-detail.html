@@ -60,6 +60,15 @@
   .step-card[data-step-type="sms"] { min-width: 480px; }
   .step-card[data-step-type="goal"] { border-color: var(--pra-green); }
   .step-card.dragging { opacity: .4; }
+  /* "If they reply" branch: hangs off the right of its SMS card, outside the
+     main chain, joined by a gray line (same look as the email automations'). */
+  .reply-host { position: relative; }
+  .reply-branch { position: absolute; left: 100%; top: 0; margin-left: 56px; display: flex; flex-direction: column; align-items: center; width: max-content; }
+  .reply-branch::before { content: ''; position: absolute; right: 100%; top: 34px; width: 56px; height: 1px; background: var(--pra-dim); }
+  .reply-branch > .branch-label { position: absolute; bottom: 100%; left: 0; right: 0; text-align: center; margin: 0 0 6px; white-space: nowrap; font-family: var(--font-secondary); font-size: .68rem; letter-spacing: .06em; color: var(--pra-dim); }
+  .reply-branch .add-step-btn { margin-top: 2px; }
+  .reply-add-btn { position: absolute; left: 100%; top: 34px; transform: translate(10px, -50%); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-dim); font-size: 14px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; opacity: .55; transition: opacity .15s, color .15s, border-color .15s; }
+  .step-card:hover .reply-add-btn, .reply-add-btn:hover { opacity: 1; color: #fff; border-color: var(--pra-blue); }
   /* Its own draggable handle, separate from the card -- dragging from
      inside the message textarea or the delay input needs to keep doing
      normal text selection/dragging, not pick up the whole card. */
@@ -363,6 +372,39 @@ function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHei
 // insertion has to splice into that same array at the right index --
 // data-insert-after carries the neighboring step's id (empty string for
 // the gap before the very first step).
+// A step in the main chain or in an SMS step's "If they reply" branch.
+function findAnyStep(id) {
+  for (const s of workflow.steps) {
+    if (s.id === id) return s;
+    const r = (s.config?.replySteps || []).find(x => x.id === id);
+    if (r) return r;
+  }
+  return null;
+}
+function smsEditorHtml(step) {
+  return `
+        <select class="step-unit-select" data-personalize-for="${step.id}" style="margin-top:8px;font-size:.78rem">
+          <option value="">Personalize...</option>
+          <option value="%FIRSTNAME%">First name</option>
+          <option value="%LASTNAME%">Last name</option>
+          <option value="%EMAIL%">Email</option>
+          <option value="%PHONE%">Phone</option>
+          <!-- Offered regardless of trigger -- resolves against the
+               contact's next upcoming confirmed booking at send time when
+               this sequence wasn't itself triggered by booking_created
+               (see workflows_backend.js's resolveTokenBooking). -->
+          <option value="%EVENTNAME%">Meeting event name</option>
+          <option value="%WHEN%">Meeting date & time</option>
+          <option value="%DATE%">Meeting date</option>
+          <option value="%TIME%">Meeting time</option>
+          <option value="%LOCATION%">Meeting location</option>
+          <option value="%NOTES%">Meeting notes</option>
+        </select>
+        <textarea class="step-body-input" data-body-for="${step.id}" rows="1" placeholder="%FIRSTNAME% ...">${escapeHtml(step.config.body || '')}</textarea>
+        <div class="pra-muted" data-sms-count-for="${step.id}" style="font-size:.74rem;margin-top:4px;text-align:right"></div>
+        ${window.MmsMedia ? MmsMedia.pickerHtml(step.config.mediaUrl, `data-media-for="${step.id}"`) : ''}
+  `;
+}
 function arrowHtml(afterStep) {
   return `<div class="chain-arrow-wrap"><div class="chain-arrow">&darr;</div><button class="insert-step-btn" data-insert-after="${afterStep ? afterStep.id : ''}" title="Insert a step here">+</button></div>`;
 }
@@ -449,34 +491,28 @@ function renderCanvasContent() {
         <span class="pra-muted" style="font-size:.76rem;margin-left:auto">${countLabel}</span>
       </div>
     `;
-    return `
+    const replies = step.type === 'sms' ? (step.config?.replySteps || []) : [];
+    const replySent = window._wfReplySent || {};
+    const replyBranchHtml = replies.length ? `<div class="reply-branch"><div class="branch-label">IF THEY REPLY</div>${replies.map((r, ri) => `
+      <div class="step-card reply-card" data-reply-id="${r.id}" data-step-type="sms">
+        <div class="step-actions"><button data-delete="${r.id}" title="Delete">&times;</button></div>
+        <div class="step-delay-row">
+          <span class="step-delay-label">Reply text ${ri + 1}</span>
+          <span class="${replySent[r.id] ? '' : 'pra-muted'}" style="font-size:.76rem;margin-left:auto${replySent[r.id] ? ';color:#009bff;font-weight:700' : ''}">${replySent[r.id] || 0} sent</span>
+        </div>
+        ${smsEditorHtml(r)}
+      </div>
+      <div class="chain-arrow">&darr;</div>`).join('')}<button class="add-step-btn" data-add-reply="${step.id}" type="button">+ Add Text</button></div>` : '';
+    const cardHtml = `
     <div class="step-card" data-step-id="${step.id}" data-step-type="${step.type}">
+      ${step.type === 'sms' && !replies.length ? `<button class="reply-add-btn" data-add-reply="${step.id}" title="Add an &quot;If they reply&quot; branch">+</button>` : ''}
       <div class="step-drag-handle" draggable="true" title="Drag to reorder">&#8942;&#8942;</div>
       <div class="step-actions"><button data-delete="${step.id}" title="Delete">&times;</button></div>
       ${delayRowHtml}
-      ${step.type === 'sms' ? `
-        <select class="step-unit-select" data-personalize-for="${step.id}" style="margin-top:8px;font-size:.78rem">
-          <option value="">Personalize...</option>
-          <option value="%FIRSTNAME%">First name</option>
-          <option value="%LASTNAME%">Last name</option>
-          <option value="%EMAIL%">Email</option>
-          <option value="%PHONE%">Phone</option>
-          <!-- Offered regardless of trigger -- resolves against the
-               contact's next upcoming confirmed booking at send time when
-               this sequence wasn't itself triggered by booking_created
-               (see workflows_backend.js's resolveTokenBooking). -->
-          <option value="%EVENTNAME%">Meeting event name</option>
-          <option value="%WHEN%">Meeting date & time</option>
-          <option value="%DATE%">Meeting date</option>
-          <option value="%TIME%">Meeting time</option>
-          <option value="%LOCATION%">Meeting location</option>
-          <option value="%NOTES%">Meeting notes</option>
-        </select>
-        <textarea class="step-body-input" data-body-for="${step.id}" rows="1" placeholder="%FIRSTNAME% ...">${escapeHtml(step.config.body || '')}</textarea>
-        <div class="pra-muted" data-sms-count-for="${step.id}" style="font-size:.74rem;margin-top:4px;text-align:right"></div>
-        ${window.MmsMedia ? MmsMedia.pickerHtml(step.config.mediaUrl, `data-media-for="${step.id}"`) : ''}
-      ` : ''}
-    </div>
+      ${step.type === 'sms' ? smsEditorHtml(step) : ''}
+    </div>`;
+    return `
+    ${replyBranchHtml ? `<div class="reply-host">${cardHtml}${replyBranchHtml}</div>` : cardHtml}
     ${i < workflow.steps.length - 1 ? arrowHtml(step) : '<div class="chain-arrow">&darr;</div>'}
   `;
   }).join('');
@@ -530,9 +566,27 @@ function renderCanvasContent() {
   document.getElementById('addStepBtn').onclick = () => { pendingInsertAfterId = undefined; openModal('typePickerModal'); };
   canvas.querySelectorAll('[data-delete]').forEach(btn => btn.onclick = (e) => {
     e.stopPropagation();
-    if (!confirm('Delete this step?')) return;
-    workflow.steps = workflow.steps.filter(s => s.id !== btn.dataset.delete);
+    const id = btn.dataset.delete;
+    const parent = workflow.steps.find(s => (s.config?.replySteps || []).some(r => r.id === id));
+    if (parent) {
+      if (!confirm('Delete this reply text?')) return;
+      parent.config.replySteps = parent.config.replySteps.filter(r => r.id !== id);
+      if (!parent.config.replySteps.length) delete parent.config.replySteps;
+    } else {
+      const n = (workflow.steps.find(s => s.id === id)?.config?.replySteps || []).length;
+      if (!confirm(n ? `Delete this text and the ${n} text${n === 1 ? '' : 's'} in its "If they reply" branch?` : 'Delete this step?')) return;
+      workflow.steps = workflow.steps.filter(s => s.id !== id);
+    }
     renderCanvas(); saveDebounced();
+  });
+  canvas.querySelectorAll('[data-add-reply]').forEach(btn => btn.onclick = (e) => {
+    e.stopPropagation();
+    const step = workflow.steps.find(s => s.id === btn.dataset.addReply);
+    if (!step) return;
+    const r = { id: uid(), type: 'sms', config: { body: '' } };
+    step.config = { ...step.config, replySteps: [...(step.config?.replySteps || []), r] };
+    renderCanvas(); saveDebounced();
+    canvas.querySelector(`[data-body-for="${r.id}"]`)?.focus();
   });
   // pendingInsertAfterId: undefined means "Add Step" (append to the end),
   // '' means the gap before the first step, an id means splice right after
@@ -557,7 +611,7 @@ function renderCanvasContent() {
       dragStepId = null;
     });
   });
-  canvas.querySelectorAll('.step-card').forEach(card => {
+  canvas.querySelectorAll('.step-card:not(.reply-card)').forEach(card => {
     card.addEventListener('dragover', (e) => { if (dragStepId) e.preventDefault(); });
     card.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -629,7 +683,7 @@ function renderCanvasContent() {
     commitDelay(sel.dataset.unitFor, step => { step.delayUnit = sel.value; });
   }));
   canvas.querySelectorAll('[data-media-for]').forEach(el => MmsMedia.wirePicker(el, (url) => {
-    const step = workflow.steps.find(s => s.id === el.dataset.mediaFor);
+    const step = findAnyStep(el.dataset.mediaFor);
     if (!step) return;
     step.config = { ...step.config, mediaUrl: url || undefined };
     saveDebounced();
@@ -640,7 +694,7 @@ function renderCanvasContent() {
     updateSmsCount(textarea);
     textarea.addEventListener('input', () => { autoGrow(textarea); updateSmsCount(textarea); });
     textarea.addEventListener('change', () => {
-      const step = workflow.steps.find(s => s.id === textarea.dataset.bodyFor);
+      const step = findAnyStep(textarea.dataset.bodyFor);
       if (!step) return;
       step.config = { ...step.config, body: textarea.value };
       saveDebounced();
@@ -1014,6 +1068,7 @@ canvasWrap.addEventListener('touchend', (e) => {
   workflow = d.workflow;
   window._wfStats = d.stats;
   window._wfStepCounts = d.stepCounts || {};
+  window._wfReplySent = d.replySent || {};
   document.getElementById('wfName').value = workflow.name;
   document.getElementById('activeToggle').className = 'active-toggle' + (workflow.active ? ' on' : '');
   document.getElementById('activeLabel').textContent = workflow.active ? 'Active' : 'Inactive';
