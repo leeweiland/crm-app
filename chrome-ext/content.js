@@ -132,6 +132,9 @@
   const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
   const DATE_RE = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2})(?:, (\d{4}))?/g;
   function parseRangeText(t) {
+    // Google writes a same-month range as "Nov 28 – 29, 2026": spell the second day out
+    // ("Nov 28, 2026 – Nov 29, 2026"), or the range read as null and no CRM data ever loaded.
+    t = t.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)([a-z]*\.?) (\d{1,2})\s*[–—-]\s*(\d{1,2}), (\d{4})/, "$1$2 $3, $5 – $1$2 $4, $5");
     const hits = [...t.matchAll(DATE_RE)];
     if (!hits.length) return null;
     const year = hits.map(h => h[3]).filter(Boolean).pop();
