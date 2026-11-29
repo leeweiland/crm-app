@@ -795,7 +795,7 @@ body { margin: 0; }
 /* Their reply text pulled out of an inbound email (conversation-panel.js
    extractEmailReplyText) -- sits right under the email card. */
 .email-reply-row { margin-top: -4px; }
-.sms-bubble-media { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin-bottom: 6px; }
+.sms-bubble-media { display: block; max-width: min(220px, 100%); height: auto; object-fit: cover; max-height: 220px; border-radius: 10px; margin-bottom: 6px; }
 .sms-bubble.media-only { padding: 4px; background: transparent !important; border: none !important; }
 .sms-bubble.media-only .sms-bubble-media { margin-bottom: 0; }
 .bubble-time { font-size: .64rem; color: var(--pra-dim); margin-top: 3px; }
