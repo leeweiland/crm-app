@@ -214,6 +214,19 @@
     }
     return nameIndex[level]?.get(name) || null;
   }
+  // Ad rows without the Ad ID column: the row's Campaign + Ad group cells narrow it to
+  // that ad group's ads; one ad there = it, otherwise the ad's name must be unique in it.
+  const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toUpperCase();
+  function adIdByNames(row, adName) {
+    if (!data?.names?.ad) return null;
+    const cell = (f) => norm(row.querySelector(`ess-cell[essfield="${f}"]`)?.innerText.split("\n")[0]);
+    const camp = cell("campaign_name"), group = cell("ad_group_name");
+    if (!camp || !group) return null;
+    const inGroup = Object.entries(data.names.ad).filter(([, [, g, c]]) => norm(data.names.campaign?.[c]) === camp && norm(data.names.adset?.[g]) === group);
+    if (inGroup.length === 1) return inGroup[0][0];
+    const named = inGroup.filter(([, [n]]) => n && norm(n) === norm(adName));
+    return named.length === 1 ? named[0][0] : null;
+  }
   const google = {
     table() { return document.querySelector('ess-table[debugid="main-ess-table"]') || document.querySelector("ess-table"); },
     level() { const p = location.pathname; return /\/aw\/adgroups/.test(p) ? "adset" : /\/aw\/ads\b/.test(p) ? "ad" : "campaign"; },
@@ -233,7 +246,7 @@
         const host = r.querySelector(`ess-cell[essfield="${CSS.escape(nf)}"]`);
         if (!host) continue;
         let id = idf ? (r.querySelector(`ess-cell[essfield="${CSS.escape(idf)}"]`)?.innerText || "").replace(/\D/g, "") : "";
-        if (!id) id = idByName(lvl, (host.innerText || "").split("\n")[0].trim());
+        if (!id) id = lvl === "ad" ? adIdByNames(r, (host.innerText || "").split("\n")[0].trim()) : idByName(lvl, (host.innerText || "").split("\n")[0].trim());
         // Rows not matched yet still get a block (dots until the CRM answers), so the header and totals appear.
         out.push({ host, id: id || "", type: lvl });
       }

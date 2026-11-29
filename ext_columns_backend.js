@@ -117,11 +117,14 @@ async function googleSpendAndMap(startStr, endStr) {
   // Google Ads' table has no IDs in the page, so the extension matches campaign and
   // ad group rows by name (campaign names are unique per account) -- hence the names.
   const cached = readJson(MAP_FILE.google, null);
-  let map = cached && cached.names && Date.now() - cached.at < MAP_TTL_MS ? cached.map : null;
+  let map = cached && cached.names?.ad && Date.now() - cached.at < MAP_TTL_MS ? cached.map : null;
   let names = map ? cached.names : null;
   if (!map) {
     map = {};
-    names = { campaign: {}, adset: {} };
+    names = { campaign: {}, adset: {}, ad: {} };
+    // The Ads tab has no ID column by default, so ad rows are matched by campaign +
+    // ad group + ad name: ad id -> [name ("" for search ads), ad group id, campaign id].
+    for (const row of await search(`SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group.id, campaign.id FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'`)) names.ad[String(row.adGroupAd.ad.id)] = [row.adGroupAd.ad.name || "", String(row.adGroup.id), String(row.campaign.id)];
     for (const row of await search(`SELECT ad_group_ad.ad.id, ad_group.id, campaign.id FROM ad_group_ad`)) map[String(row.adGroupAd.ad.id)] = { adset: String(row.adGroup.id), campaign: String(row.campaign.id) };
     for (const row of await search(`SELECT campaign.id, campaign.name FROM campaign WHERE campaign.status != 'REMOVED'`)) names.campaign[String(row.campaign.id)] = row.campaign.name;
     for (const row of await search(`SELECT ad_group.id, ad_group.name FROM ad_group WHERE ad_group.status != 'REMOVED'`)) names.adset[String(row.adGroup.id)] = row.adGroup.name;
