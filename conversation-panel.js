@@ -359,8 +359,9 @@
   // running the call. Full-layout only (part of the header sub-info line).
   function zoomLinkHtml(currentUser) {
     if (!currentUser?.zoomLink) return '';
-    // "Send Zoom" texts + emails the lead this user's link (Lee, 2026-11-29); the copy icon still copies it.
-    return `<span class="chat-zoom-link"><button type="button" class="zoom-send-btn" id="chatZoomSendBtn" title="Text and email this lead your Zoom link">Send Zoom</button><button type="button" class="zoom-copy-btn" id="chatZoomCopyBtn" title="Copy Zoom link" data-zoom-link="${escapeHtml(currentUser.zoomLink)}">${COPY_ICON}</button></span>`;
+    // Two small outline pills beside the time (Lee, 2026-11-29): "Zoom" opens
+    // this user's own room, "Send Zoom" texts + emails the lead the link.
+    return `<span class="chat-zoom-link"><a class="zoom-pill" href="${escapeHtml(currentUser.zoomLink)}" target="_blank" rel="noopener noreferrer" title="Open your Zoom room">Zoom</a><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead your Zoom link">Send Zoom</button></span>`;
   }
 
   // Delegated click handler for the Task/Note/Schedule popovers -- registered
@@ -1813,8 +1814,7 @@
               // (dropped by the filter) when the number doesn't reveal a
               // timezone or that script isn't loaded.
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
-              zoomLinkHtml(config.currentUser),
-            ].filter(Boolean).join(' · ')}</div>
+            ].filter(Boolean).join(' · ')}${zoomLinkHtml(config.currentUser)}</div>
             <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
             <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
             </div>
@@ -2208,13 +2208,6 @@
       const backBtn = container.querySelector('#chatBackBtn');
       if (backBtn) backBtn.onclick = () => config.onBack?.();
       wireComposeResize();
-      const zoomCopyBtn = container.querySelector('#chatZoomCopyBtn');
-      if (zoomCopyBtn) zoomCopyBtn.onclick = (e) => {
-        e.preventDefault();
-        navigator.clipboard.writeText(zoomCopyBtn.dataset.zoomLink)
-          .then(() => showToast('Zoom link copied'))
-          .catch(() => showToast('Could not copy', true));
-      };
       const zoomSendBtn = container.querySelector('#chatZoomSendBtn');
       if (zoomSendBtn) zoomSendBtn.onclick = async (e) => {
         e.preventDefault(); e.stopPropagation();
