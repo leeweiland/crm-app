@@ -359,7 +359,8 @@
   // running the call. Full-layout only (part of the header sub-info line).
   function zoomLinkHtml(currentUser) {
     if (!currentUser?.zoomLink) return '';
-    return `<span class="chat-zoom-link"><a class="pra-tel-link" href="${escapeHtml(currentUser.zoomLink)}" target="_blank" rel="noopener noreferrer">Zoom</a><button type="button" class="zoom-copy-btn" id="chatZoomCopyBtn" title="Copy Zoom link" data-zoom-link="${escapeHtml(currentUser.zoomLink)}">${COPY_ICON}</button></span>`;
+    // "Send Zoom" texts + emails the lead this user's link (Lee, 2026-11-29); the copy icon still copies it.
+    return `<span class="chat-zoom-link"><button type="button" class="zoom-send-btn" id="chatZoomSendBtn" title="Text and email this lead your Zoom link">Send Zoom</button><button type="button" class="zoom-copy-btn" id="chatZoomCopyBtn" title="Copy Zoom link" data-zoom-link="${escapeHtml(currentUser.zoomLink)}">${COPY_ICON}</button></span>`;
   }
 
   // Delegated click handler for the Task/Note/Schedule popovers -- registered
@@ -2213,6 +2214,38 @@
         navigator.clipboard.writeText(zoomCopyBtn.dataset.zoomLink)
           .then(() => showToast('Zoom link copied'))
           .catch(() => showToast('Could not copy', true));
+      };
+      const zoomSendBtn = container.querySelector('#chatZoomSendBtn');
+      if (zoomSendBtn) zoomSendBtn.onclick = async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const c = getContact(), cid = state.contactId, me = config.currentUser || {};
+        if (!c || !cid || !me.zoomLink || zoomSendBtn.disabled) return;
+        const name = (me.first || '').trim() || 'your coach';
+        const text = `Hey, this is ${name} from Pacific Rim Athletics, here's the Zoom link for our meeting today: ${me.zoomLink}
+
+See you soon!`;
+        const jobs = [];
+        if (c.phone && !c.smsOptOut) jobs.push(['text', { contactId: cid, channel: 'sms', body: text }]);
+        if (c.email && !c.emailOptOut) jobs.push(['email', { contactId: cid, channel: 'email', subject: 'Zoom link for our meeting today', body: text }]);
+        if (!jobs.length) { showToast('No phone or email to send to (or opted out)', true); return; }
+        zoomSendBtn.disabled = true; zoomSendBtn.textContent = 'Sending…';
+        const sent = [], failed = [];
+        await Promise.all(jobs.map(async ([label, payload]) => {
+          try {
+            const r = await fetch('/api/inbox/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) sent.push(label);
+            else failed.push(`${label} (${d.error === 'international_number_blocked' ? 'international number' : (d.error || 'failed')})`);
+          } catch (err) { failed.push(`${label} (${err.message})`); }
+        }));
+        if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send Zoom'; }
+        showToast(failed.length ? `Zoom ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `Zoom link sent by ${sent.join(' + ')}`, !!failed.length);
+        if (!sent.length || state.contactId !== cid) return;
+        const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + cid), fetchClickItems(cid)]);
+        state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
+        if (state.contactId !== cid) return;
+        render();
+        config.onThreadLoaded?.(state.threadItems);
       };
       const bookingLink = container.querySelector('#chatBookingLink');
       if (bookingLink) bookingLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); _toggleBookingPanel(); };
