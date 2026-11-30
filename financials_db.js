@@ -327,6 +327,20 @@ export async function deleteMissing(idPrefix, keepIds) {
     [idPrefix.replace(/[\\%_]/g, (c) => "\\" + c) + "%", keepIds]);
   return rows.length;
 }
+// Bank (Plaid) deposits grouped by their description with the digits taken
+// out, so "ZELLE FROM JOHN SMITH ON 11/28 REF 123" and the next one group
+// by sender, and payouts like "PAYPAL TRANSFER 1234567" group as one.
+export async function bankDepositLabels() {
+  return q(`SELECT regexp_replace(upper(coalesce(description, '')), '[0-9#*]+', '', 'g') AS label, count(*)::int AS n,
+      sum(amount)::float AS total, max(occurred_at) AS last, max(kind) AS kind
+    FROM payments WHERE provider = 'bank' AND amount > 0 GROUP BY 1 ORDER BY 2 DESC LIMIT 300`);
+}
+export async function bankRowsForReclassify() {
+  return q(`SELECT id, amount::float, description, payer_name, kind FROM payments WHERE provider = 'bank'`);
+}
+export async function setPaymentKind(id, kind) {
+  await q(`UPDATE payments SET kind = $2, updated_at = now() WHERE id = $1`, [id, kind]);
+}
 // Rows still missing a USD value (a foreign-currency payment from before a rate was available).
 export async function paymentsMissingUsd(limit = 500) {
   return q(`SELECT id, currency, occurred_at, amount::float FROM payments WHERE amount_usd IS NULL AND kind = ANY('{payment,refund,chargeback}') LIMIT ${limit}`);

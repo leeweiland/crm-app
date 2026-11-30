@@ -73,7 +73,7 @@
           <div class="pra-h2" style="font-size:1rem;margin-right:auto">Transactions</div>
           <input class="pra-input" id="search" placeholder="Search payer, email, description…" style="width:240px"/>
           <select class="pra-select pra-input" id="providerFilter" style="width:auto">
-            <option value="">All processors</option><option value="paypal">PayPal</option><option value="wise">Wise</option><option value="kurv">Kurv</option><option value="swipesimple">SwipeSimple</option><option value="other">Other</option>
+            <option value="">All processors</option><option value="paypal">PayPal</option><option value="wise">Wise</option><option value="kurv">Kurv</option><option value="swipesimple">SwipeSimple</option><option value="bank">Bank</option><option value="other">Other</option>
           </select>
           <select class="pra-select pra-input" id="kindFilter" style="width:auto">
             <option value="revenue">Sales, refunds &amp; chargebacks</option><option value="">Everything</option><option value="payment">Sales only</option><option value="refund">Refunds</option><option value="chargeback">Chargebacks</option><option value="transfer">Own-account transfers</option><option value="loan">Loans</option><option value="sent">Money sent</option><option value="conversion">Conversions</option><option value="card">Card spending</option><option value="other">Other</option>
@@ -96,7 +96,7 @@
 </div>
 <script src="/crm-nav.js"></script>
 <script>
-const PROVIDERS = { paypal: 'PayPal', wise: 'Wise', kurv: 'Kurv', swipesimple: 'SwipeSimple', other: 'Other' };
+const PROVIDERS = { paypal: 'PayPal', wise: 'Wise', kurv: 'Kurv', swipesimple: 'SwipeSimple', bank: 'Bank', other: 'Other' };
 const KINDS = { payment: 'Sale', refund: 'Refund', chargeback: 'Chargeback', transfer: 'Own transfer', loan: 'Loan', sent: 'Sent', conversion: 'Conversion', card: 'Card', other: 'Other' };
 const esc = (s) => { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; };
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -131,6 +131,7 @@ async function loadSources() {
     ...j.paypal.map(a => ({ key: 'paypal:' + a.id, name: a.label || 'PayPal' })),
     ...j.wise.map(a => ({ key: 'wise:' + a.id, name: a.label || 'Wise' })),
     ...j.kurv.map(a => ({ key: 'kurv:' + a.id, name: a.label || 'Kurv' })),
+    ...((j.plaid && j.plaid.items) || []).map(a => ({ key: 'plaid:' + a.id, name: a.label || 'Bank' })),
     ...j.emails.map(a => ({ key: 'email:' + a.id, name: (a.label || PROVIDERS[a.provider]) + ' (emails)' })),
     ...j.sheets.map(a => ({ key: 'sheet:' + a.id, name: (a.label || PROVIDERS[a.provider]) + ' (sheet)' })),
   ];

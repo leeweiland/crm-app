@@ -9,7 +9,17 @@
   const esc = (s) => { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; };
   const PROVIDER_LABELS = { kurv: 'Kurv', swipesimple: 'SwipeSimple', other: 'Other' };
   const FIELD_LABELS = { date: 'Date', time: 'Time (if separate)', amount: 'Amount', id: 'Transaction ID', email: 'Payer email', name: 'Payer name', status: 'Status', type: 'Type (sale/refund)', description: 'Description', currency: 'Currency' };
-  let state = { paypal: [], wise: [], kurv: [], emails: [], inboxes: [], sheets: [], ownNames: [], states: [], syncing: false };
+  let state = { paypal: [], wise: [], kurv: [], emails: [], inboxes: [], sheets: [], ownNames: [], states: [], syncing: false, hooks: { paypal: {}, wise: {} }, plaid: { items: [], skip: [] } };
+  let plaidSecret = '', bankLabels = null;
+  // Instant updates (2026-11-30): PayPal webhook / Wise subscription per account.
+  function instantLine(kind, a) {
+    if (!a.id) return '';
+    const h = (state.hooks?.[kind] || {})[a.id];
+    if (h?.on) return `<div style="font-size:.78rem;margin-top:4px;color:#39ff14">Instant updates on</div>`;
+    return `<div style="font-size:.78rem;margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="pra-btn pra-btn-ghost pra-btn-sm" data-instant="${kind}" data-id="${esc(a.id)}">Turn on instant updates</button>
+      ${h?.error ? `<span style="color:var(--pra-red,#e5484d)">${esc(h.error)}</span>` : '<span class="pra-muted">Off -- syncs every 3 hours</span>'}</div>`;
+  }
 
   function statusLine(key) {
     const st = state.states.find(s => s.key === key);
@@ -43,6 +53,7 @@
             ${removeBtn('paypal', i)}
           </div>
           <div style="font-size:.78rem;margin-top:6px">${a.id ? statusLine('paypal:' + a.id) : '<span class="pra-muted">Save to connect.</span>'}</div>
+          ${instantLine('paypal', a)}
         </div>`).join('')}
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddPaypal">+ Add PayPal account</button>
 
@@ -56,6 +67,7 @@
             ${removeBtn('wise', i)}
           </div>
           <div style="font-size:.78rem;margin-top:6px">${a.id ? statusLine('wise:' + a.id) : '<span class="pra-muted">Save to connect.</span>'}</div>
+          ${instantLine('wise', a)}
         </div>`).join('')}
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddWise">+ Add Wise account</button>
 
@@ -71,6 +83,30 @@
           <div style="font-size:.78rem;margin-top:6px">${a.id ? statusLine('kurv:' + a.id) : '<span class="pra-muted">Save to connect.</span>'}</div>
         </div>`).join('')}
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddKurv">+ Add Kurv account</button>
+
+      <div class="pra-h2" style="font-size:1rem;margin:24px 0 4px">Bank (Plaid)</div>
+      <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">Zelle, Venmo, SwipeSimple deposits and checks, straight from the bank. dashboard.plaid.com → Developers → Keys → client ID and Production secret. Deposits whose description holds a word below are processor payouts already counted (PayPal, Wise, Kurv) and don't count again.</div>
+      <div class="pra-panel" style="padding:12px 14px;margin-bottom:10px">
+        <div style="display:grid;grid-template-columns:1.4fr 1.4fr .8fr auto;gap:8px;align-items:end">
+          <div><label class="pra-label">Client ID</label><input class="pra-input" id="plClientId" value="${esc(state.plaid.clientId || '')}" autocomplete="off"/></div>
+          <div><label class="pra-label">Secret</label><input class="pra-input" type="password" id="plSecret" value="" autocomplete="new-password" placeholder="${state.plaid.secretSet ? 'saved -- leave blank to keep' : 'paste secret'}"/></div>
+          <div><label class="pra-label">Environment</label><select class="pra-select pra-input" id="plEnv"><option value="production"${state.plaid.env !== 'sandbox' ? ' selected' : ''}>Production</option><option value="sandbox"${state.plaid.env === 'sandbox' ? ' selected' : ''}>Sandbox (test)</option></select></div>
+          <button class="pra-btn pra-btn-outline pra-btn-sm" id="plSaveBtn">Save keys</button>
+        </div>
+        <div style="margin-top:10px"><label class="pra-label">Skip deposits containing</label><input class="pra-input" id="plSkip" value="${esc((state.plaid.skip || []).join(', '))}"/></div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="pra-btn pra-btn-sm" id="plConnectBtn"${state.plaid.secretSet ? '' : ' disabled title="Save the keys first"'}>Connect bank</button>
+          <button class="pra-btn pra-btn-ghost pra-btn-sm" id="plLabelsBtn"${(state.plaid.items || []).length ? '' : ' disabled'}>Deposit labels</button>
+          <span class="pra-muted" id="plMsg" style="font-size:.8rem"></span>
+        </div>
+        ${(state.plaid.items || []).map(x => `
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:.84rem;flex-wrap:wrap">
+            <b>${esc(x.label || x.institution)}</b><span class="pra-muted">${esc((x.accounts || []).join(', '))}</span>
+            <span style="font-size:.78rem">${statusLine('plaid:' + x.id)}</span>
+            <button class="pra-btn pra-btn-ghost pra-btn-sm" data-plaid-remove="${esc(x.id)}">Remove</button>
+          </div>`).join('')}
+        <div id="plLabels"></div>
+      </div>
 
       <div class="pra-h2" style="font-size:1rem;margin:24px 0 4px">Sale emails (SwipeSimple)</div>
       <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">SwipeSimple has no API, so the CRM reads its per-sale notification emails. Turn on SwipeSimple's email for every transaction, forward those emails to an inbox connected under Connect Email, and pick that inbox here. Each email becomes one sale ("refund"/"void" in the subject = a refund, "declined" is skipped).</div>
@@ -124,6 +160,13 @@
     document.getElementById('finAddWise').onclick = () => { state.wise.push({ label: '', token: '' }); render(); };
     document.getElementById('finOwnNames').oninput = (e) => { state.ownNames = e.target.value.split(',').map(s => s.trim()).filter(Boolean); };
     document.getElementById('finSaveBtn').onclick = save;
+    panel.querySelectorAll('[data-instant]').forEach(b => b.onclick = () => turnOnInstant(b.dataset.instant, b.dataset.id, b));
+    document.getElementById('plSecret').oninput = (e) => { plaidSecret = e.target.value; };
+    document.getElementById('plSaveBtn').onclick = savePlaid;
+    document.getElementById('plConnectBtn').onclick = connectBank;
+    document.getElementById('plLabelsBtn').onclick = showLabels;
+    panel.querySelectorAll('[data-plaid-remove]').forEach(b => b.onclick = () => removeBank(b.dataset.plaidRemove));
+    if (bankLabels) renderLabels();
     document.getElementById('finSyncBtn').onclick = syncNow;
   }
 
@@ -170,6 +213,63 @@
       </tbody></table></div>` : '<div class="pra-muted" style="font-size:.8rem;margin-top:8px">No matching emails in the last 30 days yet.</div>';
   }
   function msg(t) { const el = document.getElementById('finMsg'); if (el) el.textContent = t || ''; }
+  const plMsg = (t) => { const el = document.getElementById('plMsg'); if (el) el.textContent = t || ''; };
+  async function postJson(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Failed');
+    return j;
+  }
+  async function turnOnInstant(kind, id, btn) {
+    btn.disabled = true; btn.textContent = 'Turning on…';
+    try { const j = await postJson('/api/financials/instant-updates', { kind, id }); state.hooks = j.hooks; }
+    catch (e) { (state.hooks[kind] = state.hooks[kind] || {})[id] = { on: false, error: e.message }; }
+    render();
+  }
+  async function savePlaid() {
+    plMsg('Saving…');
+    try {
+      const j = await postJson('/api/financials/plaid/config', { clientId: document.getElementById('plClientId').value, secret: plaidSecret, env: document.getElementById('plEnv').value, skip: document.getElementById('plSkip').value.split(',').map(x => x.trim()).filter(Boolean) });
+      state.plaid = j.plaid; plaidSecret = ''; render(); plMsg('Saved.');
+    } catch (e) { plMsg(e.message); }
+  }
+  function loadPlaidScript() {
+    if (window.Plaid) return Promise.resolve();
+    return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js'; sc.onload = ok; sc.onerror = () => bad(new Error('Could not load Plaid')); document.head.appendChild(sc); });
+  }
+  async function connectBank() {
+    plMsg('Opening Plaid…');
+    try {
+      await loadPlaidScript();
+      const { linkToken } = await postJson('/api/financials/plaid/link-token');
+      const handler = window.Plaid.create({
+        token: linkToken,
+        onSuccess: async (publicToken, meta) => {
+          plMsg('Connecting…');
+          try { const j = await postJson('/api/financials/plaid/exchange', { publicToken, institution: meta?.institution?.name, accounts: meta?.accounts }); state.plaid = j.plaid; render(); plMsg('Connected -- pulling transactions now.'); }
+          catch (e) { plMsg(e.message); }
+        },
+        onExit: (err) => plMsg(err ? (err.display_message || err.error_message || 'Closed') : ''),
+      });
+      handler.open();
+    } catch (e) { plMsg(e.message); }
+  }
+  async function removeBank(id) {
+    if (!confirm('Disconnect this bank and remove its transactions from Financials?')) return;
+    try { const j = await postJson('/api/financials/plaid/remove', { id }); state.plaid = j.plaid; render(); } catch (e) { plMsg(e.message); }
+  }
+  async function showLabels() {
+    plMsg('Loading…');
+    const r = await fetch('/api/financials/plaid/labels'); const j = await r.json().catch(() => ({}));
+    bankLabels = j.labels || []; plMsg(''); renderLabels();
+  }
+  function renderLabels() {
+    const box = document.getElementById('plLabels'); if (!box) return;
+    if (!bankLabels.length) { box.innerHTML = '<div class="pra-muted" style="font-size:.8rem;margin-top:10px">No deposits yet.</div>'; return; }
+    box.innerHTML = `<div style="max-height:320px;overflow:auto;margin-top:10px"><table class="pra-table" style="font-size:.78rem;width:100%"><thead><tr><th>Deposit label</th><th>#</th><th>Total</th><th>Counts?</th></tr></thead><tbody>
+      ${bankLabels.map(l => `<tr><td>${esc(l.label)}</td><td>${l.n}</td><td>$${Math.round(l.total).toLocaleString()}</td><td>${l.kind === 'transfer' ? '<span class="pra-muted">skipped</span>' : '<b style="color:#39ff14">counts</b>'}</td></tr>`).join('')}
+    </tbody></table></div><div class="pra-muted" style="font-size:.76rem;margin-top:6px">To skip one, add a word from its label to "Skip deposits containing" and Save keys.</div>`;
+  }
   async function save() {
     msg('Saving…');
     const body = {
@@ -205,7 +305,7 @@
     const r = await fetch('/api/financials/settings');
     if (!r.ok) { panel.innerHTML = '<div class="pra-muted">Admins only.</div>'; return; }
     const j = await r.json();
-    state = { ...j, paypal: j.paypal.map(a => ({ ...a, clientSecret: '' })), wise: j.wise.map(a => ({ ...a, token: '' })), kurv: j.kurv.map(a => ({ ...a, key: '' })), emails: j.emails.map(a => ({ ...a })), sheets: j.sheets.map(s => ({ ...s, mapping: s.mapping || {}, _tabs: keepTabs?.get(s.id) })) };
+    state = { ...j, hooks: j.hooks || { paypal: {}, wise: {} }, plaid: j.plaid || { items: [], skip: [] }, paypal: j.paypal.map(a => ({ ...a, clientSecret: '' })), wise: j.wise.map(a => ({ ...a, token: '' })), kurv: j.kurv.map(a => ({ ...a, key: '' })), emails: j.emails.map(a => ({ ...a })), sheets: j.sheets.map(s => ({ ...s, mapping: s.mapping || {}, _tabs: keepTabs?.get(s.id) })) };
     render();
     for (const s of state.sheets) if (s.sheetId && !s._tabs) loadTabs(s);
   }

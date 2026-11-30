@@ -8,7 +8,7 @@
 // exact full name.
 import { createHash, randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
-import { INTEGRATIONS_FILE } from "./integrations_backend.js";
+import { INTEGRATIONS_FILE, getPublicBaseUrl } from "./integrations_backend.js";
 import { anchorageMidnightUTC, googleCreds, googleAccessToken, getAdsSettings } from "./ads_backend.js";
 import * as fdb from "./financials_db.js";
 
@@ -390,6 +390,11 @@ export function syncAllFinancials() {
         }
       }
     }
+    for (const item of plaidCfg().items || []) {
+      if (!plaidCfg().clientId) break;
+      try { out[`plaid:${item.id}`] = { ok: true, count: await syncPlaidItem(item) }; }
+      catch (e) { out[`plaid:${item.id}`] = { ok: false, error: e.message }; console.error(`[financials] plaid:${item.id} sync failed:`, e.message); }
+    }
     for (const src of settings.sheets) {
       if (!src.sheetId) continue;
       const key = `sheet:${src.id}`;
@@ -548,6 +553,226 @@ export function gridToPayments({ grid, src }) {
   return { headers, mapping: map, rows, skipped };
 }
 
+// ── Instant updates + bank (Lee, 2026-11-30) ─────────────────────────────
+// PayPal and Wise call /api/financials-hooks/... the moment money moves, and
+// Plaid does the same for the bank (Zelle, Venmo, SwipeSimple deposits,
+// checks). A webhook is only a nudge: the payment itself is always fetched
+// from the provider's own API with our credentials, so a forged call can't
+// put anything into the books. Kurv documents no webhooks -- it stays on the
+// 3-hour sync. PayPal "send money" payments may not fire a webhook at all;
+// the 3-hour sync still catches those.
+const HOOKS_KEY = "financialsHooks";
+const hooksState = () => readAll()[HOOKS_KEY] || {};
+function saveHooksState(fn) { const all = readAll(); all[HOOKS_KEY] = fn(all[HOOKS_KEY] || {}); writeJson(INTEGRATIONS_FILE, all); }
+const hookUrl = (kind, id) => `${String(getPublicBaseUrl()).replace(/\/+$/, "")}/api/financials-hooks/${kind}${id ? "/" + id : ""}`;
+const nowIso = () => new Date().toISOString();
+
+// One source at a time; a burst of webhooks collapses into one run.
+const _oneRunning = new Map(), _oneTimers = new Map();
+function syncSoon(key, fn, ms = 4000) {
+  clearTimeout(_oneTimers.get(key));
+  _oneTimers.set(key, setTimeout(async () => {
+    if (_oneRunning.get(key)) { syncSoon(key, fn, ms); return; }
+    _oneRunning.set(key, true);
+    try { await fn(); } catch (e) { console.error(`[financials] ${key} instant sync failed:`, e.message); }
+    finally { _oneRunning.delete(key); }
+  }, ms));
+}
+async function matchAfterInstant() {
+  const sales = await loadSalesRecords().catch(() => []);
+  await fdb.matchUnmatchedPayments(sales).catch(e => console.error("[financials] match failed:", e.message));
+}
+
+// ── PayPal ──
+const PAYPAL_EVENTS = ["PAYMENT.CAPTURE.COMPLETED", "PAYMENT.CAPTURE.REFUNDED", "PAYMENT.SALE.COMPLETED", "PAYMENT.SALE.REFUNDED"];
+async function paypalApi(token, path, method = "GET", body) {
+  const r = await fetch(`${PAYPAL_API}${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`PayPal ${path.split("?")[0]}: ${j.message || j.name || r.status}`);
+  return j;
+}
+export async function ensurePaypalWebhook(acct) {
+  const token = await paypalToken(acct);
+  const url = hookUrl("paypal", acct.id);
+  const list = await paypalApi(token, "/v1/notifications/webhooks");
+  let hook = (list.webhooks || []).find(w => w.url === url);
+  if (!hook) hook = await paypalApi(token, "/v1/notifications/webhooks", "POST", { url, event_types: PAYPAL_EVENTS.map(name => ({ name })) });
+  saveHooksState(h => ({ ...h, paypal: { ...(h.paypal || {}), [acct.id]: { on: true, webhookId: hook.id, url, at: nowIso(), error: null } } }));
+  return hook.id;
+}
+async function paypalHookPayment(acct, type, id) {
+  if (!id) return;
+  const token = await paypalToken(acct);
+  const settings = getFinancialsSettings();
+  const base = { provider: "paypal", account: acct.label || "PayPal", status: "S" };
+  let row = null;
+  if (type === "PAYMENT.CAPTURE.COMPLETED") {
+    const c = await paypalApi(token, `/v2/payments/captures/${encodeURIComponent(id)}`);
+    if (c.status !== "COMPLETED") return;
+    const orderId = c.supplementary_data?.related_ids?.order_id;
+    const o = orderId ? await paypalApi(token, `/v2/checkout/orders/${encodeURIComponent(orderId)}`).catch(() => null) : null;
+    const payer = o?.payer || {};
+    const name = [payer.name?.given_name, payer.name?.surname].filter(Boolean).join(" ") || null;
+    const pu = o?.purchase_units?.[0] || {};
+    row = { ...base, id: `paypal:${acct.id}:${c.id}`, txnId: c.id, occurredAt: c.create_time, amount: Number(c.amount?.value || 0),
+      fee: c.seller_receivable_breakdown?.paypal_fee ? -Number(c.seller_receivable_breakdown.paypal_fee.value) : null,
+      currency: c.amount?.currency_code || "USD", kind: isOwn(settings, name, payer.email_address) ? "transfer" : "payment",
+      payerEmail: payer.email_address || null, payerName: name,
+      description: pu.description || (pu.items || []).map(i => i.name).filter(Boolean).join(", ") || null, raw: { code: "webhook", event: type, orderId: orderId || null } };
+  } else if (type === "PAYMENT.CAPTURE.REFUNDED") {
+    const rf = await paypalApi(token, `/v2/payments/refunds/${encodeURIComponent(id)}`);
+    if (rf.status !== "COMPLETED") return;
+    row = { ...base, id: `paypal:${acct.id}:${rf.id}`, txnId: rf.id, occurredAt: rf.create_time, amount: -Math.abs(Number(rf.amount?.value || 0)), fee: null,
+      currency: rf.amount?.currency_code || "USD", kind: "refund", payerEmail: null, payerName: null, description: rf.note_to_payer || "Refund", raw: { code: "webhook", event: type } };
+  } else if (type === "PAYMENT.SALE.COMPLETED") {
+    const sale = await paypalApi(token, `/v1/payments/sale/${encodeURIComponent(id)}`);
+    if (sale.state !== "completed") return;
+    const pay = sale.parent_payment ? await paypalApi(token, `/v1/payments/payment/${encodeURIComponent(sale.parent_payment)}`).catch(() => null) : null;
+    const pi = pay?.payer?.payer_info || {};
+    const name = [pi.first_name, pi.last_name].filter(Boolean).join(" ") || null;
+    row = { ...base, id: `paypal:${acct.id}:${sale.id}`, txnId: sale.id, occurredAt: sale.create_time, amount: Number(sale.amount?.total || 0),
+      fee: sale.transaction_fee ? -Number(sale.transaction_fee.value) : null, currency: sale.amount?.currency || "USD",
+      kind: isOwn(settings, name, pi.email) ? "transfer" : "payment", payerEmail: pi.email || null, payerName: name,
+      description: pay?.transactions?.[0]?.description || null, raw: { code: "webhook", event: type } };
+  } else if (type === "PAYMENT.SALE.REFUNDED") {
+    const rf = await paypalApi(token, `/v1/payments/refund/${encodeURIComponent(id)}`);
+    if (rf.state !== "completed") return;
+    row = { ...base, id: `paypal:${acct.id}:${rf.id}`, txnId: rf.id, occurredAt: rf.create_time, amount: -Math.abs(Number(rf.amount?.total || 0)), fee: null,
+      currency: rf.amount?.currency || "USD", kind: "refund", payerEmail: null, payerName: null, description: "Refund", raw: { code: "webhook", event: type } };
+  }
+  if (!row) return;
+  await fdb.upsertPayments(await withUsd([row]));
+  console.log(`[financials] PayPal ${type} ${row.amount} ${row.currency} saved instantly`);
+  await matchAfterInstant();
+}
+
+// ── Wise ──
+async function wiseSend(acct, path, method, body) {
+  const r = await fetch(`${WISE_API}${path}`, { method, headers: { Authorization: `Bearer ${acct.token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(`Wise: ${j?.errors?.[0]?.message || j?.error_description || j?.error || j?.message || `HTTP ${r.status}`}${r.status === 401 || r.status === 403 ? " (the API token may need Full access instead of Read only)" : ""}`);
+  return j;
+}
+export async function ensureWiseWebhook(acct) {
+  const url = hookUrl("wise", acct.id);
+  const ids = [];
+  try {
+    for (const prof of await wiseGet(acct, "/v2/profiles") || []) {
+      const subs = await wiseGet(acct, `/v3/profiles/${prof.id}/subscriptions`).catch(() => []);
+      let sub = (subs || []).find(x => x.delivery?.url === url);
+      if (!sub) sub = await wiseSend(acct, `/v3/profiles/${prof.id}/subscriptions`, "POST", { name: "PRA CRM Financials", trigger_on: "balances#credit", delivery: { version: "2.0.0", url } });
+      ids.push(sub.id);
+    }
+    saveHooksState(h => ({ ...h, wise: { ...(h.wise || {}), [acct.id]: { on: true, subscriptionIds: ids, url, at: nowIso(), error: null } } }));
+  } catch (e) {
+    saveHooksState(h => ({ ...h, wise: { ...(h.wise || {}), [acct.id]: { on: false, url, at: nowIso(), error: e.message } } }));
+    throw e;
+  }
+  return ids;
+}
+async function syncOneSource(kind, acct) {
+  const settings = getFinancialsSettings();
+  const key = `${kind}:${acct.id}`;
+  const state = (await fdb.getSourceStates()).find(s => s.key === key);
+  const fn = { paypal: syncPaypal, wise: syncWise, kurv: syncKurv }[kind];
+  const n = await fn(acct, settings, state);
+  console.log(`[financials] ${key} instant sync: ${n} rows`);
+  await matchAfterInstant();
+}
+
+// ── Bank (Plaid) ──
+// Deposits whose description holds one of these are money already counted
+// in a processor (its payout to the bank), so they're transfers, not sales.
+const DEFAULT_BANK_SKIP = ["paypal", "wise", "transferwise", "kurv"];
+const PLAID_HOSTS = { sandbox: "https://sandbox.plaid.com", production: "https://production.plaid.com" };
+function plaidCfg() { const c = readAll().financialsPlaid || {}; return { env: "production", items: [], skip: DEFAULT_BANK_SKIP, ...c }; }
+function savePlaid(fn) { const all = readAll(); all.financialsPlaid = fn(plaidCfg()); writeJson(INTEGRATIONS_FILE, all); }
+async function plaid(path, body) {
+  const c = plaidCfg();
+  if (!c.clientId || !c.secret) throw new Error("Plaid isn't set up -- paste its client ID and secret first");
+  const r = await fetch(`${PLAID_HOSTS[c.env] || PLAID_HOSTS.production}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_id: c.clientId, secret: c.secret, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Plaid: ${j.error_message || j.error_code || `HTTP ${r.status}`}`);
+  return j;
+}
+const titleCase = (s) => String(s || "").toLowerCase().replace(/\b[a-z]/g, m => m.toUpperCase()).trim();
+function bankRow(item, t, settings, skip) {
+  const desc = t.original_description || t.name || "";
+  const hay = `${desc} ${t.merchant_name || ""} ${(t.counterparties || []).map(c => c.name).join(" ")}`.toLowerCase();
+  // Plaid amounts: positive = money out of the account, negative = money in.
+  const inflow = t.amount < 0;
+  const zelle = /zelle\s+(?:payment\s+)?from\s+(.+?)(?:\s+(?:on|conf|ref|for)\b|\s+[A-Z0-9]{8,}|$)/i.exec(desc);
+  const payerName = zelle ? titleCase(zelle[1]) : (t.counterparties?.[0]?.name || null);
+  const kind = !inflow ? "sent" : (skip.some(s => s && hay.includes(String(s).toLowerCase())) || isOwn(settings, payerName, null)) ? "transfer" : "payment";
+  return {
+    id: `plaid:${item.id}:${t.transaction_id}`, provider: "bank", account: item.label || item.institution || "Bank", txnId: t.transaction_id,
+    occurredAt: t.datetime || t.authorized_datetime || `${t.date}T12:00:00-09:00`, amount: -Number(t.amount), fee: null,
+    currency: t.iso_currency_code || "USD", kind, status: "posted", payerEmail: null, payerName, description: desc || null,
+    raw: { account: t.account_id, category: t.personal_finance_category?.primary || null },
+  };
+}
+async function syncPlaidItem(item) {
+  const key = `plaid:${item.id}`;
+  try {
+    let cursor = item.cursor || null;
+    const changed = [], removed = [];
+    for (let i = 0; i < 100; i++) {
+      const j = await plaid("/transactions/sync", { access_token: item.accessToken, ...(cursor ? { cursor } : {}), count: 500 });
+      changed.push(...(j.added || []), ...(j.modified || []));
+      removed.push(...(j.removed || []));
+      cursor = j.next_cursor;
+      if (!j.has_more) break;
+    }
+    const settings = getFinancialsSettings(), skip = plaidCfg().skip || DEFAULT_BANK_SKIP;
+    const rows = changed.filter(t => !t.pending).map(t => bankRow(item, t, settings, skip));
+    if (rows.length) await fdb.upsertPayments(await withUsd(rows));
+    for (const r of removed) await fdb.deleteMissing(`plaid:${item.id}:${r.transaction_id}`, []);
+    savePlaid(c => ({ ...c, items: c.items.map(x => x.id === item.id ? { ...x, cursor } : x) }));
+    await fdb.setSourceState(key, { syncedThrough: nowIso(), count: rows.length });
+    return rows.length;
+  } catch (e) {
+    await fdb.setSourceState(key, { error: e.message }).catch(() => {});
+    throw e;
+  }
+}
+// Re-applies the skip list to every bank row already saved (after it changes).
+async function reclassifyBankRows() {
+  const settings = getFinancialsSettings(), skip = plaidCfg().skip || DEFAULT_BANK_SKIP;
+  const rows = await fdb.bankRowsForReclassify();
+  for (const r of rows) {
+    if (Number(r.amount) <= 0) continue;
+    const hay = String(r.description || "").toLowerCase();
+    const kind = (skip.some(s => s && hay.includes(String(s).toLowerCase())) || isOwn(settings, r.payer_name, null)) ? "transfer" : "payment";
+    if (kind !== r.kind) await fdb.setPaymentKind(r.id, kind);
+  }
+}
+function plaidPublic() {
+  const c = plaidCfg();
+  return { clientId: c.clientId || "", secretSet: !!c.secret, env: c.env, skip: c.skip, items: (c.items || []).map(x => ({ id: x.id, label: x.label || "", institution: x.institution || "", accounts: x.accounts || [] })) };
+}
+
+// Public webhook endpoints (no CRM login -- each one only triggers a fetch
+// from the provider with our own credentials).
+async function handleFinancialsHook(req, res, p) {
+  const m = /^\/api\/financials-hooks\/(paypal|wise|plaid)(?:\/([^/]+))?$/.exec(p);
+  if (!m || req.method !== "POST") return sendJson(res, 404, { error: "Not found" });
+  const body = await readJsonBody(req).catch(() => ({}));
+  sendJson(res, 200, { ok: true });
+  const settings = getFinancialsSettings();
+  if (m[1] === "paypal") {
+    const acct = settings.paypal.find(a => a.id === m[2]);
+    const type = body?.event_type;
+    if (acct && PAYPAL_EVENTS.includes(type)) paypalHookPayment(acct, type, body?.resource?.id).catch(e => console.error("[financials] PayPal webhook failed:", e.message));
+  } else if (m[1] === "wise") {
+    const acct = settings.wise.find(a => a.id === m[2]);
+    if (acct) syncSoon(`wise:${acct.id}`, () => syncOneSource("wise", acct));
+  } else {
+    const item = (plaidCfg().items || []).find(x => x.itemId === body?.item_id);
+    if (item && body?.webhook_type === "TRANSACTIONS") syncSoon(`plaid:${item.id}`, async () => { await syncPlaidItem(item); await matchAfterInstant(); });
+  }
+  return true;
+}
+
 // ── Routes ─────────────────────────────────────────────────────────────
 function maskedSettings() {
   const s = getFinancialsSettings();
@@ -559,11 +784,14 @@ function maskedSettings() {
     inboxes: gmailInboxes(),
     sheets: s.sheets,
     ownNames: s.ownNames,
+    hooks: { paypal: hooksState().paypal || {}, wise: hooksState().wise || {} },
+    plaid: plaidPublic(),
   };
 }
 export async function handleFinancialsRequest(req, res, url) {
   const p = url.pathname;
   if (!p.startsWith("/api/financials")) return false;
+  if (p.startsWith("/api/financials-hooks/")) return handleFinancialsHook(req, res, p);
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
   if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
@@ -631,6 +859,64 @@ export async function handleFinancialsRequest(req, res, url) {
       // A newly connected account starts syncing right away.
       syncAllFinancials().catch(e => console.error("[financials] sync failed:", e.message));
       return sendJson(res, 200, { ok: true, ...maskedSettings() });
+    }
+    // Instant updates: register the PayPal webhook / Wise subscription for one account.
+    if (p === "/api/financials/instant-updates" && req.method === "POST") {
+      const { kind, id } = await readJsonBody(req);
+      const settings = getFinancialsSettings();
+      const acct = (kind === "paypal" ? settings.paypal : kind === "wise" ? settings.wise : []).find(a => a.id === id);
+      if (!acct) return sendJson(res, 404, { error: "Account not found" });
+      try {
+        if (kind === "paypal") await ensurePaypalWebhook(acct); else await ensureWiseWebhook(acct);
+      } catch (e) {
+        if (kind === "paypal") saveHooksState(h => ({ ...h, paypal: { ...(h.paypal || {}), [acct.id]: { on: false, at: nowIso(), error: e.message } } }));
+        return sendJson(res, 400, { error: e.message });
+      }
+      return sendJson(res, 200, { ok: true, hooks: { paypal: hooksState().paypal || {}, wise: hooksState().wise || {} } });
+    }
+    // ── Bank (Plaid) ──
+    if (p === "/api/financials/plaid/config" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      const skipBefore = JSON.stringify(plaidCfg().skip);
+      savePlaid(c => ({
+        ...c,
+        clientId: body.clientId !== undefined ? String(body.clientId).trim() : c.clientId,
+        secret: String(body.secret || "").trim() || c.secret,
+        env: body.env === "sandbox" ? "sandbox" : body.env === "production" ? "production" : c.env,
+        skip: Array.isArray(body.skip) ? body.skip.map(x => String(x).trim().toLowerCase()).filter(Boolean) : c.skip,
+      }));
+      if (JSON.stringify(plaidCfg().skip) !== skipBefore) await reclassifyBankRows();
+      return sendJson(res, 200, { ok: true, plaid: plaidPublic() });
+    }
+    if (p === "/api/financials/plaid/link-token" && req.method === "POST") {
+      const j = await plaid("/link/token/create", {
+        client_name: "Pacific Rim Athletics CRM", language: "en", country_codes: ["US"], user: { client_user_id: String(me.id) },
+        products: ["transactions"], transactions: { days_requested: 730 }, webhook: hookUrl("plaid"),
+      });
+      return sendJson(res, 200, { linkToken: j.link_token });
+    }
+    if (p === "/api/financials/plaid/exchange" && req.method === "POST") {
+      const { publicToken, institution, accounts } = await readJsonBody(req);
+      const j = await plaid("/item/public_token/exchange", { public_token: publicToken });
+      const item = { id: randomUUID(), itemId: j.item_id, accessToken: j.access_token, institution: String(institution || "Bank"), label: String(institution || "Bank"),
+        accounts: (Array.isArray(accounts) ? accounts : []).map(a => `${a.name || ""}${a.mask ? " ··" + a.mask : ""}`.trim()).filter(Boolean), cursor: null, createdAt: nowIso() };
+      savePlaid(c => ({ ...c, items: [...(c.items || []), item] }));
+      syncPlaidItem(item).then(matchAfterInstant).catch(e => console.error("[financials] first bank sync failed:", e.message));
+      return sendJson(res, 200, { ok: true, plaid: plaidPublic() });
+    }
+    if (p === "/api/financials/plaid/remove" && req.method === "POST") {
+      const { id } = await readJsonBody(req);
+      const item = (plaidCfg().items || []).find(x => x.id === id);
+      if (!item) return sendJson(res, 404, { error: "Not found" });
+      await plaid("/item/remove", { access_token: item.accessToken }).catch(() => {});
+      savePlaid(c => ({ ...c, items: (c.items || []).filter(x => x.id !== id) }));
+      await fdb.deleteMissing(`plaid:${id}:`, []);
+      await fdb.resetSourceState(`plaid:${id}`);
+      return sendJson(res, 200, { ok: true, plaid: plaidPublic() });
+    }
+    // Every deposit label the bank has sent, so Lee can pick what counts.
+    if (p === "/api/financials/plaid/labels" && req.method === "GET") {
+      return sendJson(res, 200, { labels: await fdb.bankDepositLabels(), skip: plaidCfg().skip });
     }
     if (p === "/api/financials/sync" && req.method === "POST") {
       syncAllFinancials().catch(e => console.error("[financials] sync failed:", e.message));
