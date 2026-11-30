@@ -2130,7 +2130,7 @@
                 <span class="compose-tab-group">
                   <button type="button" data-ch="email" class="${state.composeView === 'compose' && state.composeChannel === 'email' ? 'active' : ''} ${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}">${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Email'}</button>
                   ${state.aiAssistAvailable ? `<button type="button" class="ai-gen-btn" data-ai-ch="email" title="Generate email with AI">${SPARKLE_ICON}</button>` : ''}
-                  <button type="button" class="emb-open-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Builder</button>
+                  <button type="button" class="emb-open-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Email Builder</button>
                 </span>
                 <span class="compose-tab-group">
                   <button type="button" data-ch="sms" class="${state.composeView === 'compose' && state.composeChannel === 'sms' ? 'active' : ''}">SMS</button>
