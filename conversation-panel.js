@@ -2131,7 +2131,6 @@
                 <span class="compose-tab-group">
                   <button type="button" data-ch="email" class="${state.composeView === 'compose' && state.composeChannel === 'email' ? 'active' : ''} ${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}">${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Email'}</button>
                   ${state.aiAssistAvailable ? `<button type="button" class="ai-gen-btn" data-ai-ch="email" title="Generate email with AI">${SPARKLE_ICON}</button>` : ''}
-                  <button type="button" class="emb-open-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Email Builder</button>
                 </span>
                 <span class="compose-tab-group">
                   <button type="button" data-ch="sms" class="${state.composeView === 'compose' && state.composeChannel === 'sms' ? 'active' : ''}">SMS</button>
@@ -2146,7 +2145,7 @@
           ${state.composeView === 'summary' ? `
             <div class="ai-summary-panel" id="aiSummaryPanel"><div class="pra-muted">Loading summary…</div></div>
           ` : `
-            ${state.composeChannel === 'email' ? `<input class="pra-input" id="composeSubject" placeholder="Subject" style="margin-bottom:8px"/>` : ''}
+            ${state.composeChannel === 'email' ? `<div class="compose-subject-row"><input class="pra-input" id="composeSubject" placeholder="Subject"/><button type="button" class="pra-btn pra-btn-outline compose-mini-btn emb-subject-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Email Builder</button></div>` : ''}
             ${contactId && state.composePendingMediaByContact[contactId] ? `
               <div class="compose-attachment-preview">
                 <img src="${escapeHtml(state.composePendingMediaByContact[contactId])}" alt=""/>
@@ -2349,8 +2348,6 @@
           render();
         });
         container.querySelectorAll('.ai-gen-btn').forEach(btn => btn.onclick = () => generateAiContent(btn.dataset.aiCh, btn));
-        const embBtn = cq('#composeEmailBuilderBtn');
-        if (embBtn) embBtn.onclick = (e) => { e.stopPropagation(); openEmailBuilder(); };
       }
       if (state.composeChannel === 'email' && state.composeReplyTo) {
         const quoteFrame = cq('#composeQuoteFrame');
@@ -2366,6 +2363,8 @@
         // THIS contact -- see composeDraftByContact's own comment for why.
         const bodyEl = cq('#composeBody');
         if (bodyEl && contactId) bodyEl.addEventListener('input', () => { state.composeDraftByContact[contactId] = bodyEl.value; });
+        const embBtn = cq('#composeEmailBuilderBtn');
+        if (embBtn) embBtn.onclick = (e) => { e.stopPropagation(); openEmailBuilder(); };
         const sendBtn = cq('#composeSendBtn'); if (sendBtn) sendBtn.onclick = () => (vnActive() ? sendVoiceNote() : sendComposeMessage());
         const voiceBtn = cq('#composeVoiceBtn'); if (voiceBtn) voiceBtn.onclick = (e) => { e.stopPropagation(); startVoiceNote(); };
         const vnTrash = cq('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };

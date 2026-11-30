@@ -1363,8 +1363,10 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* ── Email builder (conversation-panel.js openEmailBuilder, 2026-11-30) ──
    Full-screen Gmail-style compose. Sits under modals (600) so the contact
    popup opened from its name button shows on top. */
-.emb-open-btn { background: none; border: none; color: var(--pra-white); cursor: pointer; padding: 4px 8px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 700 .8rem var(--font-primary); white-space: nowrap; }
-.emb-open-btn:hover { background: var(--pra-blue-dim); }
+/* Email Builder button: right of the Subject box, same outline look as the voice-note button. */
+.compose-subject-row { display: flex; align-items: stretch; gap: 6px; margin-bottom: 8px; flex-shrink: 0; }
+.compose-subject-row #composeSubject { flex: 1; min-width: 0; }
+.compose-subject-row .emb-subject-btn { width: auto; height: auto; min-height: 37px; padding: 0 12px; font: 700 .8rem var(--font-primary); white-space: nowrap; }
 html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-screen { position: fixed; inset: 0; z-index: 590; background: var(--pra-black-soft); color: var(--pra-white); display: flex; flex-direction: column; font-family: var(--font-primary); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 .emb-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--pra-border); }
