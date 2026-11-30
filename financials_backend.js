@@ -646,6 +646,60 @@ async function paypalHookPayment(acct, type, id) {
   await matchAfterInstant();
 }
 
+// ── PayPal IPN (Lee, 2026-11-30) ──
+// REST webhooks never fire for "send money" payments; PayPal's older IPN
+// does. Lee pastes /api/financials-hooks/paypal-ipn/<acctId> into PayPal >
+// Account Settings > Notifications > Instant payment notifications. Every
+// message is posted back to PayPal (_notify-validate) and only a VERIFIED
+// one is saved, so a forged call can't put anything into the books. Same
+// row id as the transaction-search sync (paypal:<acct>:<txn_id>), so the
+// 3-hour sync later just overwrites it -- nothing is counted twice.
+const IPN_VERIFY_URL = "https://ipnpb.paypal.com/cgi-bin/webscr";
+const IPN_MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+function ipnDate(s) {
+  // "11:15:02 Nov 30, 2026 PST"
+  const m = /(\d{1,2}):(\d{2}):(\d{2})\s+([A-Za-z]{3})\s+(\d{1,2}),\s+(\d{4})\s+(PST|PDT)/.exec(String(s || ""));
+  if (!m) return nowIso();
+  const off = m[7] === "PDT" ? 7 : 8;
+  return new Date(Date.UTC(+m[6], IPN_MONTHS[m[4]] ?? 0, +m[5], +m[1] + off, +m[2], +m[3])).toISOString();
+}
+function readRawBody(req, limit = 100000) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.setEncoding("utf8");
+    req.on("data", c => { data += c; if (data.length > limit) { reject(new Error("too big")); req.destroy(); } });
+    req.on("end", () => resolve(data));
+    req.on("error", reject);
+  });
+}
+async function paypalIpnPayment(acct, raw) {
+  const v = await fetch(IPN_VERIFY_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "PRA-CRM-IPN" }, body: "cmd=_notify-validate&" + raw });
+  const verdict = (await v.text()).trim();
+  const f = Object.fromEntries(new URLSearchParams(raw));
+  saveHooksState(h => ({ ...h, ipn: { ...(h.ipn || {}), [acct.id]: { lastAt: nowIso(), verdict, txnType: f.txn_type || null, status: f.payment_status || null } } }));
+  if (verdict !== "VERIFIED") { console.error(`[financials] PayPal IPN not verified (${verdict})`); return; }
+  if (!f.txn_id || f.mc_gross == null) return;
+  const st = String(f.payment_status || "");
+  let kind;
+  if (st === "Completed") kind = "payment";
+  else if (st === "Refunded") kind = "refund";
+  else if (st === "Reversed" || st === "Canceled_Reversal") kind = "chargeback";
+  else return; // Pending/Denied/etc. -- the 3-hour sync records the final state
+  const amount = Number(f.mc_gross);
+  const name = [f.first_name, f.last_name].filter(Boolean).join(" ") || f.payer_business_name || null;
+  if (kind === "payment" && (amount <= 0 || isOwn(getFinancialsSettings(), name, f.payer_email))) kind = amount > 0 ? "transfer" : "sent";
+  const row = {
+    id: `paypal:${acct.id}:${f.txn_id}`, provider: "paypal", account: acct.label || "PayPal", txnId: f.txn_id,
+    occurredAt: ipnDate(f.payment_date), amount, fee: f.mc_fee ? -Math.abs(Number(f.mc_fee)) : null,
+    currency: f.mc_currency || "USD", kind, status: "S", payerEmail: f.payer_email || null, payerName: name,
+    description: f.memo || f.item_name || f.transaction_subject || null,
+    raw: { code: "ipn", txnType: f.txn_type || null, parentTxn: f.parent_txn_id || null, payerId: f.payer_id || null },
+  };
+  await fdb.upsertPayments(await withUsd([row]));
+  console.log(`[financials] PayPal IPN ${f.txn_type} ${row.amount} ${row.currency} saved instantly`);
+  await matchAfterInstant();
+}
+
 // ── Wise ──
 async function wiseSend(acct, path, method, body) {
   const r = await fetch(`${WISE_API}${path}`, { method, headers: { Authorization: `Bearer ${acct.token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -754,8 +808,15 @@ function plaidPublic() {
 // Public webhook endpoints (no CRM login -- each one only triggers a fetch
 // from the provider with our own credentials).
 async function handleFinancialsHook(req, res, p) {
-  const m = /^\/api\/financials-hooks\/(paypal|wise|plaid)(?:\/([^/]+))?$/.exec(p);
+  const m = /^\/api\/financials-hooks\/(paypal-ipn|paypal|wise|plaid)(?:\/([^/]+))?$/.exec(p);
   if (!m || req.method !== "POST") return sendJson(res, 404, { error: "Not found" });
+  if (m[1] === "paypal-ipn") {
+    const raw = await readRawBody(req).catch(() => "");
+    res.writeHead(200, { "Content-Type": "text/plain" }); res.end("OK");
+    const acct = getFinancialsSettings().paypal.find(a => a.id === m[2]);
+    if (acct && raw) paypalIpnPayment(acct, raw).catch(e => console.error("[financials] PayPal IPN failed:", e.message));
+    return true;
+  }
   const body = await readJsonBody(req).catch(() => ({}));
   sendJson(res, 200, { ok: true });
   const settings = getFinancialsSettings();
@@ -784,7 +845,7 @@ function maskedSettings() {
     inboxes: gmailInboxes(),
     sheets: s.sheets,
     ownNames: s.ownNames,
-    hooks: { paypal: hooksState().paypal || {}, wise: hooksState().wise || {} },
+    hooks: { paypal: hooksState().paypal || {}, wise: hooksState().wise || {}, ipn: hooksState().ipn || {}, ipnUrls: Object.fromEntries(s.paypal.filter(a => a.id).map(a => [a.id, hookUrl("paypal-ipn", a.id)])) },
     plaid: plaidPublic(),
   };
 }
@@ -872,7 +933,7 @@ export async function handleFinancialsRequest(req, res, url) {
         if (kind === "paypal") saveHooksState(h => ({ ...h, paypal: { ...(h.paypal || {}), [acct.id]: { on: false, at: nowIso(), error: e.message } } }));
         return sendJson(res, 400, { error: e.message });
       }
-      return sendJson(res, 200, { ok: true, hooks: { paypal: hooksState().paypal || {}, wise: hooksState().wise || {} } });
+      return sendJson(res, 200, { ok: true, hooks: maskedSettings().hooks });
     }
     // ── Bank (Plaid) ──
     if (p === "/api/financials/plaid/config" && req.method === "POST") {

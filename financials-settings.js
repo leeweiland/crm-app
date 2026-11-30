@@ -21,6 +21,21 @@
       ${h?.error ? `<span style="color:var(--pra-red,#e5484d)">${esc(h.error)}</span>` : '<span class="pra-muted">Off -- syncs every 3 hours</span>'}</div>`;
   }
 
+  // PayPal IPN (2026-11-30): catches "send money" payments the webhook never sees.
+  function ipnLine(a) {
+    const url = a.id && state.hooks?.ipnUrls?.[a.id];
+    if (!url) return '';
+    const last = (state.hooks?.ipn || {})[a.id];
+    const lastTxt = last?.lastAt ? `Last IPN ${new Date(last.lastAt).toLocaleString()}${last.verdict === 'VERIFIED' ? '' : ` (${esc(last.verdict || '')})`}` : 'No IPN received yet';
+    return `<div style="font-size:.78rem;margin-top:4px">
+      <div class="pra-muted">Send-money payments: paste this into PayPal &gt; Account Settings &gt; Notifications &gt; Instant payment notifications</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px">
+        <input class="pra-input" readonly value="${esc(url)}" style="flex:1;min-width:260px;font-size:.78rem" onclick="this.select()">
+        <button class="pra-btn pra-btn-ghost pra-btn-sm" onclick="navigator.clipboard.writeText('${esc(url)}');this.textContent='Copied'">Copy</button>
+      </div>
+      <div style="margin-top:2px;${last?.verdict === 'VERIFIED' ? 'color:#39ff14' : ''}" class="${last?.verdict === 'VERIFIED' ? '' : 'pra-muted'}">${lastTxt}</div></div>`;
+  }
+
   function statusLine(key) {
     const st = state.states.find(s => s.key === key);
     if (!st) return '<span class="pra-muted">Not synced yet.</span>';
@@ -54,6 +69,7 @@
           </div>
           <div style="font-size:.78rem;margin-top:6px">${a.id ? statusLine('paypal:' + a.id) : '<span class="pra-muted">Save to connect.</span>'}</div>
           ${instantLine('paypal', a)}
+          ${ipnLine(a)}
         </div>`).join('')}
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddPaypal">+ Add PayPal account</button>
 
