@@ -1355,3 +1355,48 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
   .chat-panel-header .chat-booking-link { display: flex; flex-direction: column; gap: 5px; }
   .chat-panel-header .cbl-sep { display: none; }
 }
+
+/* ── Email builder (conversation-panel.js openEmailBuilder, 2026-11-30) ──
+   Full-screen Gmail-style compose. Sits under modals (600) so the contact
+   popup opened from its name button shows on top. */
+.emb-open-btn { background: none; border: none; color: var(--pra-white); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.emb-open-btn:hover { background: var(--pra-blue-dim); }
+html.emb-open, html.emb-open body { overflow: hidden; }
+.emb-screen { position: fixed; inset: 0; z-index: 590; background: var(--pra-black-soft); color: var(--pra-white); display: flex; flex-direction: column; font-family: var(--font-primary); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.emb-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--pra-border); }
+.emb-back { background: none; border: none; color: var(--pra-white); font-size: 1.45rem; line-height: 1; cursor: pointer; padding: 2px 6px 2px 0; }
+.emb-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.emb-who .pra-badge { flex-shrink: 0; }
+.emb-screen a.emb-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 12px; border: 1.5px solid #009bff; border-radius: 10px; background: rgba(0,155,255,.14); box-shadow: 0 0 10px 1px rgba(0,155,255,.55); text-decoration: none; color: var(--pra-white); }
+.emb-screen a.emb-name:hover { background: rgba(0,155,255,.24); text-decoration: none; color: var(--pra-white); }
+.emb-name-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.emb-screen a.emb-name .cpn-chev { flex: none; font-size: 1.35em; font-weight: 800; line-height: 1; color: #7fd0ff; text-shadow: 0 0 6px rgba(0,155,255,.9); }
+.emb-icon-btn { background: none; border: none; color: var(--pra-white); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; }
+.emb-icon-btn:hover { background: var(--pra-blue-dim); }
+.emb-icon-btn:disabled { opacity: .4; }
+.emb-send { display: inline-flex; align-items: center; gap: 6px; background: var(--pra-blue); color: #fff; border: none; border-radius: 20px; padding: 8px 16px; font: 700 .85rem var(--font-primary); cursor: pointer; }
+.emb-send svg { width: 16px; height: 16px; }
+.emb-send:disabled { opacity: .5; cursor: default; }
+.emb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; }
+.emb-row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 18px; border-bottom: 1px solid var(--pra-border); font-size: .95rem; }
+.emb-lbl { color: var(--pra-dim); width: 46px; flex: none; }
+.emb-val { color: var(--pra-white); }
+.emb-from-select { max-width: 260px; }
+.emb-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--pra-border); border-radius: 18px; padding: 5px 12px; font-weight: 700; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.emb-chip-mail { color: var(--pra-dim); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.emb-warn { color: var(--pra-red); }
+.emb-subject { flex: 1; background: none; border: none; outline: none; color: var(--pra-white); font: 700 1.1rem var(--font-primary); padding: 8px 0; }
+.emb-subject::placeholder { color: var(--pra-dim); font-weight: 400; }
+.emb-tools { position: sticky; top: 0; z-index: 2; background: var(--pra-black-soft); display: flex; align-items: center; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--pra-border); overflow-x: auto; scrollbar-width: none; }
+.emb-tools::-webkit-scrollbar { display: none; }
+.emb-tool { flex: none; min-width: 36px; height: 34px; background: none; border: none; border-radius: 8px; color: var(--pra-white); font: 1rem Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+.emb-tool:hover { background: var(--pra-blue-dim); }
+.emb-tool.on { background: var(--pra-blue-dim); color: var(--pra-blue); }
+.emb-btn-ic { font: 700 .72rem var(--font-primary); background: var(--pra-blue); color: #fff; border-radius: 12px; padding: 3px 9px; }
+.emb-sep { flex: none; width: 1px; height: 20px; background: var(--pra-border); margin: 0 4px; }
+.emb-body { flex: 1; min-height: 240px; padding: 18px; outline: none; font: 400 1rem/1.55 Arial, Helvetica, sans-serif; color: var(--pra-white); word-wrap: break-word; }
+.emb-body:empty::before { content: attr(data-ph); color: var(--pra-dim); }
+.emb-body a { color: var(--pra-blue); }
+.emb-body img { max-width: 100%; height: auto; border-radius: 6px; }
+.emb-body ul, .emb-body ol { padding-left: 26px; }
+@media (max-width: 600px) { .emb-send span { display: none; } .emb-send { padding: 9px 12px; } }

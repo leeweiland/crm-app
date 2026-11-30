@@ -69,6 +69,8 @@
   // Four-point sparkle -- AI draft buttons next to Send Email/Send SMS.
   const SPARKLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.6 5.4 2.2 7 7.6 7.6-5.4.6-7 2.2-7.6 7.6-.6-5.4-2.2-7-7.6-7.6C9.8 9 11.4 7.4 12 2Z"/><path d="M19 17c.25 1.9.85 2.5 2.75 2.75C19.85 20 19.25 20.6 19 22.5c-.25-1.9-.85-2.5-2.75-2.75C18.15 19.5 18.75 18.9 19 17Z"/></svg>';
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/></svg>';
+  // Email builder button (next to the Email tab): a page with lines + pen.
+  const EMB_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="m3.5 6.5 8.5 6 8.5-6" stroke="#009bff" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 12 20 4l-4.5 16-3.5-6.5L4 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m12 13.5 3.5-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const PAPERCLIP_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CALENDAR_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -1498,6 +1500,184 @@
       } catch (err) { showToast(err.message || 'Could not attach that file', true); }
       finally { if (tile?.isConnected) { tile.disabled = false; if (label) label.textContent = 'Picture or GIF'; } }
     }
+    // ── Email builder (Lee, 2026-11-30) ───────────────────────────────────
+    // Full-screen Gmail-style compose for staff: back arrow + badge + name on
+    // top, then From / To / Subject, a formatting bar and a rich body.
+    // Nothing is kept as a draft -- closing it throws the email away.
+    let embEl = null, embRange = null, embContactId = null;
+    function embKey(e) { if (e.key === 'Escape' && embEl) { e.preventDefault(); closeEmailBuilder(false); } }
+    function embHasContent() {
+      if (!embEl) return false;
+      const b = embEl.querySelector('#embBody');
+      return !!(b.innerText.trim() || b.querySelector('img') || embEl.querySelector('#embSubject').value.trim());
+    }
+    function closeEmailBuilder(force) {
+      if (!embEl) return;
+      if (!force && embHasContent() && !confirm('Discard this email?')) return;
+      embEl.remove(); embEl = null; embRange = null; embContactId = null;
+      document.removeEventListener('keydown', embKey, true);
+      document.documentElement.classList.remove('emb-open');
+    }
+    function embSaveRange() {
+      const sel = window.getSelection(), body = embEl?.querySelector('#embBody');
+      if (sel && sel.rangeCount && body && body.contains(sel.anchorNode)) embRange = sel.getRangeAt(0).cloneRange();
+    }
+    function embRestoreRange() {
+      const body = embEl.querySelector('#embBody');
+      body.focus();
+      if (embRange) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(embRange); }
+    }
+    function embExec(cmd, val) { embRestoreRange(); document.execCommand(cmd, false, val); embSaveRange(); embSync(); }
+    function embAbsUrl(u) { return /^https?:/i.test(u) ? u : location.origin + (u.startsWith('/') ? '' : '/') + u; }
+    function embSync() {
+      if (!embEl) return;
+      ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(c => {
+        const b = embEl.querySelector(`[data-emb="${c}"]`);
+        let on = false; try { on = document.queryCommandState(c); } catch {}
+        if (b) b.classList.toggle('on', !!on);
+      });
+    }
+    function openEmailBuilder() {
+      const contact = getContact(), contactId = state.contactId;
+      if (!contact || !contactId) return;
+      closeEmailBuilder(true);
+      if (mkWhich) closeComposeMk(false);
+      embContactId = contactId;
+      const me = config.currentUser || {}, team = config.teamUsers || [];
+      const name = (config.getDisplayName ? (config.getDisplayName() || '') : '') || `${contact.first || ''} ${contact.last || ''}`.trim() || contact.email || 'Contact';
+      const fromHtml = me.role === 'admin' && team.length > 1
+        ? `<select class="pra-select emb-from-select" id="embFrom">${team.map(u => `<option value="${u.id}" ${u.id === me.id ? 'selected' : ''}>${escapeHtml(u.first)} ${escapeHtml(u.last)}</option>`).join('')}</select>`
+        : `<span class="emb-val">${escapeHtml(`${me.first || ''} ${me.last || ''}`.trim() || me.email || 'You')}</span>`;
+      const tool = (k, title, inner) => `<button type="button" class="emb-tool" data-emb="${k}" title="${title}">${inner}</button>`;
+      const replyTo = state.composeReplyTo;
+      embEl = document.createElement('div');
+      embEl.className = 'emb-screen';
+      embEl.innerHTML = `
+        <div class="emb-top">
+          <button type="button" class="emb-back" id="embBack" title="Back">&larr;</button>
+          <span class="emb-who">
+            <span class="pra-badge pra-badge-${escapeHtml(contact.programType || '')}">${contact.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
+            <a class="chat-panel-name emb-name" id="embName" role="button" tabindex="0" title="Open contact details"><span class="emb-name-txt">${escapeHtml(name)}</span><span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
+          </span>
+          
+          <button type="button" class="emb-send" id="embSend" title="Send" ${contact.email ? '' : 'disabled'}>${SEND_ICON}<span>Send</span></button>
+        </div>
+        <div class="emb-scroll">
+          <div class="emb-row"><span class="emb-lbl">From</span>${fromHtml}</div>
+          <div class="emb-row"><span class="emb-lbl">To</span>${contact.email ? `<span class="emb-chip">${escapeHtml(name)} <span class="emb-chip-mail">${escapeHtml(contact.email)}</span></span>` : '<span class="emb-warn">This contact has no email on file.</span>'}</div>
+          <div class="emb-row"><input class="emb-subject" id="embSubject" placeholder="Subject" autocomplete="off"/></div>
+          <div class="emb-tools" id="embTools">
+            ${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('underline', 'Underline', '<u>U</u>')}
+            <span class="emb-sep"></span>
+            ${tool('insertUnorderedList', 'Bullet list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="5" cy="7" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/><path d="M9 7h11M9 12h11M9 17h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+            ${tool('insertOrderedList', 'Numbered list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><text x="2.5" y="9" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">1</text><text x="2.5" y="15" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">2</text><text x="2.5" y="21" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">3</text><path d="M9 7h11M9 13h11M9 19h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+            <span class="emb-sep"></span>
+            ${tool('link', 'Link', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>')}
+            ${tool('button', 'Button (link)', '<span class="emb-btn-ic">Button</span>')}
+            ${tool('picture', 'Picture', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg>')}
+            ${tool('removeFormat', 'Clear formatting', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M6 5h12M12 5l-3 14M4 20 20 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+          </div>
+          <div class="emb-body" id="embBody" contenteditable="true" data-ph="Compose email"></div>
+        </div>`;
+      document.body.appendChild(embEl);
+      document.documentElement.classList.add('emb-open');
+      document.addEventListener('keydown', embKey, true);
+      const body = embEl.querySelector('#embBody'), subj = embEl.querySelector('#embSubject');
+      if (replyTo?.subject) subj.value = replyTo.subject;
+      embEl.querySelector('#embBack').onclick = () => closeEmailBuilder(false);
+      // Name opens the contact popup (it sits above this screen).
+      embEl.querySelector('#embName').onclick = () => config.onOpenContactOverlay?.(contactId);
+      body.addEventListener('keyup', () => { embSaveRange(); embSync(); });
+      body.addEventListener('mouseup', () => { embSaveRange(); embSync(); });
+      body.addEventListener('input', () => { embSaveRange(); embSync(); });
+      body.addEventListener('blur', embSaveRange);
+      // Pasted text comes in plain, so other sites' colors/fonts never ride along.
+      body.addEventListener('paste', (e) => {
+        const t = e.clipboardData?.getData('text/plain');
+        if (t == null) return;
+        e.preventDefault();
+        document.execCommand('insertText', false, t);
+      });
+      const tools = embEl.querySelector('#embTools');
+      // mousedown preventDefault keeps the body's selection while tapping tools.
+      tools.addEventListener('mousedown', (e) => { if (e.target.closest('.emb-tool')) e.preventDefault(); });
+      tools.addEventListener('click', (e) => {
+        const b = e.target.closest('.emb-tool'); if (!b) return;
+        const k = b.dataset.emb;
+        if (k === 'link') {
+          const sel = embRange && !embRange.collapsed ? embRange.toString() : '';
+          let url = prompt('Link address', 'https://'); if (!url || url === 'https://') return;
+          if (!/^(https?:|mailto:|tel:)/i.test(url)) url = 'https://' + url;
+          if (sel) embExec('createLink', url);
+          else embExec('insertHTML', `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>&nbsp;`);
+          return;
+        }
+        if (k === 'button') {
+          const label = prompt('Button text', 'Book your call'); if (!label) return;
+          let url = prompt('Button link', 'https://'); if (!url || url === 'https://') return;
+          if (!/^(https?:|mailto:|tel:)/i.test(url)) url = 'https://' + url;
+          // Own line: break before (unless the line is empty), button, break after.
+          embRestoreRange();
+          const lineText = embRange ? (embRange.startContainer.textContent || '').trim() : '';
+          if (lineText) document.execCommand('insertParagraph');
+          document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 24px;border-radius:24px;background:#009bff;color:#ffffff;text-decoration:none;font-weight:bold">${escapeHtml(label)}</a>`);
+          document.execCommand('insertParagraph');
+          embSaveRange(); embSync();
+          return;
+        }
+        if (k === 'picture') { embPickPicture(); return; }
+        embExec(k);
+      });
+      embEl.querySelector('#embSend').onclick = sendEmailBuilder;
+      setTimeout(() => (subj.value ? body : subj).focus(), 30);
+    }
+    async function embPickPicture() {
+      if (!embEl) return;
+      const btn = embEl.querySelector('[data-emb="picture"]');
+      try {
+        if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+        btn.disabled = true;
+        const r = await window.MmsMedia.pickAndUpload({});
+        if (r && embEl) embExec('insertHTML', `<img src="${escapeHtml(embAbsUrl(r.url))}" alt="" style="max-width:100%;height:auto"><br>`);
+      } catch (err) { showToast(err.message || 'Could not add that picture', true); }
+      finally { if (btn.isConnected) btn.disabled = false; }
+    }
+    async function sendEmailBuilder() {
+      if (!embEl || state.sendInFlight) return;
+      const contactId = embContactId;
+      const bodyEl = embEl.querySelector('#embBody');
+      const text = bodyEl.innerText.trim();
+      const hasImg = !!bodyEl.querySelector('img');
+      if (!text && !hasImg) { showToast('Write something first', true); bodyEl.focus(); return; }
+      const subject = embEl.querySelector('#embSubject').value.trim();
+      if (!subject && !confirm('Send without a subject?')) return;
+      const fromUserId = embEl.querySelector('#embFrom')?.value;
+      const replyTo = state.composeReplyTo;
+      const btn = embEl.querySelector('#embSend');
+      state.sendInFlight = true;
+      btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
+      let r = null, d = null;
+      try {
+        r = await fetch('/api/inbox/send', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contactId, channel: 'email', subject, fromUserId,
+            body: text || 'Picture', bodyHtml: bodyEl.innerHTML,
+            quotedHtml: replyTo?.quotedHtml, quotedMeta: replyTo?.quotedMeta,
+          }),
+        });
+        d = await r.json().catch(() => null);
+      } catch (e) { d = { error: e.message }; }
+      finally { state.sendInFlight = false; }
+      if (!r || !r.ok) {
+        if (btn.isConnected) { btn.disabled = false; btn.querySelector('span').textContent = 'Send'; }
+        showToast(d?.error || 'Send failed', true);
+        return;
+      }
+      closeEmailBuilder(true);
+      config.onMessageSent?.(contactId, { channel: 'email', body: text, subject });
+      if (state.contactId === contactId) { state.composeReplyTo = null; loadThread(); }
+    }
     // Sends the picked emoji as a brand-new outbound SMS to this contact --
     // there's no "reaction"/tapback concept on plain SMS the way chat-app's
     // own native protocol has one, so "liking" a text here just IS sending
@@ -1952,6 +2132,7 @@
                 <span class="compose-tab-group">
                   <button type="button" data-ch="email" class="${state.composeView === 'compose' && state.composeChannel === 'email' ? 'active' : ''} ${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}">${state.composeView === 'compose' && state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Email'}</button>
                   ${state.aiAssistAvailable ? `<button type="button" class="ai-gen-btn" data-ai-ch="email" title="Generate email with AI">${SPARKLE_ICON}</button>` : ''}
+                  <button type="button" class="emb-open-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">${EMB_ICON}</button>
                 </span>
                 <span class="compose-tab-group">
                   <button type="button" data-ch="sms" class="${state.composeView === 'compose' && state.composeChannel === 'sms' ? 'active' : ''}">SMS</button>
@@ -2168,6 +2349,8 @@
           render();
         });
         container.querySelectorAll('.ai-gen-btn').forEach(btn => btn.onclick = () => generateAiContent(btn.dataset.aiCh, btn));
+        const embBtn = cq('#composeEmailBuilderBtn');
+        if (embBtn) embBtn.onclick = (e) => { e.stopPropagation(); openEmailBuilder(); };
       }
       if (state.composeChannel === 'email' && state.composeReplyTo) {
         const quoteFrame = cq('#composeQuoteFrame');

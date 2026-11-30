@@ -73,7 +73,7 @@ function markConversationDone(contactId) {
 // scheduled-message job (sendDueScheduledMessages) -- identical Gmail/SES/
 // SMS send path either way, so a scheduled message behaves exactly like
 // typing it and hitting Send right now, just later.
-async function sendInboxMessage({ contact, channel, subject, body, sender, quotedHtml, quotedMeta, mediaUrl }) {
+async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sender, quotedHtml, quotedMeta, mediaUrl }) {
   if (channel === "email") {
     if (!contact.email) return { ok: false, status: 400, reason: "This contact has no email address" };
     // Same <img> embed ai_active_backend.js's own [[GIF: url]] marker path
@@ -86,7 +86,9 @@ async function sendInboxMessage({ contact, channel, subject, body, sender, quote
     const gifHtml = !mediaUrl ? "" : /\.(mp3|m4a|ogg|wav)$/i.test(mediaUrl)
       ? `<p><a href="${gifSrc}" style="display:inline-block;padding:10px 16px;border-radius:20px;background:#009bff;color:#fff;text-decoration:none;font-weight:bold">&#9654; Listen to the voice note</a></p>`
       : `<div><img src="${gifSrc}" alt="" style="max-width:320px"/></div>`;
-    const html = body.replace(/\n/g, "<br/>") + gifHtml;
+    // bodyHtml = the full-screen email builder's formatted body (bold, links,
+    // buttons, pictures); every other send is plain text with line breaks.
+    const html = (bodyHtml && String(bodyHtml).trim() ? String(bodyHtml) : body.replace(/\n/g, "<br/>")) + gifHtml;
     const blocks = [{ id: "b1", type: "text", html }];
     const theme = getEmailTheme();
     const trailingHtml = quotedHtml
@@ -784,7 +786,7 @@ export async function handleInboxRequest(req, res, url) {
   // logged-in staff member's own address (see email_backend.js's `from`
   // override), not the single shared campaign sender.
   if (p === "/api/inbox/send" && req.method === "POST") {
-    const { contactId, channel, subject, body, fromUserId, quotedHtml, quotedMeta, mediaUrl } = await readJsonBody(req);
+    const { contactId, channel, subject, body, bodyHtml, fromUserId, quotedHtml, quotedMeta, mediaUrl } = await readJsonBody(req);
     // getContactByIdFast, not a full readJson(CONTACTS_FILE, []).find() linear
     // scan over ~190MB just to grab this one contact -- same fix already
     // applied to this file's own internal-staff-email filter above, and to
@@ -813,7 +815,7 @@ export async function handleInboxRequest(req, res, url) {
       const other = teamUsers.find(u => u.id === fromUserId && !u.archived);
       if (other) sender = other;
     }
-    const result = await sendInboxMessage({ contact, channel, subject, body, sender, quotedHtml, quotedMeta, mediaUrl });
+    const result = await sendInboxMessage({ contact, channel, subject, body, bodyHtml: channel === "email" ? bodyHtml : undefined, sender, quotedHtml, quotedMeta, mediaUrl });
     if (!result.ok) return sendJson(res, result.status, { error: result.reason });
     return sendJson(res, 200, { ok: true });
   }
