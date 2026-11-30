@@ -1359,7 +1359,7 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* ── Email builder (conversation-panel.js openEmailBuilder, 2026-11-30) ──
    Full-screen Gmail-style compose. Sits under modals (600) so the contact
    popup opened from its name button shows on top. */
-.emb-open-btn { background: none; border: none; color: var(--pra-white); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.emb-open-btn { background: none; border: none; color: var(--pra-white); cursor: pointer; padding: 4px 8px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 700 .8rem var(--font-primary); white-space: nowrap; }
 .emb-open-btn:hover { background: var(--pra-blue-dim); }
 html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-screen { position: fixed; inset: 0; z-index: 590; background: var(--pra-black-soft); color: var(--pra-white); display: flex; flex-direction: column; font-family: var(--font-primary); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
