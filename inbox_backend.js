@@ -1,6 +1,22 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
-import { searchYouTube } from "./content_library.js";
+import { searchYouTube, searchDriveVideos, isPrivateDriveName, DRIVE_SKIP_FOLDERS } from "./content_library.js";
+
+// lee@pacificrimathletics.com Drive (GOOGLE_REFRESH_TOKEN_LW, full drive
+// scope) for the Videos tab's Drive search + share links. Cached to expiry.
+let lwDriveToken = null;
+async function getLwDriveToken() {
+  if (lwDriveToken && lwDriveToken.expiresAt > Date.now()) return lwDriveToken.token;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, refresh_token: process.env.GOOGLE_REFRESH_TOKEN_LW, grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const d = await r.json();
+  if (!d.access_token) throw new Error("Google token refresh failed");
+  lwDriveToken = { token: d.access_token, expiresAt: Date.now() + ((d.expires_in || 3600) - 300) * 1000 };
+  return d.access_token;
+}
 import { transcribeRequestAudio, readRequestAudio, transcribeAudioBuffer } from "./transcribe.js";
 import ffmpegPath from "ffmpeg-static";
 import { execFile } from "child_process";
@@ -193,7 +209,7 @@ function withContact(item, contactsById) {
 // rather than a live call feed.
 export async function handleInboxRequest(req, res, url) {
   const p = url.pathname;
-  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/transcribe" || p === "/api/inbox/voice-note" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
+  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/content/drive-link" || p === "/api/inbox/transcribe" || p === "/api/inbox/voice-note" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
   if (!owned) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -282,12 +298,36 @@ export async function handleInboxRequest(req, res, url) {
     catch (e) { console.error("[transcribe]", e.message); return sendJson(res, 500, { error: e.message }); }
   }
 
-  // Reply box keyboard's Videos tab: long-form YouTube from all 3 channels
-  // (newest first, or a title search). See content_library.js.
+  // Reply box keyboard's Videos tab: YouTube long-forms + Shorts from all 3
+  // channels (newest first, or a title search) and, when searching, our
+  // Google Drive videos. See content_library.js.
   if (p === "/api/inbox/content" && req.method === "GET") {
     const q = (url.searchParams.get("q") || "").trim();
-    try { return sendJson(res, 200, { youtube: await searchYouTube(q, q ? 60 : 40) }); }
-    catch (e) { return sendJson(res, 200, { youtube: [], error: e.message }); }
+    const [youtube, drive] = await Promise.all([
+      searchYouTube(q, q ? 60 : 40).catch(e => { console.error("[content yt]", e.message); return []; }),
+      q ? getLwDriveToken().then(t => searchDriveVideos(q, t)).catch(e => { console.error("[content drive]", e.message); return []; }) : Promise.resolve([]),
+    ]);
+    return sendJson(res, 200, { youtube, drive });
+  }
+  // Picking a Drive video: turn on "anyone with the link can view" for that
+  // one file and hand back its link for the text/email. Re-checks it's a
+  // video that the search would show (never a call recording or a student
+  // upload).
+  if (p === "/api/inbox/content/drive-link" && req.method === "POST") {
+    const { fileId } = await readJsonBody(req).catch(() => ({}));
+    if (!fileId || !/^[\w-]{10,}$/.test(fileId)) return sendJson(res, 400, { error: "Missing file" });
+    try {
+      const token = await getLwDriveToken();
+      const auth = { Authorization: "Bearer " + token };
+      const fr = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true&fields=id,name,mimeType,parents,webViewLink`, { headers: auth, signal: AbortSignal.timeout(15000) });
+      const f = await fr.json();
+      if (!fr.ok) return sendJson(res, 400, { error: f.error?.message || "File not found" });
+      if (!String(f.mimeType || "").startsWith("video/") || isPrivateDriveName(f.name) || (f.parents || []).some(pid => DRIVE_SKIP_FOLDERS.includes(pid))) return sendJson(res, 403, { error: "That file can't be shared from here" });
+      const pr = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions?supportsAllDrives=true`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ type: "anyone", role: "reader" }), signal: AbortSignal.timeout(15000) });
+      if (!pr.ok) { const e = await pr.json().catch(() => ({})); return sendJson(res, 400, { error: e.error?.message || "Could not share that file" }); }
+      console.log("[content drive] shared by link:", f.name, "by", me.email);
+      return sendJson(res, 200, { url: `https://drive.google.com/file/d/${fileId}/view` });
+    } catch (e) { return sendJson(res, 500, { error: e.message }); }
   }
 
   // A user's own sent/received SMS+email -- messages they personally sent

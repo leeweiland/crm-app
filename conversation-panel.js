@@ -1284,7 +1284,7 @@
     let mkEmojiCat = null;
     let mkGifQuery = '', mkVideoQuery = null, mkSavedQuery = '';
     const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
-    const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 12.6V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5.6L20 12.6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.6 20v-3.4a4 4 0 0 1 4-4H20" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="9.6" r="1.05" fill="#009bff"/><circle cx="14" cy="9.6" r="1.05" fill="#009bff"/><path d="M8.2 13.1c.9 1.1 2.1 1.6 3.4 1.5" stroke="#009bff" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.48" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'; // paperclip (Lee, 2026-11-30)
     const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
     function renderEmojiGrid() {
@@ -1383,7 +1383,7 @@
       if (btn && btn.dataset.kb !== String(kb)) {
         btn.dataset.kb = String(kb);
         btn.innerHTML = kb ? MK_KEYBOARD_SVG : MK_STICKER_SVG;
-        btn.title = kb ? 'Keyboard' : 'Emoji, GIFs, videos and more';
+        btn.title = kb ? 'Keyboard' : 'Videos, GIFs, emoji and more';
       }
     }
     // Old names, still used by the reaction "+" and the outside-click closer.
@@ -1413,18 +1413,32 @@
       const d = r && r.ok ? await r.json().catch(() => ({})) : {};
       if (seq !== mkVideoSeq || !list.isConnected) return;
       scroll.style.opacity = '';
-      mkVideoItems = d.youtube || [];
-      list.innerHTML = (mkVideoItems.length ? `<div class="mk-label">${q ? 'YouTube' : 'Newest on YouTube'}</div>` : '')
-        + mkVideoItems.map((v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
-            <div class="mk-video-thumb"><img src="${escapeHtml(v.thumb)}" loading="lazy" alt="" onerror="this.remove()"/><span class="mk-video-badge">${escapeHtml(v.brand)}</span></div>
+      const yt = d.youtube || [], drive = d.drive || [];
+      mkVideoItems = [...yt, ...drive];
+      const card = (v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
+            <div class="mk-video-thumb">${v.thumb ? `<img src="${escapeHtml(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()"/>` : ''}<span class="mk-video-badge ${v.source}">${v.source === 'drive' ? 'DRIVE' : escapeHtml(v.brand)}</span>${v.kind === 'short' ? '<span class="mk-video-short">SHORT</span>' : ''}</div>
             <div class="mk-video-title">${escapeHtml(v.title)}</div>
-          </div>`).join('')
-        || `<div class="mk-empty">${q ? 'No videos match' : 'Could not load videos'}</div>`;
+          </div>`;
+      let html = '';
+      if (!q) html = yt.length ? '<div class="mk-label">Newest on YouTube</div>' + yt.map(card).join('') : '';
+      else {
+        if (yt.length) html += '<div class="mk-label">YouTube</div>' + yt.map(card).join('');
+        if (drive.length) html += '<div class="mk-label">Google Drive</div>' + drive.map((v, i) => card(v, yt.length + i)).join('');
+      }
+      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : 'Could not load videos'}</div>`;
       scroll.scrollTop = 0;
     }
-    function useVideo(v) {
+    async function useVideo(v) {
       const bodyEl = cq('#composeBody');
       if (!bodyEl || !v) return;
+      // A Drive video goes out as a Drive link anyone can open (the server
+      // turns on "anyone with the link can view" for that one file).
+      if (v.source === 'drive' && !v.url) {
+        const r = await fetch('/api/inbox/content/drive-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: v.fileId }) }).catch(() => null);
+        const d = r && r.ok ? await r.json().catch(() => ({})) : {};
+        if (!d.url) { alert(d.error || 'Could not get a link for that Drive video'); return; }
+        v.url = d.url;
+      }
       const docked = !!cq('#composeBar.mk-dock');
       const before = bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length);
       insertAtCursor(bodyEl, (before && !/\n$/.test(before) ? '\n\n' : '') + v.title + '\n' + v.url, docked);
@@ -1962,7 +1976,7 @@
             <div class="compose-row">
               <div class="compose-left-actions">
                 <div class="chat-panel-task-btn compose-mk-wrap">
-                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeMkBtn" title="Emoji, GIFs, videos and more">${MK_STICKER_SVG}</button>
+                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeMkBtn" title="Videos, GIFs, emoji and more">${MK_STICKER_SVG}</button>
                   <div class="task-panel mk-panel" id="composeMkPanel" data-tab="emoji">
                     <div class="mk-sec" data-sec="emoji">
                       <div class="emoji-tabs" id="composeEmojiTabs"></div>
@@ -1973,7 +1987,7 @@
                       <div class="mk-scroll gif-grid" id="composeGifGrid"></div>
                     </div>
                     <div class="mk-sec" data-sec="video">
-                      <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search our YouTube videos"/>
+                      <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
                       <div class="mk-scroll"><div class="mk-video-grid" id="composeVideoList"></div></div>
                     </div>
                     <div class="mk-sec" data-sec="saved">
@@ -1992,9 +2006,9 @@
                       </div>
                     </div>
                     <div class="mk-tabs">
+                      <button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button>
                       <button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button>
                       <button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button>
-                      <button type="button" class="mk-tab" data-mk="video" title="YouTube videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button>
                       <button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
                       <button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                     </div>
@@ -2191,7 +2205,7 @@
           // Keyboard icon (phone, keyboard panel up) -> back to typing.
           if (mkWhich && cq('#composeBar.mk-dock')) { closeComposeMk(true); return; }
           if (mkWhich) { closeComposeMk(false); return; }
-          openComposeMk(mkLastTab);
+          openComposeMk('video'); // Videos is the default tab (Lee, 2026-11-30)
         };
         const mkPanel = cq('#composeMkPanel');
         if (mkPanel) {
