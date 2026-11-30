@@ -449,7 +449,8 @@ document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.onclick = () => { s
 function goTab(step) {
   const btns = [...document.querySelectorAll('#lgTabs .tab-btn')];
   const i = btns.findIndex(b => b.dataset.tab === state.tab);
-  const next = btns[i + step];
+  // Wraps around: past the last tab comes the first (Lee, 2026-11-30).
+  const next = btns[(i + step + btns.length) % btns.length];
   if (!next) return;
   next.click();
   next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -459,7 +460,7 @@ TabSlide.attach({
   area: document.querySelector('.app-main'),
   targets: () => [document.getElementById('lgHead'), document.getElementById('lgBody')],
   canStart: (e) => !e.target.closest('.lg-overlay, .tabs, input, select, textarea, .mobile-select-menu'),
-  hasTab: (dir) => { const btns = [...document.querySelectorAll('#lgTabs .tab-btn')]; return !!btns[btns.findIndex(b => b.dataset.tab === state.tab) + dir]; },
+  hasTab: () => document.querySelectorAll('#lgTabs .tab-btn').length > 1,
   go: (dir) => goTab(dir),
 });
 

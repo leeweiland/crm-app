@@ -304,8 +304,25 @@
         swipe0 = null;
         return;
       }
-      if (e.touches.length === 1 && !pinch) { const t = e.touches[0]; swipe0 = { x: t.clientX, y: t.clientY }; }
+      if (e.touches.length === 1 && !pinch && !slideBusy) { const t = e.touches[0]; swipe0 = { x: t.clientX, y: t.clientY, t: Date.now(), lock: null, dx: 0 }; }
     }, { passive: true });
+    // Swiping to the next / previous day (week, month) slides the calendar
+    // under the finger, like the Inbox / Logs tabs (Lee, 2026-11-30).
+    let slideBusy = false;
+    const SLIDE_EASE = 'cubic-bezier(.2,.7,.2,1)';
+    const slideSet = (x, op, ms) => { bodyEl.style.transition = ms ? `transform ${ms}ms ${SLIDE_EASE}, opacity ${ms}ms` : 'none'; bodyEl.style.transform = x ? `translateX(${x}px)` : ''; bodyEl.style.opacity = op == null ? '' : String(op); };
+    bodyEl.addEventListener('touchmove', (e) => {
+      if (!swipe0 || pinch || e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - swipe0.x, dy = t.clientY - swipe0.y;
+      if (swipe0.lock === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        swipe0.lock = Math.abs(dx) > Math.abs(dy) * 1.4 ? 'x' : 'y';
+      }
+      if (swipe0.lock !== 'x') return;
+      if (e.cancelable) e.preventDefault();
+      swipe0.dx = dx;
+      slideSet(dx, 1 - Math.min(Math.abs(dx) / window.innerWidth, 1) * 0.4, 0);
+    }, { passive: false });
     bodyEl.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
@@ -322,11 +339,23 @@
     bodyEl.addEventListener('touchend', (e) => {
       if (pinch) { if (e.touches.length < 2) { pinch = null; swipe0 = null; endZoom(); } return; }
       if (!swipe0) return;
-      const t = e.changedTouches[0], dx = t.clientX - swipe0.x, dy = t.clientY - swipe0.y;
-      swipe0 = null;
-      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      step(dx < 0 ? 1 : -1);
+      const sw = swipe0; swipe0 = null;
+      if (sw.lock !== 'x') return;
+      const dx = sw.dx, W = bodyEl.clientWidth || window.innerWidth, dir = dx < 0 ? 1 : -1;
+      const speed = Math.abs(dx) / Math.max(1, Date.now() - sw.t);
+      if (!(Math.abs(dx) > W * 0.22 || (Math.abs(dx) > 40 && speed > 0.5))) { slideSet(0, null, 200); setTimeout(() => { bodyEl.style.transition = ''; }, 220); return; }
+      slideBusy = true;
+      slideSet(-dir * W, 0, 160);
+      setTimeout(() => {
+        const st = bodyEl.scrollTop;
+        step(dir);
+        bodyEl.scrollTop = st;
+        slideSet(dir * W * 0.5, 0, 0);
+        void bodyEl.offsetWidth;
+        requestAnimationFrame(() => { slideSet(0, 1, 220); setTimeout(() => { bodyEl.style.transition = ''; bodyEl.style.opacity = ''; slideBusy = false; }, 240); });
+      }, 160);
     }, { passive: true });
+    bodyEl.addEventListener('touchcancel', () => { if (swipe0?.lock === 'x') slideSet(0, null, 200); swipe0 = null; }, { passive: true });
     root.querySelectorAll('.cal-view').forEach(b => b.onclick = () => { s.view = b.dataset.view; loadCal(true); });
     $('spPrev').onclick = () => step(-1);
     $('spNext').onclick = () => step(1);

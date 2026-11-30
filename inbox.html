@@ -762,9 +762,10 @@ document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
     targets: () => ['flatListView', 'activityView', 'chatView'].map(id => document.getElementById(id)),
     canStart: (e) => !document.getElementById('chatView')?.classList.contains('thread-open')
       && !e.target.closest('.chat-panel, .pra-modal, [role="dialog"], .mobile-select-menu, input, select, textarea, [contenteditable]') && !scrollsX(e.target),
-    hasTab: (dir) => { const b = tabBtns(); return !!b[b.findIndex(x => x.classList.contains('active')) + dir]; },
+    hasTab: () => tabBtns().length > 1,
+    // Wraps around: past the last tab comes the first (Lee, 2026-11-30).
     go: (dir) => {
-      const b = tabBtns(), next = b[b.findIndex(x => x.classList.contains('active')) + dir];
+      const b = tabBtns(), next = b[(b.findIndex(x => x.classList.contains('active')) + dir + b.length) % b.length];
       if (!next) return;
       next.click();
       next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
