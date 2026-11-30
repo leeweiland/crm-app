@@ -531,6 +531,7 @@
 </div>
 
 <script src="/crm-nav.js"></script>
+<script src="/tab-slide.js"></script>
 <script src="/contact-time.js"></script>
 <script src="/voice-player.js"></script>
 <script src="/conversation-panel.js"></script>
@@ -754,25 +755,21 @@ document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
     }
     return false;
   };
-  let start = null;
-  area.addEventListener('touchstart', (e) => {
-    start = null;
-    if (e.touches.length !== 1) return;
-    if (document.getElementById('chatView')?.classList.contains('thread-open')) return;
-    if (e.target.closest('.chat-panel, .pra-modal, [role="dialog"], .mobile-select-menu, input, select, textarea, [contenteditable]') || scrollsX(e.target)) return;
-    const t = e.touches[0]; start = { x: t.clientX, y: t.clientY };
-  }, { passive: true });
-  area.addEventListener('touchend', (e) => {
-    if (!start) return;
-    const t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
-    start = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    const btns = [...document.querySelectorAll('.tabs .tab-btn')];
-    const next = btns[btns.findIndex(b => b.classList.contains('active')) + (dx < 0 ? 1 : -1)];
-    if (!next) return;
-    next.click();
-    next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }, { passive: true });
+  // The page slides under the finger (tab-slide.js, Lee 2026-11-30).
+  const tabBtns = () => [...document.querySelectorAll('.tabs .tab-btn')];
+  TabSlide.attach({
+    area,
+    targets: () => ['flatListView', 'activityView', 'chatView'].map(id => document.getElementById(id)),
+    canStart: (e) => !document.getElementById('chatView')?.classList.contains('thread-open')
+      && !e.target.closest('.chat-panel, .pra-modal, [role="dialog"], .mobile-select-menu, input, select, textarea, [contenteditable]') && !scrollsX(e.target),
+    hasTab: (dir) => { const b = tabBtns(); return !!b[b.findIndex(x => x.classList.contains('active')) + dir]; },
+    go: (dir) => {
+      const b = tabBtns(), next = b[b.findIndex(x => x.classList.contains('active')) + dir];
+      if (!next) return;
+      next.click();
+      next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    },
+  });
 })();
 
 // ── Away toggle -- self-service switch that hands a user's own leads to

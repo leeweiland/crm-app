@@ -350,6 +350,7 @@
 </div>
 
 <script src="/crm-nav.js"></script>
+<script src="/tab-slide.js"></script>
 <script src="/column-resize.js"></script>
 <script src="/contact-time.js"></script>
 <script src="/voice-player.js"></script>
@@ -453,19 +454,14 @@ function goTab(step) {
   next.click();
   next.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 }
-let tabSwipe = null;
-const swipeArea = document.querySelector('.app-main');
-swipeArea.addEventListener('touchstart', (e) => {
-  if (e.target.closest('.lg-overlay, .tabs, input, select, textarea, .mobile-select-menu')) { tabSwipe = null; return; }
-  const t = e.touches[0]; tabSwipe = { x: t.clientX, y: t.clientY };
-}, { passive: true });
-swipeArea.addEventListener('touchend', (e) => {
-  if (!tabSwipe) return;
-  const t = e.changedTouches[0], dx = t.clientX - tabSwipe.x, dy = t.clientY - tabSwipe.y;
-  tabSwipe = null;
-  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-  goTab(dx < 0 ? 1 : -1);
-}, { passive: true });
+// The page slides under the finger (tab-slide.js, Lee 2026-11-30).
+TabSlide.attach({
+  area: document.querySelector('.app-main'),
+  targets: () => [document.getElementById('lgHead'), document.getElementById('lgBody')],
+  canStart: (e) => !e.target.closest('.lg-overlay, .tabs, input, select, textarea, .mobile-select-menu'),
+  hasTab: (dir) => { const btns = [...document.querySelectorAll('#lgTabs .tab-btn')]; return !!btns[btns.findIndex(b => b.dataset.tab === state.tab) + dir]; },
+  go: (dir) => goTab(dir),
+});
 
 // ── money tiles ──────────────────────────────────────────────────────────
 let kpiData = null, kpiKey = '';
@@ -510,26 +506,48 @@ function renderKpis(loading) {
 }
 
 // ── table data ──────────────────────────────────────────────────────────
-async function loadRows(fresh) {
-  const t = state.tab, seq = ++state.loadSeq;
+// Each tab's last rows (per date range) are kept, so switching or swiping to
+// a tab shows it straight away while it refreshes, and the tabs on either
+// side are fetched ahead of time (Lee, 2026-11-30).
+const rowsCache = new Map();
+const rowsKey = (t) => `${t}|${state.start}|${state.end}`;
+function rowsUrl(t, fresh) {
   const prog = TABS[t].program ? `&program=${TABS[t].program}` : '';
   const ep = TABS[t].kind ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
-  document.getElementById('lgHead').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}:</span><span class="lg-count">Loading…</span></div>`;
-  document.getElementById('lgBody').innerHTML = '';
-  requestAnimationFrame(syncStickyOffset);
-  try {
-    const r = await fetch(`/api/logs/${ep}?start=${state.start}&end=${state.end}${prog}${fresh ? '&fresh=1' : ''}`);
-    const d = await r.json();
-    if (seq !== state.loadSeq) return;
-    if (!r.ok) throw new Error(d.error || 'Could not load');
-    state.rows = (d.rows || []).filter(x => !TABS[t].kind || x.kind === TABS[t].kind);
-  } catch (e) {
-    if (seq !== state.loadSeq) return;
+  return `/api/logs/${ep}?start=${state.start}&end=${state.end}${prog}${fresh ? '&fresh=1' : ''}`;
+}
+async function fetchRows(t, fresh) {
+  const r = await fetch(rowsUrl(t, fresh));
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Could not load');
+  const rows = (d.rows || []).filter(x => !TABS[t].kind || x.kind === TABS[t].kind);
+  rowsCache.set(rowsKey(t), rows);
+  return rows;
+}
+function prefetchNeighbors(t) {
+  const ids = [...document.querySelectorAll('#lgTabs .tab-btn')].map(b => b.dataset.tab);
+  const i = ids.indexOf(t);
+  for (const n of [ids[i + 1], ids[i - 1]]) if (n && n !== 'roas' && TABS[n] && !rowsCache.has(rowsKey(n))) fetchRows(n).catch(() => {});
+}
+async function loadRows(fresh) {
+  const t = state.tab, seq = ++state.loadSeq;
+  const cached = !fresh && rowsCache.get(rowsKey(t));
+  if (cached) { state.rows = cached; state.open.clear(); renderTable(); }
+  else {
+    document.getElementById('lgHead').innerHTML = `<div class="lg-head"><span class="lg-title">${esc(TABS[t].title)}:</span><span class="lg-count">Loading…</span></div>`;
+    document.getElementById('lgBody').innerHTML = '';
+    requestAnimationFrame(syncStickyOffset);
+  }
+  let rows;
+  try { rows = await fetchRows(t, fresh); }
+  catch (e) {
+    if (seq !== state.loadSeq || cached) return;
     document.getElementById('lgBody').innerHTML = `<div class="lg-empty">Couldn't load: ${esc(e.message)}</div>`;
     return;
   }
-  state.open.clear();
-  renderTable();
+  if (seq !== state.loadSeq) return;
+  if (!cached || JSON.stringify(rows) !== JSON.stringify(cached)) { state.rows = rows; state.open.clear(); renderTable(); }
+  prefetchNeighbors(t);
 }
 function loadAll(fresh) {
   document.querySelectorAll('#lgTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
