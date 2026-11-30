@@ -270,8 +270,36 @@ function sanitizeRichText(raw) {
     return ALLOWED.includes(t) ? `<${slash}${t}>` : "";
   });
 }
+// Also cleans the two per-field extras that reach the public page:
+// a statement's optional link button (http/https only, so a saved
+// "javascript:" link can never become a live href) and a "Show only if"
+// rule (op from the same set the Logic rules use; ai_disqualify isn't
+// offered there since it can't be evaluated synchronously).
+const SHOW_IF_OPS = ["equals", "not_equals", "contains", "any_of", "contains_any_of", "is_answered", "is_empty"];
+function sanitizeFieldExtras(f) {
+  const out = { ...f };
+  if (out.buttonUrl !== undefined) {
+    const u = String(out.buttonUrl || "").trim();
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) out.buttonUrl = u; else delete out.buttonUrl;
+  }
+  if (out.showIf !== undefined) {
+    const s = out.showIf;
+    if (s && typeof s === "object" && typeof s.fieldId === "string" && s.fieldId && SHOW_IF_OPS.includes(s.op)) {
+      out.showIf = { fieldId: s.fieldId, op: s.op, value: String(s.value ?? "").slice(0, 500) };
+    } else delete out.showIf;
+  }
+  return out;
+}
 function sanitizeRichTextFields(fields) {
-  return fields.map(f => (f.type === "headline" || f.type === "statement") ? { ...f, label: sanitizeRichText(f.label) } : f);
+  return fields.map(f => sanitizeFieldExtras((f.type === "headline" || f.type === "statement") ? { ...f, label: sanitizeRichText(f.label) } : f));
+}
+// A field with a "Show only if" rule whose condition isn't met right now
+// (e.g. the Android download button while the answer is "iPhone") --
+// skipped by required-field validation, same as public-form.html does.
+function fieldShown(f, answers, fields) {
+  if (!f.showIf?.fieldId) return true;
+  if (fields && !fields.some(x => x.id === f.showIf.fieldId)) return true; // its question was deleted
+  return evalRuleServerSide(f.showIf, answers[f.showIf.fieldId]);
 }
 
 function publicForm(form) {
@@ -293,6 +321,7 @@ function publicForm(form) {
       confirmationMessage: form.settings.confirmationMessage,
       redirectUrl: form.settings.redirectUrl,
       captureUnfinished: !!form.settings.captureUnfinished,
+      saveEachStep: !!form.settings.saveEachStep,
     },
   };
 }
@@ -401,6 +430,7 @@ async function checkSubmissionDisqualified(form, answers, req) {
 function validateAnswers(fields, answers) {
   for (const field of fields) {
     if (!ANSWERABLE_TYPES.includes(field.type) || !field.required) continue;
+    if (!fieldShown(field, answers, fields)) continue;
     const val = answers[field.id];
     const empty = field.type === "checkboxes" ? !Array.isArray(val) || val.length === 0 : val === undefined || val === null || String(val).trim() === "";
     if (empty) return `"${field.label || field.type}" is required`;
@@ -644,6 +674,32 @@ export async function handleFormsRequest(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
 
+  // "Save answers after every step" (form setting saveEachStep): public-
+  // form.html posts the answers so far once each time the visitor clicks
+  // Next past a page break (and when a choice answer changes -- see
+  // saveStepNow there), never per keystroke. Writes every MAPPED, non-empty
+  // answer onto the contact (found/created by the form's email/phone
+  // answers) and keeps ONE draft response per visit (partial: true, keyed
+  // by the same per-visit sid the Drop-offs beacon uses) that the final
+  // submit completes instead of adding a second row. No flows, no tags/
+  // lists/status, no inbox log -- all of that stays on the real submit.
+  const saveStepMatch = p.match(/^\/api\/public\/forms\/([^/]+)\/save-step$/);
+  if (saveStepMatch && req.method === "POST") {
+    const form = readJson(FORMS_FILE, []).find(f => f.id === saveStepMatch[1]);
+    if (!form || form.status !== "published" || !form.settings?.saveEachStep) return sendJson(res, 404, { error: "Form not found" });
+    if (!saveStepRateOk(clientIp(req), form.id)) return sendJson(res, 429, { error: "Too many requests" });
+    const body = await readJsonBody(req).catch(() => ({}));
+    const { sid, answers, timezone } = body || {};
+    if (typeof sid !== "string" || !sid || sid.length > 100 || !answers || typeof answers !== "object" || Array.isArray(answers)) return sendJson(res, 400, { error: "Bad request" });
+    try {
+      const result = await saveStepProgress(form, sid, answers, typeof timezone === "string" && timezone.length < 64 ? timezone : "", req);
+      return sendJson(res, 200, { ok: true, saved: !!result });
+    } catch (e) {
+      console.error("[forms] save-step failed", form.id, e.message);
+      return sendJson(res, 200, { ok: false }); // best-effort -- never blocks the visitor
+    }
+  }
+
   // Name/email/phone for a personal application link (see public-form.html's appLink).
   const prefillMatch = p.match(/^\/api\/public\/forms\/([^/]+)\/application-prefill$/);
   if (prefillMatch && req.method === "GET") {
@@ -717,8 +773,12 @@ export async function handleFormsRequest(req, res, url) {
       // claimVisitorHistory's own comment for why.
       if (result?.contact.id && vid) claimVisitorHistory(vid, result.contact.id);
       const responses = readJson(RESPONSES_FILE, []);
-      const response = { id: randomUUID(), formId: form.id, contactId: result?.contact.id || null, answers: cleanAnswers, timezone, submittedAt: new Date().toISOString() };
-      responses.push(response);
+      // A "save after every step" visit already has a draft row (partial,
+      // same sid) -- complete that one in place (same id) rather than
+      // adding a second row for the same visit.
+      const draftIdx = typeof sid === "string" && sid ? responses.findIndex(r => r.formId === form.id && r.partial && r.sid === sid) : -1;
+      const response = { id: draftIdx >= 0 ? responses[draftIdx].id : randomUUID(), formId: form.id, contactId: result?.contact.id || null, answers: cleanAnswers, timezone, submittedAt: new Date().toISOString(), ...(typeof sid === "string" && sid && form.settings?.saveEachStep ? { sid: sid.slice(0, 100) } : {}) };
+      if (draftIdx >= 0) { response.startedAt = responses[draftIdx].startedAt; responses[draftIdx] = response; } else responses.push(response);
       writeJson(RESPONSES_FILE, responses);
 
       // An application sent for a staff-booked call (personal link, or the
@@ -800,7 +860,8 @@ export async function handleFormsRequest(req, res, url) {
   if (p === "/api/forms" && req.method === "GET") {
     const forms = readJson(FORMS_FILE, []);
     const responses = readJson(RESPONSES_FILE, []);
-    const withCounts = forms.map(f => ({ ...f, responseCount: responses.filter(r => r.formId === f.id).length }));
+    // Drafts from "save after every step" (partial) aren't submissions.
+    const withCounts = forms.map(f => ({ ...f, responseCount: responses.filter(r => r.formId === f.id && !r.partial).length }));
     return sendJson(res, 200, { forms: withCounts });
   }
   if (p === "/api/forms" && req.method === "POST") {
@@ -861,7 +922,7 @@ export async function handleFormsRequest(req, res, url) {
     const responses = readJson(RESPONSES_FILE, []).filter(r => r.formId === responsesMatch[1]);
     const contactsById = getContactsMapByIds(responses.map(r => r.contactId));
     const withContact = responses.map(r => { const c = contactsById.get(r.contactId); return { ...r, contact: c ? { first: c.first, last: c.last, email: c.email } : null }; });
-    withContact.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
+    withContact.sort((a, b) => new Date(b.submittedAt || b.updatedAt) - new Date(a.submittedAt || a.updatedAt)); // partial drafts have no submittedAt yet
     return sendJson(res, 200, { responses: withContact });
   }
   const deleteResponseMatch = p.match(/^\/api\/forms\/([^/]+)\/responses\/([^/]+)$/);
@@ -894,7 +955,7 @@ export async function handleFormsRequest(req, res, url) {
     if (!et) return sendJson(res, 400, { error: "The calendar step's event type couldn't be found." });
 
     const responses = readJson(RESPONSES_FILE, []);
-    const unmatched = responses.filter(r => r.formId === form.id && !r.contactId);
+    const unmatched = responses.filter(r => r.formId === form.id && !r.contactId && !r.partial);
     const bookings = readJson(BOOKINGS_FILE, []).filter(b => b.eventTypeId === et.id);
     const claimedBookingIds = new Set();
     let matched = 0;
@@ -965,7 +1026,7 @@ export async function handleFormsRequest(req, res, url) {
         || stepLabels[i]?.find(f => f.label)?.label || `Step ${i + 1}`,
     }));
     const completed = readJson(RESPONSES_FILE, [])
-      .filter(r => r.formId === form.id && inRange(anchorageDateStr(new Date(r.submittedAt))))
+      .filter(r => r.formId === form.id && !r.partial && inRange(anchorageDateStr(new Date(r.submittedAt))))
       .length;
     return sendJson(res, 200, { steps, completed, start, end });
   }
@@ -1034,11 +1095,95 @@ function findOrCreateContactForPartial({ email, phone, first, last }) {
 // started -- e.g. finished on another device, or the submit raced the timer.
 function finishedSince(form, contactId, startedAt) {
   const since = new Date(startedAt).getTime() - 60000;
-  if (readJson(RESPONSES_FILE, []).some(r => r.formId === form.id && r.contactId === contactId && new Date(r.submittedAt).getTime() >= since)) return true;
+  if (readJson(RESPONSES_FILE, []).some(r => r.formId === form.id && !r.partial && r.contactId === contactId && new Date(r.submittedAt).getTime() >= since)) return true;
   const slugs = form.fields.filter(f => f.type === "calendar" && f.eventTypeSlug).map(f => f.eventTypeSlug);
   if (!slugs.length) return false;
   const etIds = readJson(EVENT_TYPES_FILE, []).filter(e => slugs.some(sl => eventTypeHasSlug(e, sl))).map(e => e.id);
   return readJson(BOOKINGS_FILE, []).some(b => b.contactId === contactId && etIds.includes(b.eventTypeId) && new Date(b.createdAt).getTime() >= since);
+}
+
+// ── "Save answers after every step" (settings.saveEachStep) ──────────────
+// Public + unauthenticated, so: at most 60 saves per IP per form per 10
+// minutes (a real visitor sends one per step plus a few choice changes).
+const SAVE_STEP_WINDOW_MS = 10 * 60000, SAVE_STEP_MAX = 60;
+const saveStepHits = new Map();
+function saveStepRateOk(ip, formId) {
+  const key = `${ip || "?"}|${formId}`, now = Date.now();
+  let e = saveStepHits.get(key);
+  if (!e || now - e.start > SAVE_STEP_WINDOW_MS) { e = { start: now, n: 0 }; saveStepHits.set(key, e); }
+  e.n++;
+  if (saveStepHits.size > 5000) for (const [k, v] of saveStepHits) if (now - v.start > SAVE_STEP_WINDOW_MS) saveStepHits.delete(k);
+  return e.n <= SAVE_STEP_MAX;
+}
+const looksLikeEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+// Returns { contactId } or null when nothing was written to a contact
+// (no usable email/phone yet, or this visit already submitted).
+async function saveStepProgress(form, sid, rawAnswers, timezone, req) {
+  // Only real answerable fields, trimmed to sane sizes (same caps /progress uses).
+  const answers = {};
+  for (const f of form.fields) {
+    if (!ANSWERABLE_TYPES.includes(f.type)) continue;
+    const v = rawAnswers[f.id];
+    if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) continue;
+    answers[f.id] = Array.isArray(v) ? v.slice(0, 50).map(x => String(x).slice(0, 500)) : String(v).slice(0, 5000);
+  }
+  for (const pf of form.fields.filter(ff => ff.type === "phone")) {
+    if (answers[pf.id]) answers[pf.id] = await normalizePhoneForRequest(req, answers[pf.id]).catch(() => answers[pf.id]);
+  }
+  // A late save landing after this visit's final submit must not reopen a
+  // draft or overwrite what the submit just wrote.
+  if (readJson(RESPONSES_FILE, []).some(r => r.formId === form.id && r.sid === sid && !r.partial)) return null;
+
+  const identity = partialIdentity(form, answers);
+  if (identity.email && !looksLikeEmail(identity.email)) identity.email = "";
+  if (identity.phone && String(identity.phone).replace(/\D/g, "").length < 7) identity.phone = "";
+  let contactId = null;
+  if (identity.email || identity.phone) {
+    // Mapped questions only ("Maps to contact field" in the builder), and
+    // only the ones that are answered -- an empty answer never blanks out
+    // what's already on the contact. Same key the final submit writes.
+    const mapped = {};
+    for (const f of form.fields) {
+      if (!f.mapToCustomFieldId || answers[f.id] === undefined) continue;
+      if (!fieldShown(f, answers, form.fields)) continue;
+      mapped[f.mapToCustomFieldId] = answers[f.id];
+    }
+    const found = findOrCreateContactForPartial(identity);
+    // Only the fields this form owns: customFields (merge/overwrite the
+    // mapped keys), plus name/email/phone ONLY where the contact has none.
+    // ownerId/status/tags/lists are never touched here.
+    const updated = updateContactById(found.id, (c) => {
+      c.customFields = { ...(c.customFields || {}), ...mapped };
+      if (!c.first && identity.first) c.first = identity.first;
+      if (!c.last && identity.last) c.last = identity.last;
+      if (!c.email && identity.email) c.email = identity.email;
+      if (!c.phone && identity.phone) c.phone = identity.phone;
+      c.updatedAt = new Date().toISOString();
+      return c;
+    });
+    if (updated) {
+      contactId = updated.id;
+      try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); }
+    }
+  }
+
+  // One draft row per visit -- re-read right before writing so a submit
+  // that landed during the phone normalization above isn't clobbered.
+  const now = new Date().toISOString();
+  const responses = readJson(RESPONSES_FILE, []);
+  if (responses.some(r => r.formId === form.id && r.sid === sid && !r.partial)) return contactId ? { contactId } : null;
+  const draft = responses.find(r => r.formId === form.id && r.partial && r.sid === sid);
+  if (draft) {
+    draft.answers = answers;
+    if (contactId) draft.contactId = contactId;
+    if (timezone) draft.timezone = timezone;
+    draft.updatedAt = now;
+  } else {
+    responses.push({ id: randomUUID(), formId: form.id, sid, partial: true, contactId, answers, timezone, startedAt: now, updatedAt: now });
+  }
+  writeJson(RESPONSES_FILE, responses);
+  return contactId ? { contactId } : null;
 }
 
 // Scheduler tick: every open capture idle for its form's minutes (default

@@ -305,6 +305,13 @@
                 <div class="pra-muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">Saves answers as people go. If they stop before submitting (or booking the calendar step) and have given an email or phone, flows set to "Form is started but not finished" run with their answers so far.</div>
               </div>
               <div class="field">
+                <div style="display:flex;align-items:center;gap:8px;cursor:pointer" id="setSaveEachStepRow">
+                  <div class="toggle-switch" id="setSaveEachStep"></div>
+                  <label class="pra-label" style="margin:0;cursor:pointer">Save answers after every step</label>
+                </div>
+                <div class="pra-muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">Each time someone clicks Next (or picks a choice), their answers so far go onto their contact (found or created by the email/phone they gave) -- every question with a "Save to contact field" is written there, even if they never finish. Shows as one in-progress response until they submit. Flows, tags and lists still only run on the final submit.</div>
+              </div>
+              <div class="field">
                 <label class="pra-label">Add tags on submit</label>
                 <select class="pra-select picker-add-select" id="setTagAdd"></select>
                 <div class="chip-multiselect picker-chips" id="setTagsChips"></div>
@@ -1081,7 +1088,7 @@ function renderPanel(f, i) {
   else if (f.type === 'country') {
     gearHtml = `<div class="fb-panel">
       <div class="field" style="margin-bottom:0">
-        <label class="pra-label">Maps to contact field</label>
+        <label class="pra-label">Save to contact field</label>
         <select class="pra-select" data-mapfield-idx="${i}">
           <option value="">Auto (new field from question text)</option>
           <option value="__new__">+ Create new field…</option>
@@ -1125,7 +1132,10 @@ function renderPanel(f, i) {
     // on selecting text in the block itself now (see openTextFmtPopover) --
     // Help text is the only thing left that actually belongs in a panel.
     gearHtml = `<div class="fb-panel">
-      <div class="field" style="margin-bottom:0"><label class="pra-label">Help text</label><input class="pra-input" data-help-input-idx="${i}" value="${escapeHtml(f.helpText || '')}"/></div>
+      <div class="field"><label class="pra-label">Help text</label><input class="pra-input" data-help-input-idx="${i}" value="${escapeHtml(f.helpText || '')}"/></div>
+      <div class="field"><label class="pra-label">Button text (optional)</label><input class="pra-input" data-btnlabel-idx="${i}" value="${escapeHtml(f.buttonLabel || '')}" placeholder="e.g. Download for iPhone"/></div>
+      <div class="field" style="margin-bottom:0"><label class="pra-label">Button link</label><input class="pra-input" data-btnurl-idx="${i}" value="${escapeHtml(f.buttonUrl || '')}" placeholder="https://..."/>
+        <div class="pra-muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">Shows a button under this text that opens the link in a new tab. Needs both text and an https:// link.</div></div>
     </div>`;
   } else {
     const showPlaceholder = f.type !== 'statement';
@@ -1141,7 +1151,7 @@ function renderPanel(f, i) {
       <div class="field" ${canMapToCustomField(f) ? '' : 'style="margin-bottom:0"'}><label class="pra-label">Help text</label><input class="pra-input" data-help-input-idx="${i}" value="${escapeHtml(f.helpText || '')}"/></div>
       ${canMapToCustomField(f) ? `
         <div class="field" style="margin-bottom:0">
-          <label class="pra-label">Maps to contact field</label>
+          <label class="pra-label">Save to contact field</label>
           <select class="pra-select" data-mapfield-idx="${i}">
             <option value="">Auto (new field from question text)</option>
             <option value="__new__">+ Create new field…</option>
@@ -1151,7 +1161,45 @@ function renderPanel(f, i) {
       ` : ''}
     </div>`;
   }
-  return gearHtml + logicHtml;
+  return gearHtml + renderShowIfPanel(f, i) + logicHtml;
+}
+
+// "Show only if" -- any block (question, text, image, video) can stay hidden
+// until an EARLIER question's answer matches; same ops as the Logic rules.
+// Stored as field.showIf = { fieldId, op, value }; public-form.html shows/
+// hides it live and skips it in validation while hidden.
+const SHOW_IF_EXCLUDED = ['calendar', 'page_break', 'country'];
+const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').trim();
+function showIfSummary(f) {
+  const s = f.showIf; if (!s?.fieldId) return '';
+  const src = form.fields.find(x => x.id === s.fieldId);
+  const op = LOGIC_OPS.find(o => o.value === s.op)?.label || s.op;
+  return `Shown only if "${plainText(src ? (src.label || src.type) : '(deleted question)')}" ${op}${['is_answered', 'is_empty'].includes(s.op) ? '' : ` "${s.value || ''}"`}`;
+}
+function renderShowIfPanel(f, i) {
+  if (SHOW_IF_EXCLUDED.includes(f.type)) return '';
+  const sources = form.fields.slice(0, i).filter(x => !NON_ANSWERABLE_TYPES.includes(x.type) && x.type !== 'country');
+  const s = f.showIf?.fieldId ? f.showIf : null;
+  const src = s && form.fields.find(x => x.id === s.fieldId);
+  const needsValue = s && !['is_answered', 'is_empty'].includes(s.op);
+  const useOptions = src && Array.isArray(src.options) && src.options.length && ['equals', 'not_equals'].includes(s.op);
+  const valueHtml = !needsValue ? '' : useOptions
+    ? `<select class="pra-select" data-showif-value-idx="${i}" style="width:auto">${src.options.map(o => `<option value="${escapeHtml(o.label)}" ${s.value === o.label ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select>`
+    : `<input class="pra-input" data-showif-value-idx="${i}" value="${escapeHtml(s.value || '')}" placeholder="value" style="width:auto;min-width:110px"/>`;
+  return `<div class="fb-panel">
+    <div class="field" style="margin-bottom:0">
+      <label class="pra-label">Show only if</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <select class="pra-select" data-showif-src-idx="${i}" style="width:auto;flex:1;min-width:140px">
+          <option value="">Always show</option>
+          ${sources.map(x => `<option value="${x.id}" ${s?.fieldId === x.id ? 'selected' : ''}>${escapeHtml(plainText(x.label || x.type).slice(0, 60))}</option>`).join('')}
+          ${s && !src ? `<option value="${escapeHtml(s.fieldId)}" selected>(deleted question)</option>` : ''}
+        </select>
+        ${s ? `<select class="pra-select" data-showif-op-idx="${i}" style="width:auto">${LOGIC_OPS.map(o => `<option value="${o.value}" ${s.op === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}</select>${valueHtml}` : ''}
+      </div>
+      <div class="pra-muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">${sources.length ? 'Keeps this hidden until an earlier question&#39;s answer matches -- e.g. a download button that only shows when the device answer is iPhone.' : 'Add a question above this one to show this conditionally.'}</div>
+    </div>
+  </div>`;
 }
 
 function renderToolbar(f, i) {
@@ -1234,6 +1282,7 @@ function renderBlockBody(f, i) {
     return `
       <div class="fb-statement-text" contenteditable="true" data-statement-idx="${i}"${textBlockStyle(f)}>${sanitizeRichText(f.label)}</div>
       <div class="fb-help" contenteditable="true" data-help-idx="${i}" data-placeholder="Add help text...">${escapeHtml(f.helpText || '')}</div>
+      ${f.buttonLabel ? `<div style="margin-top:10px"><span class="pra-btn" style="display:block;text-align:center;pointer-events:none">${escapeHtml(f.buttonLabel)}</span>${f.buttonUrl ? '' : '<div class="pra-muted" style="font-size:.72rem;margin-top:4px">Add the button link in this block&#39;s settings (gear).</div>'}</div>` : ''}
     `;
   }
   const labelHtml = `<span class="fb-label" contenteditable="true" data-label-idx="${i}"${labelStyle(f)}>${escapeHtml(f.label)}</span>${req}<div class="fb-help" contenteditable="true" data-help-idx="${i}" data-placeholder="Add help text...">${escapeHtml(f.helpText || '')}</div>`;
@@ -1296,6 +1345,7 @@ function renderCanvas() {
           <span class="fb-drag-handle" title="Drag to reorder">${ICONS.grip}</span>
           ${renderToolbar(f, i)}
           ${renderBlockBody(f, i)}
+          ${f.showIf?.fieldId ? `<div class="pra-muted" style="font-size:.72rem;margin-top:6px">${escapeHtml(showIfSummary(f))}</div>` : ''}
         </div>
         ${renderPanel(f, i)}
       </div>
@@ -1583,6 +1633,26 @@ function bindCanvas(canvas) {
   }));
   canvas.querySelectorAll('[data-alt-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.altIdx].alt = e.target.value; saveDebounced(); }));
   canvas.querySelectorAll('[data-imglink-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.imglinkIdx].link = e.target.value; saveDebounced(); }));
+  canvas.querySelectorAll('[data-btnlabel-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnlabelIdx].buttonLabel = e.target.value; saveDebounced(); }));
+  canvas.querySelectorAll('[data-btnurl-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnurlIdx].buttonUrl = e.target.value.trim(); saveDebounced(); }));
+  canvas.querySelectorAll('[data-btnlabel-idx], [data-btnurl-idx]').forEach(el => el.addEventListener('change', () => renderCanvas()));
+  canvas.querySelectorAll('[data-showif-src-idx]').forEach(el => el.addEventListener('change', e => {
+    const f = form.fields[+e.target.dataset.showifSrcIdx];
+    const srcId = e.target.value;
+    if (!srcId) delete f.showIf;
+    else if (f.showIf?.fieldId !== srcId) {
+      const src = form.fields.find(x => x.id === srcId);
+      f.showIf = { fieldId: srcId, op: 'equals', value: src?.options?.[0]?.label || '' };
+    }
+    saveDebounced(); renderCanvas();
+  }));
+  canvas.querySelectorAll('[data-showif-op-idx]').forEach(el => el.addEventListener('change', e => {
+    form.fields[+e.target.dataset.showifOpIdx].showIf.op = e.target.value; saveDebounced(); renderCanvas();
+  }));
+  canvas.querySelectorAll('[data-showif-value-idx]').forEach(el => {
+    el.addEventListener('input', e => { form.fields[+e.target.dataset.showifValueIdx].showIf.value = e.target.value; saveDebounced(); });
+    el.addEventListener('change', e => { form.fields[+e.target.dataset.showifValueIdx].showIf.value = e.target.value; saveDebounced(); renderCanvas(); });
+  });
   canvas.querySelectorAll('[data-opt-idx]').forEach(el => {
     const idx = +el.dataset.optIdx;
     el.addEventListener('input', e => {
@@ -1918,6 +1988,7 @@ function renderSettings() {
   document.getElementById('setCaptureUnfinished').classList.toggle('on', !!form.settings.captureUnfinished);
   document.getElementById('setUnfinishedMinutesRow').style.display = form.settings.captureUnfinished ? 'block' : 'none';
   document.getElementById('setUnfinishedMinutes').value = Number(form.settings.unfinishedMinutes) > 0 ? form.settings.unfinishedMinutes : 5;
+  document.getElementById('setSaveEachStep').classList.toggle('on', !!form.settings.saveEachStep);
 
   renderPicker('tag', allTags, form.settings.addTagIds, 'setTagAdd', 'setTagsChips', ids => { form.settings.addTagIds = ids; saveDebounced(); renderSettings(); });
   renderPicker('list', allLists, form.settings.addListIds, 'setListAdd', 'setListsChips', ids => { form.settings.addListIds = ids; saveDebounced(); renderSettings(); });
@@ -1933,6 +2004,10 @@ document.getElementById('setDefaultStatus').addEventListener('change', e => { fo
 document.getElementById('setCaptureUnfinishedRow').addEventListener('click', () => {
   form.settings.captureUnfinished = !form.settings.captureUnfinished;
   if (form.settings.captureUnfinished && !(Number(form.settings.unfinishedMinutes) > 0)) form.settings.unfinishedMinutes = 5;
+  saveDebounced(); renderSettings();
+});
+document.getElementById('setSaveEachStepRow').addEventListener('click', () => {
+  form.settings.saveEachStep = !form.settings.saveEachStep;
   saveDebounced(); renderSettings();
 });
 document.getElementById('setUnfinishedMinutes').addEventListener('input', e => {
@@ -2000,7 +2075,7 @@ async function loadResponses() {
     <div class="resp-row" data-resp-idx="${i}">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span>${resp.contact ? escapeHtml(`${resp.contact.first} ${resp.contact.last}`.trim() || resp.contact.email) : '<span class="pra-muted">Unmatched</span>'}</span>
-        <span class="pra-muted" style="font-size:.78rem">${new Date(resp.submittedAt).toLocaleString()}</span>
+        <span class="pra-muted" style="font-size:.78rem">${resp.partial ? `In progress (saved ${new Date(resp.updatedAt).toLocaleString()})` : new Date(resp.submittedAt).toLocaleString()}</span>
       </div>
       <div class="resp-answers">
         ${form.fields.filter(f => f.type !== 'statement' && f.type !== 'page_break').map(f => {

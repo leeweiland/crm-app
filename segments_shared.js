@@ -388,7 +388,7 @@ function formResponseIndex() {
   if (!_formIdx || Date.now() - _formIdxAt > 2000) {
     const idx = {};
     for (const r of readJson(FORM_RESPONSES_FILE, [])) {
-      if (!r.contactId || !r.submittedAt) continue;
+      if (!r.contactId || !r.submittedAt || r.partial) continue;
       const e = idx[r.contactId] || (idx[r.contactId] = {});
       if (!e[r.formId] || r.submittedAt > e[r.formId]) e[r.formId] = r.submittedAt;
       if (!e.any || r.submittedAt > e.any) e.any = r.submittedAt;

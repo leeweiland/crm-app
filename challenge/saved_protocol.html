@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+<style>
+/* Saved protocols (saved_protocols.js): a PRA app program as a public page.
+   Same look as access.html (the Handstand Protocol members page). */
+.hero { text-align: left; padding: 26px 0 6px; }
+.hero h1 { margin: 0 0 8px; }
+.goal { color: #d9d9e0; font-size: 17px; margin: 0 0 14px; }
+.apps { margin: 6px 0 22px; }
+.apps .label { font-size: 13px; margin-bottom: 8px; }
+.app-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.app-btn { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--blue); color: var(--text); text-decoration: none; font-weight: 600; box-shadow: 0 0 14px rgba(0,155,255,.25); }
+.app-btn svg { width: 22px; height: 22px; color: var(--blue); flex: none; }
+.app-btn:active { filter: brightness(1.2); }
+.step { margin: 0 0 18px; }
+.step:last-child { margin-bottom: 0; }
+.step video, .step img { width: 100%; display: block; border-radius: 12px; background: #000; border: 1px solid var(--line); }
+.step .cap { font-family: Aldrich, monospace; color: var(--blue); letter-spacing: .12em; font-size: 13px; text-transform: uppercase; margin: 0 0 8px; }
+.txt h3 { margin: 0 0 8px; font-size: 21px; }
+.txt p { margin: 0 0 12px; color: #dcdce3; }
+.txt p:last-child { margin-bottom: 0; }
+.txt .h { font-family: Aldrich, monospace; color: var(--blue); letter-spacing: .12em; font-size: 13px; margin: 14px 0 4px; display: block; }
+.txt ul { margin: 0 0 12px; padding-left: 20px; color: #dcdce3; }
+.txt ul.x { list-style: none; padding-left: 0; }
+.txt ul.x li::before { content: "\2715  "; color: var(--red); font-weight: 700; }
+.txt a { word-break: break-word; }
+.yt { position: relative; padding-top: 56.25%; border-radius: 12px; overflow: hidden; background: #000; }
+.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.timer { border: 1px solid var(--line); border-radius: 12px; padding: 16px; text-align: center; background: #050507; }
+.timer .ph { font-family: Aldrich, monospace; letter-spacing: .14em; font-size: 14px; color: var(--muted); }
+.timer .ph.work { color: var(--yellow); } .timer .ph.rest { color: var(--blue); }
+.timer .big { font-family: CGB, Jost, sans-serif; font-size: 64px; line-height: 1.1; margin: 4px 0; }
+.timer .meta { color: var(--muted); font-size: 15px; margin-bottom: 12px; }
+.btn { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 18px; font: inherit; cursor: pointer; margin: 0 4px; min-height: 44px; }
+.btn.go { background: var(--blue); border-color: var(--blue); color: #fff; }
+.gap { border: 2px solid var(--yellow); border-radius: 14px; padding: 18px; background: #0f1003; }
+.gap p { margin: 0 0 10px; color: #e3e3d4; }
+.gap .cta { font-size: 17px; padding: 14px 22px; margin-top: 6px; }
+details.d { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
+details.d > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; gap: 14px; align-items: center; min-height: 52px; }
+details.d > summary::-webkit-details-marker { display: none; }
+details.d > summary .n { font-family: CGB, Jost, sans-serif; color: var(--blue); min-width: 74px; text-transform: uppercase; }
+details.d > summary .t { flex: 1; min-width: 0; }
+details.d > summary .chip { color: var(--muted); font-size: 14px; display: block; }
+details.d > summary .car { color: var(--muted); transition: transform .15s; }
+details.d[open] > summary .car { transform: rotate(180deg); }
+details.d[open] > summary { border-bottom: 1px solid var(--line); }
+details.d .body { padding: 16px; }
+.load { color: var(--muted); padding: 30px 0; }
+@media (max-width: 480px) { details.d .body { padding: 14px 12px; } details.d > summary .n { min-width: 64px; } }
+</style>
+</head>
+<body class="hc">
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure" id="topName"></span></header>
+<div class="wrap">
+  <section class="hero">
+    <div class="label" id="kicker"></div>
+    <h1 id="headline">{{TITLE}}</h1>
+    <p class="goal" id="goal" hidden></p>
+    <div class="apps" id="apps" hidden></div>
+  </section>
+  <div id="main"><p class="load">Loading...</p></div>
+</div>
+<footer class="hc-foot">Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+<script>
+const SLUG = '{{SLUG}}';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkify = h => h.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const pad2 = n => String(n).padStart(2, '0');
+
+// Same text rules as the app (program-view.js textHtml): a short ALL-CAPS first
+// line labels the paragraph, "• "/"- " lines are a list, "✕" lines a cross list.
+function textHtml(content, title) {
+  const paras = String(content || '').replace(/\r/g, '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+  const out = paras.map(p => {
+    const lines = p.split('\n');
+    let label = '';
+    if (lines.length > 1 && lines[0].length <= 40 && /^[A-Z0-9][A-Z0-9 '&+\-–—:,.()/!?]*$/.test(lines[0])) label = lines.shift();
+    const bullets = lines.every(l => /^\s*[•\-]\s+/.test(l));
+    const xs = lines.every(l => /^\s*✕\s*/.test(l));
+    const body = xs ? '<ul class="x">' + lines.map(l => `<li>${linkify(esc(l.replace(/^\s*✕\s*/, '')))}</li>`).join('') + '</ul>'
+      : bullets ? '<ul>' + lines.map(l => `<li>${linkify(esc(l.replace(/^\s*[•\-]\s+/, '')))}</li>`).join('') + '</ul>'
+      : `<p>${lines.map(l => linkify(esc(l))).join('<br>')}</p>`;
+    return (label ? `<span class="h">${esc(label)}</span>` : '') + body;
+  }).join('');
+  return `<div class="step txt">${title ? `<h3>${esc(title)}</h3>` : ''}${out}</div>`;
+}
+
+const fmt = sec => `${Math.floor(sec / 60)}:${pad2(sec % 60)}`;
+function timerHtml(s) {
+  const r = Math.max(1, +s.rounds || 1), w = Math.max(1, +s.workSeconds || 60), x = Math.max(0, +s.restSeconds || 0);
+  return `<div class="step timer" data-r="${r}" data-w="${w}" data-x="${x}">
+    <div class="ph">READY</div><div class="big">${fmt(w)}</div>
+    <div class="meta">${r} round${r === 1 ? '' : 's'} &middot; ${w}s on${x ? ` &middot; ${x}s rest` : ''}</div>
+    <button class="btn go" data-a="go">Start</button><button class="btn" data-a="reset">Reset</button></div>`;
+}
+function stepHtml(s) {
+  if (s.type === 'video') {
+    const cap = s.moveLabel || s.name || '';
+    return `<div class="step">${cap ? `<div class="cap">${esc(cap)}</div>` : ''}<video data-src="${esc(s.src)}#t=0.1" controls playsinline preload="metadata"${s.sound ? '' : ' muted loop'}></video></div>`;
+  }
+  if (s.type === 'image') return `<div class="step"><img data-src="${esc(s.src)}" alt="${esc(s.alt || s.caption || '')}"></div>`;
+  if (s.type === 'text') return textHtml(s.content, s.title);
+  if (s.type === 'youtube') return `<div class="step txt">${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtubeId || '')}?rel=0&modestbranding=1&playsinline=1" title="${esc(s.title || 'Video')}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>${s.intro ? `<p style="margin-top:12px">${esc(s.intro)}</p>` : ''}</div>`;
+  if (s.type === 'timer') return timerHtml(s);
+  if (s.type === 'cta') return `<div class="step gap">${s.problem ? `<p><b>${esc(s.problem)}</b></p>` : ''}${s.agitate ? `<p>${esc(s.agitate)}</p>` : ''}${s.solve ? `<p>${esc(s.solve)}</p>` : ''}${s.url ? `<a class="cta" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.buttonText || 'Book your free Fast Track Call')}</a>` : ''}</div>`;
+  return '';
+}
+
+const ICONS = {
+  ios: '<svg viewBox="0 0 24 24" fill="none"><rect x="7" y="2.5" width="10" height="19" rx="2.4" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  android: '<svg viewBox="0 0 24 24" fill="none"><rect x="6" y="9" width="12" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 9a3.5 3.5 0 0 1 7 0M9 5.5 7.8 4M15 5.5l1.2-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+};
+
+// Rounds timer: WORK then REST, beeps on each switch and the last 3 seconds.
+let actx;
+function beep(f, ms) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms / 1000); } catch {} }
+function wireTimer(el) {
+  const R = +el.dataset.r, W = +el.dataset.w, X = +el.dataset.x;
+  let round = 1, phase = 'work', left = W, iv = null;
+  const ph = el.querySelector('.ph'), big = el.querySelector('.big'), go = el.querySelector('[data-a=go]');
+  const draw = () => { big.textContent = fmt(left); ph.className = 'ph ' + phase; ph.textContent = phase === 'done' ? 'DONE. NICE WORK' : `${phase === 'work' ? 'WORK' : 'REST'} · ROUND ${round} OF ${R}`; };
+  const stop = () => { clearInterval(iv); iv = null; go.textContent = phase === 'done' ? 'Again' : 'Resume'; };
+  const tick = () => {
+    left--;
+    if (left > 0 && left <= 3) beep(660, 90);
+    if (left <= 0) {
+      if (phase === 'work' && round < R && X > 0) { phase = 'rest'; left = X; beep(440, 300); }
+      else if (round < R) { round++; phase = 'work'; left = W; beep(880, 300); }
+      else { phase = 'done'; left = 0; beep(880, 600); draw(); return stop(); }
+    }
+    draw();
+  };
+  go.onclick = () => {
+    if (iv) return stop();
+    if (phase === 'done') { round = 1; phase = 'work'; left = W; }
+    beep(880, 120); iv = setInterval(tick, 1000); go.textContent = 'Pause'; draw();
+  };
+  el.querySelector('[data-a=reset]').onclick = () => { clearInterval(iv); iv = null; round = 1; phase = 'work'; left = W; go.textContent = 'Start'; ph.className = 'ph'; ph.textContent = 'READY'; big.textContent = fmt(W); };
+}
+
+// Clips load only when their block is open and near the screen.
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const el = e.target; io.unobserve(el);
+  el.src = el.dataset.src; el.removeAttribute('data-src');
+}), { rootMargin: '300px' }) : null;
+function lazy(root) { root.querySelectorAll('[data-src]').forEach(el => { if (io) io.observe(el); else { el.src = el.dataset.src; el.removeAttribute('data-src'); } }); }
+
+function render(D) {
+  document.title = D.title || D.name || document.title;
+  $('#topName').textContent = D.name || '';
+  $('#kicker').textContent = D.kicker || '';
+  $('#headline').textContent = D.title || D.name || '';
+  if (D.goal) { $('#goal').hidden = false; $('#goal').textContent = D.goal; }
+  // "Get the app" buttons at the top (the app's program view shows the same ones).
+  if (D.appButtons && D.appButtons.buttons.length) {
+    $('#apps').hidden = false;
+    $('#apps').innerHTML = `<div class="label">${esc(D.appButtons.heading)}</div><div class="app-row">${D.appButtons.buttons.map(b => `<a class="app-btn" href="${esc(b.url)}" target="_blank" rel="noopener">${ICONS[b.kind] || ''}<span>${esc(b.label)}</span></a>`).join('')}</div>`;
+  }
+  const L = D.dayLabel || 'Day';
+  const block = (badge, title, chip, steps, open) => `<details class="d"${open ? ' open' : ''}><summary><span class="n">${esc(badge)}</span><span class="t">${esc(title)}${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</span><span class="car" aria-hidden="true">&#9662;</span></summary><div class="body">${steps.map(stepHtml).join('')}</div></details>`;
+  let html = D.sections.map((s, i) => block('START', s.title || 'Start here', s.chip || '', s.steps, true)).join('');
+  html += D.days.map((d, i) => {
+    const steps = d.timer && !d.steps.some(s => s.type === 'timer') ? [...d.steps, { type: 'timer', ...d.timer }] : d.steps;
+    return block(`${L} ${d.n}`, d.title || '', d.category, steps, i === 0);
+  }).join('');
+  $('#main').innerHTML = html || '<p class="load">Nothing here yet.</p>';
+  document.querySelectorAll('.timer').forEach(wireTimer);
+  lazy(document);
+  // Only one clip plays at a time.
+  document.addEventListener('play', e => { document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); }, true);
+}
+
+fetch('/api/saved-protocol/' + encodeURIComponent(SLUG), { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(render)
+  .catch(st => { $('#main').innerHTML = `<p class="load">${st === 404 ? 'This page is not active.' : 'Could not load this page. Please refresh in a minute.'}</p>`; });
+</script>
+</body>
+</html>

@@ -85,6 +85,8 @@ try { if (window.self !== window.top) document.documentElement.classList.add('pf
   .pf-required { color: var(--pra-blue); margin-left: 3px; }
   .pf-help { font-family: var(--font-secondary); color: var(--pra-dim); font-size: .8rem; margin-bottom: 10px; }
   .pf-statement { font-family: var(--font-secondary); font-size: .95rem; line-height: 1.5; color: var(--pra-white); }
+  /* A statement's optional link button (builder: Text block > gear > Button). */
+  .pf-link-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; text-align: center; text-decoration: none; }
   .pf-headline { font-family: var(--font-primary); font-weight: 800; font-size: 1.6rem; line-height: 1.25; color: var(--pra-white); }
   .pf-image img { max-width: 100%; border-radius: calc(var(--pf-radius, 12px) * .5); display: block; }
   .pf-video-embed { position: relative; width: 100%; padding-top: 56.25%; border-radius: calc(var(--pf-radius, 12px) * .5); overflow: hidden; background: #000; }
@@ -322,6 +324,38 @@ function pingActivity() { if (lastProgressAt && Date.now() - lastProgressAt > 20
 window.addEventListener('blur', pingActivity);
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'bk-resize') pingActivity(); });
 
+// ── "Save answers after every step" (form setting saveEachStep): one POST
+// each time Next moves past a step (plus when a choice answer changes),
+// never per keystroke. The server writes mapped answers to the contact and
+// keeps one draft response for this visit (same sid) that submit completes.
+let saveStepTimer = null;
+function saveStepNow() {
+  clearTimeout(saveStepTimer);
+  if (!form?.settings?.saveEachStep || !Object.keys(answers).length) return;
+  fetch(`/api/public/forms/${formId}/save-step`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ sid: stepViewSid(), answers, stepIndex, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  }).catch(() => {});
+}
+function saveStepSoon() { if (!form?.settings?.saveEachStep) return; clearTimeout(saveStepTimer); saveStepTimer = setTimeout(saveStepNow, 800); }
+
+// ── "Show only if" (field.showIf = { fieldId, op, value }) -- a field
+// (question, text block, image...) shows only while another question's
+// answer matches, same ops as the Logic rules. Hidden fields are skipped
+// by validation and their own Logic rules.
+function fieldVisible(f) {
+  const s = f && f.showIf;
+  if (!s || !s.fieldId || !form.fields.some(x => x.id === s.fieldId)) return true;
+  return evalCondition(s, answers[s.fieldId], s.fieldId);
+}
+function applyShowIf(fields) {
+  for (const f of fields) {
+    if (!f.showIf) continue;
+    const el = document.querySelector(`[data-pf-wrap="${f.id}"]`);
+    if (el) el.hidden = !fieldVisible(f);
+  }
+}
+
 const pingedSteps = new Set();
 function pingStepView(idx) {
   if (pingedSteps.has(idx)) return;
@@ -420,7 +454,8 @@ function renderProgress() {
 function renderField(f) {
   const req = f.required ? '<span class="pf-required">*</span>' : '';
   if (f.type === 'statement') {
-    return `<div class="pf-field"><div class="pf-statement"${textBlockStyle(f)}>${sanitizeRichText(f.label)}</div>${f.helpText ? `<div class="pf-help">${escapeHtml(f.helpText)}</div>` : ''}</div>`;
+    const linkBtn = f.buttonLabel && /^https?:\/\//i.test(f.buttonUrl || '') ? `<a class="pra-btn pf-link-btn" href="${escapeHtml(f.buttonUrl)}" target="_blank" rel="noopener">${escapeHtml(f.buttonLabel)}</a>` : '';
+    return `<div class="pf-field"><div class="pf-statement"${textBlockStyle(f)}>${sanitizeRichText(f.label)}</div>${f.helpText ? `<div class="pf-help">${escapeHtml(f.helpText)}</div>` : ''}${linkBtn}</div>`;
   }
   if (f.type === 'headline') {
     return `<div class="pf-field"><div class="pf-headline"${textBlockStyle(f)}>${sanitizeRichText(f.label)}</div></div>`;
@@ -646,6 +681,9 @@ function bindStepInputs() {
       }
       updateNextVisibility();
       saveProgressSoon();
+      // A picked choice is a finished answer, so it's saved right away on a
+      // "save after every step" form (typed answers wait for Next).
+      if (el.type === 'radio' || el.type === 'checkbox' || el.tagName === 'SELECT') saveStepSoon();
       // Clears a "This field is required." error the moment it's actually
       // fixed -- without this it just sat there stale (still reading
       // "required" even once answered) until the next click on Next
@@ -668,7 +706,10 @@ function bindStepInputs() {
       // pfNext's own click handler (not a separate path), so every existing
       // check -- redirect rules, hide_next, validation, submit-on-last-step
       // -- still applies exactly as a manual click would.
-      if (singleQuestionStep && (el.type === 'radio' || el.tagName === 'SELECT') && !hasAiRule) {
+      // ...except when this answer reveals something on this same step
+      // ("Show only if"), e.g. the device question's download button.
+      const revealsOnStep = steps[stepIndex].some(sf => sf.showIf?.fieldId === id);
+      if (singleQuestionStep && (el.type === 'radio' || el.tagName === 'SELECT') && !hasAiRule && !revealsOnStep) {
         autoAdvanceTimer = setTimeout(() => document.getElementById('pfNext')?.click(), 300);
       }
     };
@@ -713,6 +754,7 @@ function evalCondition(rule, value, fieldId) {
 }
 function matchingRule(fields, action) {
   for (const f of fields) {
+    if (!fieldVisible(f)) continue;
     for (const rule of f.logic || []) {
       if (rule.action === action && evalCondition(rule, answers[f.id], f.id)) return rule;
     }
@@ -723,6 +765,7 @@ function updateNextVisibility() {
   const btn = document.getElementById('pfNext');
   if (!btn) return;
   const fields = steps[stepIndex];
+  applyShowIf(fields);
   const hiddenByRule = !!matchingRule(fields, 'hide_next');
   // True the instant a non-empty answer differs from whatever value the
   // last AI result actually covers -- not just while a request is
@@ -767,7 +810,7 @@ function updateNextVisibility() {
 function validateStep(fields) {
   let ok = true;
   for (const f of fields) {
-    if (f.type === 'statement' || !f.required) continue;
+    if (f.type === 'statement' || !f.required || !fieldVisible(f)) continue;
     const val = answers[f.id];
     const empty = f.type === 'checkboxes' ? !Array.isArray(val) || !val.length : val === undefined || val === null || String(val).trim() === '';
     const errEl = document.getElementById('err-' + f.id);
@@ -838,7 +881,7 @@ function renderStep() {
   const card = document.getElementById('pfCard');
   card.innerHTML = `
     ${renderProgress()}
-    ${fields.map(renderField).join('')}
+    ${fields.map(f => `<div data-pf-wrap="${f.id}"${fieldVisible(f) ? '' : ' hidden'}>${renderField(f)}</div>`).join('')}
     <div class="pf-error" id="pfBookError" style="display:none;margin-bottom:8px"></div>
     <div class="pf-nav">
       ${stepIndex > 0 ? `<button class="pra-btn pra-btn-ghost" id="pfBack">Back</button>` : ''}
@@ -871,7 +914,7 @@ function renderStep() {
       errEl.style.display = 'none';
       if (result.booking) bookedIdentity = { name: result.booking.name, email: result.booking.email, phone: result.booking.phone, timezone: result.booking.timezone };
     }
-    if (!isLast) { stepIndex++; renderStep(); return; }
+    if (!isLast) { saveStepNow(); stepIndex++; renderStep(); return; }
     await submit();
   };
 }
@@ -880,6 +923,7 @@ async function submit() {
   const btn = document.getElementById('pfNext');
   btn.disabled = true; btn.textContent = 'Submitting…';
   clearTimeout(progressTimer);
+  clearTimeout(saveStepTimer);
   const body = JSON.stringify({ answers, vid: visitorId, bookedIdentity, sid: stepViewSid(), timezone: bookedIdentity?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, ...(appLink ? { applicationLink: appLink } : {}) });
 
   // form.settings.redirectUrl is a static setting, already known from when
@@ -915,6 +959,8 @@ async function submit() {
     // the contact id to the parent instead; track.js (running on the
     // Framer page) listens for this and sets the identity cookie itself.
     if (d.contactId) window.parent.postMessage({ type: 'pf-identify', contactId: d.contactId }, '*');
+    // Next fill in this same tab is a new visit (its own draft row).
+    if (form.settings.saveEachStep) { try { sessionStorage.removeItem('pf_svid_' + formId); } catch {} }
     document.getElementById('pfCard').innerHTML = `<div class="pf-confirm"><div class="big">${CHECK_ICON}</div><div>${escapeHtml(d.confirmationMessage || 'Thanks!')}</div></div>`;
   } catch {
     btn.disabled = false; btn.textContent = form.settings.submitButtonText || 'Submit';

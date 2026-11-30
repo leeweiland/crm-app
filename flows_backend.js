@@ -1725,7 +1725,7 @@ export async function handleFlowsRequest(req, res, url) {
     // captures first, topped up with its completed submissions.
     if (type === "form_submitted" || type === "form_abandoned") {
       const forms = readJson("crm_forms.json", []);
-      let responses = readJson("crm_form_responses.json", []);
+      let responses = readJson("crm_form_responses.json", []).filter(r => !r.partial); // not "save after every step" drafts
       if (type === "form_abandoned") {
         const unfinished = readJson("crm_form_partials.json", []).filter(x => x.status === "abandoned").map(x => ({ formId: x.formId, answers: x.answers || {}, timezone: x.timezone, submittedAt: x.firedAt || x.lastActivityAt }));
         responses = [...unfinished, ...responses];

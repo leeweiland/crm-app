@@ -236,7 +236,7 @@ function buildMemberProtocol(order, t, filesOnly = false) {
 
 // Drive streaming with the app's Drive account (same OAuth client as the CRM).
 let _driveTok = null;
-async function praDriveToken() {
+export async function praDriveToken() {
   if (_driveTok && _driveTok.exp > Date.now()) return _driveTok.value;
   if (!process.env.GOOGLE_REFRESH_TOKEN_PRA) throw new Error("GOOGLE_REFRESH_TOKEN_PRA is not set on the CRM");
   const r = await fetch("https://oauth2.googleapis.com/token", {
@@ -250,7 +250,7 @@ async function praDriveToken() {
 }
 // Range-aware, like the app's streamDriveMedia: <video> needs Accept-Ranges to
 // seek, and every failure path settles once without throwing after headers.
-function streamDrive(req, res, fileId, token) {
+export function streamDrive(req, res, fileId, token) {
   return new Promise(resolve => {
     let done = false; const finish = () => { if (!done) { done = true; resolve(); } };
     const headers = { Authorization: `Bearer ${token}` };
@@ -269,7 +269,7 @@ function streamDrive(req, res, fileId, token) {
     dr.end();
   });
 }
-async function streamDriveHead(res, fileId, token) {
+export async function streamDriveHead(res, fileId, token) {
   try {
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=mimeType,size`, { headers: { Authorization: `Bearer ${token}` } });
     const m = await r.json().catch(() => ({}));

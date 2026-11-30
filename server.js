@@ -28,6 +28,7 @@ import { handleGoogleAudienceRequest } from "./google_audience_backend.js";
 import { handleTrackingRequest } from "./tracking_backend.js";
 import { handleFormsRequest } from "./forms_backend.js";
 import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_backend.js";
+import { handleSavedProtocolsRequest } from "./saved_protocols.js";
 import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
 import { handleDocusignRequest } from "./docusign_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
@@ -60,6 +61,7 @@ import { loadContactsCache, getAllContacts, useContactsFromPostgres, ensureConta
 import { sqliteInboxAvailable, contactsIndexCount, backfillContactsIndex, backfillRenewalDates } from "./sqlite_inbox.js";
 import { runRecentInternationalPhoneFix } from "./phone_backfill.js";
 import { seedKickoffForms } from "./seed_kickoff_forms.js";
+import { seedBigPictureIntake } from "./seed_big_picture_intake.js";
 import { runInferredAttributionBackfill } from "./attribution_backfill.js";
 import { seedKickoffFlows } from "./seed_kickoff_flows.js";
 import { seedEnrollFlow } from "./seed_enroll_flow.js";
@@ -188,6 +190,7 @@ try { runRecentInternationalPhoneFix(); runRecentInternationalPhoneFix("2026-09-
 try { runInferredAttributionBackfill(); } catch (e) { console.error("[attribution-inference] failed (non-fatal):", e.message); }
 removeStaleTmpFiles();
 try { seedKickoffForms(); } catch (e) { console.error("[seed] kickoff forms failed (non-fatal):", e.message); }
+try { seedBigPictureIntake(); } catch (e) { console.error("[seed] big picture intake failed (non-fatal):", e.message); }
 try { seedKickoffFlows(); } catch (e) { console.error("[seed] kickoff flows failed (non-fatal):", e.message); }
 try { seedEnrollFlow(); } catch (e) { console.error("[seed] enroll flow failed (non-fatal):", e.message); }
 try { seedRenewalTravelFlows(); } catch (e) { console.error("[seed] renewal/travel flows failed (non-fatal):", e.message); }
@@ -239,6 +242,7 @@ createServer(async (req, res) => {
   if (await handleProductFunnels(req, res, url)) return;
   if (await handleEnrollPayRequest(req, res, url)) return;
   if (await handleDocusignRequest(req, res, url)) return;
+  if (await handleSavedProtocolsRequest(req, res, url)) return;
   if (await handleChallengeRequest(req, res, url)) return;
   if (await handleFormsRequest(req, res, url)) return;
   if (await handleSchedulingRequest(req, res, url)) return;

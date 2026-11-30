@@ -705,7 +705,7 @@ export function linkedFormAnswers(et, contactId) {
   const form = readJson("crm_forms.json", []).find(f => f.id === et.linkedFormId);
   if (!form) return null;
   const latest = readJson("crm_form_responses.json", [])
-    .filter(r => r.formId === form.id && r.contactId === contactId)
+    .filter(r => r.formId === form.id && r.contactId === contactId && !r.partial)
     .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)))[0];
   if (!latest) return null;
   const formAnswers = {}, formAnswerLabels = {};
@@ -773,7 +773,7 @@ export function findApplicationOnFile(contactId, { formIds = [], eventTypeIds = 
   if (formIds.length) {
     const forms = readJson("crm_forms.json", []);
     for (const r of readJson("crm_form_responses.json", [])) {
-      if (r.contactId !== contactId || !formIds.includes(r.formId)) continue;
+      if (r.partial || r.contactId !== contactId || !formIds.includes(r.formId)) continue;
       const form = forms.find(f => f.id === r.formId);
       const app = formResponseApplication(form, r);
       if (app) hits.push({ at: r.submittedAt || "", app, source: `form "${form?.name || r.formId}"` });
