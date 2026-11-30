@@ -15,6 +15,7 @@ import { normalizePhoneForRequest } from "./phone_util.js";
 import { EVENT_TYPES_FILE, BOOKINGS_FILE, eventTypeHasSlug } from "./scheduling_backend.js";
 import { syncContactFields, getContactRawByEmail } from "./sqlite_inbox.js";
 import { clearOptOutsOnEngagement, formClearsOptOuts } from "./optin_on_engagement.js";
+import { linkProtocolVisitor } from "./saved_protocols.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -693,6 +694,8 @@ export async function handleFormsRequest(req, res, url) {
     if (typeof sid !== "string" || !sid || sid.length > 100 || !answers || typeof answers !== "object" || Array.isArray(answers)) return sendJson(res, 400, { error: "Bad request" });
     try {
       const result = await saveStepProgress(form, sid, answers, typeof timezone === "string" && timezone.length < 64 ? timezone : "", req);
+      // A browser that viewed a saved-protocol page (/p/<slug>): its page goes on this contact.
+      if (result?.contactId) linkProtocolVisitor(req, result.contactId);
       return sendJson(res, 200, { ok: true, saved: !!result });
     } catch (e) {
       console.error("[forms] save-step failed", form.id, e.message);
@@ -772,6 +775,7 @@ export async function handleFormsRequest(req, res, url) {
       // pages they browsed) to the contact just created/matched -- see
       // claimVisitorHistory's own comment for why.
       if (result?.contact.id && vid) claimVisitorHistory(vid, result.contact.id);
+      if (result?.contact.id) linkProtocolVisitor(req, result.contact.id);
       const responses = readJson(RESPONSES_FILE, []);
       // A "save after every step" visit already has a draft row (partial,
       // same sid) -- complete that one in place (same id) rather than

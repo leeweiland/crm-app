@@ -172,7 +172,7 @@ function render(D) {
   // "Get the app" buttons at the top (the app's program view shows the same ones).
   if (D.appButtons && D.appButtons.buttons.length) {
     $('#apps').hidden = false;
-    $('#apps').innerHTML = `<div class="label">${esc(D.appButtons.heading)}</div><div class="app-row">${D.appButtons.buttons.map(b => `<a class="app-btn" href="${esc(b.url)}" target="_blank" rel="noopener">${ICONS[b.kind] || ''}<span>${esc(b.label)}</span></a>`).join('')}</div>`;
+    $('#apps').innerHTML = `<div class="label">${esc(D.appButtons.heading)}</div><div class="app-row">${D.appButtons.buttons.map(b => `<a class="app-btn" href="${esc(b.href || b.url)}" target="_blank" rel="noopener">${ICONS[b.kind] || ''}<span>${esc(b.label)}</span></a>`).join('')}</div>`;
     // Same buttons again at the bottom (Lee, 2026-11-30).
     $('#appsBottom').hidden = false;
     $('#appsBottom').innerHTML = $('#apps').innerHTML;

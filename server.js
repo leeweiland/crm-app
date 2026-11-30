@@ -62,6 +62,7 @@ import { sqliteInboxAvailable, contactsIndexCount, backfillContactsIndex, backfi
 import { runRecentInternationalPhoneFix } from "./phone_backfill.js";
 import { seedKickoffForms } from "./seed_kickoff_forms.js";
 import { seedBigPictureIntake } from "./seed_big_picture_intake.js";
+import { seedProtocolPageField } from "./seed_protocol_page_field.js";
 import { runInferredAttributionBackfill } from "./attribution_backfill.js";
 import { seedKickoffFlows } from "./seed_kickoff_flows.js";
 import { seedEnrollFlow } from "./seed_enroll_flow.js";
@@ -191,6 +192,7 @@ try { runInferredAttributionBackfill(); } catch (e) { console.error("[attributio
 removeStaleTmpFiles();
 try { seedKickoffForms(); } catch (e) { console.error("[seed] kickoff forms failed (non-fatal):", e.message); }
 try { seedBigPictureIntake(); } catch (e) { console.error("[seed] big picture intake failed (non-fatal):", e.message); }
+try { seedProtocolPageField(); } catch (e) { console.error("[seed] protocol page field failed (non-fatal):", e.message); }
 try { seedKickoffFlows(); } catch (e) { console.error("[seed] kickoff flows failed (non-fatal):", e.message); }
 try { seedEnrollFlow(); } catch (e) { console.error("[seed] enroll flow failed (non-fatal):", e.message); }
 try { seedRenewalTravelFlows(); } catch (e) { console.error("[seed] renewal/travel flows failed (non-fatal):", e.message); }

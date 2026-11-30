@@ -14,11 +14,18 @@
 // is saved to /data/saved_protocol_templates.json, the fallback when the app
 // is unreachable. A 404 from the app (link removed or changed) takes the page
 // down. Nothing here needs a purchase, a token or a login: every day is open.
+//
+// Which page a new student came from (2026-11-30): see "Visits" below.
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { readJson, writeJson, sendJson } from "./auth_backend.js";
+import { randomUUID, timingSafeEqual } from "crypto";
+import { readJson, writeJson, sendJson, getCookie } from "./auth_backend.js";
 import { praDriveToken, streamDrive, streamDriveHead } from "./challenge_backend.js";
+import { clientIp } from "./tracking_backend.js";
+import { getContactById, updateContactById, findContactMatchDb } from "./contacts_db.js";
+import { getContactMessages } from "./message_index.js";
+import { syncContactFields } from "./sqlite_inbox.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = join(__dirname, "challenge", "saved_protocol.html");
@@ -140,7 +147,8 @@ function buildView(slug, t) {
   const appButtons = ab.enabled === false ? null : {
     heading: ab.heading || "Get the app",
     buttons: [["ios", ab.iosLabel || "iPhone", ab.iosUrl], ["android", ab.androidLabel || "Android", ab.androidUrl]]
-      .filter(([, , u]) => /^https?:\/\//i.test(String(u || ""))).map(([kind, label, url]) => ({ kind, label, url })),
+      // href: through /p/<slug>/get/<kind>, which logs the tap then sends them on to url.
+      .filter(([, , u]) => /^https?:\/\//i.test(String(u || ""))).map(([kind, label, url]) => ({ kind, label, url, href: `/p/${slug}/get/${kind}` })),
   };
   return {
     name: t.name || "", kicker: s.kicker || "Powerbatics",
@@ -149,6 +157,180 @@ function buildView(slug, t) {
     appButtons: appButtons && appButtons.buttons.length ? appButtons : null,
     sections: sections.filter(x => x.steps.length), days,
   };
+}
+
+// ── Visits: which page a new student came from ────────────────────────
+// Alexis texts each new student one of these pages; they tap "Get the app"
+// on it and sign up in the app. The app asks GET /api/bridge/protocol-page
+// (below) which page that was, to start them on the matching protocol.
+//
+//   pra_pvid   first-party visitor id cookie on THIS domain (server-set,
+//              HttpOnly, 1 year), set on the first /p/ page view.
+//   VISITS     every human view (kind "view") and "Get the app" tap (kind
+//              "app", via /p/<slug>/get/<ios|android>): slug, visitor id,
+//              time, IP, user agent. Kept 60 days.
+//   VISITORS   visitor id -> contact, learned when that same browser sends a
+//              CRM form (forms_backend.js save-step / submit call
+//              linkProtocolVisitor). The contact's "PROTOCOL PAGE" field
+//              then holds the latest page that browser viewed, and later
+//              views by it keep the field current.
+const VISITS_FILE = "saved_protocol_visits.json";
+const VISITORS_FILE = "saved_protocol_visitors.json";
+const VID_COOKIE = "pra_pvid";
+const VISITS_KEEP_MS = 60 * 86400000, VISITS_MAX = 20000;
+const IP_WINDOW_MS = 14 * 86400000;
+const FIELD_LABEL = "PROTOCOL PAGE";
+const VID_RE = /^[0-9a-f-]{36}$/;
+// Link previews (iMessage, WhatsApp, Slack...) and crawlers aren't the student.
+const BOT_RE = /bot|crawl|spider|slurp|facebookexternalhit|preview|whatsapp|telegram|discord|curl|wget|python|node-fetch|headless/i;
+
+function readVisits() { const v = readJson(VISITS_FILE, []); return Array.isArray(v) ? v : []; }
+function logVisit(rec) {
+  try {
+    const cutoff = Date.now() - VISITS_KEEP_MS;
+    const all = readVisits().filter(v => Date.parse(v.at) > cutoff);
+    all.push(rec);
+    writeJson(VISITS_FILE, all.length > VISITS_MAX ? all.slice(-VISITS_MAX) : all);
+  } catch (e) { console.error("[saved-protocols] visit log:", e.message); }
+}
+function readVisitors() { const m = readJson(VISITORS_FILE, {}); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; }
+
+// Visitor id from the cookie, or a new one set on this response.
+function visitorId(req, res) {
+  const have = getCookie(req, VID_COOKIE);
+  if (have && VID_RE.test(have)) return have;
+  const vid = randomUUID();
+  const secure = String(req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${VID_COOKIE}=${vid}; Path=/; Max-Age=${365 * 86400}; SameSite=Lax; HttpOnly${secure}`);
+  return vid;
+}
+const uaOf = req => String(req.headers["user-agent"] || "").slice(0, 300);
+
+// The contact field definition "PROTOCOL PAGE" (seed_protocol_page_field.js).
+function protocolFieldId() {
+  const defs = readJson("crm_custom_fields.json", []);
+  const d = (Array.isArray(defs) ? defs : []).find(x => x.entityType === "contact" && String(x.label || "").trim().toUpperCase() === FIELD_LABEL);
+  return d ? d.id : null;
+}
+// One contact, only when the value changes (never a whole-store write).
+function setContactProtocolPage(contactId, slug) {
+  const fid = protocolFieldId();
+  if (!fid || !contactId || !slug) return false;
+  const cur = getContactById(contactId);
+  if (!cur || (cur.customFields || {})[fid] === slug) return false;
+  const updated = updateContactById(contactId, (c) => {
+    c.customFields = { ...(c.customFields || {}), [fid]: slug };
+    c.updatedAt = new Date().toISOString();
+    return c;
+  });
+  if (updated) { try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); } }
+  console.log(`[saved-protocols] contact ${contactId}: ${FIELD_LABEL} = ${slug}`);
+  return !!updated;
+}
+
+// A CRM form from a browser that viewed a page: remember who that browser is
+// and put the latest page it viewed on the contact. Best-effort, never throws.
+export function linkProtocolVisitor(req, contactId) {
+  try {
+    const vid = getCookie(req, VID_COOKIE);
+    if (!contactId || !vid || !VID_RE.test(vid)) return;
+    const mine = readVisits().filter(v => v.vid === vid);
+    if (!mine.length) return;
+    const map = readVisitors();
+    if (!map[vid] || map[vid].contactId !== contactId) {
+      map[vid] = { contactId, at: new Date().toISOString() };
+      writeJson(VISITORS_FILE, map);
+    }
+    const last = mine.filter(v => v.kind === "view").pop() || mine[mine.length - 1];
+    setContactProtocolPage(contactId, last.slug);
+  } catch (e) { console.error("[saved-protocols] link visitor:", e.message); }
+}
+
+function recordView(req, res, slug) {
+  if (BOT_RE.test(uaOf(req))) return;
+  const vid = visitorId(req, res);
+  logVisit({ at: new Date().toISOString(), kind: "view", slug, vid, ip: clientIp(req), ua: uaOf(req) });
+  const known = readVisitors()[vid];
+  if (known) setImmediate(() => { try { setContactProtocolPage(known.contactId, slug); } catch (e) { console.error("[saved-protocols] field update:", e.message); } });
+}
+
+// ── Matching (the app's bridge call) ──────────────────────────────────
+// IPv4 exact; IPv6 by its /64 (a phone's address changes inside its prefix).
+function ipKey(ip) {
+  let s = String(ip || "").trim().toLowerCase().replace(/^::ffff:/, "");
+  if (!s) return "";
+  if (!s.includes(":")) return s;
+  s = s.split("%")[0];
+  const [head, tail = null] = s.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = tail === null ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return full.slice(0, 4).map(x => (x || "0").replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+// Same phone: OS + version (iOS) or OS version + model (Android); the app's
+// web view and the phone's browser share these.
+function deviceKey(ua) {
+  const s = String(ua || "");
+  let m = s.match(/(iPhone|iPad)[^)]*OS (\d+[_\d]*)/);
+  if (m) return `ios:${m[2]}`;
+  m = s.match(/Android (\d+[.\d]*);\s*([^;)]+?)(?:\s+Build\/[^;)]*)?(?:;|\))/);
+  if (m) return `android:${m[1]}:${m[2].trim().toLowerCase()}`;
+  return "";
+}
+function knownSlug(slug) {
+  if (!SLUG_RE.test(slug || "")) return false;
+  const c = cache.get(slug);
+  return !!((c && c.t) || savedCopies()[slug]);
+}
+// "week-1-homework", "/p/week-1-homework", or the full page link -> slug.
+function slugFromValue(v) {
+  const s = String(v || "").trim().toLowerCase();
+  const m = s.match(/\/p\/([a-z0-9-]+)/);
+  const slug = m ? m[1] : s;
+  return SLUG_RE.test(slug) ? slug : null;
+}
+const SENT_SOURCES = new Set(["inbox", "manual"]); // 1:1 texts (Inbox / CRM app), not campaigns or flows
+
+export function matchProtocolPage({ email, phone, contactId, ip, ua, at }) {
+  let contact = null;
+  if (contactId) contact = getContactById(String(contactId));
+  if (!contact && (email || phone)) contact = findContactMatchDb(email || "", phone || "");
+  const base = { contactId: contact ? contact.id : null };
+  // 1. The contact's PROTOCOL PAGE field (their browser viewed it and then
+  //    sent a CRM form; staff can also type a slug in by hand).
+  if (contact) {
+    const fid = protocolFieldId();
+    const slug = fid ? slugFromValue((contact.customFields || {})[fid]) : null;
+    if (slug) return { ...base, slug, signal: "contact-field", detail: `CRM contact field ${FIELD_LABEL}` };
+    // 2. The newest page link we texted them 1:1 (Alexis sends it from the Inbox).
+    try {
+      const sent = getContactMessages(contact.id).filter(m => m.channel === "sms" && m.direction === "outbound" && SENT_SOURCES.has(m.sourceType) && /\/p\/[a-z0-9-]/i.test(m.body || ""));
+      for (let i = sent.length - 1; i >= 0; i--) {
+        const links = [...String(sent[i].body).matchAll(/\/p\/([a-z0-9-]+)/gi)].map(x => x[1].toLowerCase()).filter(knownSlug);
+        if (links.length) return { ...base, slug: links[links.length - 1], signal: "sent-link", detail: `texted ${String(sent[i].createdAt || "").slice(0, 10)}` };
+      }
+    } catch (e) { console.error("[saved-protocols] sent-link check:", e.message); }
+  }
+  // 3. Same IP as their app sign-up, within 14 days before it: a "Get the
+  //    app" tap first, else a page view; same phone model breaks ties.
+  const key = ipKey(ip);
+  if (key) {
+    const t = Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
+    const hits = readVisits().filter(v => { const vt = Date.parse(v.at); return vt >= t - IP_WINDOW_MS && vt <= t + 86400000 && ipKey(v.ip) === key && knownSlug(v.slug); });
+    if (hits.length) {
+      const dk = deviceKey(ua);
+      const sameDevice = dk ? hits.filter(v => deviceKey(v.ua) === dk) : [];
+      const pool = sameDevice.length ? sameDevice : hits;
+      const taps = pool.filter(v => v.kind === "app");
+      const pick = (taps.length ? taps : pool)[(taps.length ? taps : pool).length - 1];
+      return { ...base, slug: pick.slug, signal: taps.length ? "ip-app-button" : "ip-page-view",
+        detail: `same IP${sameDevice.length ? " and phone" : ""}, ${pick.kind === "app" ? "tapped Get the app" : "viewed the page"} ${pick.at.slice(0, 16).replace("T", " ")} UTC` };
+    }
+  }
+  return { ...base, slug: null, signal: null, detail: contact ? "no page field, no texted page link, no visit from that IP" : "no CRM contact found, no visit from that IP" };
+}
+function bridgeKeyOk(req) {
+  const want = process.env.PRA_APP_BRIDGE_KEY || "", got = String(req.headers["x-pra-app-key"] || "");
+  return !!want && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
 function safeSlug(raw) { try { return decodeURIComponent(raw).toLowerCase(); } catch { return ""; } }
@@ -160,8 +342,40 @@ function notFoundPage(res) {
 
 export async function handleSavedProtocolsRequest(req, res, url) {
   const p = url.pathname;
+  if (p === "/api/bridge/protocol-page" && req.method === "GET") {
+    // The PRA app, for a new online student: which page did they come from?
+    if (!bridgeKeyOk(req)) return sendJson(res, 401, { error: "Bad key" });
+    const q = url.searchParams;
+    try {
+      return sendJson(res, 200, matchProtocolPage({ email: q.get("email") || "", phone: q.get("phone") || "", contactId: q.get("contactId") || "", ip: q.get("ip") || "", ua: q.get("ua") || "", at: q.get("at") || "" }));
+    } catch (e) {
+      console.error("[saved-protocols] match:", e.message);
+      return sendJson(res, 500, { error: e.message });
+    }
+  }
   if (!p.startsWith("/p/") && !p.startsWith("/api/saved-protocol/")) return false;
   const isGet = req.method === "GET" || req.method === "HEAD";
+
+  // "Get the app" taps: logged, then straight on to the store / Google group.
+  const getM = p.match(/^\/p\/([^/]+)\/get\/(ios|android)$/);
+  if (getM && isGet) {
+    const slug = safeSlug(getM[1]), kind = getM[2];
+    let t = null;
+    if (SLUG_RE.test(slug)) {
+      const c = cache.get(slug);
+      t = (c && c.t) || savedCopies()[slug] || null; // what the page just showed -- no app round trip
+      if (!t) t = await readSavedProtocol(slug).catch(() => null);
+    }
+    const btn = t ? (buildView(slug, t).appButtons?.buttons || []).find(b => b.kind === kind) : null;
+    const dest = btn ? btn.url : (kind === "ios" ? APP_BUTTON_DEFAULTS.iosUrl : APP_BUTTON_DEFAULTS.androidUrl);
+    if (t && req.method === "GET" && !BOT_RE.test(uaOf(req))) {
+      const vid = visitorId(req, res);
+      logVisit({ at: new Date().toISOString(), kind: "app", store: kind, slug, vid, ip: clientIp(req), ua: uaOf(req) });
+    }
+    res.writeHead(302, { Location: dest, "Cache-Control": "no-store" });
+    res.end();
+    return true;
+  }
 
   const pageM = p.match(/^\/p\/([^/]+)\/?$/);
   if (pageM && isGet) {
@@ -169,6 +383,7 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) return notFoundPage(res);
     if (!existsSync(PAGE_FILE)) { res.writeHead(500); res.end("Page missing"); return true; }
+    if (req.method === "GET") recordView(req, res, slug);
     const title = (t.settings && t.settings.displayTitle) || t.name || "Pacific Rim Athletics";
     const html = readFileSync(PAGE_FILE, "utf8").split("{{TITLE}}").join(escapeHtml(title)).split("{{SLUG}}").join(slug);
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
