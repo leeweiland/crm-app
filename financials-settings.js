@@ -58,7 +58,7 @@
       <button class="pra-btn pra-btn-outline pra-btn-sm" id="finAddPaypal">+ Add PayPal account</button>
 
       <div class="pra-h2" style="font-size:1rem;margin:24px 0 4px">Wise</div>
-      <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">wise.com → Settings → Integrations and tools → API tokens → a Read only token.</div>
+      <div class="pra-muted" style="font-size:.78rem;margin-bottom:10px">wise.com → Settings → Integrations and tools → API tokens → a <b>Full access</b> token (Read only can sync but can't turn on instant updates).</div>
       ${state.wise.map((a, i) => `
         <div class="pra-panel" style="padding:12px 14px;margin-bottom:10px">
           <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:end">
