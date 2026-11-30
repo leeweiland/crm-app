@@ -700,6 +700,53 @@ async function paypalIpnPayment(acct, raw) {
   await matchAfterInstant();
 }
 
+// ── Refund reminders (Lee, 2026-11-30) ──
+// A red banner on every CRM page (refund-banner.js) with NO way to close it.
+// It goes away only when PayPal itself shows one of the listed captures
+// refunded (fully or partly). Checked when a page asks, at most once a
+// minute per reminder -- never on a timer.
+const REFUND_KEY = "refundReminders";
+export function addRefundReminder(r) {
+  const all = readAll();
+  const list = all[REFUND_KEY] || [];
+  if (!list.some(x => x.id === r.id)) list.push({ createdAt: nowIso(), resolvedAt: null, lastCheckAt: null, ...r });
+  all[REFUND_KEY] = list;
+  writeJson(INTEGRATIONS_FILE, all);
+}
+function saveRefundReminder(id, patch) {
+  const all = readAll();
+  all[REFUND_KEY] = (all[REFUND_KEY] || []).map(x => x.id === id ? { ...x, ...patch } : x);
+  writeJson(INTEGRATIONS_FILE, all);
+}
+const _refundChecking = new Map();
+async function checkRefundReminder(r) {
+  const acct = getFinancialsSettings().paypal.find(a => a.id === r.accountId);
+  if (!acct) return;
+  const token = await paypalToken(acct);
+  for (const id of r.captureIds || []) {
+    const c = await paypalApi(token, `/v2/payments/captures/${encodeURIComponent(id)}`);
+    if (c.status === "REFUNDED" || c.status === "PARTIALLY_REFUNDED") {
+      saveRefundReminder(r.id, { resolvedAt: nowIso(), resolvedBy: id, lastCheckAt: nowIso() });
+      console.log(`[financials] refund reminder ${r.id} resolved (${id} ${c.status})`);
+      return true;
+    }
+  }
+  saveRefundReminder(r.id, { lastCheckAt: nowIso() });
+  return false;
+}
+async function activeRefundReminders() {
+  const open = (readAll()[REFUND_KEY] || []).filter(r => !r.resolvedAt);
+  const out = [];
+  for (const r of open) {
+    if (!r.lastCheckAt || Date.now() - Date.parse(r.lastCheckAt) > 60 * 1000) {
+      if (!_refundChecking.has(r.id)) _refundChecking.set(r.id, checkRefundReminder(r).catch(e => { console.error("[financials] refund check failed:", e.message); return false; }).finally(() => _refundChecking.delete(r.id)));
+      if (await _refundChecking.get(r.id)) continue;
+    }
+    out.push({ id: r.id, text: r.text, linkUrl: r.linkUrl || null, linkLabel: r.linkLabel || null });
+  }
+  return out;
+}
+
 // ── Wise ──
 async function wiseSend(acct, path, method, body) {
   const r = await fetch(`${WISE_API}${path}`, { method, headers: { Authorization: `Bearer ${acct.token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -855,6 +902,7 @@ export async function handleFinancialsRequest(req, res, url) {
   if (p.startsWith("/api/financials-hooks/")) return handleFinancialsHook(req, res, p);
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
+  if (p === "/api/financials/refund-reminders" && req.method === "GET") return sendJson(res, 200, { reminders: await activeRefundReminders() });
   if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
   if (!fdb.financialsDbAvailable()) return sendJson(res, 503, { error: "No database configured" });
 
