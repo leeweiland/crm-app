@@ -16,6 +16,7 @@
 .hero h1 { margin: 0 0 8px; }
 .goal { color: #d9d9e0; font-size: 17px; margin: 0 0 14px; }
 .apps { margin: 6px 0 22px; }
+.apps-bottom { margin: 26px 0 10px; }
 .apps .label { font-size: 22px; letter-spacing: .12em; text-align: center; margin-bottom: 12px; }
 .hc-top.logo-top { justify-content: center; padding: 18px 20px 14px; }
 .hc-top.logo-top img { height: 56px; width: auto; display: block; }
@@ -67,6 +68,7 @@ section.d .body { padding: 16px; }
     <div class="apps" id="apps" hidden></div>
   </section>
   <div id="main"><p class="load">Loading...</p></div>
+  <div class="apps apps-bottom" id="appsBottom" hidden></div>
 </div>
 <footer class="hc-foot">Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
 <script>
@@ -165,6 +167,9 @@ function render(D) {
   if (D.appButtons && D.appButtons.buttons.length) {
     $('#apps').hidden = false;
     $('#apps').innerHTML = `<div class="label">${esc(D.appButtons.heading)}</div><div class="app-row">${D.appButtons.buttons.map(b => `<a class="app-btn" href="${esc(b.url)}" target="_blank" rel="noopener">${ICONS[b.kind] || ''}<span>${esc(b.label)}</span></a>`).join('')}</div>`;
+    // Same buttons again at the bottom (Lee, 2026-11-30).
+    $('#appsBottom').hidden = false;
+    $('#appsBottom').innerHTML = $('#apps').innerHTML;
   }
   const L = D.dayLabel || 'Day';
   // Everything visible, no accordions (Lee, 2026-11-30).
