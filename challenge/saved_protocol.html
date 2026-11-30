@@ -75,7 +75,13 @@ section.d .body { padding: 16px; }
 const SLUG = '{{SLUG}}';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const linkify = h => h.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+// [Label](https://...) = a named link (e.g. "Apple | Android"); bare URLs link too.
+const linkify = h => {
+  const named = [];
+  h = h.replace(/\[([^\]\n]{1,60})\]\((https?:\/\/[^\s)<]+)\)/g, (m, label, u) => { named.push(`<a href="${u}" target="_blank" rel="noopener">${label}</a>`); return `\u0000${named.length - 1}\u0000`; });
+  h = h.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  return h.replace(/\u0000(\d+)\u0000/g, (m, i) => named[+i]);
+};
 const pad2 = n => String(n).padStart(2, '0');
 
 // Same text rules as the app (program-view.js textHtml): a short ALL-CAPS first
