@@ -94,8 +94,8 @@ function buildForm(cf) {
     // Last: device + the matching download button
     headline("Get the App"),
     device,
-    statement("Get the app on your iPhone:", { buttonLabel: "Download for iPhone", buttonUrl: IOS_URL, showIf: { fieldId: device.id, op: "equals", value: "iPhone" } }),
-    statement("Get the app on your Android:", { buttonLabel: "Download for Android", buttonUrl: ANDROID_URL, showIf: { fieldId: device.id, op: "equals", value: "Android" } }),
+    statement("Get the app on your iPhone:", { buttonLabel: "Download for iPhone", buttonUrl: IOS_URL, buttonSubmits: true, showIf: { fieldId: device.id, op: "equals", value: "iPhone" } }),
+    statement("Get the app on your Android:", { buttonLabel: "Download for Android", buttonUrl: ANDROID_URL, buttonSubmits: true, showIf: { fieldId: device.id, op: "equals", value: "Android" } }),
   ];
 
   return {
@@ -107,7 +107,7 @@ function buildForm(cf) {
       saveEachStep: true,
     },
     // Same as the kickoff forms: black page, #009bff button, white Aldrich text.
-    theme: { accentColor: "#009bff", backgroundColor: "#000000", cardBackground: "#000000", textColor: "#ffffff", fontFamily: "aldrich", secondaryFontFamily: "aldrich", borderRadius: "rounded" },
+    theme: { accentColor: "#009bff", backgroundColor: "#000000", cardBackground: "#000000", textColor: "#ffffff", fontFamily: "aldrich", secondaryFontFamily: "aldrich", borderRadius: "rounded", maxWidth: 680 },
     createdAt: now, updatedAt: now,
   };
 }

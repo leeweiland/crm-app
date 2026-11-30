@@ -27,6 +27,8 @@ try { if (window.self !== window.top) document.documentElement.classList.add('pf
      its shared styling but needs it to NOT force a full viewport height
      while embedded, for the same shrink-to-fit reason as .pf-wrap above. */
   html.pf-embedded .pra-root { min-height: 0; }
+  /* Optional cap (theme.maxWidth, px): a readable column on desktop. */
+  .pf-wrap .pf-card { max-width: var(--pf-max, none); }
   /* No max-width cap -- the card fills whatever container it's placed in
      (a wide desktop viewport, a narrow iframe embed, anything in between)
      instead of floating as a fixed-size box with dead space around it. */
@@ -259,6 +261,8 @@ function applyTheme(theme) {
   root.setProperty('--font-secondary', secondaryFont.stack);
   loadGoogleFont(secondaryFont.googleFont, 'secondary');
   root.setProperty('--pf-radius', RADIUS_OPTIONS[t.borderRadius] || RADIUS_OPTIONS.rounded);
+  const mw = Number(t.maxWidth);
+  if (mw >= 320 && mw <= 3000) root.setProperty('--pf-max', Math.round(mw) + 'px'); else root.removeProperty('--pf-max');
 }
 
 const formId = location.pathname.split('/').filter(Boolean).pop();
@@ -460,7 +464,8 @@ function renderProgress() {
 function renderField(f) {
   const req = f.required ? '<span class="pf-required">*</span>' : '';
   if (f.type === 'statement') {
-    const linkBtn = f.buttonLabel && /^https?:\/\//i.test(f.buttonUrl || '') ? `<a class="pra-btn pf-link-btn" href="${escapeHtml(f.buttonUrl)}" target="_blank" rel="noopener">${escapeHtml(f.buttonLabel)}</a>` : '';
+    // buttonSubmits: the button submits the form, then goes to its link (same tab).
+    const linkBtn = f.buttonLabel && /^https?:\/\//i.test(f.buttonUrl || '') ? `<a class="pra-btn pf-link-btn" href="${escapeHtml(f.buttonUrl)}"${f.buttonSubmits ? ' data-submit-then="1"' : ' target="_blank" rel="noopener"'}>${escapeHtml(f.buttonLabel)}</a>` : '';
     return `<div class="pf-field"><div class="pf-statement"${textBlockStyle(f)}>${sanitizeRichText(f.label)}</div>${f.helpText ? `<div class="pf-help">${escapeHtml(f.helpText)}</div>` : ''}${linkBtn}</div>`;
   }
   if (f.type === 'headline') {
@@ -927,7 +932,22 @@ function renderStep() {
   };
 }
 
+// A "submit then go" button: run the normal Submit (same checks), then leave
+// for the button's link instead of showing the thanks screen.
+let afterSubmitUrl = null;
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[data-submit-then]');
+  if (!a) return;
+  e.preventDefault();
+  const next = document.getElementById('pfNext');
+  if (!next || next.disabled) return;
+  afterSubmitUrl = a.href;
+  next.click();
+  setTimeout(() => { afterSubmitUrl = null; }, 0); // a failed check doesn't arm the plain Submit
+});
+
 async function submit() {
+  const goTo = afterSubmitUrl;
   const btn = document.getElementById('pfNext');
   btn.disabled = true; btn.textContent = 'Submitting…';
   clearTimeout(progressTimer);
@@ -945,13 +965,13 @@ async function submit() {
   // happens to land before the page is gone; it usually won't, which only
   // costs this ONE attribution-cookie path (claimByIdentity/track.js still
   // link the visit some other way) -- not the submission itself.
-  if (form.settings.redirectUrl) {
+  if (goTo || form.settings.redirectUrl) {
     fetch(`/api/public/forms/${formId}/submit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true,
     }).then(r => r.json()).then(d => {
       if (d.contactId) window.parent.postMessage({ type: 'pf-identify', contactId: d.contactId }, '*');
     }).catch(() => {});
-    top.location.href = form.settings.redirectUrl;
+    top.location.href = goTo || form.settings.redirectUrl;
     return;
   }
 

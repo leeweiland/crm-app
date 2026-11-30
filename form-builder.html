@@ -279,6 +279,7 @@
                 <label class="pra-label">Text color</label>
                 <div class="fb-color-field"><input type="color" id="themeText" tabindex="-1"/><input type="text" class="pra-input fb-hex-input" id="themeTextHex" spellcheck="false"/></div>
               </div>
+              <div class="field"><label class="pra-label">Max width on desktop (px, blank = full)</label><input class="pra-input" type="number" min="320" max="3000" step="10" id="themeMaxWidth" placeholder="full width"/></div>
               <div class="field"><label class="pra-label">Corners</label><select class="pra-select" id="themeRadius">
                 <option value="sharp">Sharp</option><option value="rounded">Rounded</option><option value="pill">Pill</option>
               </select></div>
@@ -1135,7 +1136,7 @@ function renderPanel(f, i) {
     gearHtml = `<div class="fb-panel">
       <div class="field"><label class="pra-label">Help text</label><input class="pra-input" data-help-input-idx="${i}" value="${escapeHtml(f.helpText || '')}"/></div>
       <div class="field"><label class="pra-label">Button text (optional)</label><input class="pra-input" data-btnlabel-idx="${i}" value="${escapeHtml(f.buttonLabel || '')}" placeholder="e.g. Download for iPhone"/></div>
-      <div class="field" style="margin-bottom:0"><label class="pra-label">Button link</label><input class="pra-input" data-btnurl-idx="${i}" value="${escapeHtml(f.buttonUrl || '')}" placeholder="https://..."/>
+      <div class="field" style="margin-bottom:0"><label class="pra-label">Button link</label><input class="pra-input" data-btnurl-idx="${i}" value="${escapeHtml(f.buttonUrl || '')}" placeholder="https://..."/><label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.8rem"><input type="checkbox" data-btnsubmit-idx="${i}"${f.buttonSubmits ? ' checked' : ''}/> Submit the form when clicked, then go to the link</label>
         <div class="pra-muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">Shows a button under this text that opens the link in a new tab. Needs both text and an https:// link.</div></div>
     </div>`;
   } else {
@@ -1637,6 +1638,7 @@ function bindCanvas(canvas) {
   canvas.querySelectorAll('[data-imgwidth-idx]').forEach(el => el.addEventListener('input', e => { const n = Math.round(Number(e.target.value)); const f = form.fields[+e.target.dataset.imgwidthIdx]; if (n >= 20 && n <= 2000) f.imageWidth = n; else delete f.imageWidth; saveDebounced(); }));
   canvas.querySelectorAll('[data-btnlabel-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnlabelIdx].buttonLabel = e.target.value; saveDebounced(); }));
   canvas.querySelectorAll('[data-btnurl-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnurlIdx].buttonUrl = e.target.value.trim(); saveDebounced(); }));
+  canvas.querySelectorAll('[data-btnsubmit-idx]').forEach(el => el.addEventListener('change', e => { const f = form.fields[+e.target.dataset.btnsubmitIdx]; if (e.target.checked) f.buttonSubmits = true; else delete f.buttonSubmits; saveDebounced(); }));
   canvas.querySelectorAll('[data-btnlabel-idx], [data-btnurl-idx]').forEach(el => el.addEventListener('change', () => renderCanvas()));
   canvas.querySelectorAll('[data-showif-src-idx]').forEach(el => el.addEventListener('change', e => {
     const f = form.fields[+e.target.dataset.showifSrcIdx];
@@ -1917,11 +1919,13 @@ function renderDesign() {
   setColorField('themeCardBg', 'themeCardBgHex', form.theme.cardBackground);
   setColorField('themeText', 'themeTextHex', form.theme.textColor);
   document.getElementById('themeRadius').value = form.theme.borderRadius;
+  document.getElementById('themeMaxWidth').value = form.theme.maxWidth || '';
 }
 function onThemeChange() { saveDebounced(); applyTheme(form.theme, document.getElementById('fbCanvas')); renderDesign(); }
 document.getElementById('themeFontFamily').addEventListener('change', e => { form.theme.fontFamily = e.target.value; onThemeChange(); });
 document.getElementById('themeSecondaryFontFamily').addEventListener('change', e => { form.theme.secondaryFontFamily = e.target.value; onThemeChange(); });
 document.getElementById('themeRadius').addEventListener('change', e => { form.theme.borderRadius = e.target.value; onThemeChange(); });
+document.getElementById('themeMaxWidth').addEventListener('change', e => { const n = Math.round(Number(e.target.value)); if (n >= 320 && n <= 3000) form.theme.maxWidth = n; else delete form.theme.maxWidth; onThemeChange(); });
 // Hex-first color fields: the swatch (input[type=color]) is a secondary
 // visual picker, but typing/pasting a hex code directly -- no extra click
 // into the native picker's own hex tab -- is the primary way to set these.
