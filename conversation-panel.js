@@ -1286,7 +1286,7 @@
     const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
     const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.48" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'; // paperclip (Lee, 2026-11-30)
     // The keyboard's tab row -- shared by the reply box and the Email Builder.
-    const MK_TABS_HTML = '<div class="mk-tabs"><button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button><button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>';
+    const MK_TABS_HTML = '<div class="mk-tabs"><button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button><button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="mk-tab" data-mk="link" title="Student pages (quizzes, homework, intake)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>';
     const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
     function renderEmojiGrid(tabsArg, gridArg) {
@@ -1365,6 +1365,7 @@
       if (tab === 'gif') { const si = cq('#composeGifSearch'); if (si && !si.value && mkGifQuery) si.value = mkGifQuery; loadGifs(si ? si.value.trim() : ''); }
       if (tab === 'video') { const si = cq('#composeVideoSearch'); if (si && !si.value && mkVideoQuery) si.value = mkVideoQuery; loadMkVideos(si ? si.value.trim() : ''); }
       if (tab === 'saved') { const si = cq('#composeSavedSearch'); if (si && !si.value && mkSavedQuery) si.value = mkSavedQuery; loadSaved(si ? si.value.trim() : ''); }
+      if (tab === 'link') renderStudentLinks(cq('#composeLinkList'), cq('#composeLinkSearch')?.value);
     }
     function closeComposeMk(focusBody) {
       const panel = cq('#composeMkPanel');
@@ -1469,6 +1470,15 @@
           <div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(t.name)}</div><div class="mk-saved-text">${escapeHtml(t.body)}</div></div>
           <button type="button" class="mk-saved-del" data-del="${i}" title="Delete">✕</button>
         </div>`).join('') || `<div class="mk-empty">${q ? 'No saved responses match' : 'No saved responses yet -- add one below'}</div>`;
+    }
+    // Link tab: the student pages (student-pages.js), one tap inserts the link.
+    function renderStudentLinks(list, query) {
+      if (!list) return;
+      if (!window.PRA_STUDENT_PAGES) { list.innerHTML = '<div class="mk-empty">Loading…</div>'; embLoadStudentPages().then(() => { if (window.PRA_STUDENT_PAGES) renderStudentLinks(list, query); }); return; }
+      const qq = String(query || '').toLowerCase();
+      const items = (window.PRA_STUDENT_PAGES || []).filter(p => !qq || p.label.toLowerCase().includes(qq));
+      list._items = items;
+      list.innerHTML = items.length ? items.map((p, i) => `<div class="mk-saved mk-link-item" data-li="${i}"><div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(p.label)}</div><div class="mk-saved-text">${escapeHtml(p.url)}</div></div></div>`).join('') : '<div class="mk-empty">No match.</div>';
     }
     function useSaved(t) {
       const bodyEl = cq('#composeBody');
@@ -1631,6 +1641,10 @@
                 <input class="pra-input mk-search" id="embSavedSearch" placeholder="Search saved responses"/>
                 <div class="mk-scroll emb-saved-list" id="embSavedList"></div>
               </div>
+              <div class="mk-sec" data-sec="link">
+                <input class="pra-input mk-search" id="embLinkSearch" placeholder="Search student pages"/>
+                <div class="mk-scroll emb-saved-list" id="embLinkList"></div>
+              </div>
               <div class="mk-sec" data-sec="attach">
                 <div class="mk-attach">
                   <button type="button" class="mk-attach-btn" id="embAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
@@ -1706,7 +1720,7 @@
         if (existing && embRange.collapsed) { const r = document.createRange(); r.selectNodeContents(existing); embRange = r; }
       }
       const selText = mode === 'link' && embRange && !embRange.collapsed ? embRange.toString().trim() : '';
-      const pages = await embLoadStudentPages();
+      const pages = []; // Student pages live in the keyboard's Link tab now (Lee, 2026-11-30), not this popup.
       if (!embEl) return;
       const pop = document.createElement('div');
       pop.className = 'emb-pop'; pop.id = 'embPop'; pop.dataset.mode = mode;
@@ -1789,6 +1803,7 @@
       if (tab === 'gif') loadGifs(q('#embGifSearch'), mk.querySelector('#embGifGrid'));
       if (tab === 'video') loadMkVideos(q('#embVideoSearch'), mk.querySelector('#embVideoList'));
       if (tab === 'saved') loadSaved(q('#embSavedSearch'), mk.querySelector('#embSavedList'));
+      if (tab === 'link') renderStudentLinks(mk.querySelector('#embLinkList'), q('#embLinkSearch'));
     }
     function embWireMk() {
       const mk = embEl.querySelector('#embMk');
@@ -1810,6 +1825,12 @@
         if (gif) { embMkClose(); embInsert(`<img src="${embAttr(gif.dataset.full)}" alt="" style="max-width:100%;height:auto"><br>`); return; }
         const vid = e.target.closest('.mk-video');
         if (vid) { embUseVideo(mk.querySelector('#embVideoList')._items?.[Number(vid.dataset.i)]); return; }
+        const li = e.target.closest('.mk-link-item');
+        if (li) {
+          const p = mk.querySelector('#embLinkList')._items?.[Number(li.dataset.li)];
+          if (p) { embMkClose(); embInsert(`<a href="${embAttr(p.url)}">${escapeHtml(p.label)}</a>&nbsp;`); }
+          return;
+        }
         const saved = e.target.closest('.mk-saved');
         if (saved && !e.target.closest('.mk-saved-del')) {
           const t = mk.querySelector('#embSavedList')._items?.[Number(saved.dataset.i)];
@@ -1827,6 +1848,7 @@
       mk.querySelector('#embGifSearch').addEventListener('input', debounce((v) => loadGifs(v, mk.querySelector('#embGifGrid')), 350));
       mk.querySelector('#embVideoSearch').addEventListener('input', debounce((v) => loadMkVideos(v, mk.querySelector('#embVideoList')), 350));
       mk.querySelector('#embSavedSearch').addEventListener('input', debounce((v) => loadSaved(v, mk.querySelector('#embSavedList')), 200));
+      mk.querySelector('#embLinkSearch').addEventListener('input', (e) => renderStudentLinks(mk.querySelector('#embLinkList'), e.target.value));
     }
     // YouTube: linked thumbnail + linked title. Drive: linked title (a Drive
     // thumbnail link expires, so it can't go in an email); the server turns
@@ -2395,6 +2417,10 @@
                         <button type="button" class="pra-btn pra-btn-sm" id="composeSavedAddBtn">Save</button>
                       </div>
                     </div>
+                    <div class="mk-sec" data-sec="link">
+                      <input class="pra-input mk-search" id="composeLinkSearch" placeholder="Search student pages"/>
+                      <div class="mk-scroll" id="composeLinkList"></div>
+                    </div>
                     <div class="mk-sec" data-sec="attach">
                       <div class="mk-attach">
                         <button type="button" class="mk-attach-btn" id="composeAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
@@ -2619,6 +2645,13 @@
               if (t && confirm(`Delete the saved response "${t.name}"?`)) fetch('/api/sms-templates/' + t.id, { method: 'DELETE' }).then(() => loadSaved(mkSavedQuery));
               return;
             }
+            const li = e.target.closest('.mk-link-item');
+            if (li) {
+              const p = cq('#composeLinkList')?._items?.[Number(li.dataset.li)];
+              const bodyEl = cq('#composeBody');
+              if (p && bodyEl) { const docked = !!cq('#composeBar.mk-dock'); insertAtCursor(bodyEl, p.url, docked); closeComposeMk(!docked); }
+              return;
+            }
             const saved = e.target.closest('.mk-saved');
             if (saved) { useSaved(mkSavedItems[Number(saved.dataset.i)]); return; }
             if (e.target.closest('#composeSavedNewBtn')) { const f = cq('#composeSavedForm'); f.style.display = f.style.display === 'none' ? '' : 'none'; return; }
@@ -2630,6 +2663,7 @@
           cq('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
           cq('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
           cq('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
+          cq('#composeLinkSearch')?.addEventListener('input', (e) => renderStudentLinks(cq('#composeLinkList'), e.target.value));
         }
         // A re-render (new message, etc.) rebuilds the reply bar -- bring
         // back whichever keyboard tab was up.

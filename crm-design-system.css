@@ -920,7 +920,7 @@ body { margin: 0; }
 #composeMkPanel { position: fixed; top: auto; left: auto; right: auto; bottom: auto; width: 580px; max-width: 94vw; height: 470px; max-height: 66vh; padding: 10px 10px 0; overflow: hidden; }
 #composeMkPanel.open { display: flex; flex-direction: column; }
 #composeMkPanel .mk-sec { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
-#composeMkPanel[data-tab="emoji"] .mk-sec[data-sec="emoji"], #composeMkPanel[data-tab="gif"] .mk-sec[data-sec="gif"], #composeMkPanel[data-tab="video"] .mk-sec[data-sec="video"], #composeMkPanel[data-tab="saved"] .mk-sec[data-sec="saved"], #composeMkPanel[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
+#composeMkPanel[data-tab="emoji"] .mk-sec[data-sec="emoji"], #composeMkPanel[data-tab="gif"] .mk-sec[data-sec="gif"], #composeMkPanel[data-tab="video"] .mk-sec[data-sec="video"], #composeMkPanel[data-tab="link"] .mk-sec[data-sec="link"], #composeMkPanel[data-tab="saved"] .mk-sec[data-sec="saved"], #composeMkPanel[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
 #composeMkPanel.mk-react { width: 340px; height: 320px; }
 #composeMkPanel.mk-react .mk-tabs { display: none; }
 #composeMkPanel .mk-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; transition: opacity .15s; }
@@ -1419,7 +1419,7 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-mk.open .emb-mk-body { display: flex; }
 .emb-mk .mk-tabs { margin: 8px auto; }
 .emb-mk .mk-sec { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
-.emb-mk[data-tab="emoji"] .mk-sec[data-sec="emoji"], .emb-mk[data-tab="gif"] .mk-sec[data-sec="gif"], .emb-mk[data-tab="video"] .mk-sec[data-sec="video"], .emb-mk[data-tab="saved"] .mk-sec[data-sec="saved"], .emb-mk[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
+.emb-mk[data-tab="emoji"] .mk-sec[data-sec="emoji"], .emb-mk[data-tab="gif"] .mk-sec[data-sec="gif"], .emb-mk[data-tab="video"] .mk-sec[data-sec="video"], .emb-mk[data-tab="link"] .mk-sec[data-sec="link"], .emb-mk[data-tab="saved"] .mk-sec[data-sec="saved"], .emb-mk[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
 .emb-mk .mk-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; transition: opacity .15s; }
 .emb-mk .mk-search { flex-shrink: 0; margin-bottom: 8px; }
 .emb-mk .mk-label { grid-column: 1 / -1; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); margin: 4px 2px 0; }

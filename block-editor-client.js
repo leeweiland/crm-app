@@ -556,7 +556,7 @@ window.BlockEditor = (function () {
             <span class="be-pz"><button type="button" id="bePersonalize" aria-haspopup="listbox" aria-expanded="false">Personalize... <span aria-hidden="true">&#9662;</span></button><div class="be-pz-menu" id="bePersonalizeMenu" hidden><input type="text" id="bePersonalizeSearch" placeholder="Search fields..." autocomplete="off" data-lpignore="true"/><div class="be-pz-list" id="bePersonalizeList" role="listbox"></div></div></span>
             <span class="be-link-popover" id="beLinkPopover">
               <input type="text" id="beLinkUrl" placeholder="Link URL (select text first)" title="Type or paste a URL -- it's applied to the selected text automatically. Clear it to remove the link."/>
-              <span class="be-pages"><button type="button" id="beLinkPages" aria-haspopup="listbox" aria-expanded="false" title="Link to a student page">Student pages <span aria-hidden="true">&#9662;</span></button><div class="be-pz-menu" id="beLinkPagesMenu" hidden><div class="be-pz-head">Student pages</div><div class="be-pz-list" id="beLinkPagesList" role="listbox"></div></div></span>
+              <span class="be-pages" style="display:none"><button type="button" id="beLinkPages" aria-haspopup="listbox" aria-expanded="false" title="Link to a student page">Student pages <span aria-hidden="true">&#9662;</span></button><div class="be-pz-menu" id="beLinkPagesMenu" hidden><div class="be-pz-head">Student pages</div><div class="be-pz-list" id="beLinkPagesList" role="listbox"></div></div></span>
               ${hexColorFieldHtml('beLinkColor', '')}
             </span>
           </div>
