@@ -857,7 +857,7 @@ body { margin: 0; }
    compose fields (no separate review card anymore). */
 .compose-tab-group { display: inline-flex; align-items: center; gap: 2px; }
 .ai-gen-btn { background: none; border: none; color: var(--pra-blue); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
-.ai-gen-btn svg { width: 13.65px; height: 13.65px; }
+.ai-gen-btn svg { width: 14.33px; height: 14.33px; }
 .ai-gen-btn:hover { background: var(--pra-blue-dim); }
 .ai-gen-btn:disabled { opacity: .4; cursor: default; }
 .ai-gen-btn.loading svg { animation: ai-gen-spin 1s linear infinite; }
@@ -879,12 +879,16 @@ body { margin: 0; }
    genuinely don't fit a phone-width screen at once -- nothing is ever
    truly unreachable, it just takes a swipe. flex-shrink:0 on every child
    keeps them at a legible fixed size rather than getting squashed. */
-.compose-toolbar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.compose-toolbar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+/* From + Email/SMS/Summary tabs slide sideways; the chars/segs counter stays pinned on the right. */
+.compose-toolbar-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.compose-toolbar-scroll::-webkit-scrollbar { height: 3px; }
+.compose-toolbar-scroll::-webkit-scrollbar-thumb { background: #383842; border-radius: 3px; }
 .sms-char-counter { margin-left: auto; flex-shrink: 0; font-size: .72rem; color: var(--pra-gray, #8a8a95); white-space: nowrap; padding-left: 8px; font-variant-numeric: tabular-nums; }
 .sms-char-counter.ucs { color: #f5a623; }
 .sms-char-counter.over { color: #ff5a5a; font-weight: 600; }
 .compose-channel-toggle { display: inline-flex; border: 1px solid var(--pra-border); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
-.compose-channel-toggle button { background: none; border: none; color: var(--pra-dim); font-size: .8rem; font-weight: 700; padding: 5.25px 12.6px; cursor: pointer; white-space: nowrap; }
+.compose-channel-toggle button { background: none; border: none; color: var(--pra-dim); font-size: .84rem; font-weight: 700; padding: 5.51px 13.23px; cursor: pointer; white-space: nowrap; }
 .compose-channel-toggle button.active { background: var(--pra-blue-dim); color: var(--pra-blue); }
 .compose-channel-toggle button.active.reply-mode { background: rgba(57,255,20,0.12); color: var(--pra-green); }
 .compose-row { display: flex; gap: 6px; flex: 1; min-height: 0; }
@@ -1002,7 +1006,7 @@ body { margin: 0; }
 @media (max-width: 480px) {
   .compose-toolbar-row .mobile-select-anchor { max-width: 84px; }
   .compose-toolbar-row .mobile-select-trigger { padding: 5px 6px; font-size: .74rem; }
-  .compose-channel-toggle button { padding: 5.25px 8.4px; font-size: .756rem; }
+  .compose-channel-toggle button { padding: 5.51px 8.82px; font-size: .794rem; }
 }
 
 /* Native date/time pickers render a black-on-black calendar icon on a

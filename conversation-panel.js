@@ -2121,6 +2121,7 @@
         <div class="compose-bar" id="composeBar">
           ${showToolbar ? `
             <div class="compose-toolbar-row">
+              <div class="compose-toolbar-scroll">
               ${state.composeChannel === 'email' && (config.teamUsers || []).length > 1 && config.currentUser?.role === 'admin' ? `
                 <select class="pra-select compose-from-select" id="composeFromUserId" title="Send this email as">
                   ${config.teamUsers.map(u => `<option value="${u.id}" ${config.currentUser && u.id === config.currentUser.id ? 'selected' : ''}>${escapeHtml(u.first)} ${escapeHtml(u.last)}</option>`).join('')}
@@ -2138,7 +2139,8 @@
                 </span>
                 ${state.aiAssistAvailable ? `<button type="button" data-ch="summary" class="${state.composeView === 'summary' ? 'active' : ''}">Summary</button>` : ''}
               </div>
-              ${state.composeView === 'compose' && state.composeChannel === 'sms' ? `<span class="sms-char-counter" id="smsCharCounter"></span>` : ''}
+              </div>
+              ${state.composeView === 'compose' ? `<span class="sms-char-counter" id="smsCharCounter"></span>` : ''}
             </div>
           ` : ''}
           ${state.composeView === 'summary' ? `
