@@ -629,7 +629,7 @@
       // one that starts later inside another sits on top of it, indented,
       // with a thin outline. A strip on the right stays open so a time under
       // a long block can still be tapped.
-      const SPAN = 90, INDENT = 12;
+      const SPAN = 100, INDENT = 12; // full column width (Lee, 2026-11-30)
       for (const x of dayEvs) {
         const e = x.e, i = s.events.indexOf(e);
         const hPx = U(x.e0 - x.s0) * slotPx;
