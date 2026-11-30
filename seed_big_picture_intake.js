@@ -59,7 +59,7 @@ function buildForm(cf) {
   const headline = (label) => ({ id: fieldId(), type: "headline", label });
   const statement = (label, extra = {}) => ({ id: fieldId(), type: "statement", label, helpText: "", ...extra });
   // One page, every question visible (Lee, 2026-11-30); the logo on top.
-  const logo = { id: fieldId(), type: "image", src: "/assets/pra-logo.png", alt: "Pacific Rim Athletics", imageWidth: 45 };
+  const logo = { id: fieldId(), type: "image", src: "/assets/pra-logo.png", alt: "Pacific Rim Athletics", imageWidth: 180 };
 
   const device = q("multiple_choice", "What's your mobile device type?", "mobile_device", {
     required: true, mapToCustomFieldId: cf["MOBILE DEVICE"],

@@ -1101,7 +1101,7 @@ function renderPanel(f, i) {
     gearHtml = `<div class="fb-panel">
       <div class="field"><label class="pra-label">Alt text</label><input class="pra-input" data-alt-idx="${i}" value="${escapeHtml(f.alt || '')}"/></div>
       <div class="field"><label class="pra-label">Link URL (optional — makes the image clickable)</label><input class="pra-input" data-imglink-idx="${i}" value="${escapeHtml(f.link || '')}" placeholder="https://..."/></div>
-      <div class="field" style="margin-bottom:0"><label class="pra-label">Width (% of the form, centered)</label><input class="pra-input" type="number" min="10" max="100" step="5" data-imgwidth-idx="${i}" value="${escapeHtml(String(f.imageWidth || 100))}"/></div>
+      <div class="field" style="margin-bottom:0"><label class="pra-label">Width in px (centered, blank = full width)</label><input class="pra-input" type="number" min="20" max="2000" step="10" data-imgwidth-idx="${i}" value="${escapeHtml(String(f.imageWidth || ''))}" placeholder="full width"/></div>
     </div>`;
   } else if (f.type === 'video') {
     gearHtml = `<div class="fb-panel">
@@ -1634,7 +1634,7 @@ function bindCanvas(canvas) {
   }));
   canvas.querySelectorAll('[data-alt-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.altIdx].alt = e.target.value; saveDebounced(); }));
   canvas.querySelectorAll('[data-imglink-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.imglinkIdx].link = e.target.value; saveDebounced(); }));
-  canvas.querySelectorAll('[data-imgwidth-idx]').forEach(el => el.addEventListener('input', e => { const n = Math.round(Number(e.target.value)); const f = form.fields[+e.target.dataset.imgwidthIdx]; if (n >= 10 && n < 100) f.imageWidth = n; else delete f.imageWidth; saveDebounced(); }));
+  canvas.querySelectorAll('[data-imgwidth-idx]').forEach(el => el.addEventListener('input', e => { const n = Math.round(Number(e.target.value)); const f = form.fields[+e.target.dataset.imgwidthIdx]; if (n >= 20 && n <= 2000) f.imageWidth = n; else delete f.imageWidth; saveDebounced(); }));
   canvas.querySelectorAll('[data-btnlabel-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnlabelIdx].buttonLabel = e.target.value; saveDebounced(); }));
   canvas.querySelectorAll('[data-btnurl-idx]').forEach(el => el.addEventListener('input', e => { form.fields[+e.target.dataset.btnurlIdx].buttonUrl = e.target.value.trim(); saveDebounced(); }));
   canvas.querySelectorAll('[data-btnlabel-idx], [data-btnurl-idx]').forEach(el => el.addEventListener('change', () => renderCanvas()));

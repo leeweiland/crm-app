@@ -468,9 +468,9 @@ function renderField(f) {
   }
   if (f.type === 'image') {
     if (!f.src) return '';
-    // Optional width (% of the form, centered) -- e.g. a logo on top.
-    const w = Number(f.imageWidth) >= 10 && Number(f.imageWidth) < 100 ? Math.round(Number(f.imageWidth)) : 0;
-    const img = `<img src="${escapeHtml(f.src)}" alt="${escapeHtml(f.alt || '')}"${w ? ` style="width:${w}%;margin:0 auto"` : ''}/>`;
+    // Optional width in px, centered (e.g. a logo on top); never wider than the form.
+    const w = Number(f.imageWidth) >= 20 && Number(f.imageWidth) <= 2000 ? Math.round(Number(f.imageWidth)) : 0;
+    const img = `<img src="${escapeHtml(f.src)}" alt="${escapeHtml(f.alt || '')}"${w ? ` style="width:${w}px;max-width:100%;margin:0 auto"` : ''}/>`;
     return `<div class="pf-field pf-image">${f.link ? `<a href="${escapeHtml(f.link)}" target="_blank" rel="noopener">${img}</a>` : img}</div>`;
   }
   if (f.type === 'video') {
