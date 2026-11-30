@@ -462,7 +462,7 @@ body { margin: 0; }
 .cb-sidebar > .pra-panel { padding: 18px; margin-bottom: 16px; }
 
 /* ── Toast ── */
-.toast { position: fixed; bottom: 20px; right: 20px; z-index: 800; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 18px; font-size: .85rem; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast { position: fixed; bottom: 20px; right: 20px; z-index: 800; color: var(--pra-white); background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 18px; font-size: .85rem; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast.error { border-color: var(--pra-red); color: var(--pra-red); }
 

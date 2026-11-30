@@ -827,13 +827,13 @@ export async function handleAiAgentsRequest(req, res, url) {
     if (!agent) return sendJson(res, 404, { error: "No AI Assist agent is configured for this lead" });
 
     const journey = getContactMessages(contactId).filter((m) => CONVERSATION_CHANNELS.includes(m.channel)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    const skipReason = whyNotToGenerate(contact, journey);
-    if (skipReason) return sendJson(res, 200, { status: "skip", reason: skipReason });
-
+    // No whyNotToGenerate gate here (Lee, 2026-11-30): this is staff tapping
+    // the sparkle on purpose, so it always drafts -- the "messaged recently /
+    // resolved status" skips are for the automatic agent only.
     const { promptText } = buildPromptForState(journey);
-    const channelInstruction = channel === "email"
+    const channelInstruction = "\n\n(A staff member tapped \"write it for me\" -- always draft a message they can edit; never answer [[NO_RESPONSE_NEEDED]].)" + (channel === "email"
       ? "\n\n(Format your reply -- unless it's a [[NO_RESPONSE_NEEDED]] / [[ESCALATE]] marker -- as exactly:\nSUBJECT: <subject line>\nBODY:\n<email body>)"
-      : "\n\n(This is a text message -- keep it to just the SMS text, unless it's a [[NO_RESPONSE_NEEDED]] / [[ESCALATE]] marker.)";
+      : "\n\n(This is a text message -- keep it to just the SMS text, unless it's a [[NO_RESPONSE_NEEDED]] / [[ESCALATE]] marker.)");
 
     try {
       const senderName = `${me.first || ""} ${me.last || ""}`.trim() || me.email;
