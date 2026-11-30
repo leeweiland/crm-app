@@ -6,6 +6,16 @@
 window.BlockEditor = (function () {
   function uid() { return 'b' + Math.random().toString(36).slice(2, 10); }
 
+  // Student pages (student-pages.js, one shared list -- also used by the
+  // Inbox Email Builder): one-tap links in the toolbar's link box, and
+  // suggestions in the Button / Image "Link" fields.
+  if (!window.PRA_STUDENT_PAGES && !document.querySelector('script[src="/student-pages.js"]')) {
+    const sc = document.createElement('script'); sc.src = '/student-pages.js'; document.head.appendChild(sc);
+  }
+  const studentPages = () => window.PRA_STUDENT_PAGES || [];
+  const escAttr = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const studentPagesDatalist = () => `<datalist id="beStudentPagesList">${studentPages().map(p => `<option value="${escAttr(p.url)}" label="${escAttr(p.label)}"></option>`).join('')}</datalist>`;
+
   // Mirrors block_editor_shared.js's DEFAULT_THEME by hand (this file can't
   // import that server module) -- keeps a theme-less email rendering
   // identically in both the editor's own canvas and the actual sent HTML.
@@ -546,6 +556,7 @@ window.BlockEditor = (function () {
             <span class="be-pz"><button type="button" id="bePersonalize" aria-haspopup="listbox" aria-expanded="false">Personalize... <span aria-hidden="true">&#9662;</span></button><div class="be-pz-menu" id="bePersonalizeMenu" hidden><input type="text" id="bePersonalizeSearch" placeholder="Search fields..." autocomplete="off" data-lpignore="true"/><div class="be-pz-list" id="bePersonalizeList" role="listbox"></div></div></span>
             <span class="be-link-popover" id="beLinkPopover">
               <input type="text" id="beLinkUrl" placeholder="Link URL (select text first)" title="Type or paste a URL -- it's applied to the selected text automatically. Clear it to remove the link."/>
+              <span class="be-pages"><button type="button" id="beLinkPages" aria-haspopup="listbox" aria-expanded="false" title="Link to a student page">Student pages <span aria-hidden="true">&#9662;</span></button><div class="be-pz-menu" id="beLinkPagesMenu" hidden><div class="be-pz-head">Student pages</div><div class="be-pz-list" id="beLinkPagesList" role="listbox"></div></div></span>
               ${hexColorFieldHtml('beLinkColor', '')}
             </span>
           </div>
@@ -647,7 +658,7 @@ window.BlockEditor = (function () {
             <div class="pra-muted" id="imgUploadStatus" style="font-size:.72rem;margin-top:4px;min-height:1em"></div>
           </div>
           <div class="field"><label class="pra-label">Image URL</label><input class="pra-input" type="text" id="imgSrc" value="${block.src || ''}"/></div>
-          <div class="field"><label class="pra-label">Link (optional)</label><input class="pra-input" type="text" id="imgLink" value="${block.link || ''}"/></div>
+          <div class="field"><label class="pra-label">Link (optional)</label><input class="pra-input" type="text" id="imgLink" list="beStudentPagesList" value="${block.link || ''}"/></div>
           <div class="field"><label class="pra-label">Width (px)</label><input class="pra-input" type="number" id="imgWidth" value="${block.width || 600}"/></div>
         ` : ''}
         ${block.type === 'ai' ? `
@@ -663,9 +674,10 @@ window.BlockEditor = (function () {
         ` : ''}
         ${block.type === 'button' ? `
           <div class="field"><label class="pra-label">Button text</label><input class="pra-input" type="text" id="btnText" value="${block.text || ''}"/></div>
-          <div class="field"><label class="pra-label">Link URL</label><input class="pra-input" type="text" id="btnLink" value="${block.link || ''}"/></div>
+          <div class="field"><label class="pra-label">Link URL</label><input class="pra-input" type="text" id="btnLink" list="beStudentPagesList" value="${block.link || ''}"/></div>
         ` : ''}
         ${block.type === 'image' || block.type === 'button' ? `
+          ${studentPagesDatalist()}
           <div class="field"><label class="pra-label">When clicked</label>
             <select class="pra-select" id="linkActionType">
               <option value="">Just open the link</option>
@@ -1227,6 +1239,55 @@ window.BlockEditor = (function () {
     linkUrlInput.addEventListener('change', () => commitLink('url'));
     linkUrlInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); commitLink('url'); }
+    });
+    // Student pages menu next to the Link URL box: with text selected (or the
+    // cursor in a link) a tap links it to that page; with just a cursor it
+    // inserts the page's name as a link.
+    const pagesBtn = toolbar.querySelector('#beLinkPages');
+    const pagesMenu = toolbar.querySelector('#beLinkPagesMenu');
+    const pagesList = toolbar.querySelector('#beLinkPagesList');
+    function closePages() { pagesMenu.hidden = true; pagesBtn.setAttribute('aria-expanded', 'false'); }
+    function openPages() {
+      pagesList.innerHTML = '';
+      for (const p of studentPages()) {
+        const item = document.createElement('button');
+        item.type = 'button'; item.className = 'be-pz-item'; item.setAttribute('role', 'option'); item.title = p.url;
+        item.innerHTML = `${escHtml(p.label)}<span class="be-pages-url">${escHtml(p.url.replace(/^https?:\/\/[^/]+/, ''))}</span>`;
+        item.addEventListener('mousedown', (e) => e.preventDefault());
+        item.addEventListener('click', () => pickPage(p));
+        pagesList.appendChild(item);
+      }
+      if (!pagesList.children.length) { const none = document.createElement('div'); none.className = 'be-pz-none'; none.textContent = 'No student pages listed'; pagesList.appendChild(none); }
+      pagesMenu.hidden = false;
+      pagesBtn.setAttribute('aria-expanded', 'true');
+      const r = pagesBtn.getBoundingClientRect();
+      const width = Math.min(360, window.innerWidth - 24);
+      pagesMenu.style.width = width + 'px';
+      pagesMenu.style.left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12)) + 'px';
+      pagesMenu.style.top = (r.bottom + 4) + 'px';
+      pagesList.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 60) + 'px';
+    }
+    function pickPage(p) {
+      closePages();
+      const bodyEl = canvas.querySelector(`.be-block-body[data-id="${selectedId}"]`);
+      const range = rangeForLinkAction();
+      if (!range || !bodyEl || !bodyEl.contains(range.commonAncestorContainer)) {
+        alert('Click into a text block first (select the words to link, or put the cursor where the link goes).');
+        return;
+      }
+      if (!range.collapsed) { linkUrlInput.value = p.url; commitLink('url'); return; }
+      bodyEl.focus();
+      const sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(range);
+      document.execCommand('insertHTML', false, `<a href="${escAttr(p.url)}">${escHtml(p.label)}</a>&nbsp;`);
+      syncSelectedText();
+      syncToolbarFromSelection();
+    }
+    pagesBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    pagesBtn.addEventListener('click', () => { if (pagesMenu.hidden) openPages(); else closePages(); });
+    document.addEventListener('mousedown', (e) => {
+      if (!rootEl.isConnected || pagesMenu.hidden) return;
+      if (!e.target.closest('.be-pages')) closePages();
     });
     // A real menu instead of a native <select>: a form question can be a whole
     // paragraph, and a native option neither wraps nor stays on screen. Typing

@@ -498,6 +498,10 @@ body { margin: 0; }
 .be-toolbar .be-pz-item { display: block; width: 100%; text-align: left; white-space: normal; line-height: 1.35; background: none; border: 0; border-radius: 5px; padding: 8px 9px; font-size: .85rem; }
 .be-toolbar .be-pz-item:hover { background: rgba(255,255,255,0.08); }
 .be-pz-none { padding: 8px 9px; color: var(--pra-dim); font-size: .85rem; }
+/* Student pages menu beside the Link URL box (block-editor-client.js, list in student-pages.js). */
+.be-pages > button { white-space: nowrap; flex-shrink: 0; }
+.be-pz-head { font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); padding: 2px 9px 6px; }
+.be-pages-url { display: block; font-size: .72rem; color: var(--pra-dim); word-break: break-all; }
 /* Hex-first color field -- a text input for typing/pasting a hex value
    directly (a native <input type="color">'s own picker UI can't be
    reordered to put hex first), with a small swatch alongside for picking
@@ -1369,7 +1373,7 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 .compose-subject-row .emb-subject-btn { width: auto; height: auto; min-height: 37px; padding: 0 12px; font: 700 .8rem var(--font-primary); white-space: nowrap; }
 html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-screen { position: fixed; inset: 0; z-index: 590; background: var(--pra-black-soft); color: var(--pra-white); display: flex; flex-direction: column; font-family: var(--font-primary); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-.emb-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--pra-border); }
+.emb-top { flex: none; display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); max-width: 860px; margin: 0 auto; box-sizing: border-box; padding: 12px 2px; }
 .emb-back { background: none; border: none; color: var(--pra-white); font-size: 1.45rem; line-height: 1; cursor: pointer; padding: 2px 6px 2px 0; }
 .emb-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .emb-who .pra-badge { flex-shrink: 0; }
@@ -1383,7 +1387,10 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-send { display: inline-flex; align-items: center; gap: 6px; background: var(--pra-blue); color: #fff; border: none; border-radius: 20px; padding: 8px 16px; font: 700 .85rem var(--font-primary); cursor: pointer; }
 .emb-send svg { width: 16px; height: 16px; }
 .emb-send:disabled { opacity: .5; cursor: default; }
-.emb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; }
+/* The editing area is a bordered card the same width as the top bar
+   (860px max, centered); full width minus a small gutter on phones. */
+.emb-card { flex: 1; min-height: 0; display: flex; flex-direction: column; width: calc(100% - 32px); max-width: 860px; margin: 0 auto 16px; box-sizing: border-box; background: var(--pra-panel); border: 1px solid #3a3a46; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+.emb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .emb-row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 18px; border-bottom: 1px solid var(--pra-border); font-size: .95rem; }
 .emb-lbl { color: var(--pra-dim); width: 46px; flex: none; }
 .emb-val { color: var(--pra-white); }
@@ -1393,7 +1400,7 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-warn { color: var(--pra-red); }
 .emb-subject { flex: 1; background: none; border: none; outline: none; color: var(--pra-white); font: 700 1.1rem var(--font-primary); padding: 8px 0; }
 .emb-subject::placeholder { color: var(--pra-dim); font-weight: 400; }
-.emb-tools { position: sticky; top: 0; z-index: 2; background: var(--pra-black-soft); display: flex; align-items: center; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--pra-border); overflow-x: auto; scrollbar-width: none; }
+.emb-tools { position: sticky; top: 0; z-index: 2; background: var(--pra-panel); display: flex; align-items: center; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--pra-border); overflow-x: auto; scrollbar-width: none; }
 .emb-tools::-webkit-scrollbar { display: none; }
 .emb-tool { flex: none; min-width: 36px; height: 34px; background: none; border: none; border-radius: 8px; color: var(--pra-white); font: 1rem Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
 .emb-tool:hover { background: var(--pra-blue-dim); }
@@ -1405,4 +1412,42 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-body a { color: var(--pra-blue); }
 .emb-body img { max-width: 100%; height: auto; border-radius: 6px; }
 .emb-body ul, .emb-body ol { padding-left: 26px; }
-@media (max-width: 600px) { .emb-send span { display: none; } .emb-send { padding: 9px 12px; } }
+/* Keyboard tabs docked at the card's bottom (reply box's Videos / Emoji /
+   GIF / Saved / Attach); tapping a tab opens its panel above the tab row. */
+.emb-mk { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--pra-border); background: var(--pra-panel); }
+.emb-mk-body { display: none; flex-direction: column; height: min(340px, 42vh); min-height: 150px; padding: 10px 10px 0; box-sizing: border-box; }
+.emb-mk.open .emb-mk-body { display: flex; }
+.emb-mk .mk-tabs { margin: 8px auto; }
+.emb-mk .mk-sec { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.emb-mk[data-tab="emoji"] .mk-sec[data-sec="emoji"], .emb-mk[data-tab="gif"] .mk-sec[data-sec="gif"], .emb-mk[data-tab="video"] .mk-sec[data-sec="video"], .emb-mk[data-tab="saved"] .mk-sec[data-sec="saved"], .emb-mk[data-tab="attach"] .mk-sec[data-sec="attach"] { display: flex; }
+.emb-mk .mk-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; transition: opacity .15s; }
+.emb-mk .mk-search { flex-shrink: 0; margin-bottom: 8px; }
+.emb-mk .mk-label { grid-column: 1 / -1; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); margin: 4px 2px 0; }
+.emb-mk .mk-empty { grid-column: 1 / -1; color: var(--pra-dim); font-size: .8rem; padding: 18px 4px; text-align: center; }
+.emb-mk .emoji-tabs { flex-shrink: 0; flex-wrap: nowrap; justify-content: space-between; scrollbar-width: none; }
+.emb-mk .emoji-tabs::-webkit-scrollbar { display: none; }
+.emb-mk .emoji-tab svg { display: block; }
+.emb-mk .emoji-grid { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; }
+.emb-mk .emoji-grid span { font-size: 1.6rem; padding: 5px 0; }
+.emb-mk .gif-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; }
+.emb-mk .gif-grid img { height: 112px; object-fit: cover; background: #15151a; }
+.emb-saved-list .mk-saved-del { display: none; }
+/* Link / Button popup with the Student pages list (student-pages.js). */
+.emb-pop { position: fixed; z-index: 5; box-sizing: border-box; overflow-y: auto; background: var(--pra-panel); border: 1px solid #3a3a46; border-radius: 12px; padding: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; }
+.emb-pop-title { font-weight: 700; font-size: .95rem; margin-bottom: 2px; }
+.emb-pop-lbl { font-size: .74rem; color: var(--pra-dim); margin-top: 2px; }
+.emb-pop-note { font-size: .8rem; color: var(--pra-dim); }
+.emb-pop-note b { color: var(--pra-white); }
+.emb-pop-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.emb-pop-gap { flex: 1; }
+.emb-pop-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--pra-border); font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pra-dim); }
+.emb-pop-pages { display: flex; flex-direction: column; gap: 2px; }
+.emb-pop-page { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 9px; color: var(--pra-white); font: 600 .86rem var(--font-primary); cursor: pointer; }
+.emb-pop-page:hover { background: var(--pra-blue-dim); }
+.emb-pop-page-url { font-weight: 400; font-size: .72rem; color: var(--pra-dim); word-break: break-all; }
+@media (max-width: 600px) {
+  .emb-send span { display: none; } .emb-send { padding: 9px 12px; }
+  .emb-top { width: 100%; padding: 10px 12px; }
+  .emb-card { width: calc(100% - 12px); margin-bottom: 6px; border-radius: 12px; }
+  .emb-row { padding: 6px 14px; }
+}

@@ -1285,11 +1285,13 @@
     let mkGifQuery = '', mkVideoQuery = null, mkSavedQuery = '';
     const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
     const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.48" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'; // paperclip (Lee, 2026-11-30)
+    // The keyboard's tab row -- shared by the reply box and the Email Builder.
+    const MK_TABS_HTML = '<div class="mk-tabs"><button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button><button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>';
     const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
-    function renderEmojiGrid() {
-      const tabsEl = cq('#composeEmojiTabs');
-      const gridEl = cq('#composeEmojiGrid');
+    function renderEmojiGrid(tabsArg, gridArg) {
+      const tabsEl = tabsArg || cq('#composeEmojiTabs');
+      const gridEl = gridArg || cq('#composeEmojiGrid');
       if (!tabsEl || !gridEl) return;
       const recents = mkRecentEmojis();
       const cats = (recents.length ? [['Recent', MK_CLOCK_SVG, recents]] : [])
@@ -1400,21 +1402,23 @@
 
     // Videos tab: newest long-form YouTube from all 3 channels, or a title
     // search. Picking one puts its title + link into the reply box.
-    let mkVideoItems = [], mkVideoSeq = 0;
-    async function loadMkVideos(q) {
-      const list = cq('#composeVideoList');
+    let mkVideoItems = [];
+    // listArg: the Email Builder's own list (picks are read from list._items).
+    async function loadMkVideos(q, listArg) {
+      const list = listArg || cq('#composeVideoList');
       if (!list) return;
       const scroll = list.parentElement;
-      const seq = ++mkVideoSeq;
-      mkVideoQuery = q;
+      const seq = list._seq = (list._seq || 0) + 1;
+      if (!listArg) mkVideoQuery = q;
       if (list.querySelector('.mk-video')) scroll.style.opacity = '.55';
       else list.innerHTML = '<div class="mk-empty">Loading…</div>';
       const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q)).catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => ({})) : {};
-      if (seq !== mkVideoSeq || !list.isConnected) return;
+      if (seq !== list._seq || !list.isConnected) return;
       scroll.style.opacity = '';
       const yt = d.youtube || [], drive = d.drive || [];
-      mkVideoItems = [...yt, ...drive];
+      list._items = [...yt, ...drive];
+      if (!listArg) mkVideoItems = list._items;
       const card = (v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
             <div class="mk-video-thumb">${v.thumb ? `<img src="${escapeHtml(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()"/>` : ''}<span class="mk-video-badge ${v.source}">${v.source === 'drive' ? 'DRIVE' : escapeHtml(v.brand)}</span>${v.kind === 'short' ? '<span class="mk-video-short">SHORT</span>' : ''}</div>
             <div class="mk-video-title">${escapeHtml(v.title)}</div>
@@ -1447,20 +1451,21 @@
 
     // Saved tab: canned responses (/api/sms-templates). {first_name} fills in
     // with this contact's first name. Anyone on the team can add one.
-    let mkSavedItems = [], mkSavedSeq = 0;
-    async function loadSaved(q) {
-      const list = cq('#composeSavedList');
+    let mkSavedItems = [];
+    async function loadSaved(q, listArg) {
+      const list = listArg || cq('#composeSavedList');
       if (!list) return;
-      const seq = ++mkSavedSeq;
-      mkSavedQuery = q;
+      const seq = list._seq = (list._seq || 0) + 1;
+      if (!listArg) mkSavedQuery = q;
       if (!list.querySelector('.mk-saved')) list.innerHTML = '<div class="mk-empty">Loading…</div>';
       const r = await fetch('/api/sms-templates').catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => ({})) : {};
-      if (seq !== mkSavedSeq || !list.isConnected) return;
+      if (seq !== list._seq || !list.isConnected) return;
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      mkSavedItems = (d.templates || []).filter(t => words.every(w => `${t.name} ${t.body}`.toLowerCase().includes(w)))
+      const items = list._items = (d.templates || []).filter(t => words.every(w => `${t.name} ${t.body}`.toLowerCase().includes(w)))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-      list.innerHTML = mkSavedItems.map((t, i) => `<div class="mk-saved" data-i="${i}">
+      if (!listArg) mkSavedItems = items;
+      list.innerHTML = items.map((t, i) => `<div class="mk-saved" data-i="${i}">
           <div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(t.name)}</div><div class="mk-saved-text">${escapeHtml(t.body)}</div></div>
           <button type="button" class="mk-saved-del" data-del="${i}" title="Delete">✕</button>
         </div>`).join('') || `<div class="mk-empty">${q ? 'No saved responses match' : 'No saved responses yet -- add one below'}</div>`;
@@ -1500,10 +1505,20 @@
     }
     // ── Email builder (Lee, 2026-11-30) ───────────────────────────────────
     // Full-screen Gmail-style compose for staff: back arrow + badge + name on
-    // top, then From / To / Subject, a formatting bar and a rich body.
-    // Nothing is kept as a draft -- closing it throws the email away.
-    let embEl = null, embRange = null, embContactId = null;
-    function embKey(e) { if (e.key === 'Escape' && embEl) { e.preventDefault(); closeEmailBuilder(false); } }
+    // top, then a bordered card with From / To / Subject, a formatting bar,
+    // a rich body and the reply box's keyboard tabs (Videos / Emoji / GIF /
+    // Saved / Attach) docked at the bottom. Nothing is kept as a draft --
+    // closing it throws the email away.
+    let embEl = null, embRange = null, embContactId = null, embMkTab = null;
+    const embAttr = (s) => escapeHtml(s).replace(/"/g, '&quot;');
+    function embKey(e) {
+      if (e.key !== 'Escape' || !embEl) return;
+      e.preventDefault();
+      if (embEl.querySelector('#embPop')) { embClosePop(); return; }
+      if (embMkTab) { embMkClose(); return; }
+      closeEmailBuilder(false);
+    }
+    function embSelChange() { if (embEl) embSaveRange(); }
     function embHasContent() {
       if (!embEl) return false;
       const b = embEl.querySelector('#embBody');
@@ -1512,21 +1527,42 @@
     function closeEmailBuilder(force) {
       if (!embEl) return;
       if (!force && embHasContent() && !confirm('Discard this email?')) return;
-      embEl.remove(); embEl = null; embRange = null; embContactId = null;
+      embEl.remove(); embEl = null; embRange = null; embContactId = null; embMkTab = null;
       document.removeEventListener('keydown', embKey, true);
+      document.removeEventListener('selectionchange', embSelChange);
       document.documentElement.classList.remove('emb-open');
     }
     function embSaveRange() {
       const sel = window.getSelection(), body = embEl?.querySelector('#embBody');
       if (sel && sel.rangeCount && body && body.contains(sel.anchorNode)) embRange = sel.getRangeAt(0).cloneRange();
     }
+    // No caret yet (never tapped the body) -> the end of the email.
+    function embCaretRange() {
+      const body = embEl.querySelector('#embBody');
+      if (embRange && body.contains(embRange.startContainer)) return embRange;
+      const r = document.createRange(); r.selectNodeContents(body); r.collapse(false);
+      return r;
+    }
     function embRestoreRange() {
       const body = embEl.querySelector('#embBody');
+      const r = embCaretRange();
       body.focus();
-      if (embRange) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(embRange); }
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
     }
     function embExec(cmd, val) { embRestoreRange(); document.execCommand(cmd, false, val); embSaveRange(); embSync(); }
+    // Puts HTML at the caret. On a phone the body isn't focused, so the phone
+    // keyboard doesn't jump up over the keyboard tabs after every pick.
+    function embInsert(html) {
+      if (!isPhone()) { embExec('insertHTML', html); return; }
+      let r = embCaretRange();
+      r.deleteContents();
+      const frag = r.createContextualFragment(html), last = frag.lastChild;
+      r.insertNode(frag);
+      if (last) { r = document.createRange(); r.setStartAfter(last); r.collapse(true); }
+      embRange = r;
+    }
     function embAbsUrl(u) { return /^https?:/i.test(u) ? u : location.origin + (u.startsWith('/') ? '' : '/') + u; }
+    function embFixUrl(u) { u = String(u || '').trim(); return !u || u === 'https://' ? '' : (/^(https?:|mailto:|tel:)/i.test(u) ? u : 'https://' + u); }
     function embSync() {
       if (!embEl) return;
       ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(c => {
@@ -1557,29 +1593,57 @@
             <span class="pra-badge pra-badge-${escapeHtml(contact.programType || '')}">${contact.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
             <a class="chat-panel-name emb-name" id="embName" role="button" tabindex="0" title="Open contact details"><span class="emb-name-txt">${escapeHtml(name)}</span><span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
           </span>
-          
           <button type="button" class="emb-send" id="embSend" title="Send" ${contact.email ? '' : 'disabled'}>${SEND_ICON}<span>Send</span></button>
         </div>
-        <div class="emb-scroll">
-          <div class="emb-row"><span class="emb-lbl">From</span>${fromHtml}</div>
-          <div class="emb-row"><span class="emb-lbl">To</span>${contact.email ? `<span class="emb-chip">${escapeHtml(name)} <span class="emb-chip-mail">${escapeHtml(contact.email)}</span></span>` : '<span class="emb-warn">This contact has no email on file.</span>'}</div>
-          <div class="emb-row"><input class="emb-subject" id="embSubject" placeholder="Subject" autocomplete="off"/></div>
-          <div class="emb-tools" id="embTools">
-            ${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('underline', 'Underline', '<u>U</u>')}
-            <span class="emb-sep"></span>
-            ${tool('insertUnorderedList', 'Bullet list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="5" cy="7" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/><path d="M9 7h11M9 12h11M9 17h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
-            ${tool('insertOrderedList', 'Numbered list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><text x="2.5" y="9" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">1</text><text x="2.5" y="15" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">2</text><text x="2.5" y="21" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">3</text><path d="M9 7h11M9 13h11M9 19h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
-            <span class="emb-sep"></span>
-            ${tool('link', 'Link', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>')}
-            ${tool('button', 'Button (link)', '<span class="emb-btn-ic">Button</span>')}
-            ${tool('picture', 'Picture', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg>')}
-            ${tool('removeFormat', 'Clear formatting', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M6 5h12M12 5l-3 14M4 20 20 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+        <div class="emb-card">
+          <div class="emb-scroll">
+            <div class="emb-row"><span class="emb-lbl">From</span>${fromHtml}</div>
+            <div class="emb-row"><span class="emb-lbl">To</span>${contact.email ? `<span class="emb-chip">${escapeHtml(name)} <span class="emb-chip-mail">${escapeHtml(contact.email)}</span></span>` : '<span class="emb-warn">This contact has no email on file.</span>'}</div>
+            <div class="emb-row"><input class="emb-subject" id="embSubject" placeholder="Subject" autocomplete="off"/></div>
+            <div class="emb-tools" id="embTools">
+              ${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('underline', 'Underline', '<u>U</u>')}
+              <span class="emb-sep"></span>
+              ${tool('insertUnorderedList', 'Bullet list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="5" cy="7" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/><path d="M9 7h11M9 12h11M9 17h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+              ${tool('insertOrderedList', 'Numbered list', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><text x="2.5" y="9" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">1</text><text x="2.5" y="15" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">2</text><text x="2.5" y="21" font-size="6.5" fill="currentColor" font-family="Arial" font-weight="700">3</text><path d="M9 7h11M9 13h11M9 19h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+              <span class="emb-sep"></span>
+              ${tool('link', 'Link', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>')}
+              ${tool('button', 'Button (link)', '<span class="emb-btn-ic">Button</span>')}
+              ${tool('picture', 'Picture', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg>')}
+              ${tool('removeFormat', 'Clear formatting', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M6 5h12M12 5l-3 14M4 20 20 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>')}
+            </div>
+            <div class="emb-body" id="embBody" contenteditable="true" data-ph="Compose email"></div>
           </div>
-          <div class="emb-body" id="embBody" contenteditable="true" data-ph="Compose email"></div>
+          <div class="emb-mk" id="embMk">
+            <div class="emb-mk-body">
+              <div class="mk-sec" data-sec="emoji">
+                <div class="emoji-tabs" id="embEmojiTabs"></div>
+                <div class="mk-scroll"><div class="emoji-grid" id="embEmojiGrid"></div></div>
+              </div>
+              <div class="mk-sec" data-sec="gif">
+                <input class="pra-input mk-search" id="embGifSearch" placeholder="Search GIFs"/>
+                <div class="mk-scroll gif-grid" id="embGifGrid"></div>
+              </div>
+              <div class="mk-sec" data-sec="video">
+                <input class="pra-input mk-search" id="embVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
+                <div class="mk-scroll"><div class="mk-video-grid" id="embVideoList"></div></div>
+              </div>
+              <div class="mk-sec" data-sec="saved">
+                <input class="pra-input mk-search" id="embSavedSearch" placeholder="Search saved responses"/>
+                <div class="mk-scroll emb-saved-list" id="embSavedList"></div>
+              </div>
+              <div class="mk-sec" data-sec="attach">
+                <div class="mk-attach">
+                  <button type="button" class="mk-attach-btn" id="embAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
+                </div>
+              </div>
+            </div>
+            ${MK_TABS_HTML}
+          </div>
         </div>`;
       document.body.appendChild(embEl);
       document.documentElement.classList.add('emb-open');
       document.addEventListener('keydown', embKey, true);
+      document.addEventListener('selectionchange', embSelChange);
       const body = embEl.querySelector('#embBody'), subj = embEl.querySelector('#embSubject');
       if (replyTo?.subject) subj.value = replyTo.subject;
       embEl.querySelector('#embBack').onclick = () => closeEmailBuilder(false);
@@ -1602,43 +1666,195 @@
       tools.addEventListener('click', (e) => {
         const b = e.target.closest('.emb-tool'); if (!b) return;
         const k = b.dataset.emb;
-        if (k === 'link') {
-          const sel = embRange && !embRange.collapsed ? embRange.toString() : '';
-          let url = prompt('Link address', 'https://'); if (!url || url === 'https://') return;
-          if (!/^(https?:|mailto:|tel:)/i.test(url)) url = 'https://' + url;
-          if (sel) embExec('createLink', url);
-          else embExec('insertHTML', `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>&nbsp;`);
-          return;
-        }
-        if (k === 'button') {
-          const label = prompt('Button text', 'Book your call'); if (!label) return;
-          let url = prompt('Button link', 'https://'); if (!url || url === 'https://') return;
-          if (!/^(https?:|mailto:|tel:)/i.test(url)) url = 'https://' + url;
-          // Own line: break before (unless the line is empty), button, break after.
-          embRestoreRange();
-          const lineText = embRange ? (embRange.startContainer.textContent || '').trim() : '';
-          if (lineText) document.execCommand('insertParagraph');
-          document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 24px;border-radius:24px;background:#009bff;color:#ffffff;text-decoration:none;font-weight:bold">${escapeHtml(label)}</a>`);
-          document.execCommand('insertParagraph');
-          embSaveRange(); embSync();
-          return;
-        }
-        if (k === 'picture') { embPickPicture(); return; }
+        if (k === 'link' || k === 'button') { embOpenPop(k, b); return; }
+        if (k === 'picture') { embPickPicture(b); return; }
         embExec(k);
       });
+      // Outside tap closes the link popup.
+      embEl.addEventListener('mousedown', (e) => {
+        const pop = embEl?.querySelector('#embPop');
+        if (pop && !pop.contains(e.target) && !e.target.closest('[data-emb="link"],[data-emb="button"]')) embClosePop();
+      });
+      embWireMk();
       embEl.querySelector('#embSend').onclick = sendEmailBuilder;
       setTimeout(() => (subj.value ? body : subj).focus(), 30);
     }
-    async function embPickPicture() {
+
+    // ── Email builder link / button popup, with the Student pages list
+    // (student-pages.js, shared with the campaign/automation email editor).
+    function embLoadStudentPages() {
+      if (window.PRA_STUDENT_PAGES) return Promise.resolve(window.PRA_STUDENT_PAGES);
+      return new Promise((resolve) => {
+        const sc = document.createElement('script'); sc.src = '/student-pages.js';
+        sc.onload = () => resolve(window.PRA_STUDENT_PAGES || []);
+        sc.onerror = () => resolve([]);
+        document.head.appendChild(sc);
+      });
+    }
+    function embClosePop() { embEl?.querySelector('#embPop')?.remove(); }
+    async function embOpenPop(mode, anchorBtn) {
       if (!embEl) return;
-      const btn = embEl.querySelector('[data-emb="picture"]');
+      const was = embEl.querySelector('#embPop');
+      embClosePop();
+      if (was && was.dataset.mode === mode) return; // second tap on the same tool closes it
+      // Caret inside an existing link -> edit that link (whole link selected).
+      const body = embEl.querySelector('#embBody');
+      let existing = null;
+      if (mode === 'link' && embRange && body.contains(embRange.startContainer)) {
+        let n = embRange.startContainer;
+        while (n && n !== body) { if (n.nodeType === 1 && n.tagName === 'A') { existing = n; break; } n = n.parentNode; }
+        if (existing && embRange.collapsed) { const r = document.createRange(); r.selectNodeContents(existing); embRange = r; }
+      }
+      const selText = mode === 'link' && embRange && !embRange.collapsed ? embRange.toString().trim() : '';
+      const pages = await embLoadStudentPages();
+      if (!embEl) return;
+      const pop = document.createElement('div');
+      pop.className = 'emb-pop'; pop.id = 'embPop'; pop.dataset.mode = mode;
+      const shortUrl = (u) => u.replace(/^https?:\/\/[^/]+/, '');
+      pop.innerHTML = `
+        <div class="emb-pop-title">${mode === 'button' ? 'Insert button' : existing ? 'Edit link' : 'Insert link'}</div>
+        ${mode === 'button'
+          ? '<label class="emb-pop-lbl" for="embPopText">Button text</label><input class="pra-input" id="embPopText" placeholder="Book your call" autocomplete="off"/>'
+          : selText
+            ? `<div class="emb-pop-note">Links the selected text: <b>${escapeHtml(selText.length > 60 ? selText.slice(0, 60) + '…' : selText)}</b></div>`
+            : '<label class="emb-pop-lbl" for="embPopText">Text to show</label><input class="pra-input" id="embPopText" placeholder="Leave blank to show the link" autocomplete="off"/>'}
+        <label class="emb-pop-lbl" for="embPopUrl">Link</label>
+        <input class="pra-input" id="embPopUrl" placeholder="https://" autocomplete="off" value="${existing ? embAttr(existing.getAttribute('href') || '') : ''}"/>
+        <div class="emb-pop-actions">
+          ${existing ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="embPopUnlink">Remove link</button>' : ''}
+          <span class="emb-pop-gap"></span>
+          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="embPopCancel">Cancel</button>
+          <button type="button" class="pra-btn pra-btn-sm" id="embPopOk">${existing ? 'Save' : 'Insert'}</button>
+        </div>
+        ${pages.length ? `<div class="emb-pop-sec">Student pages</div>
+        <div class="emb-pop-pages">${pages.map((p, i) => `<button type="button" class="emb-pop-page" data-i="${i}" title="${embAttr(p.url)}"><span class="emb-pop-page-name">${escapeHtml(p.label)}</span><span class="emb-pop-page-url">${escapeHtml(shortUrl(p.url))}</span></button>`).join('')}</div>` : ''}`;
+      embEl.appendChild(pop);
+      // Under the tool, kept on screen.
+      const r = (anchorBtn || embEl.querySelector(`[data-emb="${mode}"]`)).getBoundingClientRect();
+      const w = Math.min(400, window.innerWidth - 16);
+      pop.style.width = w + 'px';
+      pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+      pop.style.top = (r.bottom + 6) + 'px';
+      pop.style.maxHeight = Math.max(200, window.innerHeight - r.bottom - 16) + 'px';
+      const textEl = pop.querySelector('#embPopText'), urlEl = pop.querySelector('#embPopUrl');
+      const insert = (url, fallbackText) => {
+        url = embFixUrl(url);
+        if (!url) { urlEl.focus(); return; }
+        const text = (textEl?.value || '').trim() || fallbackText || '';
+        embClosePop();
+        if (mode === 'button') { embInsertButton(text || 'Click here', url); return; }
+        if (embRange && !embRange.collapsed) embExec('createLink', url);
+        else embInsert(`<a href="${embAttr(url)}">${escapeHtml(text || url)}</a>&nbsp;`);
+      };
+      pop.querySelector('#embPopOk').onclick = () => insert(urlEl.value);
+      pop.querySelector('#embPopCancel').onclick = embClosePop;
+      const unlink = pop.querySelector('#embPopUnlink');
+      if (unlink) unlink.onclick = () => { embClosePop(); embExec('unlink'); };
+      pop.querySelectorAll('.emb-pop-page').forEach(b => b.onclick = () => { const p = pages[Number(b.dataset.i)]; if (p) insert(p.url, p.label); });
+      [textEl, urlEl].forEach(el => el?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); insert(urlEl.value); } }));
+      setTimeout(() => (textEl && mode === 'button' ? textEl : urlEl).focus(), 0);
+    }
+    // A button on its own line: break before (unless the line is empty),
+    // the button, break after.
+    function embInsertButton(label, url) {
+      const html = `<a href="${embAttr(url)}" style="display:inline-block;padding:12px 24px;border-radius:24px;background:#009bff;color:#ffffff;text-decoration:none;font-weight:bold">${escapeHtml(label)}</a>`;
+      if (isPhone()) { embInsert(`<div>${html}</div><div><br></div>`); return; }
+      embRestoreRange();
+      const lineText = embRange ? (embRange.startContainer.textContent || '').trim() : '';
+      if (lineText) document.execCommand('insertParagraph');
+      document.execCommand('insertHTML', false, html);
+      document.execCommand('insertParagraph');
+      embSaveRange(); embSync();
+    }
+
+    // ── Email builder keyboard tabs: the reply box's Videos / Emoji / GIF /
+    // Saved / Attach (same loaders and endpoints), but every pick goes into
+    // the email body at the caret, email-safe: videos as a linked thumbnail
+    // + linked title, GIFs and pictures as <img>, saved responses as text.
+    function embMkClose() {
+      const mk = embEl?.querySelector('#embMk');
+      embMkTab = null;
+      if (!mk) return;
+      mk.classList.remove('open'); delete mk.dataset.tab;
+      mk.querySelectorAll('.mk-tab').forEach(b => b.classList.remove('active'));
+    }
+    function embMkOpen(tab) {
+      const mk = embEl?.querySelector('#embMk');
+      if (!mk) return;
+      if (embMkTab === tab) { embMkClose(); return; } // tap the open tab again to fold it away
+      embMkTab = tab; mk.dataset.tab = tab; mk.classList.add('open');
+      mk.querySelectorAll('.mk-tab').forEach(b => b.classList.toggle('active', b.dataset.mk === tab));
+      const q = (id) => (mk.querySelector(id)?.value || '').trim();
+      if (tab === 'emoji') renderEmojiGrid(mk.querySelector('#embEmojiTabs'), mk.querySelector('#embEmojiGrid'));
+      if (tab === 'gif') loadGifs(q('#embGifSearch'), mk.querySelector('#embGifGrid'));
+      if (tab === 'video') loadMkVideos(q('#embVideoSearch'), mk.querySelector('#embVideoList'));
+      if (tab === 'saved') loadSaved(q('#embSavedSearch'), mk.querySelector('#embSavedList'));
+    }
+    function embWireMk() {
+      const mk = embEl.querySelector('#embMk');
+      // Tabs and tiles never take the body's caret away.
+      mk.addEventListener('mousedown', (e) => { if (e.target.closest('.mk-tab, .mk-emoji, .emoji-tab, .gif-grid img, .mk-video, .mk-saved')) e.preventDefault(); });
+      mk.addEventListener('click', (e) => {
+        const tab = e.target.closest('.mk-tab');
+        if (tab) { embMkOpen(tab.dataset.mk); return; }
+        const cat = e.target.closest('.emoji-tab');
+        if (cat) { mkEmojiCat = cat.dataset.cat; renderEmojiGrid(mk.querySelector('#embEmojiTabs'), mk.querySelector('#embEmojiGrid')); return; }
+        const emo = e.target.closest('.mk-emoji');
+        if (emo) {
+          const emoji = emo.textContent;
+          embInsert(escapeHtml(emoji)); // stays open for the next one
+          try { localStorage.setItem('crm-emoji-recent', JSON.stringify([emoji, ...mkRecentEmojis().filter(x => x !== emoji)].slice(0, 32))); } catch {}
+          return;
+        }
+        const gif = e.target.closest('#embGifGrid img');
+        if (gif) { embMkClose(); embInsert(`<img src="${embAttr(gif.dataset.full)}" alt="" style="max-width:100%;height:auto"><br>`); return; }
+        const vid = e.target.closest('.mk-video');
+        if (vid) { embUseVideo(mk.querySelector('#embVideoList')._items?.[Number(vid.dataset.i)]); return; }
+        const saved = e.target.closest('.mk-saved');
+        if (saved && !e.target.closest('.mk-saved-del')) {
+          const t = mk.querySelector('#embSavedList')._items?.[Number(saved.dataset.i)];
+          if (!t) return;
+          const first = (getContact()?.first || '').trim();
+          const text = first ? String(t.body).replaceAll('{first_name}', first) : String(t.body);
+          embMkClose();
+          embInsert(escapeHtml(text).replace(/\n/g, '<br>'));
+          return;
+        }
+        const tile = e.target.closest('#embAttachTile');
+        if (tile) { embPickPicture(tile); return; }
+      });
+      const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
+      mk.querySelector('#embGifSearch').addEventListener('input', debounce((v) => loadGifs(v, mk.querySelector('#embGifGrid')), 350));
+      mk.querySelector('#embVideoSearch').addEventListener('input', debounce((v) => loadMkVideos(v, mk.querySelector('#embVideoList')), 350));
+      mk.querySelector('#embSavedSearch').addEventListener('input', debounce((v) => loadSaved(v, mk.querySelector('#embSavedList')), 200));
+    }
+    // YouTube: linked thumbnail + linked title. Drive: linked title (a Drive
+    // thumbnail link expires, so it can't go in an email); the server turns
+    // on "anyone with the link can view" for that one file, same as the
+    // reply box does.
+    async function embUseVideo(v) {
+      if (!v || !embEl) return;
+      if (v.source === 'drive' && !v.url) {
+        const r = await fetch('/api/inbox/content/drive-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: v.fileId }) }).catch(() => null);
+        const d = r && r.ok ? await r.json().catch(() => ({})) : {};
+        if (!d.url) { showToast(d.error || 'Could not get a link for that Drive video', true); return; }
+        v.url = d.url;
+      }
+      if (!embEl) return;
+      embMkClose();
+      const href = embAttr(v.url), title = escapeHtml(v.title || 'Watch the video');
+      const thumb = v.source !== 'drive' && v.thumb ? `<div><a href="${href}"><img src="${embAttr(v.thumb)}" alt="${embAttr(v.title || '')}" width="320" style="display:block;width:320px;max-width:100%;height:auto;border:0;border-radius:8px"></a></div>` : '';
+      embInsert(`${thumb}<div><a href="${href}">${title}</a></div><div><br></div>`);
+    }
+    async function embPickPicture(btn) {
+      if (!embEl) return;
       try {
         if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
-        btn.disabled = true;
+        if (btn) btn.disabled = true;
         const r = await window.MmsMedia.pickAndUpload({});
-        if (r && embEl) embExec('insertHTML', `<img src="${escapeHtml(embAbsUrl(r.url))}" alt="" style="max-width:100%;height:auto"><br>`);
+        if (r && embEl) { embMkClose(); embInsert(`<img src="${embAttr(embAbsUrl(r.url))}" alt="" style="max-width:100%;height:auto"><br>`); }
       } catch (err) { showToast(err.message || 'Could not add that picture', true); }
-      finally { if (btn.isConnected) btn.disabled = false; }
+      finally { if (btn?.isConnected) btn.disabled = false; }
     }
     async function sendEmailBuilder() {
       if (!embEl || state.sendInFlight) return;
@@ -1759,19 +1975,18 @@
         panel.style.visibility = '';
       }
     }
-    let gifLoadSeq = 0;
-    async function loadGifs(q) {
-      const grid = cq('#composeGifGrid');
+    async function loadGifs(q, gridArg) {
+      const grid = gridArg || cq('#composeGifGrid');
       if (!grid) return;
-      mkGifQuery = q || '';
-      const seq = ++gifLoadSeq;
+      if (!gridArg) mkGifQuery = q || '';
+      const seq = grid._seq = (grid._seq || 0) + 1;
       // What's showing stays put (dimmed) until the new GIFs arrive, so the
       // box never collapses while typing a search.
       if (grid.querySelector('img')) grid.style.opacity = '.55';
       else grid.innerHTML = '<div class="mk-empty">Loading…</div>';
       const r = await fetch('/api/inbox/gifs?q=' + encodeURIComponent(q || '')).catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => null) : null;
-      if (seq !== gifLoadSeq || !grid.isConnected) return;
+      if (seq !== grid._seq || !grid.isConnected) return;
       grid.style.opacity = '';
       if (!d) { grid.innerHTML = '<div class="mk-empty">Could not load GIFs.</div>'; return; }
       if (d.needsConfig) { grid.innerHTML = '<div class="mk-empty">GIF search isn\'t configured yet -- Settings &gt; Twilio &gt; GIF Search.</div>'; return; }
@@ -2185,13 +2400,7 @@
                         <button type="button" class="mk-attach-btn" id="composeAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
                       </div>
                     </div>
-                    <div class="mk-tabs">
-                      <button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button>
-                      <button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button>
-                      <button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button>
-                      <button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-                      <button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-                    </div>
+                    ${MK_TABS_HTML}
                   </div>
                 </div>
               </div>
