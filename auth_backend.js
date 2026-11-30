@@ -1162,7 +1162,7 @@ export function readJsonBody(req) {
   });
 }
 export function sendJson(res, status, obj) {
-  res.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+  res.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
   res.end(JSON.stringify(obj));
   return true;
 }
