@@ -16,7 +16,9 @@
 .hero h1 { margin: 0 0 8px; }
 .goal { color: #d9d9e0; font-size: 17px; margin: 0 0 14px; }
 .apps { margin: 6px 0 22px; }
-.apps .label { font-size: 13px; margin-bottom: 8px; }
+.apps .label { font-size: 22px; letter-spacing: .12em; text-align: center; margin-bottom: 12px; }
+.hc-top.logo-top { justify-content: center; padding: 18px 20px 14px; }
+.hc-top.logo-top img { height: 56px; width: auto; display: block; }
 .app-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .app-btn { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--blue); color: var(--text); text-decoration: none; font-weight: 600; box-shadow: 0 0 14px rgba(0,155,255,.25); }
 .app-btn svg { width: 22px; height: 22px; color: var(--blue); flex: none; }
@@ -45,22 +47,18 @@
 .gap { border: 2px solid var(--yellow); border-radius: 14px; padding: 18px; background: #0f1003; }
 .gap p { margin: 0 0 10px; color: #e3e3d4; }
 .gap .cta { font-size: 17px; padding: 14px 22px; margin-top: 6px; }
-details.d { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
-details.d > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; gap: 14px; align-items: center; min-height: 52px; }
-details.d > summary::-webkit-details-marker { display: none; }
-details.d > summary .n { font-family: CGB, Jost, sans-serif; color: var(--blue); min-width: 74px; text-transform: uppercase; }
-details.d > summary .t { flex: 1; min-width: 0; }
-details.d > summary .chip { color: var(--muted); font-size: 14px; display: block; }
-details.d > summary .car { color: var(--muted); transition: transform .15s; }
-details.d[open] > summary .car { transform: rotate(180deg); }
-details.d[open] > summary { border-bottom: 1px solid var(--line); }
-details.d .body { padding: 16px; }
+section.d { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
+section.d > .hd { padding: 14px 16px; display: flex; gap: 14px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); }
+section.d > .hd .n { font-family: CGB, Jost, sans-serif; color: var(--blue); min-width: 74px; text-transform: uppercase; }
+section.d > .hd .t { flex: 1; min-width: 0; }
+section.d > .hd .chip { color: var(--muted); font-size: 14px; display: block; }
+section.d .body { padding: 16px; }
 .load { color: var(--muted); padding: 30px 0; }
-@media (max-width: 480px) { details.d .body { padding: 14px 12px; } details.d > summary .n { min-width: 64px; } }
+@media (max-width: 480px) { section.d .body { padding: 14px 12px; } section.d > .hd .n { min-width: 64px; } }
 </style>
 </head>
 <body class="hc">
-<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure" id="topName"></span></header>
+<header class="hc-top logo-top"><img src="/assets/pra-logo.png" alt="Pacific Rim Athletics"><span id="topName" hidden></span></header>
 <div class="wrap">
   <section class="hero">
     <div class="label" id="kicker"></div>
@@ -149,7 +147,7 @@ function wireTimer(el) {
   el.querySelector('[data-a=reset]').onclick = () => { clearInterval(iv); iv = null; round = 1; phase = 'work'; left = W; go.textContent = 'Start'; ph.className = 'ph'; ph.textContent = 'READY'; big.textContent = fmt(W); };
 }
 
-// Clips load only when their block is open and near the screen.
+// Clips load only when they're near the screen.
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return;
   const el = e.target; io.unobserve(el);
@@ -169,7 +167,8 @@ function render(D) {
     $('#apps').innerHTML = `<div class="label">${esc(D.appButtons.heading)}</div><div class="app-row">${D.appButtons.buttons.map(b => `<a class="app-btn" href="${esc(b.url)}" target="_blank" rel="noopener">${ICONS[b.kind] || ''}<span>${esc(b.label)}</span></a>`).join('')}</div>`;
   }
   const L = D.dayLabel || 'Day';
-  const block = (badge, title, chip, steps, open) => `<details class="d"${open ? ' open' : ''}><summary><span class="n">${esc(badge)}</span><span class="t">${esc(title)}${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</span><span class="car" aria-hidden="true">&#9662;</span></summary><div class="body">${steps.map(stepHtml).join('')}</div></details>`;
+  // Everything visible, no accordions (Lee, 2026-11-30).
+  const block = (badge, title, chip, steps) => `<section class="d"><div class="hd"><span class="n">${esc(badge)}</span><span class="t">${esc(title)}${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</span></div><div class="body">${steps.map(stepHtml).join('')}</div></section>`;
   let html = D.sections.map((s, i) => block('START', s.title || 'Start here', s.chip || '', s.steps, true)).join('');
   html += D.days.map((d, i) => {
     const steps = d.timer && !d.steps.some(s => s.type === 'timer') ? [...d.steps, { type: 'timer', ...d.timer }] : d.steps;

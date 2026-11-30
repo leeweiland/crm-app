@@ -58,7 +58,8 @@ function buildForm(cf) {
   const q = (type, label, code, extra = {}) => ({ id: fieldId(), type, label, placeholder: "", required: false, helpText: "", labelFontSize: 15, code, ...extra });
   const headline = (label) => ({ id: fieldId(), type: "headline", label });
   const statement = (label, extra = {}) => ({ id: fieldId(), type: "statement", label, helpText: "", ...extra });
-  const pageBreak = () => ({ id: fieldId(), type: "page_break" });
+  // One page, every question visible (Lee, 2026-11-30); the logo on top.
+  const logo = { id: fieldId(), type: "image", src: "/assets/pra-logo.png", alt: "Pacific Rim Athletics", imageWidth: 45 };
 
   const device = q("multiple_choice", "What's your mobile device type?", "mobile_device", {
     required: true, mapToCustomFieldId: cf["MOBILE DEVICE"],
@@ -66,6 +67,7 @@ function buildForm(cf) {
   });
 
   const fields = [
+    logo,
     // You
     headline("You"),
     statement("Getting to know you! The more we know, the better we can build a sustainable, realistic training plan that fits your life."),
@@ -73,7 +75,6 @@ function buildForm(cf) {
     q("last_name", "Last Name", "last_name", { required: true }),
     q("email", "Email", "email", { required: true }),
     q("phone", "Phone", "phone", { required: true }),
-    pageBreak(),
     // Current Body Baseline
     headline("Current Body Baseline"),
     q("short_text", "Height", "height", { mapToCustomFieldId: cf["HEIGHT"] }),
@@ -81,20 +82,17 @@ function buildForm(cf) {
     q("short_text", "Age", "age", { mapToCustomFieldId: cf["AGE"] }),
     q("long_text", "List any surgeries, injuries or areas of tightness (think all the way back to childhood, injuries back then affect the way you move now)", "injuries_surgeries_tightness", { mapToCustomFieldId: cf["INTAKE: INJURIES / SURGERIES / TIGHTNESS"] }),
     q("long_text", "What current aches/pains are you nursing?", "current_aches_pains", { mapToCustomFieldId: cf["INTAKE: CURRENT ACHES / PAINS"] }),
-    pageBreak(),
     // Desired outcomes
     headline("Desired Outcomes"),
     q("long_text", "Physical appearance goals, if any (weight loss, weight gain, tone, etc.)", "appearance_goals", { mapToCustomFieldId: cf["INTAKE: APPEARANCE GOALS"] }),
     q("long_text", "Physical ability goals (be as specific or general as applies to you, e.g. increase flexibility or muscle up)", "ability_goals", { mapToCustomFieldId: cf["INTAKE: ABILITY GOALS"] }),
-    pageBreak(),
     // Schedule
     headline("Schedule"),
     q("long_text", "What other training, if any, are you doing, and how often?", "other_training", { helpText: "So we keep you safe and don't overwork any one part of your body.", mapToCustomFieldId: cf["INTAKE: OTHER TRAINING"] }),
     q("long_text", "What is a sample work/fun schedule? (e.g. 4 10s, 3 days on 4 off, retired and flexible, long days, work nights)", "work_fun_schedule", { mapToCustomFieldId: cf["INTAKE: WORK / FUN SCHEDULE"] }),
     q("long_text", "We usually recommend 45-60 min, 3-5 days a week. How does this fit your current lifestyle? How often do you plan to work out? Would you like it split up AM/PM, 15-min increments, etc.?", "training_fit_plan", { mapToCustomFieldId: cf["INTAKE: TRAINING FIT / PLAN"] }),
-    pageBreak(),
     // Last: device + the matching download button
-    headline("Last Step"),
+    headline("Get the App"),
     device,
     statement("Get the app on your iPhone:", { buttonLabel: "Download for iPhone", buttonUrl: IOS_URL, showIf: { fieldId: device.id, op: "equals", value: "iPhone" } }),
     statement("Get the app on your Android:", { buttonLabel: "Download for Android", buttonUrl: ANDROID_URL, showIf: { fieldId: device.id, op: "equals", value: "Android" } }),
