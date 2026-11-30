@@ -541,10 +541,9 @@ function stepSummary(step, plain) {
   if (step.type === 'delay') return `Wait ${c.amount || 0} ${c.unit || 'minutes'}`;
   if (step.type === 'level_check') return 'Checks the Levels sheet: still at the new level → STILL UP, coach put it back → PUT BACK';
   if (step.type === 'find_application') {
-    const fn = (c.formIds || []).map(id => allForms.find(f => f.id === id)?.name).filter(Boolean);
-    const cn = (c.eventTypeIds || []).map(id => allEventTypes.find(e => e.id === id)?.name).filter(Boolean);
+    const nf = (c.formIds || []).length, nc = (c.eventTypeIds || []).length;
     const send = allForms.find(f => f.id === c.sendFormId)?.name;
-    return `Looks for their latest application${fn.length ? ` from ${escapeHtml(fn.join(', '))}` : ''}${cn.length ? `${fn.length ? ' or' : ''} on bookings for ${escapeHtml(cn.join(', '))}` : ''}${!fn.length && !cn.length ? ' (pick forms / calendars)' : ''}. Found → added to the booking + calendar event, {{payload.Application}}${send ? `. Link to send: ${escapeHtml(send)} → {{payload.Application Link}}` : ''}`;
+    return `Application on file? Checks ${nf} form${nf === 1 ? '' : 's'} + ${nc} calendar${nc === 1 ? '' : 's'}${send ? ` · sends ${escapeHtml(send)} if none` : ''}`;
   }
   if (step.type === 'wait_for_application') {
     const fn = (c.formIds || []).map(id => allForms.find(f => f.id === id)?.name).filter(Boolean);
