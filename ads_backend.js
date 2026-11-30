@@ -256,6 +256,8 @@ export const CRM_EVENTS = [
   { needle: "ONLINE LEAD", event: "ONLINE EMAIL", program: "online", kind: "emails" },
   { needle: "GYM LEAD", event: "GYM EMAIL", program: "gym", kind: "emails" },
   { needle: "ONLINE BOOKING", event: "ONLINE BOOKING", program: "online", kind: "bookM" },
+  // Calls staff book from the CRM (Lee, 2026-11-30) count as online bookings too.
+  { needle: "ONLINE STAFF BOOKING", event: "ONLINE BOOKING", program: "online", kind: "bookM" },
   { needle: "GYM APPLICATION", event: "GYM APPLICATION", program: "gym", kind: "bookM" },
 ];
 // The ONLINE BOOKING flow fires once per booking_created trigger, with no
@@ -289,7 +291,7 @@ export function crmEventRuns(startMs, endMs) {
   const flowsFor = (needle) => flows.filter(f => (f.name || "").toUpperCase().includes(needle)).map(f => f.id);
   const byFlow = new Map();
   for (const d of CRM_EVENTS) for (const id of flowsFor(d.needle)) if (!byFlow.has(id)) byFlow.set(id, d);
-  const onlineBookingFlowIds = new Set(flowsFor("ONLINE BOOKING"));
+  const onlineBookingFlowIds = new Set([...flowsFor("ONLINE BOOKING"), ...flowsFor("ONLINE STAFF BOOKING")]);
   const bookingsByContact = new Map();
   if (onlineBookingFlowIds.size) {
     for (const b of readJson(BOOKINGS_FILE, [])) {
