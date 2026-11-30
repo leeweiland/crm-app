@@ -32,7 +32,7 @@ if (!document.getElementById('pra-enroll-banner-js')) {
 }
 // Red "refund needed" banner -- no close button, clears when PayPal shows the refund.
 if (!document.getElementById('pra-refund-banner-js')) {
-  const s = document.createElement('script'); s.id = 'pra-refund-banner-js'; s.src = '/refund-banner.js?v=1';
+  const s = document.createElement('script'); s.id = 'pra-refund-banner-js'; s.src = '/refund-banner.js?v=2';
   (document.head || document.documentElement).appendChild(s);
 }
 // Status history panel (clock button next to a contact's status dropdown).

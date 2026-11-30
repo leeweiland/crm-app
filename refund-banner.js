@@ -16,20 +16,21 @@
     const st = document.createElement("style");
     st.id = "praRefundBannerCss";
     st.textContent = `
-      #praRefundBanners { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:2060; display:flex; flex-direction:column; gap:8px; width:min(720px, calc(100% - 20px)); }
-      .prb { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#dc2626; color:#fff; border-radius:12px; padding:10px 14px; box-shadow:0 6px 24px rgba(0,0,0,.45), 0 0 14px rgba(239,68,68,.55); font-family:"Century Gothic", Poppins, "Trebuchet MS", sans-serif; font-size:.9rem; line-height:1.35; }
-      .prb-text { flex:1; min-width:200px; }
-      .prb-text b { font-weight:800; }
-      .prb a { background:#fff; color:#b91c1c; border-radius:8px; padding:7px 14px; font-weight:800; font-size:.84rem; text-decoration:none; white-space:nowrap; }
+      #praRefundBanners { position:fixed; top:6px; left:50%; transform:translateX(-50%); z-index:2060; display:flex; flex-direction:column; gap:4px; width:max-content; max-width:calc(100% - 20px); }
+      .prb { display:flex; align-items:center; gap:8px; background:#dc2626; color:#fff; border-radius:8px; padding:4px 6px 4px 10px; box-shadow:0 3px 12px rgba(0,0,0,.4); font-family:"Century Gothic", Poppins, "Trebuchet MS", sans-serif; font-size:.74rem; line-height:1.25; }
+      .prb-text { min-width:0; }
+      .prb a { background:#fff; color:#b91c1c; border-radius:6px; padding:3px 8px; font-weight:800; font-size:.7rem; text-decoration:none; white-space:nowrap; }
+      body.has-refund-banner #praEnrollBanners { top:40px; }
     `;
     document.head.appendChild(st);
   }
 
   function render(items) {
     let box = document.getElementById("praRefundBanners");
-    if (!items.length) { if (box) box.remove(); return; }
+    if (!items.length) { if (box) box.remove(); document.body.classList.remove("has-refund-banner"); return; }
     injectStyles();
     if (!box) { box = document.createElement("div"); box.id = "praRefundBanners"; document.body.appendChild(box); }
+    document.body.classList.add("has-refund-banner");
     box.innerHTML = items.map(r => `<div class="prb"><div class="prb-text">${esc(r.text)}</div>${r.linkUrl ? `<a href="${esc(r.linkUrl)}" target="_blank" rel="noopener">${esc(r.linkLabel || "Open")}</a>` : ""}</div>`).join("");
   }
 
