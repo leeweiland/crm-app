@@ -14,6 +14,7 @@ import { clientIp, lookupIpLocation, claimVisitorHistory } from "./tracking_back
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { EVENT_TYPES_FILE, BOOKINGS_FILE, eventTypeHasSlug } from "./scheduling_backend.js";
 import { syncContactFields, getContactRawByEmail } from "./sqlite_inbox.js";
+import { clearOptOutsOnEngagement, formClearsOptOuts } from "./optin_on_engagement.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -479,6 +480,7 @@ function upsertContactFromSubmission(form, answers, bookedIdentity) {
     // silently knocked back down to this form's default status.
     const hasCalendarStep = form.fields.some(f => f.type === "calendar" && f.eventTypeSlug);
     if (form.settings.defaultStatus && (hasCalendarStep || !contact.status)) applyAdvancingStatus(contact, form.settings.defaultStatus);
+    if (formClearsOptOuts(form)) clearOptOutsOnEngagement(contact); // gym app or booking = they want to hear from us
   } else {
     contact = {
       id: randomUUID(), type: "lead", accountName: "",

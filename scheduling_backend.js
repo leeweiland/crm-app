@@ -18,6 +18,7 @@ import { claimVisitorHistory } from "./tracking_backend.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
 import { buildGoogleCalendarLink, buildOutlookCalendarLink, buildIcs } from "./calendar_links.js";
+import { clearOptOutsOnEngagement } from "./optin_on_engagement.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -1035,6 +1036,7 @@ function upsertContactFromBooking({ name, email, phone, statusId, questions, ans
       // BOOKED status.
       if (statusId) applyAdvancingStatus(c, statusId);
       c.customFields = { ...c.customFields, ...customFields };
+      clearOptOutsOnEngagement(c); // booking a call = they want to hear from us
       c.updatedAt = new Date().toISOString();
       return c;
     });
