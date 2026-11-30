@@ -15,7 +15,7 @@ import { normalizePhoneForCapture } from "./phone_util.js";
 import { applyStatusOptOut } from "./compliance_backend.js";
 import { fetchChannelFeed, addVideoToPlaylist } from "./youtube_backend.js";
 import { addPeopleToAudience, endWindowAndTrim, normPhone } from "./facebook_backend.js";
-import { getBookingById, cancelBookingById } from "./scheduling_backend.js";
+import { getBookingById, cancelBookingById, applicationFromBooking, findApplicationOnFile, attachApplicationToBooking, applicationLinkFor, applicationText } from "./scheduling_backend.js";
 import { getContactMessages } from "./message_index.js";
 import { describeContactClick } from "./contact_clicks.js";
 import { sendSms } from "./sms_backend.js";
@@ -41,10 +41,15 @@ export const STEP_TYPES = [
   // link set on the step) -> {{payload.discountCode}}, {{payload.discountPercent}},
   // {{payload.storeUrl}}, {{payload.discountImageUrl}}; posted in their app group too.
   "level_discount",
+  // Staff-booked calls (Lee, 2026-11-30): find_application = attach the
+  // lead's application on file to the booking (YES) or not found (NO, with
+  // {{payload.Application Link}} ready to send); wait_for_application =
+  // wait for them to fill it in (YES) or give up after the set time (NO).
+  "find_application", "wait_for_application",
 ];
 // Steps with two exits (yesStepId/noStepId) instead of one nextStepId.
 // cancel_if_no_engagement: yes = kept (engaged), no = cancelled.
-const BRANCH_STEP_TYPES = ["if_then", "cancel_if_no_engagement", "level_check"];
+const BRANCH_STEP_TYPES = ["if_then", "cancel_if_no_engagement", "level_check", "find_application", "wait_for_application"];
 
 // ── PRA app bridge for the level-up certificate steps ──
 const PRA_APP_BASE = () => String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, "");
@@ -574,6 +579,31 @@ async function advanceFlowRun(run, flow) {
       continue;
     }
 
+    if (step.type === "wait_for_application") {
+      // Parks the run until the application lands on the booking
+      // (applicationSubmitted below) or the wait runs out (advanceDueFlowRuns).
+      const booking = run.bookingId ? getBookingById(run.bookingId) : null;
+      if (booking && booking.status !== "confirmed") { run.history.push({ stepId: step.id, at: new Date().toISOString(), note: "booking cancelled -- stopped" }); completeRun(run); return; }
+      const app = booking ? applicationFromBooking(booking) : null;
+      if (app || !booking) {
+        if (app) mergeApplicationIntoPayload(run, app, booking.applicationSource);
+        run.history.push({ stepId: step.id, at: new Date().toISOString(), note: app ? "application already on the booking" : "no booking on this run -- nothing to wait for" });
+        run.currentStepId = (app ? step.yesStepId : step.noStepId) || null;
+        if (!run.currentStepId) { completeRun(run); return; }
+        saveRun(run);
+        continue;
+      }
+      // Wait at most the set time, and never past the "stop before the
+      // meeting" mark, so a cancel-if-no-engagement step after this still
+      // gets to make its call.
+      const stopAt = Date.parse(booking.startAt) - durationMs(step.config?.stopBefore, 0);
+      const until = Math.min(Date.now() + durationMs(step.config, 24 * 3600000), stopAt);
+      run.waitUntil = new Date(Math.max(until, Date.now())).toISOString();
+      run.waitingApplication = step.id;
+      saveRun(run);
+      return;
+    }
+
     if (step.type === "drip") {
       // Joins this step's queue -- releaseFlowDripQueues lets config.perDay
       // through per day. dripQueued also keeps recoverStaleFlowRuns from
@@ -592,6 +622,19 @@ async function advanceFlowRun(run, flow) {
     } else if (step.type === "if_then") {
       const matched = contact ? matchesSegment(contact, step.config.filter, ctx.payload) : false;
       run.currentStepId = (matched ? step.yesStepId : step.noStepId) || null;
+    } else if (step.type === "find_application") {
+      const c = step.config || {};
+      const booking = run.bookingId ? getBookingById(run.bookingId) : null;
+      let app = booking ? applicationFromBooking(booking) : null, source = booking?.applicationSource || "this booking";
+      if (!app) {
+        const hit = findApplicationOnFile(run.contactId, { formIds: c.formIds || [], eventTypeIds: c.eventTypeIds || [], excludeBookingId: run.bookingId });
+        if (hit) { app = hit.app; source = hit.source; if (booking) attachApplicationToBooking(booking.id, app, source); }
+      }
+      run.triggerPayload = run.triggerPayload || {};
+      if (booking && c.sendFormId) run.triggerPayload["Application Link"] = applicationLinkFor(booking.id, c.sendFormId);
+      if (app) mergeApplicationIntoPayload(run, app, source);
+      run.history.push({ stepId: step.id, at: new Date().toISOString(), note: app ? `application on file: ${source}` : "no application on file" });
+      run.currentStepId = (app ? step.yesStepId : step.noStepId) || null;
     } else if (step.type === "add_tag") {
       if (contact && step.config.tagId && !contact.tags.includes(step.config.tagId)) { contact.tags.push(step.config.tagId); saveContact(contact); }
       run.currentStepId = step.nextStepId || null;
@@ -1194,6 +1237,51 @@ function releaseFlowDripQueues() {
   if (changed) { writeJson(RUNS_FILE, runs); writeJson(FLOW_DRIP_STATE_FILE, state); }
 }
 
+// -- Application on file / wait for application helpers --
+const durationMs = (c, fallback) => {
+  const n = Number(c?.amount);
+  if (!(n > 0)) return fallback;
+  return c.unit === "days" ? n * 86400000 : c.unit === "minutes" ? n * 60000 : n * 3600000;
+};
+// The application's answers become {{payload.X}} tokens for the steps after
+// it (booking fields win a same-named clash), plus the whole thing as
+// {{payload.Application}}.
+function mergeApplicationIntoPayload(run, app, source) {
+  run.triggerPayload = { ...(app.formAnswers || {}), ...(run.triggerPayload || {}), "Application": applicationText(app), "Application Source": source || "" };
+}
+// forms_backend.js calls this after every form submission: a run waiting on
+// wait_for_application for this contact (or this exact booking) moves on
+// down YES once the application is on its booking.
+export async function applicationSubmitted({ contactId, formId, bookingId }) {
+  const runs = readJson(RUNS_FILE, []).filter(r => r.status === "active" && r.waitingApplication && (r.contactId === contactId || (bookingId && r.bookingId === bookingId)));
+  if (!runs.length) return;
+  const flows = readJson(FLOWS_FILE, []);
+  for (const run of runs) {
+    const flow = flows.find(f => f.id === run.flowId);
+    const step = flow?.steps?.[run.currentStepId];
+    if (!step || step.type !== "wait_for_application") continue;
+    const ids = step.config?.formIds || [];
+    if (run.bookingId !== bookingId && ids.length && !ids.includes(formId)) continue;
+    const booking = run.bookingId ? getBookingById(run.bookingId) : null;
+    if (!booking) continue;
+    let app = applicationFromBooking(booking), source = booking.applicationSource;
+    if (!app) {
+      const hit = findApplicationOnFile(run.contactId, { formIds: [formId] });
+      if (!hit) continue;
+      app = hit.app; source = hit.source;
+      attachApplicationToBooking(booking.id, app, source);
+    }
+    mergeApplicationIntoPayload(run, app, source);
+    delete run.waitingApplication;
+    run.waitUntil = null;
+    run.history.push({ stepId: step.id, at: new Date().toISOString(), note: `application received: ${source || "form"}` });
+    run.currentStepId = step.yesStepId || null;
+    if (!run.currentStepId) { completeRun(run); continue; }
+    saveRun(run);
+    await advanceFlowRun(run, flow);
+  }
+}
+
 // Called by scheduler.js every tick -- resumes any run whose delay step has expired.
 export async function advanceDueFlowRuns() {
   try { releaseFlowDripQueues(); } catch (e) { console.error("[flows] drip release failed", e.message); }
@@ -1204,6 +1292,19 @@ export async function advanceDueFlowRuns() {
     if (!flow) continue;
     const delayStep = flow.steps[run.currentStepId];
     run.waitUntil = null;
+    if (delayStep?.type === "wait_for_application") {
+      // Waited the whole time with no application: take the NO path (one
+      // last look first, in case it landed between ticks).
+      delete run.waitingApplication;
+      const booking = run.bookingId ? getBookingById(run.bookingId) : null;
+      const app = booking ? applicationFromBooking(booking) : null;
+      if (app) mergeApplicationIntoPayload(run, app, booking.applicationSource);
+      run.history.push({ stepId: delayStep.id, at: new Date().toISOString(), note: app ? "application received" : "no application by the deadline" });
+      run.currentStepId = (app ? delayStep.yesStepId : delayStep.noStepId) || null;
+      if (!run.currentStepId) { completeRun(run); continue; }
+      await advanceFlowRun(run, flow);
+      continue;
+    }
     if (delayStep?.type === "cancel_if_no_engagement") {
       const decided = await decideEngagementStep(run, flow, delayStep).catch(e => { console.error("[flows] engagement check failed", run.id, e.message); run.waitUntil = new Date(Date.now() + 60000).toISOString(); saveRun(run); return false; });
       if (!decided) continue;

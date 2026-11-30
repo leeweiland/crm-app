@@ -1,4 +1,4 @@
-import { randomUUID, randomBytes, createHmac, createHash } from "crypto";
+import { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } from "crypto";
 import { readFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -718,6 +718,138 @@ export function linkedFormAnswers(et, contactId) {
   }
   return Object.keys(formAnswers).length ? { formAnswers, formAnswerLabels } : null;
 }
+// ── Application on file (Lee, 2026-11-30) ─────────────────────────────────
+// Staff-booked calls ("3 ONLINE STAFF BOOKING" / "3 GYM STAFF BOOKING") have
+// no questions of their own. The flow's "Application on file?" step
+// (flows_backend.js find_application) looks for the lead's latest
+// application -- a submission of one of the picked forms, or the answers on
+// one of their bookings on the picked calendars -- and attaches it to the
+// new booking, so the staff notification email ({{payload.Application}}),
+// the chat panel / Logs / Calendar details (booking.formAnswers) and the
+// Google Calendar event description all show it. No application = the flow
+// texts/emails a personal link (applicationLinkFor) to the application
+// form; when they submit it, forms_backend.js attaches it the same way.
+export function formResponseApplication(form, response) {
+  if (!form || !response) return null;
+  const formAnswers = {}, formAnswerLabels = {};
+  for (const f of form.fields || []) {
+    if (LINKED_FORM_SKIP_TYPES.includes(f.type)) continue;
+    const v = (response.answers || {})[f.id];
+    if (v === undefined || v === null || v === "") continue;
+    const flat = Array.isArray(v) ? v.join(", ") : v;
+    formAnswers[f.code || f.id] = flat;
+    if (f.label) { formAnswers[f.label] = flat; formAnswerLabels[f.code || f.id] = f.label; }
+  }
+  return Object.keys(formAnswers).length ? { formAnswers, formAnswerLabels } : null;
+}
+// A booking's own application: the form answers it was saved with, else its
+// calendar's questions (answers by question id, or the `notes` text the
+// application calendar keeps them in).
+export function applicationFromBooking(b, et) {
+  if (!b) return null;
+  if (b.formAnswers && Object.keys(b.formAnswers).length) return { formAnswers: { ...b.formAnswers }, formAnswerLabels: { ...(b.formAnswerLabels || {}) } };
+  et = et || getEventTypes().find(e => e.id === b.eventTypeId) || {};
+  const formAnswers = {}, formAnswerLabels = {};
+  const put = (code, label, v) => {
+    if (v === undefined || v === null || v === "") return;
+    const flat = Array.isArray(v) ? v.join(", ") : String(v);
+    if (code) formAnswers[code] = flat;
+    if (label) { formAnswers[label] = flat; if (code) formAnswerLabels[code] = label; }
+  };
+  for (const q of et.questions || []) {
+    if (CORE_QUESTION_TYPES.includes(q.type)) continue;
+    put(q.code || slugQuestion(q), q.label, (b.answers || {})[q.id]);
+  }
+  if (!Object.keys(formAnswers).length && b.notes) {
+    const byLabel = new Map((et.questions || []).filter(q => q.label).map(q => [String(q.label).trim(), q]));
+    for (const { q, a } of notesToApplication(b.notes, et)) { const qq = byLabel.get(q); put(qq ? (qq.code || slugQuestion(qq)) : null, q, a); }
+  }
+  return Object.keys(formAnswers).length ? { formAnswers, formAnswerLabels } : null;
+}
+export function findApplicationOnFile(contactId, { formIds = [], eventTypeIds = [], excludeBookingId = null } = {}) {
+  if (!contactId) return null;
+  const hits = [];
+  if (formIds.length) {
+    const forms = readJson("crm_forms.json", []);
+    for (const r of readJson("crm_form_responses.json", [])) {
+      if (r.contactId !== contactId || !formIds.includes(r.formId)) continue;
+      const form = forms.find(f => f.id === r.formId);
+      const app = formResponseApplication(form, r);
+      if (app) hits.push({ at: r.submittedAt || "", app, source: `form "${form?.name || r.formId}"` });
+    }
+  }
+  if (eventTypeIds.length) {
+    const ets = getEventTypes();
+    for (const b of readJson(BOOKINGS_FILE, [])) {
+      if (b.contactId !== contactId || b.id === excludeBookingId || !eventTypeIds.includes(b.eventTypeId)) continue;
+      const et = ets.find(e => e.id === b.eventTypeId);
+      const app = applicationFromBooking(b, et);
+      if (app) hits.push({ at: b.applicationAttachedAt || b.createdAt || "", app, source: `booking on "${et?.name || b.eventTypeId}"` });
+    }
+  }
+  hits.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return hits[0] || null;
+}
+// "Question:\nAnswer" blocks -- what {{payload.Application}} prints.
+export function applicationText(app) { return app ? formatFormAnswers(app.formAnswers, app.formAnswerLabels) : ""; }
+
+// Personal application link: /f/<form>?ab=<booking>&at=<signature>. The
+// signature ties the link to one booking + form, so the form can prefill
+// the lead's name/email/phone and the submission lands on that booking.
+const APP_LINK_SECRET_FILE = "crm_application_link_secret.json";
+function appLinkSecret() {
+  let sec = readJson(APP_LINK_SECRET_FILE, null)?.secret;
+  if (!sec) { sec = randomBytes(32).toString("hex"); writeJson(APP_LINK_SECRET_FILE, { secret: sec, createdAt: new Date().toISOString() }); }
+  return sec;
+}
+const appLinkSig = (bookingId, formId) => createHmac("sha256", appLinkSecret()).update(`${bookingId}|${formId}`).digest("hex").slice(0, 32);
+export function applicationLinkFor(bookingId, formId) {
+  if (!bookingId || !formId) return "";
+  return `${getPublicBaseUrl()}/f/${encodeURIComponent(formId)}?ab=${encodeURIComponent(bookingId)}&at=${appLinkSig(bookingId, formId)}`;
+}
+export function verifyApplicationLink(bookingId, formId, sig) {
+  if (!bookingId || !formId || !sig) return null;
+  const want = Buffer.from(appLinkSig(bookingId, formId)), got = Buffer.from(String(sig));
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
+  return getBookingById(bookingId);
+}
+
+// Saves the application onto the booking and rewrites the Google Calendar
+// event's description to include it.
+export function attachApplicationToBooking(bookingId, app, source) {
+  if (!bookingId || !app) return null;
+  const [saved] = updateJsonArrayRecordsByIds(BOOKINGS_FILE, [bookingId], (b) => {
+    b.formAnswers = app.formAnswers; b.formAnswerLabels = app.formAnswerLabels || {};
+    b.applicationSource = source || null; b.applicationAttachedAt = new Date().toISOString();
+    b.updatedAt = new Date().toISOString();
+    return b;
+  });
+  if (saved) refreshBookingCalendarEvent(bookingId);
+  return saved || null;
+}
+async function patchCalendarEvent(eventId, calendarId, fields) {
+  const accessToken = await getCalendarAccessToken();
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId || getCalendarId())}/events/${encodeURIComponent(eventId)}?sendUpdates=none`, {
+    method: "PATCH", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(fields),
+  });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error("Calendar event update failed: " + JSON.stringify(d).slice(0, 300)); }
+}
+// The staff event is created in the background right after booking, so it
+// may not exist yet when the flow attaches the application -- wait for it
+// (up to ~2 minutes) before rewriting the description.
+export function refreshBookingCalendarEvent(bookingId, tries = 0) {
+  if (!calendarConfigured()) return;
+  const b = getBookingById(bookingId);
+  if (!b || b.status !== "confirmed") return;
+  if (!b.calendarEventId) {
+    if (tries < 24 && !b.calendarError) setTimeout(() => refreshBookingCalendarEvent(bookingId, tries + 1), 5000).unref?.();
+    return;
+  }
+  const description = getGuestCalendarId() ? buildStaffCalendarDescription(b) : buildCalendarDescription(b);
+  patchCalendarEvent(b.calendarEventId, b.calendarId, { description })
+    .catch(e => console.error(`[scheduling] calendar description refresh failed for booking ${bookingId}:`, e.message));
+}
+
 // Same rule as forms_backend.js's validateAnswers -- a required question
 // with no answer blocks the booking, checked server-side since the public
 // booking form is unauthenticated and easy to hit directly. Email is

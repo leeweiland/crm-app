@@ -245,8 +245,11 @@
     const isGym = (e) => /gym/i.test(`${e.name || ''} ${e.slug || ''}`);
     const list = eventTypesCache.filter(e => kind === 'gym' ? isGym(e) : !isGym(e));
     const u = usage || {};
-    return list.sort((a, b) => (u[b.name] || 0) - (u[a.name] || 0));
+    // Staff calendars ("3 ... STAFF BOOKING", no questions) come first: a
+    // call booked by staff goes on those (Lee, 2026-11-30).
+    return list.sort((a, b) => isStaffCal(b) - isStaffCal(a) || (u[b.name] || 0) - (u[a.name] || 0));
   }
+  const isStaffCal = (e) => /staff/i.test(`${e.name || ''} ${e.slug || ''}`);
   function visibleRange() {
     const a = dayStart(s.anchor);
     if (s.view === 'day') return [a, addD(a, 1)];
@@ -448,7 +451,7 @@
     $('spTitle').textContent = '';
     $('spSearch').readOnly = true;
     if (!eventTypesCache) await consultCalendars('online');
-    s.cals = [...eventTypesCache].sort((a, b) => isGymCal(a) - isGymCal(b));
+    s.cals = [...eventTypesCache].sort((a, b) => isGymCal(a) - isGymCal(b) || isStaffCal(b) - isStaffCal(a));
     const sel = $('spCal');
     sel.innerHTML = s.cals.map(e => `<option value="${esc(e.id)}">${esc(e.name || e.slug)}</option>`).join('');
     sel.onchange = () => { setDurFromCal(); renderCal(false); showConfirm(); };

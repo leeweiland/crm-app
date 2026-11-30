@@ -266,6 +266,10 @@ const formId = location.pathname.split('/').filter(Boolean).pop();
 // directly. Submitted along with the form so a successful submission can
 // retroactively attribute this visitor's prior anonymous page history.
 const visitorId = new URLSearchParams(location.search).get('vid');
+// Personal application link from a staff-booked call (?ab=<booking>&at=<sig>,
+// Lee 2026-11-30): prefills their name/email/phone and ties the submission
+// to that booking.
+const appLink = (() => { const q = new URLSearchParams(location.search); return q.get('ab') && q.get('at') ? { ab: q.get('ab'), at: q.get('at') } : null; })();
 let form = null, steps = [], stepIndex = 0, answers = {};
 // Set by bookCalendarStep's result once a calendar step actually books --
 // the real name/email/phone the visitor typed into THAT step, so this
@@ -876,7 +880,7 @@ async function submit() {
   const btn = document.getElementById('pfNext');
   btn.disabled = true; btn.textContent = 'Submitting…';
   clearTimeout(progressTimer);
-  const body = JSON.stringify({ answers, vid: visitorId, bookedIdentity, sid: stepViewSid(), timezone: bookedIdentity?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const body = JSON.stringify({ answers, vid: visitorId, bookedIdentity, sid: stepViewSid(), timezone: bookedIdentity?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, ...(appLink ? { applicationLink: appLink } : {}) });
 
   // form.settings.redirectUrl is a static setting, already known from when
   // this form first loaded -- not something the submit response computes.
@@ -926,6 +930,18 @@ async function submit() {
   applyTheme(form.theme);
   steps = buildSteps(form.fields);
   if (!steps.length) { document.getElementById('pfCard').innerHTML = '<div class="pra-muted">This form has no fields yet.</div>'; return; }
+  if (appLink) {
+    try {
+      const pr = await fetch(`/api/public/forms/${formId}/application-prefill?ab=${encodeURIComponent(appLink.ab)}&at=${encodeURIComponent(appLink.at)}`);
+      if (pr.ok) {
+        const who = await pr.json();
+        for (const f of form.fields) {
+          const v = f.type === 'first_name' ? who.first : f.type === 'last_name' ? who.last : f.type === 'email' ? who.email : f.type === 'phone' ? who.phone : '';
+          if (v && !answers[f.id]) answers[f.id] = v;
+        }
+      }
+    } catch {}
+  }
   renderStep();
 })();
 </script>

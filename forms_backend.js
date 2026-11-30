@@ -4,11 +4,12 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
-import { getAllContacts, writeAllContacts, createContact, getContactsMapByIds, findContactMatchDb, updateContactById } from "./contacts_db.js";
+import { getAllContacts, writeAllContacts, createContact, getContactsMapByIds, findContactMatchDb, updateContactById, getContactById } from "./contacts_db.js";
 import { logMessage } from "./message_log.js";
 import { fireTrigger } from "./automations_backend.js";
 import { fireWorkflowTrigger } from "./workflows_backend.js";
-import { fireFlowTrigger } from "./flows_backend.js";
+import { fireFlowTrigger, applicationSubmitted } from "./flows_backend.js";
+import { verifyApplicationLink, attachApplicationToBooking, formResponseApplication } from "./scheduling_backend.js";
 import { clientIp, lookupIpLocation, claimVisitorHistory } from "./tracking_backend.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { EVENT_TYPES_FILE, BOOKINGS_FILE, eventTypeHasSlug } from "./scheduling_backend.js";
@@ -641,13 +642,23 @@ export async function handleFormsRequest(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
 
+  // Name/email/phone for a personal application link (see public-form.html's appLink).
+  const prefillMatch = p.match(/^\/api\/public\/forms\/([^/]+)\/application-prefill$/);
+  if (prefillMatch && req.method === "GET") {
+    const booking = verifyApplicationLink(url.searchParams.get("ab") || "", prefillMatch[1], url.searchParams.get("at") || "");
+    if (!booking) return sendJson(res, 404, { error: "Link not found" });
+    const c = booking.contactId ? getContactById(booking.contactId) : null;
+    const [bf, ...bl] = String(booking.name || "").trim().split(/\s+/);
+    return sendJson(res, 200, { first: c?.first || bf || "", last: c?.last || bl.join(" "), email: c?.email || booking.email || "", phone: c?.phone || booking.phone || "" });
+  }
+
   const submitMatch = p.match(/^\/api\/public\/forms\/([^/]+)\/submit$/);
   if (submitMatch && req.method === "POST") {
     const forms = readJson(FORMS_FILE, []);
     const form = forms.find(f => f.id === submitMatch[1]);
     if (!form || form.status !== "published") return sendJson(res, 404, { error: "Form not found" });
     selfHealFieldCodes(form, forms);
-    const { answers, vid, bookedIdentity, timezone: rawTimezone, sid } = await readJsonBody(req);
+    const { answers, vid, bookedIdentity, timezone: rawTimezone, sid, applicationLink } = await readJsonBody(req);
     if (typeof sid === "string" && sid) markPartialCompleted(form.id, sid);
     // IANA name ("Europe/London") from the visitor's browser -- validated
     // since this is an unauthenticated body that ends up in a Sheet/email.
@@ -707,6 +718,16 @@ export async function handleFormsRequest(req, res, url) {
       const response = { id: randomUUID(), formId: form.id, contactId: result?.contact.id || null, answers: cleanAnswers, timezone, submittedAt: new Date().toISOString() };
       responses.push(response);
       writeJson(RESPONSES_FILE, responses);
+
+      // An application sent for a staff-booked call (personal link, or the
+      // same form filled some other way while a flow waits for it): put the
+      // answers on the booking and let the waiting flow carry on.
+      try {
+        const linked = applicationLink && typeof applicationLink === "object" ? verifyApplicationLink(String(applicationLink.ab || ""), form.id, String(applicationLink.at || "")) : null;
+        if (linked) attachApplicationToBooking(linked.id, formResponseApplication(form, response), `form "${form.name}"`);
+        const appContactId = linked?.contactId || result?.contact.id;
+        if (appContactId) applicationSubmitted({ contactId: appContactId, formId: form.id, bookingId: linked?.id || null }).catch(e => console.error("[forms] application hand-off failed:", e.message));
+      } catch (e) { console.error("[forms] application link failed:", e.message); }
 
       if (result?.contact.id) {
         // Log the submission itself as an inbound Inbox activity -- otherwise
