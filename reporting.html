@@ -376,6 +376,7 @@
 </div>
 
 <script src="/crm-nav.js"></script>
+<script src="/source-tips.js"></script>
 <script src="/column-resize.js"></script>
 <script>
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
@@ -786,19 +787,19 @@ function adsSegmentCardHtml(title, data) {
     ['Spend', fmtMoney(data.spend), ''], ['Meta', fmtMoney(data.metaSpend), ''], ['Google', fmtMoney(data.googleSpend), ''],
     ['Leads', data.emails, ''], ['Bookings/Apps', data.bookM, ''], ['Closes', data.closes, ''], ['Sales (incl. renewals)', data.sales, ''],
     ['$ New Enrollments', fmtMoney(data.coll), ''], ['$ Payoffs, Renewals, Travel', fmtMoney((data.all || 0) - (data.coll || 0)), ''],
-    ['Total Revenue', fmtMoney(data.all), ''],
+    ['Total Revenue Entered Manually', fmtMoney(data.all), ''],
     ['ROAS', fmtRatio(roas), 'roas-row'], ['MAR (Total ROAS)', fmtRatio(mar), 'mar-row'],
   ];
   // Real cash from the payment processors (Financials), when any is synced.
   // True ROAS = processor cash from NEW business only; True MAR = all of it
   // (new + renewals + travel) -- processor_split.js.
   if (data.procCash != null) rows.push(
-    ['Cash Collected (processors)', fmtMoney(data.procCash), ''],
+    [`Revenue Collected (${SourceTips.processors()}/${SourceTips.plaid()})`, fmtMoney(data.procCash), ''],
     ['  of which new business', fmtMoney(data.procNew || 0), ''],
     ...(data.nonProc != null ? [
-      ['Non-Processors Entered', fmtMoney(data.nonProc), ''],
-      ['Processors + Non-Processors', fmtMoney(data.procCash + data.nonProc), ''],
-      ['New Business Processors + Non-Processors', fmtMoney((data.procNew || 0) + (data.nonProcNew || 0)), ''],
+      ['Cash Entered Manually', fmtMoney(data.nonProc), ''],
+      [`${SourceTips.processors()}/${SourceTips.plaid()} + Cash`, fmtMoney(data.procCash + data.nonProc), ''],
+      [`New Business ${SourceTips.processors()}/${SourceTips.plaid()} + Cash`, fmtMoney((data.procNew || 0) + (data.nonProcNew || 0)), ''],
     ] : []),
     ['True ROAS', fmtRatio(data.spend ? (data.procNew || 0) / data.spend : 0), 'roas-row'],
     ['True MAR', fmtRatio(data.spend ? data.procCash / data.spend : 0), 'mar-row'],

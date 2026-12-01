@@ -903,6 +903,21 @@ export async function handleFinancialsRequest(req, res, url) {
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
   if (p === "/api/financials/refund-reminders" && req.method === "GET") return sendJson(res, 200, { reminders: await activeRefundReminders() });
+  // Which accounts feed "Processors" / "Plaid" (hover lists on Logs + Reporting).
+  if (p === "/api/financials/sources" && req.method === "GET") {
+    const s = getFinancialsSettings(), h = hooksState();
+    const strip = (label, word) => String(label || "").replace(new RegExp("^\\s*" + word + "\\s*", "i"), "").trim();
+    return sendJson(res, 200, {
+      processors: [
+        ...s.paypal.map(a => ({ name: "PayPal", detail: strip(a.label, "paypal"), live: !!(h.paypal?.[a.id]?.on || h.ipn?.[a.id]) })),
+        ...s.wise.map(a => ({ name: "Wise", detail: strip(a.label, "wise"), live: !!h.wise?.[a.id]?.on })),
+        ...s.kurv.map(a => ({ name: "Kurv", detail: strip(a.label, "kurv"), live: false })),
+        ...s.emails.map(a => ({ name: a.label || "Sale emails", detail: a.inbox || "", live: false })),
+        ...s.sheets.map(a => ({ name: a.label || "Sheet", detail: a.tab || "", live: false })),
+      ],
+      plaid: (plaidCfg().items || []).map(x => ({ name: x.institution || x.label || "Bank", accounts: x.accounts || [] })),
+    });
+  }
   if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
   if (!fdb.financialsDbAvailable()) return sendJson(res, 503, { error: "No database configured" });
 
