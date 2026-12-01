@@ -553,6 +553,17 @@ async function advanceFlowRun(run, flow) {
       const ms = step.config.unit === "days" ? step.config.amount * 86400000
         : step.config.unit === "hours" ? step.config.amount * 3600000
         : step.config.amount * 60000;
+      // from "after_meeting": wait until X after the booked call/session
+      // ends (Lee, 2026-12-01: post-call emails 24h after the call). A
+      // cancelled booking stops the run; a reschedule is picked up when the
+      // wait comes due (advanceDueFlowRuns re-parks it).
+      if (step.config.from === "after_meeting") {
+        const target = afterMeetingTargetMs(run, step);
+        if (target === null) { run.history.push({ stepId: step.id, at: new Date().toISOString(), note: run.bookingId ? "booking cancelled -- stopped" : "no booking on this run -- stopped" }); completeRun(run); return; }
+        run.waitUntil = new Date(target).toISOString();
+        saveRun(run);
+        return;
+      }
       run.waitUntil = new Date(Date.now() + (Number(ms) || 0)).toISOString();
       saveRun(run);
       return; // pauses here -- advanceDueFlowRuns() resumes it
@@ -1059,7 +1070,9 @@ export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingI
     const cfg = flow.trigger.config || {};
     let matches = true;
     if ((type === "form_submitted" || type === "form_abandoned") && cfg.formId) matches = cfg.formId === formId;
-    if (type === "booking_created" && cfg.eventTypeId) matches = cfg.eventTypeId === eventTypeId;
+    // eventTypeIds: "any of these calendars" (e.g. every online Body Mastery
+    // Call calendar); the older single eventTypeId still works.
+    if (type === "booking_created") { const ids = bookingTriggerEventTypeIds(cfg); if (ids.length) matches = ids.includes(eventTypeId); }
     if (type === "status_changed" && cfg.statusId) matches = cfg.statusId === payload?.status;
     // Products (challenge_backend.js): blank = any product.
     if (type.startsWith("product_") && cfg.productSku) matches = cfg.productSku === payload?.productSku;
@@ -1312,10 +1325,32 @@ export async function advanceDueFlowRuns() {
       await advanceFlowRun(run, flow);
       continue;
     }
+    if (delayStep?.type === "delay" && delayStep.config?.from === "after_meeting") {
+      const target = afterMeetingTargetMs(run, delayStep);
+      if (target === null) { run.history.push({ stepId: delayStep.id, at: new Date().toISOString(), note: "booking cancelled -- stopped" }); completeRun(run); continue; }
+      if (target > Date.now() + 60000) { run.waitUntil = new Date(target).toISOString(); run.history.push({ stepId: delayStep.id, at: new Date().toISOString(), note: "meeting rescheduled -- waiting for the new time" }); saveRun(run); continue; }
+    }
     run.currentStepId = delayStep?.nextStepId || null;
     if (!run.currentStepId) { completeRun(run); continue; }
     await advanceFlowRun(run, flow);
   }
+}
+
+// Booking trigger calendars: eventTypeIds (any of these) or the older single
+// eventTypeId. Empty = any booking.
+export function bookingTriggerEventTypeIds(cfg) {
+  const ids = Array.isArray(cfg?.eventTypeIds) ? cfg.eventTypeIds.filter(Boolean) : [];
+  return ids.length ? ids : (cfg?.eventTypeId ? [cfg.eventTypeId] : []);
+}
+// Delay "after the call/session": the booking's end + the step's amount, or
+// null when the run has no booking or the booking was cancelled.
+function afterMeetingTargetMs(run, step) {
+  const booking = run.bookingId ? getBookingById(run.bookingId) : null;
+  if (!booking || booking.status === "cancelled") return null;
+  const c = step.config || {};
+  const ms = c.unit === "days" ? c.amount * 86400000 : c.unit === "hours" ? c.amount * 3600000 : c.amount * 60000;
+  const end = new Date(booking.endAt || booking.startAt).getTime();
+  return end + (Number(ms) || 0);
 }
 
 // Called by scheduler.js every tick -- resumes any run that's been "active"
@@ -1592,7 +1627,7 @@ export async function handleFlowsRequest(req, res, url) {
         const changedDelayStepIds = Object.keys(newSteps).filter(id => {
           const oldStep = oldSteps[id], newStep = newSteps[id];
           return oldStep?.type === "delay" && newStep?.type === "delay" &&
-            (oldStep.config?.amount !== newStep.config?.amount || oldStep.config?.unit !== newStep.config?.unit);
+            (oldStep.config?.amount !== newStep.config?.amount || oldStep.config?.unit !== newStep.config?.unit || oldStep.config?.from !== newStep.config?.from);
         });
         if (changedDelayStepIds.length) {
           const runs = readJson(RUNS_FILE, []);
@@ -1600,6 +1635,11 @@ export async function handleFlowsRequest(req, res, url) {
           for (const run of runs) {
             if (run.flowId === flow.id && run.status === "active" && run.waitUntil && changedDelayStepIds.includes(run.currentStepId)) {
               const step = newSteps[run.currentStepId];
+              if (step.config?.from === "after_meeting") {
+                const target = afterMeetingTargetMs(run, step);
+                if (target !== null) { run.waitUntil = new Date(target).toISOString(); touched = true; }
+                continue;
+              }
               const ms = step.config.unit === "days" ? step.config.amount * 86400000
                 : step.config.unit === "hours" ? step.config.amount * 3600000
                 : step.config.amount * 60000;
@@ -1775,8 +1815,8 @@ export async function handleFlowsRequest(req, res, url) {
     if (type === "booking_created") {
       const eventTypes = readJson("crm_event_types.json", []);
       let bookings = readJson("crm_bookings.json", []);
-      const eventTypeId = flow.trigger.config?.eventTypeId;
-      if (eventTypeId) bookings = bookings.filter(b => b.eventTypeId === eventTypeId);
+      const triggerIds = bookingTriggerEventTypeIds(flow.trigger.config || {});
+      if (triggerIds.length) bookings = bookings.filter(b => triggerIds.includes(b.eventTypeId));
       bookings = bookings.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
       // fieldLabels merged newest-first (bookings is already sorted that
       // way) -- only fills in a code the first time it's seen, so the most

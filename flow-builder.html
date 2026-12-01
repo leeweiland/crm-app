@@ -225,6 +225,10 @@
       <label class="pra-label" id="triggerTargetLabel">Target</label>
       <select class="pra-select" id="triggerTarget"></select>
     </div>
+    <div class="field" id="triggerEventTypesField" style="display:none">
+      <label class="pra-label">Calendars (any booking if none are checked)</label>
+      <div id="triggerEventTypes"></div>
+    </div>
     <div id="webhookConfigFields" style="display:none">
       <div class="field"><label class="pra-label">Webhook URL</label>
         <div style="display:flex;gap:8px">
@@ -424,6 +428,8 @@ document.getElementById('flowEmailModal').addEventListener('click', (e) => {
   if (flowEmailDownOnBackdrop) document.getElementById('closeFlowEmailBtn').click();
 });
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
+// Booking trigger calendars: eventTypeIds (any of these) or the older single eventTypeId.
+function bookingTriggerIds(cfg) { const ids = Array.isArray(cfg?.eventTypeIds) ? cfg.eventTypeIds.filter(Boolean) : []; return ids.length ? ids : (cfg?.eventTypeId ? [cfg.eventTypeId] : []); }
 function uid() { return 'st' + Math.random().toString(36).slice(2, 10); }
 
 const flowId = new URLSearchParams(location.search).get('id');
@@ -538,7 +544,7 @@ function stepSummary(step, plain) {
   const c = step.config || {};
   if (step.type === 'filter') return conditionSummary(c.filter?.all?.[0], 'Continue only if');
   if (step.type === 'if_then') return conditionSummary(c.filter?.all?.[0], 'If');
-  if (step.type === 'delay') return `Wait ${c.amount || 0} ${c.unit || 'minutes'}`;
+  if (step.type === 'delay') return `Wait ${c.amount || 0} ${c.unit || 'minutes'}${c.from === 'after_meeting' ? ' after their call / session ends' : ''}`;
   if (step.type === 'level_check') return 'Checks the Levels sheet: still at the new level → STILL UP, coach put it back → PUT BACK';
   if (step.type === 'find_application') {
     const nf = (c.formIds || []).length, nc = (c.eventTypeIds || []).length;
@@ -667,7 +673,7 @@ function render() {
   let trigLabel = TRIGGER_LABELS[trig.type] || '';
   if (trig.type === 'form_submitted') trigLabel = trig.config?.formId ? `Form "${escapeHtml(allForms.find(f => f.id === trig.config.formId)?.name || '—')}" is submitted` : 'Any form is submitted';
   if (trig.type === 'form_abandoned') trigLabel = trig.config?.formId ? `Form "${escapeHtml(allForms.find(f => f.id === trig.config.formId)?.name || '—')}" is started but not finished` : 'Any form is started but not finished';
-  if (trig.type === 'booking_created') trigLabel = trig.config?.eventTypeId ? `Booking for "${escapeHtml(allEventTypes.find(e => e.id === trig.config.eventTypeId)?.name || '—')}" is created` : 'Any booking is created';
+  if (trig.type === 'booking_created') { const ids = bookingTriggerIds(trig.config); trigLabel = ids.length ? `Booking for ${ids.map(id => `"${escapeHtml(allEventTypes.find(e => e.id === id)?.name || '—')}"`).join(' or ')} is created` : 'Any booking is created'; }
   if (trig.type === 'youtube_new_video') trigLabel = trig.config?.channelId ? `New video on YouTube channel ${escapeHtml(trig.config.channelId)}` : 'A new video is uploaded to a YouTube channel (pick the channel)';
   if (trig.type === 'status_changed') trigLabel = trig.config?.statusId ? `Status changes to "${escapeHtml(trig.config.statusId)}"` : 'A contact\'s status changes to anything';
   if (trig.type.startsWith('product_')) {
@@ -906,9 +912,9 @@ function openTriggerModal() {
   document.getElementById('sampleDataResult').innerHTML = '';
   document.getElementById('sampleDataResultAlt').innerHTML = '';
   document.getElementById('triggerType').value = trig.type;
+  document.getElementById('triggerEventTypes').dataset.checked = JSON.stringify(trig.type === 'booking_created' ? bookingTriggerIds(trig.config) : []);
   updateTriggerFields();
   if (trig.type === 'form_submitted' || trig.type === 'form_abandoned') document.getElementById('triggerTarget').value = trig.config.formId || '';
-  if (trig.type === 'booking_created') document.getElementById('triggerTarget').value = trig.config.eventTypeId || '';
   if (trig.type === 'status_changed') document.getElementById('triggerTarget').value = trig.config.statusId || '';
   if (trig.type === 'level_up') document.getElementById('triggerTarget').value = trig.config.category || '';
   if (trig.type.startsWith('product_')) document.getElementById('triggerTarget').value = trig.config.productSku || '';
@@ -928,6 +934,7 @@ function updateTriggerFields() {
   document.getElementById('webhookConfigFields').style.display = type === 'webhook' ? 'block' : 'none';
   document.getElementById('nonWebhookSampleFields').style.display = (type === 'form_submitted' || type === 'form_abandoned' || type === 'booking_created' || type === 'youtube_new_video') ? 'block' : 'none';
   document.getElementById('youtubeConfigFields').style.display = type === 'youtube_new_video' ? 'block' : 'none';
+  document.getElementById('triggerEventTypesField').style.display = type === 'booking_created' ? 'block' : 'none';
   document.getElementById('productConfigFields').style.display = type.startsWith('product_') ? 'block' : 'none';
   document.getElementById('levelUpTriggerHint').style.display = type === 'level_up' ? 'block' : 'none';
   if (type.startsWith('product_')) {
@@ -945,8 +952,9 @@ function updateTriggerFields() {
     field.style.display = 'block'; label.textContent = 'Form (any if left blank)';
     select.innerHTML = '<option value="">Any form</option>' + allForms.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
   } else if (type === 'booking_created') {
-    field.style.display = 'block'; label.textContent = 'Event type (any if left blank)';
-    select.innerHTML = '<option value="">Any event type</option>' + allEventTypes.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+    field.style.display = 'none';
+    const checked = new Set(document.getElementById('triggerEventTypes').dataset.checked ? JSON.parse(document.getElementById('triggerEventTypes').dataset.checked) : []);
+    document.getElementById('triggerEventTypes').innerHTML = allEventTypes.map(e => `<label style="display:flex;align-items:center;gap:8px;margin:4px 0;cursor:default"><input type="checkbox" class="trigger-et" value="${e.id}" ${checked.has(e.id) ? 'checked' : ''}/> ${escapeHtml(e.name)}</label>`).join('');
   } else if (type === 'level_up') {
     field.style.display = 'block'; label.textContent = 'Element (any if left blank)';
     select.innerHTML = '<option value="">Any element</option>' + ['FOUNDATION', 'NINJA STRENGTH', 'HANDSTAND', 'POWERMOVES', 'FREERUN', 'CIRQUE'].map(c => `<option value="${c}">${c}</option>`).join('');
@@ -962,7 +970,7 @@ document.getElementById('saveTriggerBtn').onclick = async () => {
   const type = document.getElementById('triggerType').value;
   const target = document.getElementById('triggerTarget').value;
   const oldConfig = flow.trigger?.config || {};
-  let config = (type === 'form_submitted' || type === 'form_abandoned') ? { formId: target || null } : type === 'booking_created' ? { eventTypeId: target || null } : type === 'status_changed' ? { statusId: target || null } : type.startsWith('product_') ? { productSku: target || null } : type === 'youtube_new_video' ? { channelId: document.getElementById('youtubeChannelId').value.trim() } : {};
+  let config = (type === 'form_submitted' || type === 'form_abandoned') ? { formId: target || null } : type === 'booking_created' ? (() => { const ids = [...document.querySelectorAll('.trigger-et:checked')].map(x => x.value); return { eventTypeIds: ids, eventTypeId: ids.length === 1 ? ids[0] : null }; })() : type === 'status_changed' ? { statusId: target || null } : type.startsWith('product_') ? { productSku: target || null } : type === 'youtube_new_video' ? { channelId: document.getElementById('youtubeChannelId').value.trim() } : {};
   if (type === 'webhook') {
     config = { webhookToken: flow.trigger?.type === 'webhook' ? oldConfig.webhookToken : undefined };
   }
@@ -1593,7 +1601,12 @@ function openStepConfigModal(step, isNew) {
           <option value="hours" ${step.config.unit === 'hours' ? 'selected' : ''}>Hours</option>
           <option value="days" ${step.config.unit === 'days' ? 'selected' : ''}>Days</option>
         </select></div>
-      </div>`;
+      </div>
+      <div class="field"><label class="pra-label">Counted from</label><select class="pra-select" id="cfgDelayFrom">
+        <option value="" ${step.config.from !== 'after_meeting' ? 'selected' : ''}>When they reach this step</option>
+        <option value="after_meeting" ${step.config.from === 'after_meeting' ? 'selected' : ''}>After their call / session ends</option>
+      </select></div>
+      ${flow.trigger?.type !== 'booking_created' ? '<div class="pra-muted" style="font-size:.8rem;color:#f59e0b">"After their call / session ends" only works when the flow\'s trigger is "Booking is created". Without a booking the run stops here.</div>' : '<div class="pra-muted" style="font-size:.8rem">After the call / session: waits until that long after the booked meeting ends. A cancelled booking stops the run; a rescheduled one waits for the new time.</div>'}`;
   } else if (step.type === 'google_sheet') {
     body.innerHTML = `
       ${sheetsIsConfigured ? '' : '<div class="pra-muted" style="font-size:.8rem;margin-bottom:10px">Google Sheets isn\'t connected yet -- add GOOGLE_REFRESH_TOKEN_LW to .env. The step still saves and will start working once that\'s set.</div>'}
@@ -2060,7 +2073,7 @@ function openStepConfigModal(step, isNew) {
   document.getElementById('saveStepBtn').onclick = () => {
     if (step.type === 'filter' || step.type === 'if_then') { step.config.filter = { all: [{ field: document.getElementById('cfgField').value, op: document.getElementById('cfgField').value === 'tags' ? 'includes' : 'eq', value: document.getElementById('cfgValue').value }] }; }
     else if (step.type === 'drip') { const spread = document.getElementById('cfgDripSpread').checked; step.config = { perDay: Math.max(0, Math.floor(Number(document.getElementById('cfgDripPerDay').value) || 0)), spread, releaseTime: document.getElementById('cfgDripTime').value || '09:00' }; }
-    else if (step.type === 'delay') { step.config.amount = Number(document.getElementById('cfgAmount').value) || 1; step.config.unit = document.getElementById('cfgUnit').value; }
+    else if (step.type === 'delay') { step.config.amount = Number(document.getElementById('cfgAmount').value) || 1; step.config.unit = document.getElementById('cfgUnit').value; const from = document.getElementById('cfgDelayFrom').value; if (from) step.config.from = from; else delete step.config.from; }
     else if (step.type === 'level_check') { step.config = {}; }
     else if (step.type === 'find_application') { const ids = (cls) => [...document.querySelectorAll('.' + cls + ':checked')].map(x => x.value); step.config = { formIds: ids('cfgAppForm'), eventTypeIds: ids('cfgAppCal'), sendFormId: document.getElementById('cfgAppSend').value }; }
     else if (step.type === 'wait_for_application') { step.config = { formIds: [...document.querySelectorAll('.cfgAppForm:checked')].map(x => x.value), amount: Math.max(1, Number(document.getElementById('cfgAppAmount').value) || 24), unit: document.getElementById('cfgAppUnit').value, stopBefore: { amount: Math.max(0, Number(document.getElementById('cfgAppStopAmount').value) || 0), unit: document.getElementById('cfgAppStopUnit').value } }; }
