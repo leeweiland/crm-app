@@ -29,7 +29,8 @@
     if (!data) return '<div class="it">Loading…</div>';
     if (kind === 'plaid') {
       const banks = data.plaid || [];
-      return banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(a)}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
+      const acct = (a) => String(a).replace(/\.\.\.(\d+)\s*··$/, '··$1'); // "Savings ...1284 ··1284" -> "Savings ··1284"
+    return banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(acct(a))}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
     }
     const list = data.processors || [];
     return list.length ? list.map(x => `<div class="it"><b>${esc(x.name)}</b>${x.detail ? ` · ${esc(x.detail)}` : ''}${x.live ? '' : ' <span class="sub" style="padding:0">(3-hour sync)</span>'}</div>`).join('') : '<div class="it">No processors connected</div>';
@@ -39,6 +40,7 @@
     const kind = el.dataset.src;
     pop = document.createElement('div');
     pop.className = 'src-pop' + (kind === 'plaid' ? ' plaid' : '');
+    pop.style.fontFamily = getComputedStyle(el).fontFamily; // the app's font, not the browser default
     const paint = () => { if (!pop) return; pop.innerHTML = `<div class="h">${kind === 'plaid' ? 'Banks (Plaid)' : 'Processors'}</div>${body(kind)}`; place(el); };
     document.body.appendChild(pop);
     paint();
