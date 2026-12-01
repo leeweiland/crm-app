@@ -909,9 +909,11 @@ export async function handleFinancialsRequest(req, res, url) {
     const strip = (label, word) => String(label || "").replace(new RegExp("^\\s*" + word + "\\s*", "i"), "").trim();
     return sendJson(res, 200, {
       processors: [
-        ...s.paypal.map(a => ({ name: "PayPal", detail: strip(a.label, "paypal"), live: !!(h.paypal?.[a.id]?.on || h.ipn?.[a.id]) })),
-        ...s.wise.map(a => ({ name: "Wise", detail: strip(a.label, "wise"), live: !!h.wise?.[a.id]?.on })),
+        // gmail PayPal (where nearly every sale lands) first, then Kurv, then Wise (Lee, 2026-12-01).
+        ...[...s.paypal].sort((a, b) => /gmail/i.test(b.label || "") - /gmail/i.test(a.label || "")).map(a => ({ name: "PayPal", detail: strip(a.label, "paypal"), live: !!(h.paypal?.[a.id]?.on || h.ipn?.[a.id]) })),
         ...s.kurv.map(a => ({ name: "Kurv", detail: strip(a.label, "kurv"), live: false })),
+        ...s.wise.map(a => ({ name: "Wise", detail: strip(a.label, "wise"), live: !!h.wise?.[a.id]?.on })),
+        { name: "SwipeSimple", detail: "card deposits come in through the bank (Plaid)", live: true },
         ...s.emails.map(a => ({ name: a.label || "Sale emails", detail: a.inbox || "", live: false })),
         ...s.sheets.map(a => ({ name: a.label || "Sheet", detail: a.tab || "", live: false })),
       ],

@@ -11,12 +11,12 @@
   const style = document.createElement('style');
   style.textContent = `
     .src-tip { cursor: help; border-bottom: 1px dotted currentColor; -webkit-touch-callout: none; user-select: none; }
-    .src-tip.src-processors { color: #009bff; }
-    .src-tip.src-plaid { color: #39ff14; }
-    .src-pop { position: fixed; z-index: 3000; max-width: min(320px, calc(100vw - 24px)); background: #0b0f16; border: 1px solid #009bff; box-shadow: 0 0 14px rgba(0,155,255,.35); border-radius: 10px; padding: 10px 12px; font-size: .78rem; line-height: 1.45; color: #e8f4ff; pointer-events: none; }
-    .src-pop.plaid { border-color: #39ff14; box-shadow: 0 0 14px rgba(57,255,20,.3); }
-    .src-pop .h { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: .68rem; margin-bottom: 6px; color: #009bff; }
-    .src-pop.plaid .h { color: #39ff14; }
+    .src-tip.src-processors { color: #5b93c4; }
+    .src-tip.src-plaid { color: #7fae6c; }
+    .src-pop { position: fixed; z-index: 3000; max-width: min(320px, calc(100vw - 24px)); background: #0b0f16; border: 1px solid rgba(91,147,196,.55); box-shadow: 0 4px 14px rgba(0,0,0,.45); border-radius: 10px; padding: 10px 12px; font-size: .78rem; line-height: 1.45; color: #e8f4ff; pointer-events: none; }
+    .src-pop.plaid { border-color: rgba(127,174,108,.55); }
+    .src-pop .h { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: .68rem; margin-bottom: 6px; color: #5b93c4; }
+    .src-pop.plaid .h { color: #7fae6c; }
     .src-pop .it { padding: 2px 0; }
     .src-pop .it b { font-weight: 700; }
     .src-pop .sub { color: rgba(232,244,255,.65); font-size: .72rem; padding-left: 10px; }
@@ -30,7 +30,8 @@
     if (kind === 'plaid') {
       const banks = data.plaid || [];
       const acct = (a) => String(a).replace(/\.\.\.(\d+)\s*··\1$/, '··$1'); // "Savings ...1284 ··1284" -> "Savings ··1284"
-    return banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(acct(a))}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
+      const list = banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(acct(a))}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
+      return list + `<div class="h" style="margin-top:8px">Brings in</div><div class="sub" style="padding-left:0">Zelle, Venmo, SwipeSimple card deposits, Stripe / Melio payouts, checks</div><div class="sub" style="padding-left:0;margin-top:4px">Skips PayPal / Wise / Kurv payouts, our own transfers and cash deposits</div>`;
     }
     const list = data.processors || [];
     return list.length ? list.map(x => `<div class="it"><b>${esc(x.name)}</b>${x.detail ? ` · ${esc(x.detail)}` : ''}${x.live ? '' : ' <span class="sub" style="padding:0">(3-hour sync)</span>'}</div>`).join('') : '<div class="it">No processors connected</div>';
