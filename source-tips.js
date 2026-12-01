@@ -29,7 +29,7 @@
     if (!data) return '<div class="it">Loading…</div>';
     if (kind === 'plaid') {
       const banks = data.plaid || [];
-      const acct = (a) => String(a).replace(/\.\.\.(\d+)\s*··$/, '··$1'); // "Savings ...1284 ··1284" -> "Savings ··1284"
+      const acct = (a) => String(a).replace(/\.\.\.(\d+)\s*··\1$/, '··$1'); // "Savings ...1284 ··1284" -> "Savings ··1284"
     return banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(acct(a))}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
     }
     const list = data.processors || [];
