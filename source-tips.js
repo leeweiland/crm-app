@@ -31,7 +31,7 @@
       const banks = data.plaid || [];
       const acct = (a) => String(a).replace(/\.\.\.(\d+)\s*··\1$/, '··$1'); // "Savings ...1284 ··1284" -> "Savings ··1284"
       const list = banks.length ? banks.map(b => `<div class="it"><b>${esc(b.name)}</b></div>${(b.accounts || []).map(a => `<div class="sub">${esc(acct(a))}</div>`).join('')}`).join('') : '<div class="it">No bank connected</div>';
-      return list + `<div class="h" style="margin-top:8px">Brings in</div><div class="sub" style="padding-left:0">Zelle, Venmo, SwipeSimple card deposits, Stripe / Melio payouts, checks</div><div class="sub" style="padding-left:0;margin-top:4px">Skips PayPal / Wise / Kurv payouts, our own transfers and cash deposits</div>`;
+      return list + `<div class="h" style="margin-top:8px">Brings in</div>${['Zelle', 'Venmo', 'SwipeSimple', 'Melio', 'Checks'].map(x => `<div class="sub">${x}</div>`).join('')}`;
     }
     const list = data.processors || [];
     return list.length ? list.map(x => `<div class="it"><b>${esc(x.name)}</b>${x.detail ? ` · ${esc(x.detail)}` : ''}${x.live ? '' : ' <span class="sub" style="padding:0">(3-hour sync)</span>'}</div>`).join('') : '<div class="it">No processors connected</div>';
