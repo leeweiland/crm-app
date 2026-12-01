@@ -18,6 +18,32 @@ import { buildIcs, campaignEventDetails, campaignCalendarLinks, applyCalendarLin
 
 export const CAMPAIGNS_FILE = "crm_campaigns.json";
 export const CAMPAIGN_VERSIONS_FILE = "crm_campaign_versions.json";
+// Live send progress + heartbeat, kept OUT of crm_campaigns.json (2026-12-01).
+// Every batch used to read-modify-write the whole campaigns file from a
+// worker thread; an editor's autosave landing between that read and write
+// got overwritten by the older copy, which reverted the draft's updatedAt
+// too, so the builder's next save hit 409 "changed somewhere else" and
+// reloaded (losing the last few seconds of typing). Shape:
+// { [campaignId]: { sendProgress, at } }.
+export const CAMPAIGN_PROGRESS_FILE = "crm_campaign_progress.json";
+export function readCampaignProgress() {
+  const p = readJson(CAMPAIGN_PROGRESS_FILE, {});
+  return p && typeof p === "object" && !Array.isArray(p) ? p : {};
+}
+// Last sign of life of a sending campaign: its own updatedAt (stamped when a
+// send/resume starts) or the newest progress heartbeat, whichever is later.
+export function campaignLastActivityMs(c, progress) {
+  return Math.max(Date.parse(c?.updatedAt) || 0, Date.parse(progress?.[c?.id]?.at) || 0);
+}
+// The badge's numbers: the heartbeat's when it's newer than the campaign's
+// own stamp, else whatever the campaign row holds (start/final counts).
+function withLiveProgress(c, progress) {
+  const live = progress[c.id];
+  if (c.status === "sending" && live?.sendProgress && (Date.parse(live.at) || 0) >= (Date.parse(c.updatedAt) || 0)) {
+    return { ...c, sendProgress: live.sendProgress };
+  }
+  return c;
+}
 const VERSIONED_FIELDS = ["name", "subject", "previewText", "blocks", "theme", "footerTemplateId", "recipients", "predictiveSend", "calendarEvent", "fromUserId"];
 // "From" on a campaign: a CRM user's own name + address (e.g. Alexis), or
 // null = the account's default sender. Archived users fall back to default.
@@ -217,13 +243,12 @@ function alreadyContactedIds(campaignId) {
 // batch's pacing never waits on it. Nothing awaits this -- the UI just
 // polls crm_campaigns.json whenever it next asks, same as before.
 export function applyCampaignProgressUpdate(campaignId, sendProgress) {
-  const latest = readJson(CAMPAIGNS_FILE, []);
-  const c = latest.find(x => x.id === campaignId);
-  if (c) {
-    c.sendProgress = sendProgress;
-    c.updatedAt = new Date().toISOString();
-    writeJson(CAMPAIGNS_FILE, latest);
-  }
+  // Own small file, never crm_campaigns.json (see CAMPAIGN_PROGRESS_FILE).
+  const all = readCampaignProgress();
+  const now = Date.now();
+  for (const [id, v] of Object.entries(all)) if (now - (Date.parse(v?.at) || 0) > 14 * 86400000) delete all[id];
+  all[campaignId] = { sendProgress, at: new Date(now).toISOString() };
+  writeJson(CAMPAIGN_PROGRESS_FILE, all);
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -385,6 +410,16 @@ export async function runCampaignSendLoop(campaignId) {
         const elapsed = Date.now() - batchStartedAt;
         if (elapsed < minBatchMs) await sleep(minBatchMs - elapsed);
       }
+      // One real, final read-derived count here (not the running tally) --
+      // happens once per run, not once per batch, so paying the real cost
+      // exactly here is fine; it's also the one moment "sent" gets frozen
+      // for good, worth getting from ground truth rather than the tally.
+      // Computed BEFORE reading the campaigns file (2026-12-01): these take
+      // seconds, and the old order (read file, compute, write) wrote back a
+      // seconds-old copy of every campaign, reverting draft edits made in
+      // between. Now the read and the write are back to back.
+      const finalProgress = { total: contacted.size + sentThisRun, sent: getMessagesForSource("campaign", campaignId).filter((m) => m.providerMessageId).length };
+      const finalStats = rollupStats(campaignId);
       const finalCampaigns = readJson(CAMPAIGNS_FILE, []);
       const finalCampaign = finalCampaigns.find(c => c.id === campaignId);
       // Still "sending" (not cancelled out from under us mid-loop) --
@@ -392,12 +427,8 @@ export async function runCampaignSendLoop(campaignId) {
       if (finalCampaign && finalCampaign.status === "sending") {
         finalCampaign.status = "sent";
         finalCampaign.sentAt = finalCampaign.sentAt || new Date().toISOString();
-        // One real, final read-derived count here (not the running tally) --
-        // happens once per run, not once per batch, so paying the real cost
-        // exactly here is fine; it's also the one moment "sent" gets frozen
-        // for good, worth getting from ground truth rather than the tally.
-        finalCampaign.sendProgress = { total: contacted.size + sentThisRun, sent: getMessagesForSource("campaign", campaignId).filter((m) => m.providerMessageId).length };
-        finalCampaign.stats = rollupStats(campaignId);
+        finalCampaign.sendProgress = finalProgress;
+        finalCampaign.stats = finalStats;
         writeJson(CAMPAIGNS_FILE, finalCampaigns);
       }
   } catch (e) {
@@ -479,7 +510,9 @@ export async function handleCampaignsRequest(req, res, url) {
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
 
   if (p === "/api/campaigns" && req.method === "GET") {
-    const campaigns = readJson(CAMPAIGNS_FILE, []).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    const progress = readCampaignProgress();
+    const campaigns = readJson(CAMPAIGNS_FILE, []).map(c => withLiveProgress(c, progress))
+      .sort((a, b) => campaignLastActivityMs(b, progress) - campaignLastActivityMs(a, progress));
     // rollupStats used to only ever run ONCE, the instant a send loop
     // finished -- frozen into campaign.stats forever after. Confirmed live:
     // that's the moment FEWEST SES Delivery/Open/Click webhooks have had

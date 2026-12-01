@@ -1,5 +1,5 @@
 import { readJson } from "./auth_backend.js";
-import { CAMPAIGNS_FILE, sendCampaignNow } from "./campaigns_backend.js";
+import { CAMPAIGNS_FILE, sendCampaignNow, readCampaignProgress, campaignLastActivityMs } from "./campaigns_backend.js";
 import { advanceDueEnrollments } from "./automations_backend.js";
 import { advanceDueWorkflowEnrollments } from "./workflows_backend.js";
 import { advanceDueFlowRuns, recoverStaleFlowRuns, pollYoutubeFlows } from "./flows_backend.js";
@@ -85,7 +85,9 @@ async function tick() {
       // instant it (re)starts, so a genuinely-still-running send is never
       // mistaken for stuck and double-resumed by the next tick.
       const STUCK_SEND_THRESHOLD_MS = 3 * 60 * 1000;
-      const stuck = campaigns.filter(c => c.status === "sending" && c.updatedAt && Date.now() - new Date(c.updatedAt).getTime() > STUCK_SEND_THRESHOLD_MS);
+      // Heartbeat lives in crm_campaign_progress.json now, not updatedAt (see campaigns_backend.js CAMPAIGN_PROGRESS_FILE).
+      const progress = readCampaignProgress();
+      const stuck = campaigns.filter(c => c.status === "sending" && campaignLastActivityMs(c, progress) > 0 && Date.now() - campaignLastActivityMs(c, progress) > STUCK_SEND_THRESHOLD_MS);
       for (const campaign of stuck) {
         console.log(`[scheduler] resuming stuck campaign ${campaign.id} (${campaign.name}), progress was ${campaign.sendProgress?.sent}/${campaign.sendProgress?.total}`);
         try { sendCampaignNow(campaign.id); } catch (e) { console.error("[scheduler] campaign resume failed", campaign.id, e.message); }

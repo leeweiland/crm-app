@@ -24,7 +24,7 @@
 // access, unlike a separate service would), just isolated onto a thread
 // that only ever does this one thing.
 import { parentPort } from "worker_threads";
-import { runCampaignSendLoop, sendCampaignNow, CAMPAIGNS_FILE } from "./campaigns_backend.js";
+import { runCampaignSendLoop, sendCampaignNow, CAMPAIGNS_FILE, readCampaignProgress, campaignLastActivityMs } from "./campaigns_backend.js";
 import { processSesNotificationMessage } from "./email_backend.js";
 import { initWorkerContacts } from "./contacts_db.js";
 import { readJson } from "./auth_backend.js";
@@ -73,7 +73,9 @@ function checkCampaigns() {
       console.log(`[send-worker] sending due campaign ${campaign.id} (${campaign.name})`);
       try { sendCampaignNow(campaign.id); } catch (e) { console.error("[send-worker] campaign send failed", campaign.id, e.message); }
     }
-    const stuck = campaigns.filter(c => c.status === "sending" && c.updatedAt && Date.now() - new Date(c.updatedAt).getTime() > STUCK_SEND_THRESHOLD_MS);
+    // Heartbeat lives in crm_campaign_progress.json now, not updatedAt (see campaigns_backend.js CAMPAIGN_PROGRESS_FILE).
+    const progress = readCampaignProgress();
+    const stuck = campaigns.filter(c => c.status === "sending" && campaignLastActivityMs(c, progress) > 0 && Date.now() - campaignLastActivityMs(c, progress) > STUCK_SEND_THRESHOLD_MS);
     for (const campaign of stuck) {
       console.log(`[send-worker] resuming stuck campaign ${campaign.id} (${campaign.name}), progress was ${campaign.sendProgress?.sent}/${campaign.sendProgress?.total}`);
       try { sendCampaignNow(campaign.id); } catch (e) { console.error("[send-worker] campaign resume failed", campaign.id, e.message); }
