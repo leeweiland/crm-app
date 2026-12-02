@@ -418,6 +418,7 @@ window.BlockEditor = (function () {
     let blocks = (initialState.blocks || []).map(b => ({ ...b, id: b.id || uid() }));
     let theme = { ...DEFAULT_THEME, ...(initialState.theme || {}) };
     let selectedId = null;
+    let hoverImageId = null; // image block under the mouse -- Ctrl+V target
     let showingThemePanel = false;
     let footerBlocks = [];
     let footerMeta = null; // {id, name, ...} set via setFooter() -- null means "no footer selected"
@@ -488,22 +489,26 @@ window.BlockEditor = (function () {
       });
     }
 
-    // Ctrl+V with an image on the clipboard fills an empty image block --
-    // the selected one, or (when nothing's selected and you aren't typing
-    // somewhere) the only empty image block in the email. Same upload path
-    // as the button/drop. Text pastes are untouched: this only acts when
-    // the clipboard actually holds an image file and there's a blank
-    // image holder to put it in.
+    // Ctrl+V with an image on the clipboard (a Snipping Tool copy, a copied
+    // image) goes into an image block, filled or empty: the selected image
+    // block, else the image block under the mouse, else (when you aren't
+    // typing somewhere) the only empty image block in the email. A filled
+    // block gets its picture replaced (Lee, 2026-12-02: pasting an edited
+    // snip over an existing image did nothing). Same upload path as the
+    // button/drop. Text pastes are untouched: this only acts when the
+    // clipboard actually holds an image file.
     document.addEventListener('paste', (e) => {
       if (!rootEl.isConnected) return;
       const file = [...(e.clipboardData?.items || [])].find(it => it.kind === 'file' && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(it.type))?.getAsFile();
       if (!file) return;
       let target = selectedId ? findBlock(selectedId) : null;
-      if (!(target?.block?.type === 'image' && !target.block.src)) {
+      if (target?.block?.type !== 'image') {
         const a = document.activeElement;
         const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+        const hovered = hoverImageId ? findBlock(hoverImageId) : null;
         const empties = [...blocks.map(b => ({ block: b, isFooter: false })), ...footerBlocks.map(b => ({ block: b, isFooter: true }))].filter(x => x.block.type === 'image' && !x.block.src);
-        target = !typing && empties.length === 1 ? empties[0] : null;
+        target = hovered?.block?.type === 'image' ? hovered
+          : !typing && empties.length === 1 ? empties[0] : null;
       }
       if (!target) return;
       e.preventDefault();
@@ -871,7 +876,11 @@ window.BlockEditor = (function () {
 
       canvas.querySelectorAll('.be-block').forEach(el => {
         const fb = findBlock(el.dataset.id);
-        if (fb.block?.type === 'image') wireImageFileDrop(el, fb.block, fb.isFooter, null);
+        if (fb.block?.type === 'image') {
+          wireImageFileDrop(el, fb.block, fb.isFooter, null);
+          el.addEventListener('mouseenter', () => { hoverImageId = fb.block.id; });
+          el.addEventListener('mouseleave', () => { if (hoverImageId === fb.block.id) hoverImageId = null; });
+        }
       });
       canvas.querySelectorAll('.be-block').forEach(el => {
         el.addEventListener('click', (e) => {
