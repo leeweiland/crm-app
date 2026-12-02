@@ -12,7 +12,7 @@ const reportContacts = () => (process.env.REPORT_WORKER === "1" ? getAllContacts
 import { PAGE_VISITS_FILE } from "./tracking_backend.js";
 import { BOOKINGS_FILE } from "./scheduling_backend.js";
 import { sentCategoryForSourceType, SENT_CATEGORIES } from "./ai_agents_backend.js";
-import { fetchLiveMetaAdLevel, fetchLiveGoogleAdLevel, fetchCrmLeadsAndBookings, anchorageMidnightUTC, crmEventRuns } from "./ads_backend.js";
+import { fetchLiveMetaAdLevel, fetchLiveGoogleAdLevel, fetchCrmLeadsAndBookings, anchorageMidnightUTC, crmEventRuns, lookupAdInfo } from "./ads_backend.js";
 import { getCachedTestContactIds, TAGS_FILE } from "./contacts_backend.js";
 import { getContactByIdFast, getContactsByIdsFast } from "./sqlite_inbox.js";
 import { isYouTubeVideoId, lookupVideoTitles } from "./youtube_backend.js";
@@ -939,6 +939,20 @@ export async function reportContactClicks(params = {}) {
     const fullUrl = (siteBaseUrl ? siteBaseUrl : "") + (v.path || "") + (v.search || "");
     return { at: v.at, path: v.path, fullUrl, key, label: v.inferred ? `${label} (linked by timing)` : label, category, sourceSubject: sourceMsg?.subject || null };
   }).filter(Boolean);
+  // Ad clicks: campaign / ad set / ad names instead of the bare ad ID
+  // (Lee, 2026-12-02). One cached lookup per distinct ad.
+  const adInfo = new Map();
+  for (const c of clicks) {
+    const m = c.category === "ad" && c.key.match(/^(meta|google)-ad:(.+)$/);
+    if (!m || m[2] === "unknown" || adInfo.has(c.key)) continue;
+    adInfo.set(c.key, await lookupAdInfo(m[1], m[2]).catch(() => null));
+  }
+  for (const c of clicks) {
+    const info = adInfo.get(c.key);
+    if (!info) continue;
+    c.ad = { campaign: info.campaign || "", adSet: info.adGroup || "", name: info.name || "" };
+    c.label = `${c.key.startsWith("meta-ad:") ? "Meta" : "Google"} ad${/\(linked by timing\)$/.test(c.label) ? " (linked by timing)" : ""}`;
+  }
   // The contact's Hyros source tags ("@...") as they're already set on them.
   const tagNames = new Map(readJson(TAGS_FILE, []).map(t => [t.id, t.name]));
   const sourceTags = (contactForOwnEmails?.tags || []).map(id => tagNames.get(id)).filter(n => n && n[0] === "@").sort();

@@ -28,7 +28,8 @@
       const r = await fetch('/api/reporting/contact-clicks/' + contactId);
       if (!r.ok) return [];
       const { clicks } = await r.json();
-      return (clicks || []).map(c => ({ itemType: 'click', at: c.at, title: c.label, path: c.fullUrl || c.path, category: c.category }));
+      // Ad clicks show the landing page only (no tracking query string).
+      return (clicks || []).map(c => ({ itemType: 'click', at: c.at, title: c.label, path: c.category === 'ad' ? (c.path || c.fullUrl) : (c.fullUrl || c.path), category: c.category, ad: c.ad || null }));
     } catch { return []; }
   }
   function fmtDate(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
@@ -322,7 +323,8 @@
       <div class="bubble-row inbound">
         <div class="bubble-content note-bubble">
           <div class="note-bubble-head"><span>🖱️</span><span class="note-bubble-subject">Clicked: ${escapeHtml(item.title || '')}</span></div>
-          ${item.path ? `<div class="note-bubble-body">${escapeHtml(item.path)}</div>` : ''}
+          ${item.ad ? `<div class="note-bubble-body click-ad-rows">${[['Campaign', item.ad.campaign], ['Ad set', item.ad.adSet], ['Ad', item.ad.name], ['Page', item.path]].filter(([, v]) => v).map(([k, v]) => `<div class="click-ad-row"><span class="click-ad-k">${k}</span><span class="click-ad-v">${escapeHtml(v)}</span></div>`).join('')}</div>`
+            : item.path ? `<div class="note-bubble-body" style="overflow-wrap:anywhere">${escapeHtml(item.path)}</div>` : ''}
           <div class="bubble-time">${fmtDate(item.at)}</div>
         </div>
       </div>

@@ -160,8 +160,19 @@ export async function lookupAdInfo(platform, adId) {
   const refreshed = await adInfoRefreshes.get(platform);
   const cache = readJson(AD_INFO_CACHE_FILE, {});
   if (refreshed && !cache[key]) {
+    // Not in the last 30 days' insights (an older ad): ask Meta for the ad
+    // object itself, which has its ad set + campaign names (2026-12-02).
+    let info = null;
+    if (platform === "meta") {
+      try {
+        const { metaAccessToken } = getConversionSettings();
+        const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(adId)}?fields=name,adset{name},campaign{name}&access_token=${encodeURIComponent(metaAccessToken)}`);
+        const d = await r.json();
+        if (r.ok && d?.name) info = { name: d.name, adGroup: d.adset?.name || "", campaign: d.campaign?.name || "" };
+      } catch {}
+    }
     // "Not found" is cached too, so an unknown/mistyped ad ID can't trigger an API call per lead.
-    cache[key] = { at: Date.now(), info: null };
+    cache[key] = { at: Date.now(), info };
     writeJson(AD_INFO_CACHE_FILE, cache);
   }
   return cache[key]?.info ?? hit?.info ?? null;

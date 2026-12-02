@@ -51,7 +51,9 @@
   .sp-overlay .cal-dayhead.today b { background: var(--pra-blue); color: #fff; }
   .sp-overlay .cal-allday { font-size: .66rem; background: rgba(0,155,255,.18); color: #cfe9ff; border-radius: 5px; padding: 2px 5px; margin: 3px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
   .sp-overlay .cal-time { height: calc(var(--sp-slot, 48px) * 2); font-size: .66rem; color: var(--pra-dim); text-align: right; padding-right: 8px; transform: translateY(-7px); }
-  .sp-overlay .cal-col { position: relative; border-left: 1px solid var(--pra-border); }
+  /* isolation: stacked events (z-index 1+depth*10) stay inside their column,
+     under the sticky date bar (Lee, 2026-12-02: events showed through it). */
+  .sp-overlay .cal-col { position: relative; isolation: isolate; border-left: 1px solid var(--pra-border); }
   .sp-overlay .cal-slot { height: var(--sp-slot, 48px); border-bottom: 1px solid rgba(255,255,255,.035); cursor: pointer; }
   .sp-overlay .cal-slot:nth-child(2n) { border-bottom-color: rgba(255,255,255,.08); }
   .sp-overlay .cal-slot:hover { background: rgba(0,155,255,.14); }

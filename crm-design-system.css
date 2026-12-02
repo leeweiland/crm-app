@@ -829,6 +829,11 @@ body { margin: 0; }
 .note-bubble { border: 1px solid var(--pra-border); border-radius: 10px; overflow: hidden; }
 .note-bubble-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--pra-panel-2); font-weight: 700; font-size: .85rem; }
 .note-bubble-body { font-size: .8rem; color: var(--pra-dim); padding: 8px 14px; white-space: pre-wrap; overflow-wrap: anywhere; border-top: 1px solid var(--pra-border); }
+/* Ad click: one clean row each for Campaign / Ad set / Ad / Page (2026-12-02). */
+.note-bubble-body.click-ad-rows { white-space: normal; display: grid; gap: 4px; }
+.click-ad-row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: baseline; }
+.click-ad-k { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pra-dim); }
+.click-ad-v { color: var(--pra-white); overflow-wrap: anywhere; }
 .note-bubble .bubble-time { padding: 0 14px 10px; }
 /* Form-submission Q&A layout -- question bold, answer in regular weight
    right below it, a gap before the next pair (see conversation-panel.js's
