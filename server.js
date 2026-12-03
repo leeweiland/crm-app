@@ -33,6 +33,7 @@ import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
 import { handleDocusignRequest } from "./docusign_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
 import "./strength_protocol.js"; // registers the Bodyweight Strength Protocol funnel
+import "./gym_protocol.js"; // registers the Handstand Protocol: Anchorage funnel (hc21-gym)
 import { handleSchedulingRequest } from "./scheduling_backend.js";
 import { handleIntegrationsRequest } from "./integrations_backend.js";
 import { handleUploadsRequest } from "./uploads_backend.js";

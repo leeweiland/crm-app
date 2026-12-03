@@ -179,6 +179,9 @@ export const DEFAULT_HC_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railw
 // %BSP_ACCESS_URL% / %BSP_CHECKOUT_URL%: the same two links for the Bodyweight Strength Protocol (strength_protocol.js).
 export const DEFAULT_BSP_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol";
 export const DEFAULT_BSP_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol/checkout";
+// %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
+export const DEFAULT_HCA_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/access";
+export const DEFAULT_HCA_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/checkout";
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -208,6 +211,8 @@ export function applyMergeTags(html, contact) {
     .replace(/%HC_CHECKOUT_URL%/gi, escTok(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL))
     .replace(/%BSP_ACCESS_URL%/gi, escTok(cf.bspAccessUrl || DEFAULT_BSP_ACCESS_URL))
     .replace(/%BSP_CHECKOUT_URL%/gi, escTok(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL))
+    .replace(/%HCA_ACCESS_URL%/gi, escTok(cf.hcaAccessUrl || DEFAULT_HCA_ACCESS_URL))
+    .replace(/%HCA_CHECKOUT_URL%/gi, escTok(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL))
     .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }
 

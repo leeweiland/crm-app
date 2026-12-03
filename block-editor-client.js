@@ -1315,6 +1315,8 @@ window.BlockEditor = (function () {
       { value: '%HC_ACCESS_URL%', label: 'Handstand Protocol link (no login)' },
       { value: '%BSP_ACCESS_URL%', label: 'Bodyweight Strength Protocol link (no login)' },
       { value: '%BSP_CHECKOUT_URL%', label: 'Bodyweight Strength Protocol checkout link (unfinished checkout)' },
+      { value: '%HCA_ACCESS_URL%', label: 'Handstand Protocol: Anchorage link (no login)' },
+      { value: '%HCA_CHECKOUT_URL%', label: 'Handstand Protocol: Anchorage checkout link (unfinished checkout)' },
       ...(opts.extraPersonalizeOptions || []),
     ];
     let pzRange = null;

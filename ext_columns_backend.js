@@ -29,6 +29,10 @@ const MAP_FILE = { meta: "crm_ext_meta_ad_map.json", google: "crm_ext_google_ad_
 // directly rather than imported so this worker never loads the checkout module.
 const CHALLENGE_ORDERS_FILE = "crm_challenge_orders.json";
 const CHALLENGE_LEADS_FILE = "crm_challenge_leads.json"; // step 1 of the $17 order form
+// The Handstand Protocol: Anchorage (gym_protocol.js, sku hc21-gym): same funnel, its own files.
+const LOW_TICKET_ORDER_FILES = [CHALLENGE_ORDERS_FILE, "crm_hca_orders.json"];
+const LOW_TICKET_LEAD_FILES = [CHALLENGE_LEADS_FILE, "crm_hca_leads.json"];
+const readAll = files => files.flatMap(f => readJson(f, []));
 
 // ── Spend + ad -> ad set -> campaign, from the platform ──
 async function metaSpendAndMap(startStr, endStr) {
@@ -221,7 +225,7 @@ const adKeyFromAttr = (a = {}) => {
 // older touches were. Orders without one fall back to the contact's touches.
 function lowTicketConversions(startMs, endMs) {
   const out = [];
-  for (const o of readJson(CHALLENGE_ORDERS_FILE, [])) {
+  for (const o of readAll(LOW_TICKET_ORDER_FILES)) {
     if (o.test || !["paid", "refunded"].includes(o.status) || !o.paidAt) continue;
     const atMs = new Date(o.paidAt).getTime();
     if (!(atMs >= startMs && atMs <= endMs)) continue;
@@ -234,7 +238,7 @@ function lowTicketConversions(startMs, endMs) {
   // Order-form opt-ins (step 1: name + email), one per person in range.
   // Unfinished-checkout recovery rows are the CRM re-inviting someone, not an opt-in.
   const seen = new Set();
-  for (const l of readJson(CHALLENGE_LEADS_FILE, [])) {
+  for (const l of readAll(LOW_TICKET_LEAD_FILES)) {
     if (l.recovery || !l.at) continue;
     const atMs = new Date(l.at).getTime();
     if (!(atMs >= startMs && atMs <= endMs)) continue;
@@ -260,7 +264,7 @@ export async function reportExtColumns(params = {}) {
   // that order's link (ad -> $17 order -> call), whatever their older touches were --
   // otherwise a buyer who'd opted in years ago credited the call to that old ad.
   const protoByContact = new Map();
-  for (const o of readJson(CHALLENGE_ORDERS_FILE, [])) {
+  for (const o of readAll(LOW_TICKET_ORDER_FILES)) {
     if (o.test || o.status !== "paid" || !o.paidAt || !o.contactId) continue;
     const key = adKeyFromAttr(o.attr);
     if (!key || key.endsWith(":unknown")) continue;

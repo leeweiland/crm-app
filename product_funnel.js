@@ -395,9 +395,38 @@ export function createProductFunnel(cfg) {
   }
 
   // ── Members page (no login; same program as the app) ──
-  function readTemplate() {
+  function readTemplateFile() {
     try { const t = readJson(TEMPLATE_FILE, null); if (t && Array.isArray(t.steps)) return t; } catch (e) { console.error(TAG, "template read:", e.message); }
     try { return JSON.parse(readFileSync(join(PAGES_DIR, "protocol_template.json"), "utf8")); } catch { return null; }
+  }
+  // cfg.appTemplateSku: the PRA app's template is the master copy (Lee,
+  // 2026-11-26), fetched over the bridge at most once a minute; every good copy
+  // is saved to TEMPLATE_FILE, which (then the bundled file) is the fallback.
+  let _tpl = null, _tplAt = 0, _tplInflight = null;
+  async function readTemplate() {
+    if (!cfg.appTemplateSku) return readTemplateFile();
+    if (_tpl && Date.now() - _tplAt < 60000) return _tpl;
+    if (!_tplInflight) {
+      _tplInflight = (async () => {
+        try {
+          const key = process.env.PRA_APP_BRIDGE_KEY;
+          if (!key) throw new Error("PRA_APP_BRIDGE_KEY not set");
+          const r = await fetch(`${appBase()}/api/bridge/protocol-template?sku=${encodeURIComponent(cfg.appTemplateSku)}`, { headers: { "x-pra-app-key": key }, signal: AbortSignal.timeout(6000) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const t = await r.json();
+          if (!t || !Array.isArray(t.steps) || !t.steps.length) throw new Error("empty template");
+          if (JSON.stringify(t) !== JSON.stringify(_tpl)) { try { writeJson(TEMPLATE_FILE, t); } catch (e) { console.error(TAG, "template save:", e.message); } }
+          _tpl = t; _tplAt = Date.now();
+          return t;
+        } catch (e) {
+          console.error(TAG, "app template fetch failed, using saved copy:", e.message);
+          const t = _tpl || readTemplateFile();
+          if (t) { _tpl = t; _tplAt = Date.now() - 45000; } // retry in ~15s
+          return t;
+        } finally { _tplInflight = null; }
+      })();
+    }
+    return _tplInflight;
   }
   async function memberOrder(token) {
     let order = readOrders().find(o => o.access === token);
@@ -695,6 +724,7 @@ export function createProductFunnel(cfg) {
     const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE || {}), BOOK_URL: cfg.bookUrl, BASE, API };
     if (BUNDLE) Object.assign(v, { BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price });
     for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; }
+    if (typeof cfg.pageVars === "function") Object.assign(v, cfg.pageVars());
     return v;
   }
   const cleanAttr = a => a && typeof a === "object" ? Object.fromEntries(Object.entries(a).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
@@ -746,7 +776,7 @@ export function createProductFunnel(cfg) {
         return page(res, "sales.html", priceVars());
       }
       // "Get my link": a buyer who lost the email asks for it again (same as the Handstand funnel).
-      if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", {});
+      if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", priceVars());
       if (req.method === "POST" && p === `${API}/get-link`) {
         const body = await readJsonBody(req).catch(() => ({}));
         const email = String(body.email || "").trim().toLowerCase();
@@ -773,14 +803,14 @@ export function createProductFunnel(cfg) {
       if (req.method === "GET" && protocolApi) {
         const order = await memberOrder(protocolApi[1]);
         if (!order) return sendJson(res, 404, { error: "Not found" });
-        const t = readTemplate();
+        const t = await readTemplate();
         if (!t) return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
         return sendJson(res, 200, buildMemberProtocol(order, t));
       }
       const media = p.match(reMedia);
       if ((req.method === "GET" || req.method === "HEAD") && media) {
         const order = await memberOrder(media[1]);
-        const t = order && readTemplate();
+        const t = order && await readTemplate();
         if (!order || !t || !buildMemberProtocol(order, t, true).has(media[2])) { res.writeHead(404); res.end(); return true; }
         await streamDrive(req, res, media[2], await praDriveToken());
         return true;

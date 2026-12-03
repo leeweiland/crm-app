@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get my Handstand Protocol: Anchorage link</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+</head>
+<body class="hc">
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Powerbatics Handstand Protocol: Anchorage</span></header>
+<div class="wrap" style="max-width:520px">
+  <section class="hero">
+    <div class="label">GET MY LINK</div>
+    <h1 style="font-size:34px">Open your protocol</h1>
+    <p class="sub" id="why" style="font-size:17px">Enter the email you bought with. We'll send your private link right away. No password needed.</p>
+  </section>
+  <form class="card" id="f" novalidate>
+    <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" required></label>
+    <div class="err" id="err" hidden></div>
+    <button class="cta" type="submit" style="width:100%;border:0;cursor:pointer;font-size:18px;padding:15px">Email me my link</button>
+    <p class="fine" id="ok" hidden>If that email bought the protocol, your link is on its way. Check your inbox (and spam) in a minute.</p>
+  </form>
+  <p class="fine center">Prefer the PRA app? <a href="https://app-production-3c6a1.up.railway.app/chat-app/login.html?next=/chat-app/training-protocol.html">Log in to the app</a> with the same email.</p>
+</div>
+<footer class="hc-foot">Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.has('missing')) document.getElementById('why').textContent = "That link didn't work. It may be old or mistyped. Enter the email you bought with and we'll send a fresh one.";
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById('err'), ok = document.getElementById('ok'), btn = e.target.querySelector('button');
+  err.hidden = true; ok.hidden = true; btn.disabled = true;
+  try {
+    const r = await fetch('{{API}}/get-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('email').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = j.error || 'Something went wrong. Please try again.'; err.hidden = false; }
+    else ok.hidden = false;
+  } catch { err.textContent = 'Something went wrong. Please try again.'; err.hidden = false; }
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>

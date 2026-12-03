@@ -1,0 +1,1713 @@
+{
+  "name": "Powerbatics Handstand Protocol",
+  "kind": "program",
+  "goal": "A proper 1-minute wall handstand on Day 21",
+  "steps": [
+    {
+      "id": "hs_start",
+      "parentId": null,
+      "isBranchRoot": false,
+      "type": "section",
+      "title": "Start here"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_philosophy",
+      "parentId": "hs_start",
+      "type": "video",
+      "driveFileId": "1p5Y3bBSylF1VTlTQLbLUEKs7NwMKXHzS",
+      "name": "Why Your Tight Spots Are Really Weak Links",
+      "moveLabel": "Why Your Tight Spots Are Really Weak Links",
+      "moveLabelManual": true,
+      "sound": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_philosophy_intro",
+      "parentId": "hs_philosophy",
+      "type": "text",
+      "content": "Watch this first. It's the why behind every move: tightness is a weak link, strength through the full range, and skills instead of workouts."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_roadmap",
+      "parentId": "hs_philosophy_intro",
+      "type": "text",
+      "title": "Your 21 Days on One Page",
+      "content": "Day 21 goal: a proper 1-minute Wall Handstand.\n\nAll 21 days are open right now. We'll email you each day's session as a reminder, so you always know what's next.\n\nMODULE 1 · BUILD THE SHAPE\nDay 1: The Shape That Holds Every Handstand\nDay 2: The Back Half of Your Handstand\nDay 3: How to Put Weight on Your Hands\nDay 4: The Foundation Nobody Trains\nDay 5: The Seed of the Handstand\n\nMODULE 2 · FEET OFF THE FLOOR\nDay 6: Your First Handstand Push-Up\nDay 7: How to Open Tight Hips Without Forcing It\nDay 8: Feet Off the Floor\nDay 9: How to Wake Up Lazy Hips\nDay 10: Arms By Your Ears\n\nMODULE 3 · OPEN THE LINE\nDay 11: Let Gravity Do the Work\nDay 12: How to Push With Your Feet Up\nDay 13: How to Unlock Stubborn Shoulders\nDay 14: Why Your Hamstrings Stay Tight\nDay 15: The Hang That Builds Handstand Shoulders\nDay 16: Your First Headstand Push-Ups\nDay 17: Shoulders That Open Both Ways\n\nMODULE 4 · UP THE WALL\nDay 18: Walk It Up and Hold\nDay 19: Your First Taste of the Press\nDay 20: Hold the Line\nDay 21: The Minute\n\nAbout 5 to 10 minutes a day. Film it, compare it, and retest on Day 21."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_intro",
+      "parentId": "hs_roadmap",
+      "type": "text",
+      "title": "The Day 1 Test",
+      "content": "Before you train, find out where you actually are. Do these 4 tests, film them or write your numbers down. You'll test again on Day 21 and see the difference in black and white."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_wall_video",
+      "parentId": "hs_diag_intro",
+      "type": "video",
+      "driveFileId": "1__sKegRQWOCcIQ69W1h-TBYkYcbvdwb-",
+      "name": "Wall Handstand Test",
+      "moveLabel": "1. Wall Handstand Test",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_wall_text",
+      "parentId": "hs_diag_wall_video",
+      "type": "text",
+      "content": "THE TEST\nStart in a push-up position with your feet against the wall, then walk your feet up the wall and your hands in. Only go up so high that you don't fall, and that you feel comfortable and safe. That could be 1 foot up the wall, or all the way, depending on your level. Hold it. Take note of your elevation and your time.\n\nWHAT IT TELLS YOU\nYour whole handstand line in one test: wrists, shoulders, core and how comfortable you are upside down. It's the same skill you test on Day 21, so this is your starting line."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_1_video",
+      "parentId": "hs_diag_wall_text",
+      "type": "video",
+      "driveFileId": "13NB48DqPMitogq_9bdIzKPugLKKwjhnA",
+      "name": "Splits All Directions",
+      "moveLabel": "2. Splits All Directions",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_1_text",
+      "parentId": "hs_diag_1_video",
+      "type": "text",
+      "content": "THE TEST\nFront splits left, front splits right, then middle splits. Slide down as far as you can with your hips square and chest tall. Measure how far your hips are from the floor on each one.\n\nWHAT IT TELLS YOU\nHamstrings, hip flexors and adductors. The hips are where most adults are locked up the worst, and tight hips pull your pelvis out of line upside down."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_1_img",
+      "parentId": "hs_diag_1_text",
+      "type": "image",
+      "driveFileId": "1ukTMjDvXhoPFa3BcwhZWO_AQGC_nz0Tv",
+      "caption": "WHAT IT BUILDS",
+      "alt": "Splits All Directions anatomy"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_2_video",
+      "parentId": "hs_diag_1_img",
+      "type": "video",
+      "driveFileId": "1PYQ2i4qseCPr6cHH-dTeZU9NJtIYuXKL",
+      "name": "Bridge (full range)",
+      "moveLabel": "3. Bridge (full range)",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_2_text",
+      "parentId": "hs_diag_2_video",
+      "type": "text",
+      "content": "THE TEST\nPush up into a bridge. Straight arms? Shoulders over your hands? Hold 20 seconds.\n\nWHAT IT TELLS YOU\nShoulder and thoracic spine opening. If you can't get your shoulders over your hands in a bridge, you can't stack them over your hands in a handstand."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_2_img",
+      "parentId": "hs_diag_2_text",
+      "type": "image",
+      "driveFileId": "1DW3pH5C5GnlH5G89B4tYfQr6rztyMZBw",
+      "caption": "WHAT IT BUILDS",
+      "alt": "Bridge (full range) anatomy"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_3_video",
+      "parentId": "hs_diag_2_img",
+      "type": "video",
+      "driveFileId": "1FDKOwCj-htl6kyCuebo05Bwe4VzaaO_3",
+      "name": "2-Minute Dead Hang",
+      "moveLabel": "4. 2-Minute Dead Hang",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_3_text",
+      "parentId": "hs_diag_3_video",
+      "type": "text",
+      "content": "THE TEST\nHang from a bar, arms straight, shoulders active. Time it. Goal is 2 minutes.\n\nWHAT IT TELLS YOU\nGrip, shoulder health and the overhead range your handstand needs. Most people's shoulders haven't been fully overhead in years."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_diag_3_img",
+      "parentId": "hs_diag_3_text",
+      "type": "image",
+      "driveFileId": "12I_pctPddxD_TfY3GBkcRmWJ_PRMHV2Q",
+      "caption": "WHAT IT BUILDS",
+      "alt": "2-Minute Dead Hang anatomy"
+    },
+    {
+      "id": "hs_d01",
+      "parentId": "hs_start",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 1,
+      "title": "The Shape That Holds Every Handstand",
+      "category": "Module 1 · Build The Shape"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_video",
+      "parentId": "hs_d01",
+      "type": "video",
+      "driveFileId": "1KagLrjltI3L2_vnKdsKk4K6ypVB4MqXl",
+      "name": "Hollow Body Hold",
+      "moveLabel": "Hollow Body Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_how",
+      "parentId": "hs_d01_video",
+      "type": "text",
+      "content": "HOW\nLie on your back. Press your lower back flat into the floor. Arms by your ears, legs long, shoulders and feet a few inches off the ground. Make yourself a banana.\n\nCUES\n• Lower back glued to the floor\n• Ribs down, chin slightly tucked\n• Bend the knees or bring the arms down if the back lifts\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_camera",
+      "parentId": "hs_d01_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view, phone on the floor at your hip height, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nA smooth banana shape with no gap between your lower back and the floor for the full 60 seconds.\n\nWHAT YOUR FILM TELLS YOU\n• Lower back lifts off the floor: Your deep core can't hold the trunk yet. This is the exact fault that makes a handstand banana.\n• Legs or shoulders drop toward the floor: The front chain is tiring. Your hip flexors are doing the work your abs should.\n• Chin juts forward or neck strains: You're bracing with the neck instead of the trunk."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_timer",
+      "parentId": "hs_d01_camera",
+      "type": "timer",
+      "title": "Hollow Body Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_img_biomech",
+      "parentId": "hs_d01_timer",
+      "type": "image",
+      "driveFileId": "1Ta_h4xLnL_nErjR57jwjYENCuecVuwGT",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. ABS: Rectus abdominis holds the ribs down so the spine stays neutral. DEEP CORE: Transverse abdominis braces the trunk like a belt. HIP FLEXORS: Hold the legs long without dumping the lower back. LATS: Pull the arms overhead into line with the ears"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_why",
+      "parentId": "hs_d01_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThe hollow is the handstand shape lying down.\n• The line: Ribs down, glutes tight, arms by the ears is exactly what you hold upside down\n• No banana back: A sagging lower back is the number one handstand fault, and it starts here\n• Balance: A rigid body balances. A loose one falls over\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nOne shape. Your whole trunk learns to work as a unit.\n• Lower back: A braced core takes load off the discs every time you bend and lift\n• Posture: Ribs stacked over pelvis instead of flared and arched\n• Every skill: The same shape shows up in the V-stand, the press handstand and the muscle up"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d01_cta",
+      "parentId": "hs_d01_why",
+      "type": "cta",
+      "problem": "You might hold a decent hollow today. Most people do for about 15 seconds.",
+      "agitate": "But the hollow on the floor is easy to fake. Lower back lifts a quarter inch, hip flexors take over, and you never feel it. That's how people train core for years and still have a back that locks up. The fault is invisible from where you're lying.",
+      "solve": "That's the part a coach sees in two seconds and you can't see at all.",
+      "buttonText": "See what your body is hiding",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day1"
+    },
+    {
+      "id": "hs_d02",
+      "parentId": "hs_d01",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 2,
+      "title": "The Back Half of Your Handstand",
+      "category": "Module 1 · Build The Shape"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_video",
+      "parentId": "hs_d02",
+      "type": "video",
+      "driveFileId": "1GP-rxiqk0uXFX9fySrDhuZuItau-HbdO",
+      "name": "Superman Hold",
+      "moveLabel": "Superman Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_how",
+      "parentId": "hs_d02_video",
+      "type": "text",
+      "content": "HOW\nLie face down. Arms overhead, no weight or light weight. Squeeze your glutes and lift your arms, chest and legs off the floor. Long, not high.\n\nCUES\n• Squeeze the glutes first, then lift\n• Arms by the ears, thumbs up\n• Reach long through fingers and toes instead of cranking up\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_camera",
+      "parentId": "hs_d02_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nArms, chest and legs lifted evenly, long and low, glutes tight, no pinch in the lower back.\n\nWHAT YOUR FILM TELLS YOU\n• Chest cranks way up, legs barely lift: Your lower back is doing the glutes' job. That's the same back that seizes up after a long day.\n• One leg or arm lower than the other: A side-to-side imbalance in the back chain.\n• Neck bent back looking forward: Tension in the neck instead of the upper back. Look at the floor."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_timer",
+      "parentId": "hs_d02_camera",
+      "type": "timer",
+      "title": "Superman Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_img_biomech",
+      "parentId": "hs_d02_timer",
+      "type": "image",
+      "driveFileId": "1YU_32Lbpo-EFk4H_h1iOGoz2M7YV7Abb",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SPINAL ERECTORS: Hold the spine long against gravity. GLUTES: Lock the hips straight instead of letting them bend. MID TRAPS: Pull the shoulder blades back and down. REAR DELTS: Lift the arms from behind the shoulders"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_why",
+      "parentId": "hs_d02_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThe hollow is the front of the line. The superman is the back.\n• Glutes: Tight glutes keep the hips from piking or arching upside down\n• Balance of forces: Front and back chain pulling equally is what makes you straight\n• Overhead arms: Lifting the arms by the ears trains the reach you need on your hands\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nTen hours a day sitting shuts the back chain off. This turns it back on.\n• Lower back: Erectors that work stop the back from seizing up after a long day\n• Shoulders: Upper back strength pulls rounded shoulders back into place\n• Hips: Glutes that fire take strain off the knees and lower back"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d02_cta",
+      "parentId": "hs_d02_why",
+      "type": "cta",
+      "problem": "Most people lift too high and feel it in their lower back.",
+      "agitate": "That's not the move failing. That's a weak link. Glutes that don't fire hand the job to the lower back, and it's been doing that job every time you pick something up. Stretching won't change who does the work.",
+      "solve": "Finding which link is weak, and in what order to rebuild it, is what we do with our students.",
+      "buttonText": "Find your weak link",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day2"
+    },
+    {
+      "id": "hs_d03",
+      "parentId": "hs_d02",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 3,
+      "title": "How to Put Weight on Your Hands",
+      "category": "Module 1 · Build The Shape"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_video",
+      "parentId": "hs_d03",
+      "type": "video",
+      "driveFileId": "1aYTFc-CpfFnoSfQITIZrIgWdVOXK6DDA",
+      "name": "Plank Lean",
+      "moveLabel": "Plank Lean",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_how",
+      "parentId": "hs_d03_video",
+      "type": "text",
+      "content": "HOW\nTop of a push-up. Hands shoulder width, fingers spread. Keep the body in your hollow shape and lean your shoulders forward past your hands. Hold the lean.\n\nCUES\n• Shoulders in front of the hands\n• Push the floor away, upper back rounded slightly\n• Body stays hollow, no sagging hips\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_camera",
+      "parentId": "hs_d03_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at shoulder height, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nShoulders clearly in front of the hands, arms straight, body in a hollow line from head to heels.\n\nWHAT YOUR FILM TELLS YOU\n• Shoulders stay over or behind the hands: Your wrists or shoulders won't accept the lean yet. Every handstand needs this lean.\n• Hips sag: The hollow from Day 1 isn't holding under load.\n• Upper back caves between the shoulder blades: Your serratus isn't pushing. The shoulder is hanging on the joint instead of the muscle."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_timer",
+      "parentId": "hs_d03_camera",
+      "type": "timer",
+      "title": "Plank Lean",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_img_biomech",
+      "parentId": "hs_d03_timer",
+      "type": "image",
+      "driveFileId": "1HCvyn6ni0ub22GKuRwjJ2WyX9dtFb2PX",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. WRISTS: Load the wrists at an angle they'll see upside down. FRONT DELTS: Hold the body as the shoulders move past the hands. SERRATUS: Pushes the shoulder blades around the ribs. CORE: Keeps the hollow while the weight shifts forward"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_why",
+      "parentId": "hs_d03_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nFirst time your hands carry real weight in a lean.\n• Wrist prep: The lean builds wrist tolerance before you go upside down\n• Push: Pushing the floor away is the same push that holds a handstand tall\n• Lean: Every kick-up and frog stand needs this forward lean\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nHands, shoulders and core learn to share the load.\n• Wrists: Stronger wrists for push-ups, yoga and getting off the floor\n• Shoulders: Front of the shoulder gets strong instead of just tight\n• Integration: The same lean is the start of the planche, the frog stand and the crab"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d03_cta",
+      "parentId": "hs_d03_why",
+      "type": "cta",
+      "problem": "Some people feel this in their wrists right away.",
+      "agitate": "Wrist pain on Day 3 isn't a wrist problem most of the time. It's shoulders that won't lean, so the wrists bend further to make up for it. Push through it and you'll be on ice for a week. Back off and you never build the lean.",
+      "solve": "Knowing which one it is for your body is the difference between progress and a flare-up.",
+      "buttonText": "Get eyes on your setup",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day3"
+    },
+    {
+      "id": "hs_d04",
+      "parentId": "hs_d03",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 4,
+      "title": "The Foundation Nobody Trains",
+      "category": "Module 1 · Build The Shape"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_video",
+      "parentId": "hs_d04",
+      "type": "video",
+      "driveFileId": "132LBEYvND1XBcYnutawghPzr_DHnZQ7u",
+      "name": "Table Hold",
+      "moveLabel": "Table Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_how",
+      "parentId": "hs_d04_video",
+      "type": "text",
+      "content": "HOW\nSit on the floor, knees bent, feet flat. Hands on the floor behind you, shoulder width, fingers pointing back toward your heels. Push the floor away and lift your hips until your body makes a flat table from knees to shoulders. Hold.\n\nCUES\n• Fingers point back, palms flat\n• Push the floor away, chest proud\n• Squeeze the glutes to keep the hips level\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_camera",
+      "parentId": "hs_d04_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away, whole body in frame.\n\nWHAT A PASS LOOKS LIKE\nHips level with the knees and shoulders, arms straight, chest open, held steady.\n\nWHAT YOUR FILM TELLS YOU\n• Hips sag below the line: Glutes aren't holding. The lower back is taking over.\n• Shoulders shrug up to the ears: The front of the shoulder is tight, so the joint hikes up to make room.\n• Can't keep the palms flat: Wrist extension is your weak link. This is what hurts first upside down."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_timer",
+      "parentId": "hs_d04_camera",
+      "type": "timer",
+      "title": "Table Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_img_biomech",
+      "parentId": "hs_d04_timer",
+      "type": "image",
+      "driveFileId": "1KG3P7T9G3nlT33bMn-g3pi--RDpzE1CE",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. WRISTS: Hold your weight with the wrist bent back, fingers reversed. FRONT OF SHOULDERS: Opens the front of the shoulder and chest. TRICEPS: Lock the arms straight under load. GLUTES: Hold the hips level"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_why",
+      "parentId": "hs_d04_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nYour wrists get loaded the way they'll be upside down, without the fear.\n• Wrist prep: Weight on bent-back wrists builds the tolerance a handstand needs\n• Open shoulders: The front of the shoulder opens, the range that lets the arms reach the ears\n• Locked arms: The same straight-arm lock that holds a handstand\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nIt undoes the shape of a day spent hunched forward.\n• Posture: Opens the chest and pulls the shoulders back\n• Wrists: Stronger, more mobile wrists for everything you push\n• Hips: Glutes that fire take strain off the lower back"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d04_cta",
+      "parentId": "hs_d04_why",
+      "type": "cta",
+      "problem": "Wrists are where most adults quit hand balancing.",
+      "agitate": "Not because wrists are weak. Because nobody prepared them, and then they went straight to holding weight. Desk work, phones, typing. Your wrists have been locked in one position for years. A warm-up helps. It doesn't tell you why one side hurts and the other doesn't.",
+      "solve": "The why is usually one joint over, and that's what we look for first.",
+      "buttonText": "See why one side hurts",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day4"
+    },
+    {
+      "id": "hs_d05",
+      "parentId": "hs_d04",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 5,
+      "title": "The Seed of the Handstand",
+      "category": "Module 1 · Build The Shape"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_video",
+      "parentId": "hs_d05",
+      "type": "video",
+      "driveFileId": "13lE2cQQQbsfNbnvi_vkuoj8-DbNHyhGF",
+      "name": "Frog Squat",
+      "moveLabel": "Frog Squat",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_how",
+      "parentId": "hs_d05_video",
+      "type": "text",
+      "content": "HOW\nFeet wider than your shoulders, toes out. Sink into a deep squat, elbows inside your knees, palms together. Use your elbows to press the knees open. Sit tall.\n\nCUES\n• Heels down\n• Elbows push the knees out\n• Chest up, breathe into the hips\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_camera",
+      "parentId": "hs_d05_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nFront view at hip height, 6 to 8 feet away.\n\nWHAT A PASS LOOKS LIKE\nHeels down, knees pushed wide, chest tall, hips below the knees, held comfortably.\n\nWHAT YOUR FILM TELLS YOU\n• Heels lift: Your ankles are the weak link, not your hips.\n• Back rounds forward: Tight hips are pulling the pelvis under. The lower back is paying for it.\n• Knees cave in: The hip rotators can't hold the opening. This is how knees get hurt on stairs."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_timer",
+      "parentId": "hs_d05_camera",
+      "type": "timer",
+      "title": "Frog Squat",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_img_biomech",
+      "parentId": "hs_d05_timer",
+      "type": "image",
+      "driveFileId": "1pntsVrUe-qz-sp9Y81czCSC_2RaToC97",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. ADDUCTORS: Lengthen the inner thighs under load. HIP ROTATORS: Open external rotation in the hip socket. ANKLES: Let the knees travel forward with heels down. SPINE: Hold an upright torso in a deep position"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_why",
+      "parentId": "hs_d05_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThis is the seed. The frog stand starts from right here.\n• Frog stand: Knees wide enough to sit on your elbows comes from this hip opening\n• Straddle: Open adductors are what let you straddle up into a handstand\n• Kick-up: Mobile hips make the kick-up smooth instead of a lunge and a prayer\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nTight hips wreck knees and lower backs. This is how you open them.\n• Knees: Hips that rotate take the twisting off the knees\n• Lower back: Open hips stop the lower back from rounding every time you bend\n• Movement: Sitting on the floor and getting back up without hands"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d05_cta",
+      "parentId": "hs_d05_why",
+      "type": "cta",
+      "problem": "If your heels came up or your back rounded, you just found a weak link.",
+      "agitate": "Hips this tight don't stay in the hips. They show up as knee pain on stairs and a back that won't bend. You can sit in a frog squat every day for a year and still not open them, because the restriction might be your ankles, your adductors or your hip capsule, and each needs something different.",
+      "solve": "That's the part a template can't do for you.",
+      "buttonText": "Find out what's really tight",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day5"
+    },
+    {
+      "id": "hs_d06",
+      "parentId": "hs_d05",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 6,
+      "title": "Your First Handstand Push-Up",
+      "category": "Module 2 · Feet Off The Floor"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_video",
+      "parentId": "hs_d06",
+      "type": "video",
+      "driveFileId": "1OFvZJcsloZZPbEW_LyANb9KaZdQIDTyC",
+      "name": "Pyramid Push-Ups",
+      "moveLabel": "Pyramid Push-Ups",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_how",
+      "parentId": "hs_d06_video",
+      "type": "text",
+      "content": "HOW\nHands on the floor, hips high, body in an upside-down V like a pyramid. Bend your elbows and lower the top of your head toward the floor between your hands, then push back up. Elbows track back, not out.\n\nCUES\n• Hips high, weight over the hands\n• Head goes down in front of the hands, making a triangle\n• Push all the way up and reach the shoulders tall\n\nDOSE\n5 rounds of 10 reps with 60 seconds rest. Slow and controlled. Partial range is fine. If you can't get 10 with good form, do what you can and build each day."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_camera",
+      "parentId": "hs_d06_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nHips high, head lowers in front of the hands in a triangle, elbows track back, full lockout at the top.\n\nWHAT YOUR FILM TELLS YOU\n• Elbows flare out wide: The shoulder is avoiding a tight or weak spot. That front-of-shoulder pinch starts here.\n• Hips drop as you lower: Not enough weight over the hands. You're doing a regular push-up.\n• Arms don't lock at the top: The triceps and the shrug at the top are weak. That's the push that holds a handstand tall."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_timer",
+      "parentId": "hs_d06_camera",
+      "type": "timer",
+      "title": "Pyramid Push-Ups: 10 reps a round",
+      "rounds": 5,
+      "workSeconds": 45,
+      "restSeconds": 60
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_img_biomech",
+      "parentId": "hs_d06_timer",
+      "type": "image",
+      "driveFileId": "1t66dOEh4JdTBvxLf8OJ7ERG9IbXtrbgl",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Front and side delts press at an overhead angle. TRICEPS: Lock the arms straight at the top. UPPER TRAPS: Shrug the shoulders tall at the finish. WRISTS: Load at the handstand angle"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_why",
+      "parentId": "hs_d06_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThe first handstand push-up progression. Pushing strength, upside down-ish.\n• Overhead push: The same press that holds you up in a handstand\n• Angle: Hips high puts more weight over the hands every rep\n• Strength bank: Every rep is shoulder strength you'll spend on Day 21\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nOverhead strength most adults lost years ago.\n• Shoulders: Strong through the overhead range instead of just tight\n• Posture: Upper back and traps that hold the shoulders up\n• Everyday: Lifting anything over your head without the pinch"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d06_cta",
+      "parentId": "hs_d06_why",
+      "type": "cta",
+      "problem": "Most people flare their elbows out and feel it in the front of the shoulder.",
+      "agitate": "That's not a strength problem. It's a pattern your body built to avoid a tight spot somewhere else. Push through it for three weeks and you get stronger at the wrong pattern, and the shoulder keeps paying for it.",
+      "solve": "Catching the pattern early is what keeps our students training for decades.",
+      "buttonText": "Fix the pattern",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day6"
+    },
+    {
+      "id": "hs_d07",
+      "parentId": "hs_d06",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 7,
+      "title": "How to Open Tight Hips Without Forcing It",
+      "category": "Module 2 · Feet Off The Floor"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_video",
+      "parentId": "hs_d07",
+      "type": "video",
+      "driveFileId": "1iTVzxLnxpFQJCAcIf_HekcGW4qm2DzD1",
+      "name": "Middle Splits",
+      "moveLabel": "Middle Splits",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_how",
+      "parentId": "hs_d07_video",
+      "type": "text",
+      "content": "HOW\nFeet out wide, toes pointing up or forward. Hands on the floor in front of you. Sit your hips back and down, chest tall, and hold the deepest position you can control. Ease in a little more each round.\n\nCUES\n• Knees and toes point the same way\n• Hips back, chest tall\n• Breathe out and let the hips drop, never bounce\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_camera",
+      "parentId": "hs_d07_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nFront view at floor level, 6 to 8 feet away.\n\nWHAT A PASS LOOKS LIKE\nHips sitting back, chest tall, knees and toes pointing the same way, a little deeper each round.\n\nWHAT YOUR FILM TELLS YOU\n• Knees roll forward: You're stretching the knee ligaments instead of the hips. Stop and back out.\n• Lower back rounds and the chest drops: Tight hamstrings near the groin are pulling the pelvis under.\n• Hips stuck high no matter what: Often the nervous system refusing to let go, not just the muscle. Breathe, don't force."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_timer",
+      "parentId": "hs_d07_camera",
+      "type": "timer",
+      "title": "Middle Splits",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_img_biomech",
+      "parentId": "hs_d07_timer",
+      "type": "image",
+      "driveFileId": "1Vw3bfDHm1maldULQJpQjgt4GOfIblIN-",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. ADDUCTORS: Lengthen the inner thighs under load. HIP CAPSULE: Opens rotation and abduction in the socket. HAMSTRINGS (INNER): Release where they attach near the groin. LOWER BACK: Learns to stay long while the hips open"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_why",
+      "parentId": "hs_d07_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nOpen hips are what let you straddle up and balance.\n• Straddle: A straddle handstand needs this exact opening\n• Press: Every press handstand travels through wide, open hips\n• Balance: Legs that open give you a bigger balance tool upside down\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nTight hips wreck knees and lower backs. This opens them.\n• Knees: Open hips take the twisting off the knees\n• Lower back: Hips that move spare the back\n• Age: Hip range is one of the first things people lose and one of the last they get back"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d07_cta",
+      "parentId": "hs_d07_why",
+      "type": "cta",
+      "problem": "Measure how far your hips are from the floor. Compare it to your Day 1 diagnostic.",
+      "agitate": "Most people stretch splits for years and stay stuck at the same inch. Because the limit isn't always the muscle. Sometimes it's the hip capsule, sometimes the nervous system refusing to let go, sometimes a weak range it won't trust. Each one needs different training.",
+      "solve": "Knowing which one is yours is how people finally get down.",
+      "buttonText": "Find what's really limiting you",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day7"
+    },
+    {
+      "id": "hs_d08",
+      "parentId": "hs_d07",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 8,
+      "title": "Feet Off the Floor",
+      "category": "Module 2 · Feet Off The Floor"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_video",
+      "parentId": "hs_d08",
+      "type": "video",
+      "driveFileId": "1V6CcTJD_-FCBGcfF6Eo49AWzCLlIm9iw",
+      "name": "Frog Stand Hold",
+      "moveLabel": "Frog Stand Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_how",
+      "parentId": "hs_d08_video",
+      "type": "text",
+      "content": "HOW\nSquat down, hands on the floor shoulder width. Knees on the backs of your elbows. Lean forward until your feet float. Hold. Look slightly forward, not down.\n\nCUES\n• Lean further than feels right\n• Fingers grip to stop you tipping forward\n• Put a pillow in front of your head if you're nervous\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_camera",
+      "parentId": "hs_d08_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nKnees resting on the elbows, feet off the floor, steady balance for most of the minute.\n\nWHAT YOUR FILM TELLS YOU\n• Feet won't leave the floor: You're not leaning far enough. Usually fear or wrists that won't take the lean.\n• Tipping forward over and over: Your fingers aren't gripping to stop you. Balance is in the fingertips.\n• Knees slide off the elbows: The hips aren't open enough to get the knees high and wide."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_timer",
+      "parentId": "hs_d08_camera",
+      "type": "timer",
+      "title": "Frog Stand Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_img_biomech",
+      "parentId": "hs_d08_timer",
+      "type": "image",
+      "driveFileId": "1FszRzANBLT0gUKLFhPMjM29dfmAwPs5D",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. WRISTS: Full bodyweight on the hands for the first time. FRONT DELTS: Hold the lean with bent arms. FINGERS: Steer the balance forward and back. CORE: Holds the knees up on the elbows"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_why",
+      "parentId": "hs_d08_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nProbably the best upper body prerequisite there is.\n• Balance: Same finger and heel-of-hand balance you'll use upside down\n• Commitment: Teaches you to lean into the hands instead of away from them\n• 60 seconds: A one-minute frog stand means your wrists are ready to go up\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nThe first skill most of our students earn.\n• Confidence: Your feet leave the ground and you're holding yourself up\n• Shoulders: Bent-arm strength for the crow, the planche and the press\n• Nervous system: Your brain learns a brand new balance pattern, and that wiring spreads"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d08_cta",
+      "parentId": "hs_d08_why",
+      "type": "cta",
+      "problem": "Compare today to your Day 1 diagnostic. Longer hold?",
+      "agitate": "If not, it's not effort. It's usually one of three things: wrists that won't take the lean, hips too tight to get the knees high, or a fear of tipping that makes you lean away. Each one has a different fix, and guessing wrong costs you weeks.",
+      "solve": "That's exactly what we sort out on day one with a coach.",
+      "buttonText": "Find what's holding you back",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day8"
+    },
+    {
+      "id": "hs_d09",
+      "parentId": "hs_d08",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 9,
+      "title": "How to Wake Up Lazy Hips",
+      "category": "Module 2 · Feet Off The Floor"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_video",
+      "parentId": "hs_d09",
+      "type": "video",
+      "driveFileId": "1iv4QWMdZkpM2zE2HqFRQy-2JRFWG4vhK",
+      "name": "Stalder Pulses",
+      "moveLabel": "Stalder Pulses",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_how",
+      "parentId": "hs_d09_video",
+      "type": "text",
+      "content": "HOW\nSit in a wide straddle, legs straight, toes pointed. Hands on the floor in front of you between your legs. Lean forward slightly and lift one or both legs off the floor in small, quick pulses, keeping the knees locked. Then switch sides.\n\nCUES\n• Knees locked, toes pointed\n• Lean forward over the hands, chest tall\n• Small lifts. Height comes with time\n\nDOSE\n5 rounds of 30 pulses with 30 seconds rest. Small, quick lifts with the knees locked. If you can't get 30, do what you can and build each day."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_camera",
+      "parentId": "hs_d09_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nFront view at floor level, 6 to 8 feet away.\n\nWHAT A PASS LOOKS LIKE\nKnees locked, toes pointed, both heels clearly lifting off the floor in steady pulses.\n\nWHAT YOUR FILM TELLS YOU\n• Knees bend to lift: The hip flexors aren't strong at that length yet. Lift lower with straight legs.\n• Leaning back to lift: You're using the back instead of compression. Lean forward over the hands.\n• One leg lifts higher: A side-to-side difference in hip strength."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_timer",
+      "parentId": "hs_d09_camera",
+      "type": "timer",
+      "title": "Stalder Pulses: 30 pulses a round",
+      "rounds": 5,
+      "workSeconds": 40,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_img_biomech",
+      "parentId": "hs_d09_timer",
+      "type": "image",
+      "driveFileId": "1UkDmGEd4b5YCX3mIYCkxXTkjF-uRQzif",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. HIP FLEXORS: Lift the straight legs at the end of their range. LOWER ABS: Compress the legs toward the chest. ADDUCTORS: Strong in a wide straddle, not just flexible. QUADS: Lock the knees straight while lifting"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_why",
+      "parentId": "hs_d09_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThis is the strength behind the press handstand.\n• Compression: Lifting the legs in a straddle is how you press up without kicking\n• Active range: Flexibility you can control, not just sink into\n• The ladder: Stalder stand, V-stand and press handstand all run on this\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nStrength at the end of the range is where injuries stop.\n• Hips: Open hips that are also strong\n• Lower back: Strong hip flexors and abs take load off the back\n• Athleticism: Legs that lift and kick like they used to"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d09_cta",
+      "parentId": "hs_d09_why",
+      "type": "cta",
+      "problem": "Most people can barely lift a heel off the floor the first time.",
+      "agitate": "That's normal, and it tells you something. Your hips have range they can't control yet. Passive flexibility without strength is exactly where pulls and strains happen. More stretching widens the gap.",
+      "solve": "Closing the gap between range and strength is the core of how we coach.",
+      "buttonText": "Close the gap",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day9"
+    },
+    {
+      "id": "hs_d10",
+      "parentId": "hs_d09",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 10,
+      "title": "Arms By Your Ears",
+      "category": "Module 2 · Feet Off The Floor"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_video",
+      "parentId": "hs_d10",
+      "type": "video",
+      "driveFileId": "1HoP5AzYNxjD9xWZOZTjH-69M877KBfG_",
+      "name": "Kneeling Lat Stretch",
+      "moveLabel": "Kneeling Lat Stretch",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_how",
+      "parentId": "hs_d10_video",
+      "type": "text",
+      "content": "HOW\nKneel and sit your hips back toward your heels. Reach both arms long in front of you on the floor, palms down, and let your chest sink toward the floor between your arms. Keep reaching through the fingertips.\n\nCUES\n• Hips sit back toward the heels\n• Chest sinks, arms stay straight\n• Let the armpits open and breathe into the back of the ribs\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_camera",
+      "parentId": "hs_d10_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at hip height, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nArms straight and long, chest sinking toward the floor, ears in line with the arms.\n\nWHAT YOUR FILM TELLS YOU\n• Lower back arches hard to get the chest down: You're borrowing range from the spine. The lats are still short.\n• Elbows bend: The shoulder runs out of room before the arm is straight.\n• Head stays in front of the arms: Your upper back isn't opening. This is how a handstand looks when the arms can't reach the ears."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_timer",
+      "parentId": "hs_d10_camera",
+      "type": "timer",
+      "title": "Kneeling Lat Stretch",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_img_biomech",
+      "parentId": "hs_d10_timer",
+      "type": "image",
+      "driveFileId": "1p53_DAJcKUskrT_Tr0BIZxBSLFzcx_bq",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. LATS: Lengthen the biggest muscle in the back. TERES MAJOR: Opens the back of the armpit. THORACIC SPINE: Extends the upper back. TRICEPS (LONG HEAD): Lengthens across the shoulder"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_why",
+      "parentId": "hs_d10_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nTight lats are the number one thing that stops arms reaching the ears.\n• Arms by ears: Long lats let the arms go fully overhead without arching\n• Open shoulder: Open shoulders stack over the hands, closed ones lean\n• Less effort: The more open you are, the less strength it costs to hold\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nOverhead range most adults lost years ago.\n• Reaching: Top shelves, overhead presses, throwing\n• Shoulder health: Full range keeps the joint from pinching\n• Posture: Tight lats pull the shoulders forward and round you over"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d10_cta",
+      "parentId": "hs_d10_why",
+      "type": "cta",
+      "problem": "Try reaching both arms straight overhead with your back flat against a wall.",
+      "agitate": "If your lower back peels off the wall or your arms stop short, that's how you'll look upside down. And strength can't fix a range problem. You can be strong and still collapse, because the shoulder runs out of room before the arms are straight.",
+      "solve": "Range first, then strength. Getting that order right for your body is what coaching is for.",
+      "buttonText": "Get the right order",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day10"
+    },
+    {
+      "id": "hs_d11",
+      "parentId": "hs_d10",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 11,
+      "title": "Let Gravity Do the Work",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_video",
+      "parentId": "hs_d11",
+      "type": "video",
+      "driveFileId": "119VdiwIrd8zqfko9CPg1GZsX4FcMqH46",
+      "name": "Wall Splits",
+      "moveLabel": "Wall Splits",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_how",
+      "parentId": "hs_d11_video",
+      "type": "text",
+      "content": "HOW\nLie on your back with your butt against the wall and your legs straight up the wall. Let your legs slide open into a straddle and let gravity do the work. Keep the lower back flat and relax.\n\nCUES\n• Butt close to the wall\n• Legs straight, toes softly pointed\n• Breathe and let gravity open you a little more each round\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_camera",
+      "parentId": "hs_d11_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nFront view from your feet end, phone on the floor, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nButt close to the wall, legs straight, both legs dropping evenly, lower back flat.\n\nWHAT YOUR FILM TELLS YOU\n• One leg drops lower than the other: A side-to-side imbalance in the hips. It twists the pelvis upside down too.\n• Knees bend: The hamstrings are the limit, not the inner thighs.\n• Lower back lifts off the floor: Tight hip flexors are pulling the pelvis forward."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_timer",
+      "parentId": "hs_d11_camera",
+      "type": "timer",
+      "title": "Wall Splits",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_img_biomech",
+      "parentId": "hs_d11_timer",
+      "type": "image",
+      "driveFileId": "19BTt6BVuW5a-IcgqmzRwRgr2sll1ORcX",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. ADDUCTORS: Lengthen with zero effort from the back. HAMSTRINGS: Open while the spine is supported. HIP CAPSULE: Gentle, long opening. NERVOUS SYSTEM: Relaxed stretching lets the body let go"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_why",
+      "parentId": "hs_d11_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThis is a straddle handstand lying down.\n• Same shape: Legs up, hips open, back flat. Same shape, no weight on the hands\n• Straddle: Prepares the straddle you'll press and balance in\n• Recovery: Opens the hips while the shoulders and wrists rest\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nGravity does the stretching. You do the breathing.\n• Hips: Range that sticks because the body isn't fighting it\n• Circulation: Legs up the wall drains tired legs\n• Calm: Slow, supported stretching calms the whole system down"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d11_cta",
+      "parentId": "hs_d11_why",
+      "type": "cta",
+      "problem": "Some people feel one leg drop further than the other.",
+      "agitate": "That's another weak link. Uneven hips twist the pelvis, which loads one side of the lower back and one knee more. Stretching both sides the same keeps the difference.",
+      "solve": "Training each side for what it needs is part of every plan we build.",
+      "buttonText": "Even out your hips",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day11"
+    },
+    {
+      "id": "hs_d12",
+      "parentId": "hs_d11",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 12,
+      "title": "How to Push With Your Feet Up",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_video",
+      "parentId": "hs_d12",
+      "type": "video",
+      "driveFileId": "1ycEPlw0EkYBvt18mRkKx51RhQBrSyMyK",
+      "name": "Elevated Pyramid Push-Ups",
+      "moveLabel": "Elevated Pyramid Push-Ups",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_how",
+      "parentId": "hs_d12_video",
+      "type": "text",
+      "content": "HOW\nSame as the pyramid push-up, but with your feet up on a step, couch or box. The higher your feet, the more weight goes on your hands. Lower the top of your head between your hands and press back up.\n\nCUES\n• Hips stack over the shoulders\n• Head lowers in front of the hands\n• Press all the way to locked arms\n\nDOSE\n5 rounds of 10 reps with 60 seconds rest. Slow and controlled. Partial range is fine. If you can't get 10 with good form, do what you can and build each day."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_camera",
+      "parentId": "hs_d12_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nHips stacked over the shoulders, head lowers in front of the hands, full lockout, no sag.\n\nWHAT YOUR FILM TELLS YOU\n• Hips fall back away from the hands: Not enough load over the hands. Lower the feet or walk the hands in.\n• Lower back sags: The core can't hold the line with this much weight overhead yet.\n• Reps get shorter and shorter: The shoulder's end range is weak. That's where injuries happen. Use partial reps you control."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_timer",
+      "parentId": "hs_d12_camera",
+      "type": "timer",
+      "title": "Elevated Pyramid Push-Ups: 10 reps a round",
+      "rounds": 5,
+      "workSeconds": 45,
+      "restSeconds": 60
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_img_biomech",
+      "parentId": "hs_d12_timer",
+      "type": "image",
+      "driveFileId": "1G0rrr4lZd1oYdOYOfSQxPMij7-ReaCGi",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Deltoids press more bodyweight overhead. TRAPS: Shrug the shoulders tall at the lockout. LATS + SERRATUS: Hold the shoulder blades wrapped around the ribs. TRICEPS: Lock the arms straight at the top"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_why",
+      "parentId": "hs_d12_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nFeet up means more of you is on your hands.\n• Stack: Hips over shoulders, closer to a real handstand\n• Load: More bodyweight overhead every week\n• Path: The same path as the handstand push-up\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nStrength through the full overhead range.\n• Shoulder health: Strong at the end of the range, where injuries happen\n• Upper body: Real pushing strength from your own bodyweight\n• Confidence: Being upside down starts to feel normal"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d12_cta",
+      "parentId": "hs_d12_why",
+      "type": "cta",
+      "problem": "This is a big jump from Day 6. Start with the feet low.",
+      "agitate": "Most people go too high too fast because they can. Then a shoulder or elbow flares up two weeks later and they don't connect it. Progressing the load is a skill, and getting it wrong is the number one reason people over 40 get hurt training.",
+      "solve": "Our coaches set that load for every student, every week.",
+      "buttonText": "Get your load set right",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day12"
+    },
+    {
+      "id": "hs_d13",
+      "parentId": "hs_d12",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 13,
+      "title": "How to Unlock Stubborn Shoulders",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_video",
+      "parentId": "hs_d13",
+      "type": "video",
+      "driveFileId": "1bZRtkzfhnxi5psS_bvaShJFMlOw4IIkg",
+      "name": "Stall Bar Shoulder Stretch",
+      "moveLabel": "Stall Bar Shoulder Stretch",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_how",
+      "parentId": "hs_d13_video",
+      "type": "text",
+      "content": "HOW\nStand facing a stall bar, ladder, railing or sturdy counter. Fold forward from the hips with straight legs and reach both hands overhead to hold the bar at about head height. Let your head and chest drop between your arms and sink into your shoulders. Hold.\n\nCUES\n• Arms straight, head drops between the arms\n• Hinge from the hips, legs straight\n• Breathe and let the armpits open a little more each round\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_camera",
+      "parentId": "hs_d13_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at hip height, 6 to 8 feet away, whole body in frame.\n\nWHAT A PASS LOOKS LIKE\nArms straight and in line with the back, head between the arms, legs straight, back flat.\n\nWHAT YOUR FILM TELLS YOU\n• Arms stay above the line of the back: The shoulders are closed. This is the angle you'll be missing upside down.\n• Back rounds: Tight hamstrings are stealing the stretch from the shoulders. Bend the knees slightly.\n• Elbows bend: The shoulder runs out of room before the arm is straight."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_timer",
+      "parentId": "hs_d13_camera",
+      "type": "timer",
+      "title": "Stall Bar Shoulder Stretch",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_img_biomech",
+      "parentId": "hs_d13_timer",
+      "type": "image",
+      "driveFileId": "12lrEfhZE92-tV5L0ABDU45GBSYecEpNv",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. LATS: Lengthen the big muscles down the sides of the back. SHOULDER FLEXION: Opens the shoulder all the way overhead. THORACIC SPINE: Lets the upper back extend. HAMSTRINGS: Lengthen as you hinge from the hips"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_why",
+      "parentId": "hs_d13_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThis is the exact arm-to-body angle of a straight handstand.\n• Arms by the ears: Open shoulders let the arms line up with the body\n• No banana: When the shoulders open, the lower back doesn't have to arch\n• Stack: Shoulders over hands needs this full overhead range\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nOverhead range most adults lost years ago.\n• Reaching: Overhead without the pinch\n• Posture: Long lats stop pulling the shoulders forward\n• Back: Hamstrings and upper back open in the same stretch"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d13_cta",
+      "parentId": "hs_d13_why",
+      "type": "cta",
+      "problem": "Look at your film. Do your arms line up with your back, or stop short?",
+      "agitate": "Most people stop short and don't know it. That missing angle is the same one that turns a handstand into a banana. Strength can't fix a range problem. You can be strong and still collapse.",
+      "solve": "Range first, then strength. Getting that order right for your body is what coaching is for.",
+      "buttonText": "Get the right order",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day13"
+    },
+    {
+      "id": "hs_d14",
+      "parentId": "hs_d13",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 14,
+      "title": "Why Your Hamstrings Stay Tight",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_video",
+      "parentId": "hs_d14",
+      "type": "video",
+      "driveFileId": "1rmtWqNnZFSAmV7FoNPDVfQ0YAbPd8gXZ",
+      "name": "Standing Pike Hold",
+      "moveLabel": "Standing Pike Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_how",
+      "parentId": "hs_d14_video",
+      "type": "text",
+      "content": "HOW\nStand with your feet together. Hinge forward from the hips with a long spine and let your hands reach toward the floor or hold the backs of your legs. Let gravity pull you into the fold.\n\nCUES\n• Hinge from the hips, not the lower back\n• Knees straight but not locked hard\n• Breathe out and fold a little more\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_camera",
+      "parentId": "hs_d14_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at hip height, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nA long spine folding from the hips, knees straight, no rounding in the lower back.\n\nWHAT YOUR FILM TELLS YOU\n• Back rounds into a C: The pelvis isn't tipping. The hamstrings are protecting something, often a weak core.\n• Knees bend to reach further: The hamstrings are the clear limit.\n• One side much tighter: Another side-to-side link that loads one hip and one side of the back."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_timer",
+      "parentId": "hs_d14_camera",
+      "type": "timer",
+      "title": "Standing Pike Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_img_biomech",
+      "parentId": "hs_d14_timer",
+      "type": "image",
+      "driveFileId": "1fWhz-Sq1ss7EJxzE_sPL6vGEsA-Xbaeo",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. HAMSTRINGS: Lengthen the back of the thighs. CALVES: Open the back of the lower leg. HIP HINGE: Pelvis learns to tip forward without the back rounding. LOWER BACK: Gets out of the way so the hips do the work"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_why",
+      "parentId": "hs_d14_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nTight hamstrings are why people can't get their hips over their shoulders.\n• Pike: Every press and pike walk-in needs long hamstrings\n• Stack: Short hamstrings pull the pelvis out of line upside down\n• Compression: The fold that leads to the V-stand and L-stand\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nTight hamstrings and a weak core wreck lower backs.\n• Lower back: Long hamstrings take the pull off the lower back\n• Bending: Picking things up without the back taking the hit\n• Stride: Longer, freer walking and running"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d14_cta",
+      "parentId": "hs_d14_why",
+      "type": "cta",
+      "problem": "If you've stretched your hamstrings for years and they're still tight, you're not alone.",
+      "agitate": "Most tight hamstrings aren't short. They're protecting something: a weak core, a pelvis tipped the wrong way, a lower back that doesn't trust the range. Stretch harder and they tighten right back up.",
+      "solve": "Finding what they're protecting is where the real change happens.",
+      "buttonText": "Find what they're protecting",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day14"
+    },
+    {
+      "id": "hs_d15",
+      "parentId": "hs_d14",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 15,
+      "title": "The Hang That Builds Handstand Shoulders",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_video",
+      "parentId": "hs_d15",
+      "type": "video",
+      "driveFileId": "1FDKOwCj-htl6kyCuebo05Bwe4VzaaO_3",
+      "name": "Dead Hang",
+      "moveLabel": "Dead Hang",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_how",
+      "parentId": "hs_d15_video",
+      "type": "text",
+      "content": "HOW\nGrab a bar with your hands shoulder width, palms forward. Hang with straight arms. Keep a slight engagement in the shoulders so you're not hanging on the joint. Feet can touch a box if you need support.\n\nCUES\n• Arms straight, grip firm\n• Shoulders slightly active, not shrugged to the ears\n• Breathe and let the ribs and armpits open\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_camera",
+      "parentId": "hs_d15_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at chest height, 8 to 10 feet away, landscape.\n\nWHAT A PASS LOOKS LIKE\nArms straight, shoulders slightly active, body still and long for the full minute.\n\nWHAT YOUR FILM TELLS YOU\n• Grip gives out first: Grip is your weak link. It also shows up as wrist trouble on your hands.\n• Shoulders hurt before the grip goes: Something in the shoulder isn't ready for full overhead range yet.\n• Shoulders shrugged up to the ears: You're hanging on the joint instead of the muscles that protect it."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_timer",
+      "parentId": "hs_d15_camera",
+      "type": "timer",
+      "title": "Dead Hang",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_img_biomech",
+      "parentId": "hs_d15_timer",
+      "type": "image",
+      "driveFileId": "1PtTtiGsnca1ey3yX5CovQO15dAmmjLsO",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. GRIP: Forearms and fingers hold your bodyweight. LATS: Lengthen under your own bodyweight. SHOULDER CAPSULE: Gets fully overhead. SPINE: Decompresses as you hang"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_why",
+      "parentId": "hs_d15_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nA handstand is a dead hang flipped upside down.\n• Overhead: Same full overhead arm position, just pulling instead of pushing\n• Open shoulders: Hanging opens the range the handstand needs\n• Day 1 test: Your 2-minute hang from the diagnostic gets easier from here\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nGrip strength is one of the best markers of how you'll age.\n• Shoulders: Hanging is one of the best things you can do for cranky shoulders\n• Spine: Gravity gives the discs some space\n• Grip: Stronger hands for everything you carry"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d15_cta",
+      "parentId": "hs_d15_why",
+      "type": "cta",
+      "problem": "Compare today's hang to your Day 1 time.",
+      "agitate": "If your hands give out before your shoulders feel open, grip is your weak link. If your shoulders hurt before your grip goes, something in the shoulder isn't ready. Two very different problems, and both block the handstand.",
+      "solve": "Our coaches tell students which one it is and what to do about it.",
+      "buttonText": "Know your weak link",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day15"
+    },
+    {
+      "id": "hs_d16",
+      "parentId": "hs_d15",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 16,
+      "title": "Your First Headstand Push-Ups",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_video",
+      "parentId": "hs_d16",
+      "type": "video",
+      "driveFileId": "1ezObw9GxZtr-QFdvjDK1TgPXJIqdYVX3",
+      "name": "Wall Pike Headstand Push-Ups",
+      "moveLabel": "Wall Pike Headstand Push-Ups",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_how",
+      "parentId": "hs_d16_video",
+      "type": "text",
+      "content": "HOW\nHands on the floor, feet up the wall, hips over the shoulders in a pike. Lower slowly until the top of your head lightly touches the floor, then press back up. Only go as low as you control. A folded mat under your head helps.\n\nCUES\n• Hips stacked over the shoulders\n• Lower slow, two or three seconds\n• Head touches lightly, never crashes\n\nDOSE\n5 rounds of 10 reps with 60 seconds rest. Slow and controlled. Partial range is fine. If you can't get 10 with good form, do what you can and build each day."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_camera",
+      "parentId": "hs_d16_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 to 8 feet away.\n\nWHAT A PASS LOOKS LIKE\nHips stacked over the shoulders, slow controlled lowering, head touches lightly, full lockout.\n\nWHAT YOUR FILM TELLS YOU\n• Hips drift away from the wall: The shoulders aren't strong enough to hold the stack. Shorten the range.\n• You drop the last few inches: The bottom of the range is weak. Only go as low as you control.\n• Elbows flare out: The shoulder is dodging a tight spot. Elbows track back."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_timer",
+      "parentId": "hs_d16_camera",
+      "type": "timer",
+      "title": "Wall Pike Headstand Push-Ups: 10 reps a round",
+      "rounds": 5,
+      "workSeconds": 45,
+      "restSeconds": 60
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_img_biomech",
+      "parentId": "hs_d16_timer",
+      "type": "image",
+      "driveFileId": "1mKxZrf1QOmyODhuCTP4pMuCOzImToFmZ",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Press most of your bodyweight overhead. TRICEPS: Drive the lockout. TRAPS + SERRATUS: Push the shoulders tall at the top. CORE: Holds the pike against the wall"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_why",
+      "parentId": "hs_d16_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThe last step before a full handstand push-up.\n• Vertical push: Almost straight up and down, like a handstand\n• Control: Slow lowering builds strength in the hardest part of the range\n• Proof: If you can press this, you can hold your Day 21 minute\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nThree weeks ago most people couldn't hold this position.\n• Strength: Pressing your own bodyweight overhead\n• Shoulders: Strong where they used to be stiff\n• Mindset: Proof the body keeps adapting at any age"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d16_cta",
+      "parentId": "hs_d16_why",
+      "type": "cta",
+      "problem": "This is advanced. Partial reps are perfect.",
+      "agitate": "Here's where people either keep progressing or stall for months. The ones who stall usually have one link that can't take the load yet: a shoulder that won't open, a wrist that collapses, a lower back that arches. Pushing harder doesn't fix it.",
+      "solve": "Building that link first is what our coaching is for.",
+      "buttonText": "Build your next link",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day16"
+    },
+    {
+      "id": "hs_d17",
+      "parentId": "hs_d16",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 17,
+      "title": "Shoulders That Open Both Ways",
+      "category": "Module 3 · Open The Line"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_video",
+      "parentId": "hs_d17",
+      "type": "video",
+      "driveFileId": "1E_ZfO_KhRgOYGNJy2cwOHhgVo4AhFCeL",
+      "name": "Reverse Shoulder Stretch",
+      "moveLabel": "Reverse Shoulder Stretch",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_how",
+      "parentId": "hs_d17_video",
+      "type": "text",
+      "content": "HOW\nSit on the floor with your legs out in front. Place your hands on the floor behind you, fingers pointing away from you. Slowly slide your hips forward and lean back until you feel a stretch across the front of your shoulders and chest. Hold and breathe.\n\nCUES\n• Chest up, shoulders back and down\n• Slide the hips forward slowly, never force\n• Breathe and let the chest open\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_camera",
+      "parentId": "hs_d17_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 6 feet away.\n\nWHAT A PASS LOOKS LIKE\nChest lifted, arms straight behind you, a stretch across the front of the shoulders with no pinch.\n\nWHAT YOUR FILM TELLS YOU\n• Pinch in the front of the shoulder: Back off. The joint is being forced instead of the muscles stretched.\n• Shoulders shrug up to the ears: The front of the shoulder is the limit. Bring the hips back a little and open from there.\n• Elbows bend: The biceps and chest are the tighter link."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_timer",
+      "parentId": "hs_d17_camera",
+      "type": "timer",
+      "title": "Reverse Shoulder Stretch",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_img_biomech",
+      "parentId": "hs_d17_timer",
+      "type": "image",
+      "driveFileId": "12NTwuvb25ruiJ5wf6mNtpsnEi4NYMBAv",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. PECS: Lengthen across the front of the chest. FRONT DELTS: Open the front of the shoulder. BICEPS (LONG HEAD): Lengthens across the shoulder joint. THORACIC SPINE: Rotates and opens the upper back"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_why",
+      "parentId": "hs_d17_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nTight chests pull the shoulders forward and close the stack.\n• Open shoulders: An open chest lets the arms get by the ears\n• Less arch: When the front of the shoulder opens, the lower back doesn't have to\n• Stack: Shoulders stack over the hands instead of leaning\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nYears of rounding forward over a desk, unwound.\n• Posture: Shoulders sit back instead of rounding in\n• Breathing: An open chest breathes deeper\n• Shoulder health: Balanced front and back keeps the joint from pinching"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d17_cta",
+      "parentId": "hs_d17_why",
+      "type": "cta",
+      "problem": "Most people feel one side much tighter.",
+      "agitate": "That tight side pulls that shoulder forward, which changes how it pushes, which changes how the wrist on that side loads. One tight chest can be behind a cranky wrist two joints away. You'd never connect them on your own.",
+      "solve": "Connecting those dots is what our coaching is built on.",
+      "buttonText": "Connect the dots",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day17"
+    },
+    {
+      "id": "hs_d18",
+      "parentId": "hs_d17",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 18,
+      "title": "Walk It Up and Hold",
+      "category": "Module 4 · Up The Wall"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_video",
+      "parentId": "hs_d18",
+      "type": "video",
+      "driveFileId": "1__sKegRQWOCcIQ69W1h-TBYkYcbvdwb-",
+      "name": "Chest-to-Wall Walk-Ups",
+      "moveLabel": "Chest-to-Wall Walk-Ups",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_how",
+      "parentId": "hs_d18_video",
+      "type": "text",
+      "content": "HOW\nStart in a push-up position with your feet at the wall. Walk your feet up the wall and your hands toward the wall as high as you can control, then walk back down slowly. Up and down is one rep. Nose to the wall is the goal, not today's requirement.\n\nCUES\n• Walk up only as high as you control\n• Arms locked, push the floor away\n• Walk down slower than you walked up\n\nDOSE\n5 rounds of 10 reps with 60 seconds rest. Slow and controlled. Partial range is fine. If you can't get 10 with good form, do what you can and build each day."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_camera",
+      "parentId": "hs_d18_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 8 feet away, whole body in frame.\n\nWHAT A PASS LOOKS LIKE\nSmooth walk up and down every rep, arms locked, body straight at the top, chest close to the wall.\n\nWHAT YOUR FILM TELLS YOU\n• Lower back arches into a banana: Your shoulders aren't opening the last few degrees, so the back bends to make up for it.\n• Arms bent: Strength or wrist tolerance isn't there yet. Hold lower on the wall.\n• Hands far from the wall: You're stopping short of the stack. Walk the hands in only as far as you control."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_timer",
+      "parentId": "hs_d18_camera",
+      "type": "timer",
+      "title": "Chest-to-Wall Walk-Ups: 10 reps a round",
+      "rounds": 5,
+      "workSeconds": 45,
+      "restSeconds": 60
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_img_biomech",
+      "parentId": "hs_d18_timer",
+      "type": "image",
+      "driveFileId": "1qy1nq2WRRaltOpiFk7Mbfs4DKP-kbK7q",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Full bodyweight overhead, straight arms. CORE: Holds the hollow against the wall. GLUTES: Lock the legs straight. WRISTS: Carry everything, close to vertical"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_why",
+      "parentId": "hs_d18_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nChest to wall. The straightest handstand there is.\n• The line: The wall forces your body into a perfect stack\n• Shoulder opening: Every inch closer to the wall opens the shoulders more\n• Test prep: This is the exact position of your Day 21 test\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nHands, shoulders, spine, core, hips. All of it, in one line.\n• Integration: Your whole body working as one chain\n• Bone + tendon: Load that tells your body to build tougher tissue\n• Confidence: Being upside down stops feeling scary"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d18_cta",
+      "parentId": "hs_d18_why",
+      "type": "cta",
+      "problem": "How close to the wall did you get on your best rep?",
+      "agitate": "Most people stop a foot or two away, and it's not strength. It's shoulders that won't open the last few degrees, so the body banana-arches to make up for it. More reps won't fix that. It'll make you good at the arch.",
+      "solve": "Opening the right link in the right order is what gets people nose to the wall.",
+      "buttonText": "Get nose to the wall",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day18"
+    },
+    {
+      "id": "hs_d19",
+      "parentId": "hs_d18",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 19,
+      "title": "Your First Taste of the Press",
+      "category": "Module 4 · Up The Wall"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_video",
+      "parentId": "hs_d19",
+      "type": "video",
+      "driveFileId": "1_2vaOyPaMWeLRZvgeRtm8_g8omU1S54O",
+      "name": "Wall Stalder Press",
+      "moveLabel": "Wall Stalder Press",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_how",
+      "parentId": "hs_d19_video",
+      "type": "text",
+      "content": "HOW\nHands on the floor near the wall, feet on the wall in a wide straddle. Lean your shoulders over your hands and press your hips up the wall as high as you can control, legs wide. Hold that position. Small range is fine.\n\nCUES\n• Lean the shoulders over the hands first\n• Hips high, legs wide\n• Push the floor away the whole hold\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_camera",
+      "parentId": "hs_d19_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 8 feet away.\n\nWHAT A PASS LOOKS LIKE\nShoulders over the hands, hips lifted, legs wide, held steady for the full round.\n\nWHAT YOUR FILM TELLS YOU\n• Hips won't rise at all: Compression strength is your weak link.\n• Shoulders stay behind the hands: The lean isn't there. It's the shoulders, not the hips.\n• Legs won't open: The hips are the limit. Your Days 7 and 11 work is your fix."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_timer",
+      "parentId": "hs_d19_camera",
+      "type": "timer",
+      "title": "Wall Stalder Press",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_img_biomech",
+      "parentId": "hs_d19_timer",
+      "type": "image",
+      "driveFileId": "10Ybcr5-v1u8TxDy0b6ZKCC_f2fj07_DN",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Lean and press the body up. COMPRESSION: Hip flexors and core lift the hips. ADDUCTORS: Straddle range under control. WRISTS: Full bodyweight in the lean"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_why",
+      "parentId": "hs_d19_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThe first taste of the press handstand.\n• Press pattern: Hips over shoulders without kicking\n• Control: Strength, not momentum, gets you up\n• The ladder: Stalder stand, V-stand and press handstand all start here\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nOpen hips plus strong shoulders. That's athleticism.\n• Integration: Hips and shoulders working together\n• Control: Moving your whole body slowly through range\n• Skill: This is what Powerbatics students build on for years"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d19_cta",
+      "parentId": "hs_d19_why",
+      "type": "cta",
+      "problem": "This one shows you exactly where your weak link is.",
+      "agitate": "If the hips won't rise, it's compression. If the shoulders won't lean, it's the shoulders. If the legs won't open, it's the hips. You'll feel it in one spot. That spot decides what your next three months of training should be.",
+      "solve": "That's exactly the kind of thing we map out with every student.",
+      "buttonText": "Map your next three months",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day19"
+    },
+    {
+      "id": "hs_d20",
+      "parentId": "hs_d19",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 20,
+      "title": "Hold the Line",
+      "category": "Module 4 · Up The Wall"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_video",
+      "parentId": "hs_d20",
+      "type": "video",
+      "driveFileId": "1XydG7ylSjlvBwzxDVc45YW2VMbRUQmFg",
+      "name": "Chest-to-Wall Handstand Hold",
+      "moveLabel": "Chest-to-Wall Handstand Hold",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_how",
+      "parentId": "hs_d20_video",
+      "type": "text",
+      "content": "HOW\nWalk up the wall chest-to-wall into your best handstand line. Hands close to the wall, arms locked by the ears, body straight. Hold as long as you can with good form, rest, and finish the minute.\n\nCUES\n• Hands close, nose near the wall\n• Ribs down, glutes tight, legs together\n• Push tall the entire hold\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_camera",
+      "parentId": "hs_d20_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 8 feet away, whole body in frame.\n\nWHAT A PASS LOOKS LIKE\nHands close to the wall, arms locked, one straight line from hands to feet, pushing tall.\n\nWHAT YOUR FILM TELLS YOU\n• Banana back: Shoulder opening or core strength. The film shows which: watch whether the arms reach the ears.\n• Head pushed through the arms: Over-arching the shoulders. Keep the ears between the arms.\n• Legs apart or bent: Tension isn't reaching the end of the chain. Squeeze glutes and legs."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_timer",
+      "parentId": "hs_d20_camera",
+      "type": "timer",
+      "title": "Chest-to-Wall Handstand Hold",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_img_biomech",
+      "parentId": "hs_d20_timer",
+      "type": "image",
+      "driveFileId": "1NYCt8o3gNqwtw-CyvClzT4sL0EIufZk6",
+      "caption": "WHAT IT BUILDS",
+      "alt": "WHAT IT BUILDS. SHOULDERS: Hold the full stack. CORE + GLUTES: Keep the line straight. WRISTS + FINGERS: Carry and steer your bodyweight. NERVOUS SYSTEM: Wires the whole chain together"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_why",
+      "parentId": "hs_d20_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nThis is your handstand. Tomorrow you hold it for a minute.\n• Stack: Hands, shoulders, hips and feet in one line\n• Time: Every round adds time upside down\n• Day 21: Tomorrow is the full minute\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nTwenty days. Same body. Completely different wiring.\n• Strength: Shoulders, wrists and core built in the right order\n• Skill: A position most adults never get to\n• Integration: Your whole body working as one chain"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d20_cta",
+      "parentId": "hs_d20_why",
+      "type": "cta",
+      "problem": "Tomorrow is the test.",
+      "agitate": "Here's what we've seen with 5,000+ students. The ones who keep the progress after 21 days are the ones who find out what's next for their body specifically. The ones who don't usually go back to what they were doing before, and the stiffness comes back with it.",
+      "solve": "Tomorrow, after your test, see what the next level looks like for you.",
+      "buttonText": "See your next level",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day20"
+    },
+    {
+      "id": "hs_d21",
+      "parentId": "hs_d20",
+      "isBranchRoot": false,
+      "type": "day",
+      "dayNumber": 21,
+      "title": "The Minute",
+      "category": "Module 4 · Up The Wall"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_video",
+      "parentId": "hs_d21",
+      "type": "video",
+      "driveFileId": "1OIBO8ccus9NyKvP_ybL-cI09_Sm4LfGx",
+      "name": "1-Minute Wall Handstand",
+      "moveLabel": "1-Minute Wall Handstand",
+      "moveLabelManual": true
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_how",
+      "parentId": "hs_d21_video",
+      "type": "text",
+      "content": "HOW\nYour test. Warm up your wrists first. Then walk up the wall chest-to-wall into your best line and hold a proper wall handstand for 60 seconds: arms locked by the ears, shoulders pushing tall, body straight. Then retest your Day 1 diagnostic.\n\nCUES\n• Arms locked, ears between the arms\n• Push the floor away the whole minute\n• Walk down with control. Then retest your Day 1 numbers\n\nDOSE\n5 rounds of 60 seconds with 30 seconds rest. About 7 minutes. If you can't hold the full 60 yet, hold what you can with good form, rest, and finish the minute. Quality over time."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_camera",
+      "parentId": "hs_d21_how",
+      "type": "text",
+      "content": "CAMERA CHECK\nSide view at floor level, 8 feet away, whole body in frame. Film the whole minute.\n\nWHAT A PASS LOOKS LIKE\n60 seconds with arms locked, shoulders pushing tall and the body straight.\n\nWHAT YOUR FILM TELLS YOU\n• Under 60 seconds: Look at what gives out first: wrists, shoulders or core. That's your next weak link.\n• Line breaks halfway: Endurance in the stack. Your strength is there, the integration isn't yet.\n• Arms bend near the end: Pushing strength. More pyramid and pike push-up work."
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_timer",
+      "parentId": "hs_d21_camera",
+      "type": "timer",
+      "title": "1-Minute Wall Handstand",
+      "rounds": 5,
+      "workSeconds": 60,
+      "restSeconds": 30
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_img_biomech",
+      "parentId": "hs_d21_timer",
+      "type": "image",
+      "driveFileId": "1go5hvQylqgy1Fz0A-QzCbZUcagkeuOvK",
+      "caption": "WHAT IT PROVES",
+      "alt": "WHAT IT PROVES. WRISTS: Carry full bodyweight for a minute. SHOULDERS: Open and strong overhead. SPINE + CORE: Straight, braced, integrated. HIPS: Stacked over the shoulders"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_why",
+      "parentId": "hs_d21_img_biomech",
+      "type": "text",
+      "content": "HOW IT BUILDS YOUR HANDSTAND\nUpper body strength. Pushing strength. Full-body integration.\n• 21 days: Wrists, shoulders, spine and hips rebuilt in order\n• One skill: One move that tests everything at once\n• The ladder: First rung of the frog stand, V-stand, press handstand and one-arm handstand\n\nWHAT IT CHANGES IN YOUR WHOLE BODY\nLearn one strength skill and the whole body changes.\n• Nervous system: Rewired to fire the whole chain together\n• Joints: Wrists, shoulders, spine and hips stronger through their full range\n• Next: The same system takes students to press handstands, muscle ups and beyond"
+    },
+    {
+      "isBranchRoot": true,
+      "id": "hs_d21_cta",
+      "parentId": "hs_d21_why",
+      "type": "cta",
+      "problem": "Look at your Day 1 numbers next to today's.",
+      "agitate": "That's 21 days of one move a day. Now imagine what a plan built for your body does: your weak links, your injuries, your goals, with a coach watching your film and adjusting every week. That's the difference between a protocol and coaching.",
+      "solve": "Our students go from here to press handstands, V-stands and muscle ups. Find out what your path looks like.",
+      "buttonText": "See what's next for your body",
+      "url": "https://www.pacificrimathletics.com/online?src=handstand-protocol",
+      "srcTag": "handstand-protocol-day21"
+    }
+  ],
+  "bumps": {
+    "wrist": {
+      "title": "Bulletproof Wrists",
+      "intro": "Extra wrist work for people whose wrists talk to them. Add one to any day.",
+      "moves": [
+        {
+          "move": "Wrist Rocks and Drops",
+          "clip": "1QkRF1qh4hWZM6tHjni7hGSYYWmbrvseA",
+          "how": "Rock forward over the fingers, then lift and drop the heels of the hands.",
+          "why": "Tendon tolerance for longer holds.",
+          "image": "1TMKyUyxPe-Sm2VK-aeju3VKZNCmE1p5_"
+        }
+      ]
+    },
+    "shoulder": {
+      "title": "Open Shoulders",
+      "intro": "Extra shoulder opening for arms that won't get by the ears.",
+      "moves": [
+        {
+          "move": "Bridge Weight Shift Toward Wall",
+          "clip": "1KZSafi60EMbddA5B0oHBBECnyIvI6tZn",
+          "how": "In a bridge with hands near a wall, shift your shoulders toward the wall.",
+          "why": "The fastest way to open shoulder flexion for the stack.",
+          "image": "1trD1NXkCLQseoDzwZGygH268m6DOz_sS"
+        },
+        {
+          "move": "Standing Lat Stretch with Dowel",
+          "clip": "11D35ajg6vfaQLRedmCoRSkqEJa2Ktc3H",
+          "how": "Hold a dowel overhead and hinge, letting the chest drop between the arms.",
+          "why": "Long lats let the arms reach the ears without arching.",
+          "image": "1Jti9BxRLkbDk7Hv_u9N-7g2X_c3QSaTl"
+        },
+        {
+          "move": "Dowel Shoulder Stretch",
+          "clip": "1orgCRMzlpyD1_j4uub4uUIsYBFizD3q6",
+          "how": "Sit or stand tall holding a dowel or broomstick wide behind your head. Pull the elbows back and down and open the chest. Hold and breathe.",
+          "why": "Opens the front of the shoulders and chest so the arms can get by the ears without arching.",
+          "image": "1OSbTMvU6atClmNS_QDoxYu9k_pHvmtN6"
+        }
+      ]
+    },
+    "hips": {
+      "title": "Open Hips",
+      "intro": "Strength at the end of your hip range for tight hips, knees and lower backs, so your straddle and press stop getting stuck.",
+      "moves": [
+        {
+          "move": "Gargoyle to Hamstring Stretch",
+          "clip": "1DMrxS8F8aAeSypHSGsKMBTk2XeYlCkHy",
+          "how": "Deep squat, then straighten the legs while keeping the hands down.",
+          "why": "Opens the hips and hamstrings for the straddle and the press.",
+          "image": "1vU4Aq-H6euEWyFsAMRyCvdiFAEykm-2W"
+        },
+        {
+          "move": "Deep Pigeon Lunge with Rotation",
+          "clip": "1wpwoUgm3vBYWd1QgmIa7CHA2ClbjrgyZ",
+          "how": "Low lunge, elbow to the floor inside the front foot, then rotate up.",
+          "why": "Hip rotation and thoracic rotation in one move.",
+          "image": "1YPZal6FilL4z2lQMKEpBvroChzuBoRn7"
+        },
+        {
+          "move": "Hip External Rotation Squats",
+          "clip": "16AKIvlhnWHyOYqsmRvcZSaB92C49M-vV",
+          "how": "Wide squat, rotate the knees open under control.",
+          "why": "Rotational strength that protects the knees.",
+          "image": "1ufB7hOZDu0KpHL_AGO4OOTS6XfIgkSYF"
+        }
+      ]
+    }
+  },
+  "settings": {
+    "dripEnabled": false,
+    "waitAmount": 1,
+    "waitUnit": "days",
+    "lockedText": "Unlocks in {time}",
+    "ctaUrl": "https://www.pacificrimathletics.com/online?src=handstand-protocol"
+  },
+  "builtAt": "2026-11-16T23:59:09.981Z",
+  "builtFrom": "tmp/handstand-protocol/build_steps.mjs",
+  "courseVersion": "v2-2026-11-26"
+}
