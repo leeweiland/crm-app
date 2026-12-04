@@ -278,7 +278,7 @@
     apiFetch('/api/scheduling/admin/contact-timezone?' + new URLSearchParams(q)).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
       if (seq !== tzState.seq) return;
       tzState.tz = d?.timezone || 'America/Anchorage';
-      tzState.source = d?.source === 'calendar' ? 'not known -- check with them' : (d?.source ? 'from ' + d.source : '');
+      tzState.source = d?.source === 'calendar' ? 'not known yet -- showing the calendar zone' : (d?.source ? 'from ' + d.source : '');
       repaint();
     });
   }
@@ -756,11 +756,9 @@
       ${s.resched ? `<div class="sp-modal-row"><span class="k">Was</span>${esc(fmtWhen(new Date(s.resched.startAt), s.resched.endAt ? new Date(s.resched.endAt) : null))}</div>` : ''}
       <div class="sp-modal-row"><span class="k">Calendar</span>${esc(et?.name || 'consult')}</div>
       <div class="sp-modal-row"><span class="k">On whose calendar</span>${onHtml}</div>
-      <div class="sp-modal-row"><span class="k">Their timezone${tzSrcHtml()}</span>${tzState.tz ? `<select class="pra-select" id="spTz" style="margin-top:4px;max-width:100%">${tzOptions(tzState.tz)}</select>` : 'Looking up…'}</div>
+      <div class="sp-modal-row"><span class="k">Their timezone${tzSrcHtml()}</span>${tzState.tz ? esc(tzName(tzState.tz) + ' · ' + tzAbbr(tzState.tz)) : 'Looking up…'}</div>
       <div class="sp-modal-row"><span class="k">Their time</span><b class="t" id="spTheirTime">${tzState.tz ? esc(theirWhen(s.pick, new Date(+s.pick + mins * 60000), tzState.tz)) : '…'}</b></div>`;
     const onSel = $('spOn'); if (onSel) onSel.onchange = () => { s.bookOn = onSel.value; };
-    const tzSel = $('spTz');
-    if (tzSel) tzSel.onchange = () => { tzState.tz = tzSel.value; tzState.source = 'set by you'; showConfirm(); };
     ensureTz(s.resched ? 'b:' + s.resched.bookingId : 'c:' + (s.contact?.id || ''), s.resched ? { bookingId: s.resched.bookingId } : { contactId: s.contact?.id || '', eventTypeId: $('spCal').value }, () => { if (s.pick) showConfirm(); });
     $('spConfirmBook').disabled = false;
     $('spConfirmBook').onclick = book;
@@ -872,7 +870,7 @@
         <div class="sp-field" style="flex:.8"><span class="k">Length</span><select class="pra-select" id="spNDur">${durs.map(m => `<option value="${m}">${m} min</option>`).join('')}</select></div>
       </div>
       <div class="sp-field-row" id="spNTzRow" style="display:none">
-        <div class="sp-field"><span class="k">Their timezone<span id="spNTzSrc"></span></span><select class="pra-select" id="spNTz"></select></div>
+        <div class="sp-field"><span class="k">Their timezone<span id="spNTzSrc"></span></span><div id="spNTz" style="font-size:.88rem;padding-top:6px"></div></div>
         <div class="sp-field"><span class="k">Their time</span><b class="t" id="spNTheirTime" style="font-size:.88rem;padding-top:6px"></b></div>
       </div>
       <div class="sp-field"><span class="k">On whose calendar</span><select class="pra-select" id="spNOn"></select></div>
@@ -882,7 +880,6 @@
     $('spNDate').onchange = $('spNDate').oninput = paintNewTz;
     $('spNTime').onchange = $('spNTime').oninput = paintNewTz;
     $('spNDur').addEventListener('change', paintNewTz);
-    $('spNTz').onchange = () => { tzState.tz = $('spNTz').value; tzState.source = 'set by you'; paintNewTz(true); };
     $('spNOn').onchange = () => { s.bookOn = $('spNOn').value; };
     const inp = $('spNSearch'), res = $('spNResults');
     inp.oninput = () => { if (nw.contact) { nw.contact = null; $('spNWrap').classList.remove('picked'); } clearTimeout(nw.timer); nw.timer = setTimeout(newSearch, 220); };
@@ -907,9 +904,8 @@
     row.style.display = show ? '' : 'none';
     if (!show) return;
     $('spNTzSrc').innerHTML = tzSrcHtml();
-    const sel = $('spNTz');
-    if (!tzState.tz) { sel.innerHTML = '<option>Looking up…</option>'; $('spNTheirTime').textContent = '…'; return; }
-    if (keepSelect !== true || sel.value !== tzState.tz) sel.innerHTML = tzOptions(tzState.tz);
+    if (!tzState.tz) { $('spNTz').textContent = 'Looking up…'; $('spNTheirTime').textContent = '…'; return; }
+    $('spNTz').textContent = tzName(tzState.tz) + ' · ' + tzAbbr(tzState.tz);
     const start = new Date(`${$('spNDate').value}T${$('spNTime').value}`);
     $('spNTheirTime').textContent = isNaN(start) ? '' : theirWhen(start, new Date(+start + (+$('spNDur').value) * 60000), tzState.tz);
   }
@@ -983,7 +979,7 @@
     const btn = $('spNGo'); btn.disabled = true; btn.textContent = manual ? 'Creating…' : 'Booking…';
     const r = await apiFetch(manual ? '/api/scheduling/admin/manual-event' : '/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manual
       ? { calendarUserId: on, title, startAt: start.toISOString(), durationMinutes: mins, description: $('spNNotes').value, inviteEmails: invites }
-      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on, inviteEmails: invites, timezone: tzState.tz || undefined }) }).catch(() => null);
+      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on, inviteEmails: invites }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     btn.disabled = false;
     if (!r || !r.ok) { syncNew(false); return toast(d.error || (manual ? 'Could not create the event' : 'Could not book'), true); }
@@ -1035,7 +1031,6 @@
     const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       contactId: s.contact.id, eventTypeId: $('spCal').value,
       startAt: s.pick.toISOString(), durationMinutes: +$('spDur').value, calendarUserId: s.bookOn || s.whos?.[0] || undefined,
-      timezone: tzState.tz || undefined,
     }) }).catch(() => null);
     btn.disabled = false; btn.textContent = s.resched ? 'Reschedule' : 'Book';
     const d = r ? await r.json().catch(() => ({})) : {};
