@@ -19,8 +19,8 @@ export const EXT_COLUMNS_CONFIG_FILE = "crm_ext_columns_config.json";
 export const SOURCES = {
   onlineOptins: { label: "Online opt-ins", desc: "ONLINE LEAD flow runs", field: "emailsOnline", list: "leads" },
   gymOptins: { label: "Gym opt-ins", desc: "GYM LEAD flow runs", field: "emailsGym", list: "leads" },
-  checkoutOptins: { label: "Handstand order-form opt-ins", desc: "Step 1 of the $17 order form (name + email), one per person", field: "checkoutLeads", list: "checkoutLeads" },
-  lowTicketBuyers: { label: "Handstand Protocol buyers", desc: "Paid $17 orders, refunds left out", field: "buyers", list: "buyers" },
+  checkoutOptins: { label: "Handstand order-form opt-ins", desc: "Step 1 of the $27 order form (name + email), one per person", field: "checkoutLeads", list: "checkoutLeads" },
+  lowTicketBuyers: { label: "Handstand Protocol buyers", desc: "Paid $27 orders, refunds left out", field: "buyers", list: "buyers" },
   onlineBookings: { label: "Online calendar bookings", desc: "Bookings on every online CRM calendar (any calendar without \"gym\" in its name), cancelled ones left out", field: "bookings", list: "calls" },
   gymBookings: { label: "Gym calendar bookings", desc: "Bookings on every CRM calendar with \"gym\" in its name, cancelled ones left out", field: "gymBookings", list: "calls" },
   gymApps: { label: "Gym apps", desc: "GYM APPLICATION form submissions (flow runs)", field: "applications", list: "calls" },

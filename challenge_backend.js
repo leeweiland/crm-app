@@ -321,7 +321,7 @@ export function makeAppPassword() {
 // Regular price $27 (bumps $37/$47/$57, bundle $87) since 2026-11-26 (Lee).
 // BLACK_FRIDAY on: $17 (bumps $27/$37/$47, bundle $67) and the pages show
 // $97 -> $27 -> $17. Turn it off to go back to the regular prices.
-export const BLACK_FRIDAY = true;
+export const BLACK_FRIDAY = false;
 const sale = (bf, regular) => (BLACK_FRIDAY ? bf : regular);
 export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: sale(17, 27), regular: 27, anchor: 97 };
 export const BUMPS = [
