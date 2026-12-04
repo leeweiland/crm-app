@@ -60,6 +60,14 @@
   .step-card[data-step-type="sms"] { min-width: 480px; }
   .step-card[data-step-type="goal"] { border-color: var(--pra-green); }
   .step-card.dragging { opacity: .4; }
+  .step-card.drop-before { box-shadow: 0 -4px 0 0 var(--pra-blue); }
+  .step-card.drop-after { box-shadow: 0 4px 0 0 var(--pra-blue); }
+  .chain-arrow-wrap.drop-here::after { content: ''; position: absolute; left: 50%; top: 50%; width: 360px; height: 4px; margin: -2px 0 0 -180px; background: var(--pra-blue); border-radius: 2px; }
+  .add-step-btn.drop-here { border-color: var(--pra-blue); color: var(--pra-blue); background: rgba(0,155,255,0.12); }
+  /* While a step is being dragged every "+" shows, so it can be dropped on one. */
+  .canvas-dragging .insert-step-btn { opacity: 1; }
+  .step-card[data-step-id] { cursor: grab; }
+  .step-card[data-step-id] textarea, .step-card[data-step-id] input, .step-card[data-step-id] select, .step-card[data-step-id] button { cursor: auto; }
   /* "If they reply" branch: hangs off the right of its SMS card, outside the
      main chain, joined by a gray line (same look as the email automations'). */
   .reply-host { position: relative; }
@@ -595,42 +603,83 @@ function renderCanvasContent() {
     pendingInsertAfterId = btn.dataset.insertAfter;
     openModal('typePickerModal');
   });
-  // Drag-and-drop reordering. draggable lives on a dedicated handle (not
-  // the whole card) so dragging/selecting text inside the message textarea
-  // or the delay input still works normally.
-  let dragStepId = null;
-  canvas.querySelectorAll('.step-drag-handle').forEach(handle => {
-    handle.addEventListener('dragstart', (e) => {
-      dragStepId = handle.closest('.step-card').dataset.stepId;
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', dragStepId);
-      handle.closest('.step-card').classList.add('dragging');
+  // Drag-and-drop reordering, same as the email automations: drag a step
+  // (by its handle, or by the card anywhere outside a text field) and drop it
+  // on another card (top half = before, bottom half = after), on a "+"
+  // between steps, or on "+ Add Step" (moves it to the end).
+  let dragStepId = null, dropHit = null;
+  const startDrag = (card, e) => {
+    dragStepId = card.dataset.stepId;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragStepId);
+    card.classList.add('dragging');
+    canvas.classList.add('canvas-dragging');
+  };
+  const clearDrop = () => { if (dropHit) dropHit.el.classList.remove(dropHit.cls); dropHit = null; };
+  const endDrag = () => {
+    clearDrop();
+    canvas.classList.remove('canvas-dragging');
+    canvas.querySelectorAll('.step-card.dragging').forEach(c => c.classList.remove('dragging'));
+    dragStepId = null;
+  };
+  canvas.querySelectorAll('.step-card[data-step-id]').forEach(card => {
+    card.setAttribute('draggable', 'true');
+    card.addEventListener('dragstart', (e) => {
+      // Text fields keep normal selection/dragging -- only the card body moves it.
+      if (e.target.closest && e.target.closest('textarea, input, select') ) { e.preventDefault(); return; }
+      startDrag(card, e);
     });
-    handle.addEventListener('dragend', () => {
-      handle.closest('.step-card').classList.remove('dragging');
-      dragStepId = null;
-    });
+    card.addEventListener('dragend', endDrag);
   });
-  canvas.querySelectorAll('.step-card:not(.reply-card)').forEach(card => {
-    card.addEventListener('dragover', (e) => { if (dragStepId) e.preventDefault(); });
-    card.addEventListener('drop', (e) => {
-      e.preventDefault();
-      const droppedId = dragStepId || e.dataTransfer.getData('text/plain');
-      const targetId = card.dataset.stepId;
-      if (!droppedId || droppedId === targetId) return;
-      const fromIdx = workflow.steps.findIndex(s => s.id === droppedId);
-      if (fromIdx === -1) return;
-      const [moved] = workflow.steps.splice(fromIdx, 1);
-      // Drop above the target's vertical midpoint inserts before it, below
-      // inserts after -- lets a drag land on either side of the hovered card.
-      const rect = card.getBoundingClientRect();
-      const before = (e.clientY - rect.top) < rect.height / 2;
-      let toIdx = workflow.steps.findIndex(s => s.id === targetId);
-      if (!before) toIdx += 1;
-      workflow.steps.splice(toIdx, 0, moved);
-      renderCanvas(); saveDebounced();
-    });
-  });
+  canvas.querySelectorAll('.step-drag-handle').forEach(h => h.setAttribute('draggable', 'false'));
+  // Which gap/card the pointer is over, as {el, cls, toIdx} where toIdx is the
+  // insert position in workflow.steps with the dragged step already removed.
+  function dropAt(e) {
+    const t = e.target;
+    const without = workflow.steps.filter(s => s.id !== dragStepId);
+    const idxAfter = (afterId) => afterId ? without.findIndex(s => s.id === afterId) + 1 : 0;
+    const add = t.closest('#addStepBtn');
+    if (add) return { el: add, cls: 'drop-here', toIdx: without.length };
+    const wrap = t.closest('.chain-arrow-wrap');
+    const ins = wrap && wrap.querySelector('[data-insert-after]');
+    if (ins) {
+      const afterId = ins.dataset.insertAfter;
+      if (afterId === dragStepId) return null; // the gap right below itself
+      return { el: wrap, cls: 'drop-here', toIdx: idxAfter(afterId) }; // '' = the gap above the first step
+    }
+    const card = t.closest('.step-card[data-step-id]');
+    if (card && card.dataset.stepId !== dragStepId) {
+      const r = card.getBoundingClientRect();
+      const before = (e.clientY - r.top) < r.height / 2;
+      const i = without.findIndex(s => s.id === card.dataset.stepId);
+      return { el: card, cls: before ? 'drop-before' : 'drop-after', toIdx: before ? i : i + 1 };
+    }
+    return null;
+  }
+  canvas.ondragover = (e) => {
+    if (!dragStepId) return;
+    const hit = dropAt(e);
+    if (!hit) { clearDrop(); return; }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!dropHit || dropHit.el !== hit.el || dropHit.cls !== hit.cls) { clearDrop(); hit.el.classList.add(hit.cls); }
+    dropHit = hit;
+  };
+  canvas.ondrop = (e) => {
+    if (!dragStepId) return;
+    e.preventDefault();
+    const hit = dropAt(e);
+    const id = dragStepId;
+    endDrag();
+    if (!hit) return;
+    const fromIdx = workflow.steps.findIndex(s => s.id === id);
+    if (fromIdx === -1) return;
+    const [moved] = workflow.steps.splice(fromIdx, 1);
+    workflow.steps.splice(hit.toIdx, 0, moved);
+    if (hit.toIdx === fromIdx) return; // dropped back where it was
+    renderCanvas(); saveDebounced();
+    if (typeof showToast === 'function') showToast('Step moved');
+  };
   // Click straight into a step's delay amount/unit or message to edit -- no
   // popup. Delay changes re-render on blur (to refresh the arrow's seeded
   // insert-default and the "+ Add Step" list); the message body doesn't,
@@ -972,6 +1021,13 @@ window.addEventListener('mousemove', (e) => {
   applyTransform();
 });
 window.addEventListener('mouseup', () => { panning = false; canvasWrap.classList.remove('panning'); });
+// While a step is dragged near the top/bottom edge, pan the canvas so a long
+// sequence's far "+" gaps can be reached (wheel doesn't fire mid-drag).
+canvasWrap.addEventListener('dragover', (e) => {
+  const r = canvasWrap.getBoundingClientRect(), edge = 70;
+  const dy = e.clientY < r.top + edge ? 14 : e.clientY > r.bottom - edge ? -14 : 0;
+  if (dy) { panY += dy; applyTransform(); }
+});
 
 // Ctrl/Cmd+wheel zooms toward the cursor (also what browsers send for a
 // trackpad pinch gesture). Shift+wheel pans horizontally. Plain wheel pans
