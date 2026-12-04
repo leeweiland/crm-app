@@ -606,7 +606,7 @@ function attachLeadContact(lead) {
   const existing = findContactMatchDb(lead.email, "");
   if (existing) return existing.id;
   const contact = {
-    id: randomUUID(), type: "lead", accountName: "", first: lead.first, last: "", email: lead.email, phone: "",
+    id: randomUUID(), type: "lead", accountName: "", first: lead.first, last: lead.last || "", email: lead.email, phone: "",
     status: "", tags: [], listIds: [], customFields: { handstandChallenge: lead.partial ? `Typed email in the order box ${lead.at.slice(0, 10)} (didn't click the button)` : `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
     source: "handstand-challenge", ownerId: null, emailOptOut: false, smsOptOut: false,
     externalIds: { acContactId: null, closeLeadId: null }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -842,7 +842,7 @@ export async function handleChallengeRequest(req, res, url) {
       if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
       if (!first) return sendJson(res, 400, { error: "Please enter your first name." });
       const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
-      const lead = { token: accessToken(), first, email, attr, at: new Date().toISOString() };
+      const lead = { token: accessToken(), first, last: String(body.last || "").trim().slice(0, 60), email, attr, at: new Date().toISOString() };
       try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] lead contact failed:", e.message); }
       const leads = readJson(CHALLENGE_LEADS_FILE, []);
       leads.push(lead);
@@ -876,7 +876,7 @@ export async function handleChallengeRequest(req, res, url) {
     if (req.method === "GET" && leadGet) {
       const lead = readJson(CHALLENGE_LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 8 * 86400000);
       if (!lead) return sendJson(res, 404, { error: "Not found" });
-      return sendJson(res, 200, { first: lead.first, email: lead.email, attr: lead.attr || {} });
+      return sendJson(res, 200, { first: lead.first, last: lead.last || "", email: lead.email, attr: lead.attr || {} });
     }
 
     // Create the PayPal order. The amount is computed here from the ticked
@@ -901,7 +901,7 @@ export async function handleChallengeRequest(req, res, url) {
         application_context: { brand_name: "Pacific Rim Athletics", shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
       }, `hc-create-${ourId}`);
       const attr = withLeadAttr(email, body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {});
-      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr, createdAt: new Date().toISOString() });
+      saveOrder({ id: ourId, paypalOrderId: ppOrder.id, status: "created", email, first, last: String(body.last || "").trim().slice(0, 60) || [...readJson(CHALLENGE_LEADS_FILE, [])].reverse().find(l => l.email === email && l.last)?.last || "", phone: "", bumps, ...(bundle ? { bundle: true } : {}), lines: linesOf(items.slice(1)), total, attr, createdAt: new Date().toISOString() });
       return sendJson(res, 200, { id: ppOrder.id });
     }
 
