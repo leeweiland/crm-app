@@ -16,6 +16,7 @@ import { applyMergeTags } from "./block_editor_shared.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { claimVisitorHistory } from "./tracking_backend.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
+import { resolveContactTimezone } from "./contact_timezone.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
 import { buildGoogleCalendarLink, buildOutlookCalendarLink, buildIcs } from "./calendar_links.js";
 import { clearOptOutsOnEngagement } from "./optin_on_engagement.js";
@@ -1070,6 +1071,28 @@ function formatWhenInZone(date, timeZone) {
 }
 function formatWhenWithZoneName(date, timeZone) {
   return date.toLocaleString("en-US", { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+}
+
+// Staff bookings (Schedule popup): the lead's own timezone, so their
+// confirmation + reminders read in their clock while the staff calendar stays
+// in Alaska (Alexis, 2026-12-04). Staff can pick it by hand (travel); the
+// default is the zone they last chose themselves on a public booking page,
+// then their phone's area code / country code, then the calendar's zone.
+function validTimezone(tz) {
+  const t = String(tz || "").trim();
+  if (!t || t.length > 64) return "";
+  try { new Intl.DateTimeFormat("en-US", { timeZone: t }); return t; } catch { return ""; }
+}
+function guessContactTimezone(contact, fallbackTz) {
+  if (contact?.id) {
+    const mine = readJson(BOOKINGS_FILE, []).filter(b => b.contactId === contact.id && b.timezone && (b.source !== "staff" || b.timezoneChosen))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const tz = validTimezone(mine[0]?.timezone);
+    if (tz) return { timezone: tz, source: mine[0].source === "staff" ? "last booking" : "their last booking" };
+  }
+  const byPhone = resolveContactTimezone(contact?.phone);
+  if (byPhone && validTimezone(byPhone.tz)) return { timezone: byPhone.tz, source: byPhone.source };
+  return { timezone: fallbackTz || "America/Anchorage", source: "calendar" };
 }
 
 // Default layout for a brand-new event type (nothing typed into
@@ -2193,8 +2216,19 @@ export async function handleSchedulingRequest(req, res, url) {
   // reminders, booking_created flows/automations, thread entry), except: the
   // time is booked as picked (staff can see their own calendar), and the
   // Google event goes on the booking staff member's calendar.
+  // The Schedule popup's "Their timezone" default for a lead.
+  if (p === "/api/scheduling/admin/contact-timezone" && req.method === "GET") {
+    const q = new URL(req.url, "http://x").searchParams;
+    const contact = q.get("contactId") ? getContactById(q.get("contactId")) : null;
+    const booking = q.get("bookingId") ? readJson(BOOKINGS_FILE, []).find(b => b.id === q.get("bookingId")) : null;
+    const et = getEventTypes().find(e => e.id === (q.get("eventTypeId") || booking?.eventTypeId));
+    const calTz = et ? eventTypeAvailability(et, resolveCalendarForEventType(et) || {}).timezone : "America/Anchorage";
+    if (booking?.timezone && (booking.source !== "staff" || booking.timezoneChosen)) return sendJson(res, 200, { timezone: booking.timezone, source: "this booking", calendarTimezone: calTz });
+    return sendJson(res, 200, { ...guessContactTimezone(contact || (booking?.contactId ? getContactById(booking.contactId) : null), calTz), calendarTimezone: calTz });
+  }
+
   if (p === "/api/scheduling/admin/bookings" && req.method === "POST") {
-    const { contactId, eventTypeId, startAt, durationMinutes, notes, calendarUserId, inviteEmails } = await readJsonBody(req);
+    const { contactId, eventTypeId, startAt, durationMinutes, notes, calendarUserId, inviteEmails, timezone: pickedTz } = await readJsonBody(req);
     const host = staffCalendarUser(calendarUserId, me);
     if (!host) return sendJson(res, 404, { error: "No such team member" });
     const invites = cleanInviteEmails(inviteEmails);
@@ -2209,7 +2243,9 @@ export async function handleSchedulingRequest(req, res, url) {
     const end = new Date(start.getTime() + minutes * 60000);
     const baseCalendar = resolveCalendarForEventType(et) || {};
     const calendar = { ...baseCalendar, email: host.calendarEmail || host.email };
-    const tz = eventTypeAvailability(et, baseCalendar).timezone;
+    const calTz = eventTypeAvailability(et, baseCalendar).timezone;
+    const chosenTz = validTimezone(pickedTz);
+    const tz = chosenTz || guessContactTimezone(contact, calTz).timezone;
     const name = `${contact.first || ""} ${contact.last || ""}`.trim() || contact.email || contact.phone || "Contact";
     const bookingId = randomUUID();
     const booking = {
@@ -2218,7 +2254,7 @@ export async function handleSchedulingRequest(req, res, url) {
       answers: {}, formAnswers: {}, formAnswerLabels: {},
       startAt: start.toISOString(), endAt: end.toISOString(),
       timezone: tz, status: "confirmed", calendarEventId: null, calendarId: calendar.email, calendarError: null,
-      eventTypeSlug: et.slug, calendarTimezone: tz,
+      eventTypeSlug: et.slug, calendarTimezone: calTz, ...(chosenTz ? { timezoneChosen: true } : {}),
       cancelToken: randomBytes(24).toString("hex"), remindersSent: [],
       bookedBy: me.id, source: "staff", inviteEmails: invites.filter(e => e !== String(contact.email || "").trim().toLowerCase()),
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), cancelledAt: null,
@@ -2229,19 +2265,21 @@ export async function handleSchedulingRequest(req, res, url) {
     bookings.push(booking);
     writeJson(BOOKINGS_FILE, bookings);
     const when = formatWhenInZone(start, tz);
+    const calWhen = formatWhenWithZoneName(start, calTz);
     const by = `${me.first || ""} ${me.last || ""}`.trim() || me.email;
+    const logWhen = tz === calTz ? when : `${calWhen} (their time: ${formatWhenWithZoneName(start, tz)})`;
     logMessage({
       channel: "booking", direction: "outbound", contactId: contact.id,
       sourceType: "booking", sourceId: booking.id,
-      subject: `Booked: ${et.name}`, body: `${when} -- scheduled by ${by}${notes ? `\n\n${notes}` : ""}`,
-      bodyPreview: `${when} -- scheduled by ${by}`.slice(0, 200),
+      subject: `Booked: ${et.name}`, body: `${logWhen} -- scheduled by ${by}${notes ? `\n\n${notes}` : ""}`,
+      bodyPreview: `${logWhen} -- scheduled by ${by}`.slice(0, 200),
       status: "sent",
     });
     fireTrigger("booking_created", { contactId: contact.id, eventTypeId: et.id, bookingId: booking.id });
     fireWorkflowTrigger("booking_created", { contactId: contact.id, eventTypeId: et.id, bookingId: booking.id });
     fireFlowTrigger("booking_created", {
       contactId: contact.id, eventTypeId: et.id, bookingId: booking.id,
-      payload: { "Event Type": et.name, "When": when, "Name": name, "Email": booking.email, "Phone": booking.phone, "Notes": notes || "", "Timezone": tz, "Calendar Time": formatWhenWithZoneName(start, tz), "Scheduled By": by },
+      payload: { "Event Type": et.name, "When": when, "Name": name, "Email": booking.email, "Phone": booking.phone, "Notes": notes || "", "Timezone": tz, "Calendar Time": calWhen, "Scheduled By": by },
     });
     checkConversionGoal("meeting_booked", contact.id);
     sendBookingConfirmation(booking, et, contact).catch(() => {});
@@ -2255,7 +2293,8 @@ export async function handleSchedulingRequest(req, res, url) {
   // and the thread notes the move.
   const reschedMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/reschedule$/);
   if (reschedMatch && req.method === "POST") {
-    const { startAt, durationMinutes, calendarUserId } = await readJsonBody(req);
+    const { startAt, durationMinutes, calendarUserId, timezone: pickedTz } = await readJsonBody(req);
+    const chosenTz = validTimezone(pickedTz);
     const current = readJson(BOOKINGS_FILE, []).find(b => b.id === reschedMatch[1]);
     if (!current) return sendJson(res, 404, { error: "Booking not found" });
     if (current.status !== "confirmed") return sendJson(res, 400, { error: "This booking was canceled" });
@@ -2277,6 +2316,7 @@ export async function handleSchedulingRequest(req, res, url) {
       b.calendarEventId = null; b.calendarId = calendar.email; b.calendarError = null;
       b.guestEventId = null; b.guestCalendarId = null; b.guestCalendarError = null;
       b.remindersSent = [];
+      if (chosenTz) { b.timezone = chosenTz; b.timezoneChosen = true; }
       b.rescheduledAt = new Date().toISOString(); b.rescheduledBy = me.id;
       b.updatedAt = new Date().toISOString();
       return b;
@@ -2284,7 +2324,7 @@ export async function handleSchedulingRequest(req, res, url) {
     if (!updated) return sendJson(res, 500, { error: "Could not save the new time" });
     if (oldEvent.id) deleteCalendarEvent(oldEvent.id, oldEvent.cal).catch(() => {});
     if (oldEvent.gid) deleteCalendarEvent(oldEvent.gid, oldEvent.gcal).catch(() => {});
-    const tz = current.timezone || eventTypeAvailability(et, baseCalendar).timezone;
+    const tz = updated.timezone || eventTypeAvailability(et, baseCalendar).timezone;
     const when = formatWhenInZone(start, tz), was = formatWhenInZone(new Date(current.startAt), tz);
     logMessage({
       channel: "booking", direction: "outbound", contactId: current.contactId,

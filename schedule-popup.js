@@ -106,6 +106,8 @@
   .sp-overlay .sp-modal-row { font-size: .86rem; margin: 6px 0; line-height: 1.4; word-break: break-word; }
   .sp-overlay .sp-modal-row .k { color: var(--pra-dim); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; display: block; }
   .sp-overlay .sp-modal-row b.g { color: #39ff14; }
+  .sp-overlay .sp-modal-row b.t, .sp-overlay .sp-field b.t { color: #5ec8ff; }
+  .sp-overlay .sp-tzsrc { color: var(--pra-dim); font-size: .7rem; font-weight: 500; }
   .sp-overlay .sp-modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
   .sp-overlay .sp-modal-btns .danger { border-color: #ff4d3d !important; color: #ff4d3d !important; background: transparent !important; }
   .sp-overlay .sp-app { margin-top: 12px; border-top: 1px solid var(--pra-border); padding-top: 10px; }
@@ -235,6 +237,52 @@
   const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const sameDay = (a, b) => a.toDateString() === b.toDateString();
   const fmtT = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  // ── The student's timezone (Alexis, 2026-12-04): staff pick a time on
+  // their own (Alaska) calendar; the lead's confirmation + reminders go out
+  // in THEIR zone. Default = the zone they last chose on a booking page, else
+  // their phone's area code; editable for travel. ──────────────────────────
+  const TZ_COMMON = [
+    ['Pacific/Honolulu', 'Hawaii'], ['America/Anchorage', 'Alaska'], ['America/Los_Angeles', 'Pacific (LA, Seattle, Vancouver)'],
+    ['America/Phoenix', 'Arizona'], ['America/Denver', 'Mountain (Denver, Calgary)'], ['America/Chicago', 'Central (Chicago, Dallas)'],
+    ['America/New_York', 'Eastern (New York, Toronto)'], ['America/Halifax', 'Atlantic (Halifax)'], ['America/Puerto_Rico', 'Puerto Rico'],
+    ['America/Mexico_City', 'Mexico City'], ['America/Sao_Paulo', 'Brazil (Sao Paulo)'], ['Europe/London', 'UK / Ireland'],
+    ['Europe/Paris', 'Central Europe (Paris, Berlin)'], ['Europe/Athens', 'Eastern Europe (Athens)'], ['Asia/Dubai', 'Dubai'],
+    ['Asia/Kolkata', 'India'], ['Asia/Bangkok', 'Thailand'], ['Asia/Manila', 'Philippines'], ['Asia/Singapore', 'Singapore'],
+    ['Asia/Tokyo', 'Japan'], ['Asia/Seoul', 'Korea'], ['Australia/Perth', 'Perth'], ['Australia/Sydney', 'Sydney / Melbourne'],
+    ['Pacific/Auckland', 'New Zealand'],
+  ];
+  const tzAbbr = (tz, d = new Date()) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(d).find(p => p.type === 'timeZoneName')?.value || ''; } catch { return ''; } };
+  const tzName = (tz) => (TZ_COMMON.find(z => z[0] === tz)?.[1]) || String(tz || '').replace(/_/g, ' ');
+  function tzOptions(sel) {
+    let all = [];
+    try { all = Intl.supportedValuesOf('timeZone'); } catch {}
+    const common = new Set(TZ_COMMON.map(z => z[0]));
+    const opt = (tz, label) => `<option value="${esc(tz)}"${tz === sel ? ' selected' : ''}>${esc(label)} · ${esc(tzAbbr(tz))}</option>`;
+    const extra = sel && !common.has(sel) && !all.includes(sel) ? opt(sel, tzName(sel)) : '';
+    return `<optgroup label="Common">${TZ_COMMON.map(([tz, l]) => opt(tz, l)).join('')}</optgroup><optgroup label="All timezones">${extra}${all.filter(tz => !common.has(tz)).map(tz => opt(tz, tz.replace(/_/g, ' '))).join('')}</optgroup>`;
+  }
+  const theirWhen = (a, b, tz) => {
+    try {
+      const day = a.toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'short', day: 'numeric' });
+      const t = (d) => d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+      return `${day}, ${t(a)}${b ? ' – ' + t(b) : ''} ${tzAbbr(tz, a)}`;
+    } catch { return ''; }
+  };
+  // Looks up the default once per contact/booking, then calls back to repaint.
+  const tzState = { key: '', tz: '', source: '', seq: 0 };
+  function ensureTz(key, q, repaint) {
+    if (tzState.key === key) return;
+    tzState.key = key; tzState.tz = ''; tzState.source = '';
+    const seq = ++tzState.seq;
+    apiFetch('/api/scheduling/admin/contact-timezone?' + new URLSearchParams(q)).then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+      if (seq !== tzState.seq) return;
+      tzState.tz = d?.timezone || 'America/Anchorage';
+      tzState.source = d?.source === 'calendar' ? 'not known -- check with them' : (d?.source ? 'from ' + d.source : '');
+      repaint();
+    });
+  }
+  const tzSrcHtml = () => tzState.source ? ` <span class="sp-tzsrc">${esc(tzState.source)}</span>` : '';
   const contactName = () => `${s.contact?.first || ''} ${s.contact?.last || ''}`.trim();
 
   let eventTypesCache = null;
@@ -707,8 +755,13 @@
       <div class="sp-modal-row"><span class="k">${s.resched ? 'New time' : 'When'}</span><b class="g">${esc(when)}</b></div>
       ${s.resched ? `<div class="sp-modal-row"><span class="k">Was</span>${esc(fmtWhen(new Date(s.resched.startAt), s.resched.endAt ? new Date(s.resched.endAt) : null))}</div>` : ''}
       <div class="sp-modal-row"><span class="k">Calendar</span>${esc(et?.name || 'consult')}</div>
-      <div class="sp-modal-row"><span class="k">On whose calendar</span>${onHtml}</div>`;
+      <div class="sp-modal-row"><span class="k">On whose calendar</span>${onHtml}</div>
+      <div class="sp-modal-row"><span class="k">Their timezone${tzSrcHtml()}</span>${tzState.tz ? `<select class="pra-select" id="spTz" style="margin-top:4px;max-width:100%">${tzOptions(tzState.tz)}</select>` : 'Looking up…'}</div>
+      <div class="sp-modal-row"><span class="k">Their time</span><b class="t" id="spTheirTime">${tzState.tz ? esc(theirWhen(s.pick, new Date(+s.pick + mins * 60000), tzState.tz)) : '…'}</b></div>`;
     const onSel = $('spOn'); if (onSel) onSel.onchange = () => { s.bookOn = onSel.value; };
+    const tzSel = $('spTz');
+    if (tzSel) tzSel.onchange = () => { tzState.tz = tzSel.value; tzState.source = 'set by you'; showConfirm(); };
+    ensureTz(s.resched ? 'b:' + s.resched.bookingId : 'c:' + (s.contact?.id || ''), s.resched ? { bookingId: s.resched.bookingId } : { contactId: s.contact?.id || '', eventTypeId: $('spCal').value }, () => { if (s.pick) showConfirm(); });
     $('spConfirmBook').disabled = false;
     $('spConfirmBook').onclick = book;
     $('spConfirmCancel').style.display = '';
@@ -818,10 +871,18 @@
         <div class="sp-field"><span class="k">Time</span><input type="time" step="300" class="pra-input" id="spNTime" value="${pad2(start.getHours())}:${pad2(start.getMinutes())}"/></div>
         <div class="sp-field" style="flex:.8"><span class="k">Length</span><select class="pra-select" id="spNDur">${durs.map(m => `<option value="${m}">${m} min</option>`).join('')}</select></div>
       </div>
+      <div class="sp-field-row" id="spNTzRow" style="display:none">
+        <div class="sp-field"><span class="k">Their timezone<span id="spNTzSrc"></span></span><select class="pra-select" id="spNTz"></select></div>
+        <div class="sp-field"><span class="k">Their time</span><b class="t" id="spNTheirTime" style="font-size:.88rem;padding-top:6px"></b></div>
+      </div>
       <div class="sp-field"><span class="k">On whose calendar</span><select class="pra-select" id="spNOn"></select></div>
       <div class="sp-field"><span class="k">Invite</span><input class="pra-input" id="spNInvite" type="text" inputmode="email" autocomplete="off" placeholder="Email addresses, comma separated (optional)"/></div>
       <div class="sp-modal-btns"><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-n="x">Cancel</button><button type="button" class="pra-btn pra-btn-sm" id="spNGo">Book</button></div>`;
-    $('spNType').onchange = () => syncNew(true);
+    $('spNType').onchange = () => { syncNew(true); paintNewTz(); };
+    $('spNDate').onchange = $('spNDate').oninput = paintNewTz;
+    $('spNTime').onchange = $('spNTime').oninput = paintNewTz;
+    $('spNDur').addEventListener('change', paintNewTz);
+    $('spNTz').onchange = () => { tzState.tz = $('spNTz').value; tzState.source = 'set by you'; paintNewTz(true); };
     $('spNOn').onchange = () => { s.bookOn = $('spNOn').value; };
     const inp = $('spNSearch'), res = $('spNResults');
     inp.oninput = () => { if (nw.contact) { nw.contact = null; $('spNWrap').classList.remove('picked'); } clearTimeout(nw.timer); nw.timer = setTimeout(newSearch, 220); };
@@ -831,7 +892,7 @@
       else if (e.key === 'Enter' && nw.results[nw.idx]) { e.preventDefault(); pickNew(nw.results[nw.idx]); }
     };
     res.onmousedown = (e) => { const el = e.target.closest('[data-res]'); if (el) { e.preventDefault(); pickNew(nw.results[+el.dataset.res]); } };
-    $('spNClear').onclick = () => { nw.contact = null; inp.value = ''; $('spNWrap').classList.remove('picked'); inp.focus(); };
+    $('spNClear').onclick = () => { nw.contact = null; inp.value = ''; $('spNWrap').classList.remove('picked'); paintNewTz(); inp.focus(); };
     box.onclick = (e) => { if (e.target.closest('[data-n="x"]')) closeNew(); if (!e.target.closest('#spNWrap')) res.classList.remove('show'); };
     $('spNGo').onclick = createNew;
     $('spNew').onmousedown = (e) => { if (e.target.id === 'spNew') closeNew(); };
@@ -840,6 +901,18 @@
     setTimeout(() => inp.focus(), 30);
   }
   function closeNew() { $('spNew').classList.remove('show'); }
+  function paintNewTz(keepSelect) {
+    const row = $('spNTzRow'); if (!row) return;
+    const show = $('spNType').value !== 'manual' && !!nw.contact;
+    row.style.display = show ? '' : 'none';
+    if (!show) return;
+    $('spNTzSrc').innerHTML = tzSrcHtml();
+    const sel = $('spNTz');
+    if (!tzState.tz) { sel.innerHTML = '<option>Looking up…</option>'; $('spNTheirTime').textContent = '…'; return; }
+    if (keepSelect !== true || sel.value !== tzState.tz) sel.innerHTML = tzOptions(tzState.tz);
+    const start = new Date(`${$('spNDate').value}T${$('spNTime').value}`);
+    $('spNTheirTime').textContent = isNaN(start) ? '' : theirWhen(start, new Date(+start + (+$('spNDur').value) * 60000), tzState.tz);
+  }
   function syncNew(setDur) {
     const manual = $('spNType').value === 'manual';
     $('spNLeadRow').style.display = manual ? 'none' : '';
@@ -889,6 +962,9 @@
     // A gym lead defaults to the gym calendar, an online lead to online.
     const want = /gym/i.test(ct.programType || ''), cur = s.cals.find(e => e.id === $('spNType').value);
     if (ct.programType && cur && isGymCal(cur) !== want) { const et = s.cals.find(e => isGymCal(e) === want); if (et) { $('spNType').value = et.id; syncNew(true); } }
+    tzState.key = '';
+    ensureTz('c:' + ct.id, { contactId: ct.id, eventTypeId: $('spNType').value }, () => paintNewTz());
+    paintNewTz();
   }
   async function createNew() {
     const manual = $('spNType').value === 'manual';
@@ -907,7 +983,7 @@
     const btn = $('spNGo'); btn.disabled = true; btn.textContent = manual ? 'Creating…' : 'Booking…';
     const r = await apiFetch(manual ? '/api/scheduling/admin/manual-event' : '/api/scheduling/admin/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manual
       ? { calendarUserId: on, title, startAt: start.toISOString(), durationMinutes: mins, description: $('spNNotes').value, inviteEmails: invites }
-      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on, inviteEmails: invites }) }).catch(() => null);
+      : { contactId: nw.contact.id, eventTypeId: $('spNType').value, startAt: start.toISOString(), durationMinutes: mins, calendarUserId: on, inviteEmails: invites, timezone: tzState.tz || undefined }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     btn.disabled = false;
     if (!r || !r.ok) { syncNew(false); return toast(d.error || (manual ? 'Could not create the event' : 'Could not book'), true); }
@@ -959,6 +1035,7 @@
     const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       contactId: s.contact.id, eventTypeId: $('spCal').value,
       startAt: s.pick.toISOString(), durationMinutes: +$('spDur').value, calendarUserId: s.bookOn || s.whos?.[0] || undefined,
+      timezone: tzState.tz || undefined,
     }) }).catch(() => null);
     btn.disabled = false; btn.textContent = s.resched ? 'Reschedule' : 'Book';
     const d = r ? await r.json().catch(() => ({})) : {};
