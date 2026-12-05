@@ -256,8 +256,9 @@ export function applyCampaignProgressUpdate(campaignId, sendProgress) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Confirmed live via SES's own GetAccount API: this account's real
-// MaxSendRate is 14/sec (Max24HourSend 50,000) -- the actual ceiling on
-// how fast ANY sender using this account can go. Targeted at 13/sec (a
+// MaxSendRate is 28/sec (Max24HourSend 100,000; was 14/sec + 50,000 until
+// 2026-12-05, when the CRM ran 13/sec + 12 concurrent) -- the actual ceiling on
+// how fast ANY sender using this account can go. Targeted at 26/sec (a
 // hair under, not right up against it).
 // SENDING_CONCURRENCY is NOT "raise this and throughput goes up" --
 // confirmed live raising it 10 -> 20 made real throughput WORSE (5.8/sec
@@ -269,10 +270,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // -- the actual bottleneck is that shared serialized write, not SES's own
 // round-trip latency. Left at a moderate 12 (close to the target rate
 // itself) rather than over-provisioning against a bottleneck concurrency
-// can't fix; the per-batch pad below is what enforces 13/sec once a batch
+// can't fix; the per-batch pad below is what enforces 26/sec once a batch
 // completes faster than its fair share of a second.
-const SENDING_CONCURRENCY = 12;
-const SES_MAX_SEND_RATE = 13;
+const SENDING_CONCURRENCY = 24;
+const SES_MAX_SEND_RATE = 26;
 
 // Split from sendCampaignNow so the actual per-recipient work can run on
 // the background worker thread instead of inline on whichever thread
@@ -408,7 +409,7 @@ export async function runCampaignSendLoop(campaignId) {
         // sends should minimally take at the account's real rate limit,
         // rather than assuming SES call latency alone keeps us under it --
         // a fast batch (SES responding quickly, little else contending)
-        // could otherwise exceed 14/sec and get throttled.
+        // could otherwise exceed 28/sec and get throttled.
         const minBatchMs = (batch.length / SES_MAX_SEND_RATE) * 1000;
         const elapsed = Date.now() - batchStartedAt;
         if (elapsed < minBatchMs) await sleep(minBatchMs - elapsed);
