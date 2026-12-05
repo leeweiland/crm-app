@@ -69,7 +69,9 @@ function campaignSnapshotFields(campaign) {
 // ALONE was enough to qualify. An empty category is skipped entirely
 // (doesn't restrict), so leaving Tags blank while using Lists+Segment still
 // works as expected.
-function resolveRecipients({ listIds, tagIds, segmentId, excludeListIds }) {
+function resolveRecipients({ listIds, tagIds, segmentId, excludeListIds, excludeContacts }) {
+  // Exclude individuals: specific people picked by search in the builder.
+  const excludedIds = new Set((excludeContacts || []).map(x => x && x.id).filter(Boolean));
   const segment = segmentId ? readJson(SEGMENTS_FILE, []).find(s => s.id === segmentId) : null;
   // A segment with a limit is a fixed set of members (segmentMembers), not just a per-contact test.
   const limitedIds = segment && Number(segment.limit) > 0 ? new Set(segmentMembers(segment).map(c => c.id)) : null;
@@ -83,6 +85,7 @@ function resolveRecipients({ listIds, tagIds, segmentId, excludeListIds }) {
   return filterContacts(c => {
     if (c.emailOptOut || !c.email) return false;
     if (excludeListIds?.length && (c.listIds || []).some(id => excludeListIds.includes(id))) return false;
+    if (excludedIds.has(c.id)) return false;
     if (!hasFilters) return true; // no targeting = everyone (minus opt-outs/exclusions above)
     if (listIds?.length && !(c.listIds || []).some(id => listIds.includes(id))) return false;
     if (tagIds?.length && !(c.tags || []).some(id => tagIds.includes(id))) return false;

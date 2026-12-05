@@ -106,6 +106,8 @@
             </div>
             <div class="pra-label" style="margin-top:12px">Exclude lists</div>
             <div class="search-multiselect" id="excludeChips"></div>
+            <div class="pra-label" style="margin-top:12px">Exclude individuals</div>
+            <div class="search-multiselect" id="excludePeople"><div class="ms-chips"></div><input class="pra-input ms-search" type="text" placeholder="Search leads by name, email or phone..." autocomplete="off" data-lpignore="true"/><div class="ms-dropdown"></div></div>
             <div class="pra-muted" style="font-size:.8rem;margin-top:12px" id="recipientCount">— recipients</div>
           </div>
 
@@ -342,6 +344,7 @@ function renderAll() {
   renderSearchableMultiSelect('listChips', allLists, campaign.recipients.listIds, (id) => toggleId(campaign.recipients.listIds, id));
   renderSearchableMultiSelect('tagChips', allTags, campaign.recipients.tagIds, (id) => toggleId(campaign.recipients.tagIds, id));
   renderSearchableMultiSelect('excludeChips', allLists, campaign.recipients.excludeListIds, (id) => toggleId(campaign.recipients.excludeListIds, id));
+  renderExcludePeople();
   const segSel = document.getElementById('segmentSelect');
   segSel.innerHTML = '<option value="">None</option>' + allSegments.map(s => `<option value="${s.id}" ${campaign.recipients.segmentId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
   const fromSel = document.getElementById('fromSelect');
@@ -358,6 +361,42 @@ function defaultFooterLabel() {
   const d = allFooters.find(f => f.isDefault);
   return d ? `${d.name} (default)` : 'No footer';
 }
+// Exclude individuals: search every contact, pick specific people to leave
+// out. Stored as {id, name, email} so the chips can show names without a lookup.
+function renderExcludePeople() {
+  const list = campaign.recipients.excludeContacts || (campaign.recipients.excludeContacts = []);
+  const chipsEl = document.querySelector('#excludePeople .ms-chips');
+  chipsEl.innerHTML = list.map(x => `<span class="tag-pill" title="${escapeHtml(x.email || '')}">${escapeHtml(x.name || x.email || '(no name)')}<button type="button" data-remove="${escapeHtml(x.id)}">&times;</button></span>`).join('');
+  chipsEl.querySelectorAll('[data-remove]').forEach(btn => btn.onclick = () => {
+    campaign.recipients.excludeContacts = list.filter(x => x.id !== btn.dataset.remove);
+    renderAll(); saveDebounced();
+  });
+}
+(function initExcludePeople() {
+  const wrap = document.getElementById('excludePeople');
+  const searchEl = wrap.querySelector('.ms-search'), dropdownEl = wrap.querySelector('.ms-dropdown');
+  let timer = null, seq = 0;
+  const search = async () => {
+    const q = searchEl.value.trim();
+    if (q.length < 2) { dropdownEl.innerHTML = '<div class="ms-option-empty">Type at least 2 letters</div>'; dropdownEl.classList.add('open'); return; }
+    const mySeq = ++seq;
+    const j = await (await fetch(`/api/contacts?q=${encodeURIComponent(q)}&limit=15`)).json().catch(() => ({ contacts: [] }));
+    if (mySeq !== seq) return;
+    const picked = new Set((campaign.recipients.excludeContacts || []).map(x => x.id));
+    const matches = (j.contacts || []).filter(c => !picked.has(c.id));
+    dropdownEl.innerHTML = matches.length ? matches.map(c => `<div class="ms-option" data-id="${escapeHtml(c.id)}" data-name="${escapeHtml([c.first, c.last].filter(Boolean).join(' '))}" data-email="${escapeHtml(c.email || '')}">${escapeHtml([c.first, c.last].filter(Boolean).join(' ') || '(no name)')} <span class="pra-muted" style="font-size:.78rem">${escapeHtml(c.email || c.phone || '')}</span></div>`).join('') : '<div class="ms-option-empty">No matches</div>';
+    dropdownEl.classList.add('open');
+    dropdownEl.querySelectorAll('.ms-option').forEach(opt => opt.onclick = () => {
+      (campaign.recipients.excludeContacts ||= []).push({ id: opt.dataset.id, name: opt.dataset.name, email: opt.dataset.email });
+      opt.remove();
+      renderAll(); saveDebounced();
+      if (!dropdownEl.querySelector('.ms-option')) dropdownEl.innerHTML = '<div class="ms-option-empty">No matches</div>';
+    });
+  };
+  searchEl.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+  searchEl.addEventListener('focus', () => { if (searchEl.value.trim()) search(); });
+  searchEl.addEventListener('blur', () => setTimeout(() => dropdownEl.classList.remove('open'), 150));
+})();
 function toggleId(arr, id) {
   const idx = arr.indexOf(id);
   if (idx === -1) arr.push(id); else arr.splice(idx, 1);
