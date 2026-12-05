@@ -815,6 +815,23 @@
         const qa = f.body.split(/\n{2,}/).map(x => { const k = x.indexOf(': '); return k < 0 ? { q: '', a: x } : { q: x.slice(0, k), a: x.slice(k + 2) }; });
         out.push({ title: String(f.subject || 'Form').replace(/^Form:\s*/, ''), at: f.at, qa });
       }
+      // Old Calendly applications (2026-12-05): the Close import kept
+      // Calendly's "New Event:" notification email, whose Questions section
+      // holds the answers (<strong>question</strong> then the answer).
+      for (const e of state.threadItems.filter(i => i.itemType === 'email' && /^New Event:/i.test(i.subject || '') && String(i.body || '').includes('Questions:'))) {
+        const html = String(e.body);
+        let seg = html.slice(html.indexOf('Questions:'));
+        const stop = seg.search(/View event/i);
+        if (stop > 0) seg = seg.slice(0, stop);
+        const toText = (s, sep) => new DOMParser().parseFromString(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n'), 'text/html').body.textContent.split('\n').map(t => t.trim()).filter(Boolean).join(sep);
+        const qa = [];
+        for (const m of seg.matchAll(/<strong[^>]*>([\s\S]*?)<\/strong>([\s\S]*?)(?=<strong|$)/gi)) {
+          const q = toText(m[1], ' '), a = toText(m[2], ', ');
+          if (q && a) qa.push({ q, a });
+        }
+        const evt = String(e.subject).split(' - ').slice(2).join(' - ').trim();
+        if (qa.length) out.push({ title: 'Calendly' + (evt ? ' · ' + evt : ''), at: e.at, qa });
+      }
       return out.sort((a, b) => new Date(b.at) - new Date(a.at));
     }
     function renderAppPanel() {
