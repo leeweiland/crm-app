@@ -2263,13 +2263,15 @@
       // The right-hand column is one grid column, so the three controls are
       // always the same width (the widest of them, capped at ~half the row).
       const phoneLink = contact?.phone ? `<a class="pra-tel-link" href="tel:${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}" data-call-name="${escapeHtml(`${contact?.first || ''} ${contact?.last || ''}`.trim())}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${contactId}',phone:'${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}',anchorEl:this})">${escapeHtml(contact.phone)}</a>` : '';
+      // Enrolled / On Hold contacts: the button reads Renew / Travel, like chat-app's (Lee, 2026-12-05).
+      function enrollBtnLabel(st) { return /^(ENROLLED|ON HOLD)$/i.test(String(st || '')) ? 'Renew / Travel' : 'Enroll'; }
       const headerHtml = isFull ? `
         <div class="chat-panel-header">
           ${config.onBack ? `<button class="chat-back-btn" id="chatBackBtn" title="Back to chats">&larr;</button>` : ''}
           <span class="chat-panel-name-row">
             <span class="pra-badge pra-badge-${contact?.programType || ''}" id="chatPanelTypeBadge" title="Click to change">${contact?.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
             <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
-            ${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-inline" type="button" title="Enroll / take payment">Enroll</button>` : ''}
+            ${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-inline" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}
           </span>
           <div class="chat-panel-sub">
             <div class="cph-main">
@@ -2286,7 +2288,7 @@
             </div>
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
-            <div class="cph-right cph-enroll">${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">Enroll</button>` : ''}</div>
+            <div class="cph-right cph-enroll">${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}</div>
             <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
@@ -2848,11 +2850,12 @@ See you soon!`;
               statusSel.value = 'ENROLLED';
               statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle('ENROLLED') : '');
               const c = getContact(); if (c) c.status = 'ENROLLED';
-              config.onStatusChanged?.(contactId, 'ENROLLED');
+              relabelEnroll('ENROLLED'); config.onStatusChanged?.(contactId, 'ENROLLED');
             },
           });
         }
         // Header Enroll button (Lee, 2026-12-05): same popup as picking Enrolled.
+        const relabelEnroll = (st) => [container, config.detachedRoot?.()].filter(Boolean).forEach(r => r.querySelectorAll('.cph-enroll-btn').forEach(b => { b.textContent = enrollBtnLabel(st); }));
         [container, config.detachedRoot?.()].filter(Boolean).forEach(r => r.querySelectorAll('.cph-enroll-btn').forEach(b => { b.onclick = (e) => { e.stopPropagation(); openChatEnrollPopup(); }; }));
         // Re-picking Enrolled on an already-Enrolled contact reopens the
         // popup (renewal/travel) -- see crm-nav.js's praMakeEnrolledReselectable.
@@ -2869,7 +2872,7 @@ See you soon!`;
           if (String(status).toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openChatEnrollPopup(); return; }
           if (String(status).toUpperCase() === 'ON HOLD' && window.HoldPopup) {
             statusSel.value = prevStatus || '';
-            window.HoldPopup.open(contactId, { onCommitted: () => { showToast('Status updated'); statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle('ON HOLD') : ''); const c = getContact(); if (c) c.status = 'ON HOLD'; config.onStatusChanged?.(contactId, 'ON HOLD'); } });
+            window.HoldPopup.open(contactId, { onCommitted: () => { showToast('Status updated'); statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle('ON HOLD') : ''); const c = getContact(); if (c) c.status = 'ON HOLD'; relabelEnroll('ON HOLD'); config.onStatusChanged?.(contactId, 'ON HOLD'); } });
             return;
           }
           // Optimistic, same reasoning as inline-edit.js's own status-change
@@ -2884,14 +2887,14 @@ See you soon!`;
             if (c) { c.emailOptOut = true; c.smsOptOut = true; }
             container.querySelectorAll('.chat-optout-pill').forEach(pill => { pill.classList.add('out'); pill.textContent = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'} Opted Out`; });
           }
-          config.onStatusChanged?.(contactId, status);
+          relabelEnroll(status); config.onStatusChanged?.(contactId, status);
           fetch('/api/contacts/' + contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
             .then(r => { if (!r.ok) throw new Error(); })
             .catch(() => {
               e.target.value = prevStatus || '';
               e.target.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle(prevStatus) : '');
               const c2 = getContact(); if (c2) c2.status = prevStatus;
-              config.onStatusChanged?.(contactId, prevStatus);
+              relabelEnroll(prevStatus); config.onStatusChanged?.(contactId, prevStatus);
               showToast('Could not save -- try again', true);
             });
         });
