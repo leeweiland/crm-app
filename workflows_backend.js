@@ -389,7 +389,8 @@ export async function advanceDueWorkflowEnrollments() {
           sourceType: "workflow_step", sourceId: `${workflow.id}:${step.id}`,
           // Optional picture (workflow-detail.html's picker, mms-media.js) --
           // one MMS carries it plus up to 1,600 characters for one price.
-          mediaUrl: step.config.mediaUrl || undefined,
+          // %SHOP_ITEM_IMAGE%: the photo of the first item in their shop cart / order.
+          mediaUrl: (step.config.mediaUrl || "").replace(/%SHOP_ITEM_IMAGE%/gi, contact.customFields?.shopItemImage || "/uploads/getit_20.jpg") || undefined,
         });
         // A transient failure here used to be permanent -- marked the whole
         // enrollment "errored" (no automatic retry) and moved straight past

@@ -135,8 +135,11 @@ window.BlockEditor = (function () {
     if (block.type === 'ai') {
       const body = block.previewText
         ? block.previewText.split(/\n\s*\n/).map(p => `<p>${escHtml(p.trim())}</p>`).join('')
-        : '<p style="color:#888;font-style:italic">AI paragraph -- written for each recipient from their application when the email sends. Select this block and click Preview to see one.</p>';
+        : `<p style="color:#888;font-style:italic">AI paragraph -- written for each recipient from their ${block.source === 'shop' ? 'shop cart / order' : 'application'} when the email sends. Select this block and click Preview to see one.</p>`;
       return `<div${styleAttr(block.style)}><div style="border:1px dashed #b9a6ff;border-radius:6px;padding:4px 10px">${body}</div></div>`;
+    }
+    if (block.type === 'cart') {
+      return `<div${styleAttr(block.style)}><div style="border:1px dashed #9ad0ff;border-radius:6px;padding:14px 10px;text-align:center;color:#888;font-style:italic">${block.show === 'order' ? 'What they bought' : 'What\'s in their cart'}: each product's photo, name and size from the PRA Shop, linked to ${block.show === 'order' ? 'the product in the shop' : 'their checkout'}.</div></div>`;
     }
     if (block.type === 'text') return `<div${styleAttr(block.style)}>${cleanPastedHtml(block.html)}</div>`;
     if (block.type === 'image') {
@@ -523,7 +526,8 @@ window.BlockEditor = (function () {
     });
 
     function newBlock(type) {
-      if (type === 'ai') return { id: uid(), type, prompt: AI_DEFAULT_PROMPT, model: AI_MODELS[0][0], style: {} };
+      if (type === 'ai') return { id: uid(), type, prompt: AI_DEFAULT_PROMPT, model: AI_MODELS[0][0], useVoice: true, style: {} };
+      if (type === 'cart') return { id: uid(), type, show: 'cart', style: {} };
       return type === 'text' ? { id: uid(), type, html: 'New text block', style: {} }
         : type === 'image' ? { id: uid(), type, src: '', link: '', width: 600, style: {}, linkAction: null }
         : { id: uid(), type, text: 'Click here', link: '', style: { textAlign: 'center' }, linkAction: null };
@@ -580,6 +584,7 @@ window.BlockEditor = (function () {
               <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm be-palette-item" draggable="true" data-add="image">${ICON.image} Image</button>
               <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm be-palette-item" draggable="true" data-add="button">${ICON.button} Button</button>
               <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm be-palette-item" draggable="true" data-add="ai" title="A paragraph AI writes for each recipient from their application">${ICON.ai} AI Text</button>
+              <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm be-palette-item" draggable="true" data-add="cart" title="Photos of the PRA Shop items in their cart, or what they bought">${ICON.image} Cart Items</button>
             </div>
           </div>
           <div class="be-style-panel" id="beStylePanel"></div>
@@ -670,12 +675,36 @@ window.BlockEditor = (function () {
           <div class="field"><label class="pra-label">AI model</label>
             <select class="pra-select" id="aiModel">${AI_MODELS.map(([v, l]) => `<option value="${v}" ${(block.model || AI_MODELS[0][0]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
           </div>
+          <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="aiUseVoice" ${block.useVoice === false ? '' : 'checked'}/> <span class="pra-label" style="margin:0">Use my voice/cache</span></label>
+            <div class="pra-muted" style="font-size:.72rem;margin-top:4px">Writes from Lee's own emails and writing (the cache) so it sounds like him.</div>
+          </div>
+          <div class="field"><label class="pra-label">Writes from</label>
+            <select class="pra-select" id="aiSource">
+              <option value="" ${block.source === 'shop' ? '' : 'selected'}>Their application answers</option>
+              <option value="shop" ${block.source === 'shop' ? 'selected' : ''}>Their PRA Shop cart / order</option>
+            </select>
+          </div>
+          <div class="field" id="aiShowField" style="${block.source === 'shop' ? '' : 'display:none'}"><label class="pra-label">Which</label>
+            <select class="pra-select" id="aiShow">
+              <option value="cart" ${block.show === 'order' ? '' : 'selected'}>What they left in their cart</option>
+              <option value="order" ${block.show === 'order' ? 'selected' : ''}>What they bought</option>
+            </select>
+          </div>
           <div class="field"><label class="pra-label">What to write</label>
             <textarea class="pra-input" id="aiPrompt" rows="8" style="resize:vertical">${escHtml(block.prompt || '')}</textarea>
-            <div class="pra-muted" style="font-size:.72rem;margin-top:4px">Uses their application answers (goals, injuries, what they've tried...). Written once per person when the email sends; a test send uses a real sample applicant.</div>
+            <div class="pra-muted" style="font-size:.72rem;margin-top:4px">${block.source === 'shop' ? "Uses the items they picked and each product's description from the store." : "Uses their application answers (goals, injuries, what they've tried...)."} Written once per person when the email sends; a test send uses a real sample ${block.source === 'shop' ? 'shopper' : 'applicant'}.</div>
           </div>
-          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="aiPreviewBtn" style="width:100%">Preview for a real applicant</button>
+          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="aiPreviewBtn" style="width:100%">Preview for a real ${block.source === 'shop' ? 'shopper' : 'applicant'}</button>
           <div class="pra-muted" id="aiPreviewStatus" style="font-size:.74rem;margin-top:6px;min-height:1em"></div>
+        ` : ''}
+        ${block.type === 'cart' ? `
+          <div class="field"><label class="pra-label">Show</label>
+            <select class="pra-select" id="cartShow">
+              <option value="cart" ${block.show === 'order' ? '' : 'selected'}>What they left in their cart (links to their checkout)</option>
+              <option value="order" ${block.show === 'order' ? 'selected' : ''}>What they bought (links to each product)</option>
+            </select>
+            <div class="pra-muted" style="font-size:.72rem;margin-top:4px">From the PRA Shop (Shopify). Use %SHOP_CHECKOUT_URL% for their checkout link and %SHOP_ITEM% for the first item's name.</div>
+          </div>
         ` : ''}
         ${block.type === 'button' ? `
           <div class="field"><label class="pra-label">Button text</label><input class="pra-input" type="text" id="btnText" value="${block.text || ''}"/></div>
@@ -718,18 +747,22 @@ window.BlockEditor = (function () {
         });
       }
       if (block.type === 'button') { bind('btnText', 'text', block); bind('btnLink', 'link', block); }
+      if (block.type === 'cart') stylePanel.querySelector('#cartShow').addEventListener('change', (e) => { block.show = e.target.value; render(); notifyChange(isFooter); });
       if (block.type === 'ai') {
         stylePanel.querySelector('#aiModel').addEventListener('change', (e) => { block.model = e.target.value; notifyChange(isFooter); });
         stylePanel.querySelector('#aiPrompt').addEventListener('input', (e) => { block.prompt = e.target.value; notifyChange(isFooter); });
+        stylePanel.querySelector('#aiUseVoice').addEventListener('change', (e) => { block.useVoice = e.target.checked; notifyChange(isFooter); });
+        stylePanel.querySelector('#aiSource').addEventListener('change', (e) => { if (e.target.value) block.source = e.target.value; else delete block.source; delete block.previewText; render(); renderStylePanel(); notifyChange(isFooter); });
+        stylePanel.querySelector('#aiShow').addEventListener('change', (e) => { block.show = e.target.value; notifyChange(isFooter); });
         const status = stylePanel.querySelector('#aiPreviewStatus');
         stylePanel.querySelector('#aiPreviewBtn').addEventListener('click', async (e) => {
           const btn = e.currentTarget; btn.disabled = true; status.textContent = 'Writing a preview...';
           try {
-            const r = await fetch('/api/email/ai-block-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: block.prompt, model: block.model, segmentId: opts.aiPreviewSegmentId ? opts.aiPreviewSegmentId() : null }) });
+            const r = await fetch('/api/email/ai-block-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: block.prompt, model: block.model, useVoice: block.useVoice !== false, source: block.source || null, show: block.show || null, segmentId: opts.aiPreviewSegmentId ? opts.aiPreviewSegmentId() : null }) });
             const d = await r.json().catch(() => ({}));
             if (!r.ok) { status.textContent = d.error || 'Preview failed'; return; }
             block.previewText = d.text;
-            status.textContent = `Preview for ${d.contactName} (applied ${d.appliedAgo}). Each recipient gets their own.`;
+            status.textContent = block.source === 'shop' ? `Preview for ${d.contactName}, from their shop ${block.show === 'order' ? 'order' : 'cart'}. Each recipient gets their own.` : `Preview for ${d.contactName} (applied ${d.appliedAgo}). Each recipient gets their own.`;
             render(); notifyChange(isFooter);
           } catch { status.textContent = 'Could not reach the server'; }
           finally { btn.disabled = false; }

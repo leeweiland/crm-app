@@ -739,7 +739,7 @@ export async function handleChallengeRequest(req, res, url) {
     }
     if (p === "/api/products/list" && req.method === "GET") {
       if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
-      return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }, ...registeredFunnels().map(f => ({ sku: f.sku, name: f.name }))] });
+      return sendJson(res, 200, { products: [{ sku: PRODUCT.sku, name: PRODUCT.name }, ...registeredFunnels().map(f => ({ sku: f.sku, name: f.name })), { sku: "shop", name: "PRA Shop (clothing, equipment, supplements)" }] });
     }
     // The PRA app's Admin Panel > User Management lists the products sold
     // here and what a purchase / refund does in the CRM (read-only).

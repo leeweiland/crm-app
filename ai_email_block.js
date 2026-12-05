@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 import { dirname } from "path";
 import { readJson, DATA_DIR } from "./auth_backend.js";
 import { retrieveFromCache } from "./data/retrieval.js";
+import { shopContextFor } from "./shop_blocks.js";
 
 // Lee's writing cache (the same one the AI agents draw on): his real emails,
 // newsletters and docs, embedded for retrieval.
@@ -29,6 +30,9 @@ export const AI_BLOCK_MODELS = {
   "claude-haiku-5-5": { label: "Claude Haiku 5.5 (cheapest)", per1k: "≈ $0.50 per 1,000 emails" },
 };
 export const DEFAULT_AI_BLOCK_MODEL = "claude-opus-5-5";
+// Source "shop" (PRA Shop emails): written from what they left in their cart
+// or bought, using each product's own store description.
+export const SHOP_SYSTEM_ADD = `This email goes to someone who shops at the PRA Shop (Pacific Rim Athletics gear: clothing, training equipment, supplements). Write from WHAT THEY PICKED and the product descriptions given (the designs, the story behind them, what the gear is for) -- never invent features, materials, prices or discounts that aren't there. The tone is motivational and inspirational, "let's GET IT" energy: becoming stronger than you were yesterday, repping PRA, training for Strength, Skill, and Sustainability, the next Skill they're going after. No problems, no pain, no agitation, no guilt, no pressure. The application rules above don't apply here: there is no application, so never mention one.`;
 export const DEFAULT_AI_BLOCK_PROMPT = "ONE short paragraph, 3-4 sentences, under 70 words, that sums up their pain points and where they're stuck, from their application: their pain, injuries, what they've tried that hasn't worked. Concise and human -- not a list, and never trivializing what they've been through. No agitating and no solution or pitch -- the rest of the email does that. Don't tell them things about themselves they already know (their job, height, weight, age, where they live). It continues straight from the sentence before it (\"...it looks like you applied 3 months ago and...\"), so start mid-thought, lowercase.";
 
 // ── application fields on the contact ────────────────────────────────────
@@ -81,18 +85,20 @@ Return only the section text.`;
 // of the prompt and costs almost nothing after the first email.
 const VOICE_QUERY = "you're stuck, tight, stiff, in pain, tried everything, wasting years, sitting on the sidelines, your training is off, still can't do the moves you want";
 const cleanChunk = t => String(t || "").split(/To make sure you keep getting these emails|Blessings!\s*\n?\s*(Coach )?Lee/i)[0].trim();
-let voicePack = null;
-async function getVoicePack() {
-  if (voicePack) return voicePack;
+// Shop emails pull the motivational side of his writing instead.
+const SHOP_VOICE_QUERY = "let's get it, become stronger than you were yesterday, train different, Strength Ninja, believe in yourself, all the way to MASTERY, rep Pacific Rim Athletics, the next level, crushing it on the next Skill";
+const voicePacks = {};
+async function getVoicePack(kind = "application") {
+  if (voicePacks[kind]) return voicePacks[kind];
   const seen = new Set(), picked = [];
-  for (const ch of await retrieveFromCache(WRITING_CACHE_PATH, VOICE_QUERY, { topN: 40 })) {
+  for (const ch of await retrieveFromCache(WRITING_CACHE_PATH, kind === "shop" ? SHOP_VOICE_QUERY : VOICE_QUERY, { topN: 40 })) {
     const text = cleanChunk(ch.text), key = text.slice(0, 120);
     if (text.length < 400 || seen.has(key)) continue;
     seen.add(key); picked.push(`--- ${ch.source} ---\n${text}`);
     if (picked.length >= 12) break;
   }
-  voicePack = `REAL EMAILS AND WRITING BY LEE (his voice -- write like this):\n\n${picked.join("\n\n")}`;
-  return voicePack;
+  voicePacks[kind] = `REAL EMAILS AND WRITING BY LEE (his voice -- write like this):\n\n${picked.join("\n\n")}`;
+  return voicePacks[kind];
 }
 // A few more of Lee's passages closest to this person's own problems.
 async function relevantPassages(answers) {
@@ -110,12 +116,22 @@ async function relevantPassages(answers) {
   } catch { return ""; }
 }
 
-export async function generateAiParagraph({ prompt, model, contact }) {
+// useVoice (default on): draw on Lee's writing cache. source "shop": write
+// from their PRA Shop cart/order instead of an application (show: "cart" /
+// "order" / blank = newest).
+export async function generateAiParagraph({ prompt, model, contact, useVoice = true, source, show }) {
   const m = AI_BLOCK_MODELS[model] ? model : DEFAULT_AI_BLOCK_MODEL;
-  const answers = applicationAnswers(contact);
-  const [pack, near] = await Promise.all([getVoicePack().catch(e => { console.error("[ai-block] voice pack:", e.message); return ""; }), relevantPassages(answers)]);
-  const user = `${near}Their application (from our records):\nFirst name: ${contact?.first || "(unknown)"}\nProgram: ${contact?.programType || "(unknown)"}\nApplied: ${appliedAgo(contact)}\n${answers.map(([l, v]) => `${l}: ${String(v).slice(0, 600)}`).join("\n") || "(no application answers on file)"}\n\nWrite this section:\n${prompt || DEFAULT_AI_BLOCK_PROMPT}`;
-  const system = pack ? [{ type: "text", text: SYSTEM }, { type: "text", text: pack, cache_control: { type: "ephemeral" } }] : SYSTEM;
+  const shop = source === "shop";
+  const answers = shop ? [] : applicationAnswers(contact);
+  const voice = useVoice !== false;
+  const [pack, near] = voice
+    ? await Promise.all([getVoicePack(shop ? "shop" : "application").catch(e => { console.error("[ai-block] voice pack:", e.message); return ""; }), shop ? "" : relevantPassages(answers)])
+    : ["", ""];
+  const sys = (shop ? `${SYSTEM}\n${SHOP_SYSTEM_ADD}` : SYSTEM) + (voice ? "" : "\nWrite plainly in a direct, energetic coach's voice.");
+  const user = shop
+    ? `First name: ${contact?.first || "(unknown)"}\n${shopContextFor(contact, show).text || "(nothing from the shop on file -- stay general about PRA gear)"}\n\nWrite this section:\n${prompt || DEFAULT_AI_BLOCK_PROMPT}`
+    : `${near}Their application (from our records):\nFirst name: ${contact?.first || "(unknown)"}\nProgram: ${contact?.programType || "(unknown)"}\nApplied: ${appliedAgo(contact)}\n${answers.map(([l, v]) => `${l}: ${String(v).slice(0, 600)}`).join("\n") || "(no application answers on file)"}\n\nWrite this section:\n${prompt || DEFAULT_AI_BLOCK_PROMPT}`;
+  const system = pack ? [{ type: "text", text: sys }, { type: "text", text: pack, cache_control: { type: "ephemeral" } }] : sys;
   const body = { model: m, max_tokens: 4000, system, messages: [{ role: "user", content: user }], output_config: { effort: "low" } };
   const headers = { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" };
   // Opus/Sonnet 5.5: if a safety classifier declines, the server retries on
@@ -159,13 +175,16 @@ export async function resolveAiBlocks(blocks, { contact, sourceType, sourceId, e
   const out = [];
   for (const b of blocks) {
     if (b.type !== "ai") { out.push(b); continue; }
-    const blockKey = `${b.id}:${createHash("sha1").update(`${b.model || ""}|${b.prompt || ""}|${GENERATOR_VERSION}`).digest("hex").slice(0, 12)}`;
-    if (!contact) { out.push({ id: b.id, type: "text", style: b.style || {}, html: "<p><i>[AI paragraph -- written for each recipient from their application when the real email sends]</i></p>" }); continue; }
+    // Only non-default settings go in the key, so paragraphs already written
+    // stay cached; a new shop cart gets new text.
+    const extra = (b.useVoice === false ? "|novoice" : "") + (b.source === "shop" && contact ? `|shop:${b.show || ""}:${shopContextFor(contact, b.show).hash}` : "");
+    const blockKey = `${b.id}:${createHash("sha1").update(`${b.model || ""}|${b.prompt || ""}|${GENERATOR_VERSION}${extra}`).digest("hex").slice(0, 12)}`;
+    if (!contact) { out.push({ id: b.id, type: "text", style: b.style || {}, html: `<p><i>[AI paragraph -- written for each recipient from their ${b.source === "shop" ? "shop cart / order" : "application"} when the real email sends]</i></p>` }); continue; }
     let text = null;
     try { text = db().prepare("SELECT text FROM ai_block_text WHERE source = ? AND block_id = ? AND contact_id = ?").get(source, blockKey, contact.id)?.text || null; } catch { /* cache is best-effort */ }
     if (!text) {
       try {
-        text = await generateAiParagraph({ prompt: b.prompt, model: b.model, contact });
+        text = await generateAiParagraph({ prompt: b.prompt, model: b.model, contact, useVoice: b.useVoice, source: b.source, show: b.show });
         try { db().prepare("INSERT OR REPLACE INTO ai_block_text (source, block_id, contact_id, text, created_at) VALUES (?, ?, ?, ?, ?)").run(source, blockKey, contact.id, text, new Date().toISOString()); } catch { /* best-effort */ }
       } catch (e) {
         console.error(`[ai-block] ${source} contact ${contact.id}: ${e.message} -- sending without this paragraph`);

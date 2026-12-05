@@ -40,6 +40,7 @@ import { handleUploadsRequest } from "./uploads_backend.js";
 import { handleAdsRequest, startCallsSyncTimer } from "./ads_backend.js";
 import { handleFinancialsRequest, startFinancialsSyncTimer } from "./financials_backend.js";
 import { handleFlowsRequest } from "./flows_backend.js";
+import { handleShopRequest, startShopTicks } from "./shop_backend.js";
 import { handleDuplicatesRequest } from "./duplicates_backend.js";
 import { handleAiAgentsRequest, handleCacheRequest } from "./ai_agents_backend.js";
 import { handleAiActiveRequest } from "./ai_active_backend.js";
@@ -69,6 +70,7 @@ import { seedKickoffFlows } from "./seed_kickoff_flows.js";
 import { seedEnrollFlow } from "./seed_enroll_flow.js";
 import { seedRenewalTravelFlows } from "./seed_renewal_travel_flows.js";
 import { seedCertificateFlow, addCertificateDiscount } from "./seed_certificate_flow.js";
+import { seedShopFlows } from "./seed_shop_flows.js";
 import { syncKickoffFlows } from "./sync_kickoff_flows.js";
 import { runEmailFontSize16Migration } from "./email_font_size_migration.js";
 
@@ -199,6 +201,7 @@ try { seedEnrollFlow(); } catch (e) { console.error("[seed] enroll flow failed (
 try { seedRenewalTravelFlows(); } catch (e) { console.error("[seed] renewal/travel flows failed (non-fatal):", e.message); }
 try { seedCertificateFlow(); } catch (e) { console.error("[seed] certificate flow failed (non-fatal):", e.message); }
 try { addCertificateDiscount(); } catch (e) { console.error("[seed] certificate discount failed (non-fatal):", e.message); }
+try { seedShopFlows(); } catch (e) { console.error("[seed] shop flows failed (non-fatal):", e.message); }
 try { syncKickoffFlows(); } catch (e) { console.error("[sync] kickoff flows failed (non-fatal):", e.message); }
 try { runEmailFontSize16Migration(); } catch (e) { console.error("[migration] email font size failed (non-fatal, will retry next boot):", e.message); }
 
@@ -242,6 +245,7 @@ createServer(async (req, res) => {
   if (await handleFacebookRequest(req, res, url)) return;
   if (await handleGoogleAudienceRequest(req, res, url)) return;
   if (await handleTrackingRequest(req, res, url)) return;
+  if (await handleShopRequest(req, res, url)) return;
   if (await handleProductFunnels(req, res, url)) return;
   if (await handleEnrollPayRequest(req, res, url)) return;
   if (await handleDocusignRequest(req, res, url)) return;
@@ -287,6 +291,7 @@ if (process.env.RAILWAY_ENVIRONMENT) startCallsSyncTimer();
 if (process.env.RAILWAY_ENVIRONMENT) startFinancialsSyncTimer();
 if (process.env.RAILWAY_ENVIRONMENT) startChallengeDailyEmails();
 if (process.env.RAILWAY_ENVIRONMENT) startProductFunnelTicks();
+if (process.env.RAILWAY_ENVIRONMENT) startShopTicks();
 // Pre-computes Reporting's default view in its own process (report_worker.js) so the page opens instantly (production only).
 if (process.env.RAILWAY_ENVIRONMENT) startReportPrewarm();
 

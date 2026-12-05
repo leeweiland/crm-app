@@ -213,6 +213,10 @@ export function applyMergeTags(html, contact) {
     .replace(/%BSP_CHECKOUT_URL%/gi, escTok(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL))
     .replace(/%HCA_ACCESS_URL%/gi, escTok(cf.hcaAccessUrl || DEFAULT_HCA_ACCESS_URL))
     .replace(/%HCA_CHECKOUT_URL%/gi, escTok(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL))
+    // PRA Shop (shop_backend.js): their unfinished checkout, and the first
+    // item in their cart / last order.
+    .replace(/%SHOP_CHECKOUT_URL%/gi, escTok(cf.shopCheckoutUrl || "https://www.pacificrimathletics.com/shop"))
+    .replace(/%SHOP_ITEM%/gi, escTok(cf.shopItem || "your PRA gear"))
     .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }
 

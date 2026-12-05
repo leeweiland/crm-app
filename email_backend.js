@@ -18,6 +18,7 @@ import { recordSendTiming } from "./send_timing.js";
 import { campaignCalendarLinks, applyCalendarLinksToBlocks } from "./calendar_links.js";
 import { completeActiveEnrollments } from "./automation_enrollments_db.js";
 import { resolveAiBlocks, hasAiBlocks, applyAppliedAgo, applicationAnswers, generateAiParagraph } from "./ai_email_block.js";
+import { resolveCartBlocks, hasShopBlocks, pickShopSample } from "./shop_blocks.js";
 import { matchesSegment, segmentMembers } from "./segments_shared.js";
 import { listEnrollments } from "./automation_enrollments_db.js";
 import { getContactMessages } from "./messages_db.js";
@@ -263,7 +264,7 @@ export function tagUnsubscribeLinks(html, contactId, sourceType, sourceId) {
 // sourceType/sourceId match the real send so its AI text is reused there.
 export async function previewEmailForContact({ contact, subject, previewText, blocks, theme, footerTemplateId, sourceType, sourceId }) {
   const errors = [];
-  const b = await resolveAiBlocks(blocks || [], { contact, sourceType, sourceId, errors });
+  const b = resolveCartBlocks(await resolveAiBlocks(blocks || [], { contact, sourceType, sourceId, errors }), contact);
   let html = buildPreheaderHtml(previewText) + renderEmailBody(b, resolveFooterHtml(footerTemplateId, contact?.id), theme);
   html = absolutizeUploadUrls(html, getPublicBaseUrl());
   if (contact) html = applyMergeTags(html, contact);
@@ -443,6 +444,8 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
   // AI Text blocks become this contact's own paragraph (ai_email_block.js).
   const aiBlocks = hasAiBlocks(blocks);
   if (aiBlocks) blocks = await resolveAiBlocks(blocks, { contact, sourceType, sourceId });
+  // Cart Items blocks: this contact's PRA Shop cart / order (shop_blocks.js).
+  blocks = resolveCartBlocks(blocks, contact);
 
   // Minted before the send (not left to logMessage) so it can be baked into
   // the click-tracking redirect below -- /api/email/click looks a click back
@@ -850,11 +853,12 @@ export async function handleEmailRequest(req, res, url) {
   // AI Text block "Preview" in the email designer: writes it once for a real
   // applicant (from the campaign's segment when it has one) without sending.
   if (p === "/api/email/ai-block-preview" && req.method === "POST") {
-    const { prompt, model, segmentId } = await readJsonBody(req);
-    const sample = pickSampleApplicant(segmentId);
-    if (!sample) return sendJson(res, 404, { error: "No contact with application answers found to preview with." });
+    const { prompt, model, segmentId, useVoice, source, show } = await readJsonBody(req);
+    const shopId = source === "shop" ? pickShopSample(show) : null;
+    const sample = source === "shop" ? (shopId ? getContactById(shopId) : null) : pickSampleApplicant(segmentId);
+    if (!sample) return sendJson(res, 404, { error: source === "shop" ? "No contact with a PRA Shop cart or order yet to preview with." : "No contact with application answers found to preview with." });
     try {
-      const text = await generateAiParagraph({ prompt, model, contact: sample });
+      const text = await generateAiParagraph({ prompt, model, contact: sample, useVoice, source, show });
       return sendJson(res, 200, { ok: true, text, contactName: `${sample.first || ""} ${sample.last || ""}`.trim() || sample.email, appliedAgo: applyAppliedAgo("%APPLIEDAGO%", sample) });
     } catch (e) {
       return sendJson(res, 502, { error: `Couldn't write the preview: ${e.message}` });
@@ -873,7 +877,21 @@ export async function handleEmailRequest(req, res, url) {
     let testBlocks = campaignId ? applyCalendarLinksToBlocks(blocks || [], campaignCalendarLinks({ id: campaignId, subject, calendarEvent })) : (blocks || []);
     // AI Text / %APPLIEDAGO%: filled in for one real sample applicant from the
     // campaign's audience, so the test shows what a recipient actually gets.
-    if (hasAiBlocks(testBlocks) || /%APPLIED(AGO|FOR)%/i.test(JSON.stringify(testBlocks))) {
+    // PRA Shop emails (Cart Items block / AI Text from the cart): the newest
+    // real shop contact, so the test shows their photos and their paragraph.
+    let testContactId = null, shopSample = null;
+    if (hasShopBlocks(testBlocks)) {
+      const show = (testBlocks.find(b => b.type === "cart") || testBlocks.find(b => b.type === "ai" && b.source === "shop"))?.show;
+      testContactId = pickShopSample(show);
+    }
+    if (testContactId) {
+      const sample = getContactById(testContactId);
+      if (sample) {
+        testBlocks = resolveCartBlocks(await resolveAiBlocks(testBlocks, { contact: sample, sourceType: "test", sourceId: `${campaignId || "manual"}:${Date.now()}` }), sample)
+          .map(b => b.html ? { ...b, html: applyMergeTags(b.html, sample) } : (b.link ? { ...b, link: applyMergeTags(b.link, sample) } : b));
+        shopSample = sample;
+      }
+    } else if (hasAiBlocks(testBlocks) || /%APPLIED(AGO|FOR)%/i.test(JSON.stringify(testBlocks))) {
       const sample = pickSampleApplicant(segmentId);
       if (sample) {
         testBlocks = (await resolveAiBlocks(testBlocks, { contact: sample, sourceType: "test", sourceId: `${campaignId || "manual"}:${Date.now()}` }))
@@ -881,7 +899,7 @@ export async function handleEmailRequest(req, res, url) {
       }
     }
     const testFrom = fromUserId ? (await import("./campaigns_backend.js")).campaignFromAddress({ fromUserId }) : null;
-    const result = await sendEmail({ to, subject, previewText, blocks: testBlocks, theme, footerTemplateId, contactId: null, sourceType: "manual", sourceId: null, from: testFrom });
+    const result = await sendEmail({ to, subject: shopSample ? applyMergeTags(subject, shopSample) : subject, previewText: shopSample && previewText ? applyMergeTags(previewText, shopSample) : previewText, blocks: testBlocks, theme, footerTemplateId, contactId: null, sourceType: "manual", sourceId: null, from: testFrom });
     if (!result.ok) return sendJson(res, 400, { error: result.reason === "ses_not_configured" ? "Amazon SES isn't configured yet -- add AWS credentials to .env first." : result.reason });
     return sendJson(res, 200, { ok: true });
   }
