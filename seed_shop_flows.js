@@ -35,14 +35,14 @@ const image = (src, link, width) => ({ id: randomUUID(), type: "image", src, lin
 const email = (subject, previewText, blocks) => ({ type: "send_email", config: { subject, previewText, blocks, theme: THEME, footerTemplateId: FOOTER_ONLINE_LEE } });
 const wait = (amount, unit = "days") => ({ type: "wait", config: { amount, unit } });
 
-const CART_AI = (angle) => `ONE short paragraph, 2-3 sentences, under 55 words, about the gear they left in their cart, built from its product description: the design and the story behind it, and what it's made for in training. ${angle} Motivational and fun. If there are several items, focus on the one that stands out and name the rest in passing. Don't mention the cart, checkout, price or a discount -- the rest of the email does that. Start with a capital letter.`;
-const ORDER_AI = (angle) => `ONE short paragraph, 2-3 sentences, under 55 words, about what they just bought, built from its product description: the design and the story behind it, and what it's made for in training. ${angle} Motivational, let's GET IT energy. If there are several items, focus on the one that stands out and name the rest in passing. Don't mention price, shipping times or a discount -- the rest of the email does that. Start with a capital letter.`;
+const CART_AI = (angle) => `ONE short paragraph, 2-3 sentences, under 55 words, about the gear they left in their cart, built from its product description: the design and the story behind it, and what it's made for in training. ${angle} Motivational and fun. If there are several items, focus on the one that stands out and name the rest in passing. Don't mention the cart, checkout, price or a discount, and don't end on "let's GET IT" -- the rest of the email does that. Name the Skills themselves, never "kicking up", "working on" or "chasing". Start with a capital letter.`;
+const ORDER_AI = (angle) => `ONE short paragraph, 2-3 sentences, under 55 words, about what they just bought, built from its product description: the design and the story behind it, and what it's made for in training. ${angle} Motivational, let's GET IT energy. If there are several items, focus on the one that stands out and name the rest in passing. Don't mention price, shipping times or a discount, and don't end on "let's GET IT" -- the rest of the email does that. Name the Skills themselves, never "kicking up", "working on" or "chasing". Start with a capital letter.`;
 
 function checkoutEmails() {
   return [
     email("still in your cart", "saved right where you left it...", [
       text("%FIRSTNAME%", "Your cart is still saved right where you left it..."),
-      ai(CART_AI("Make them picture training in it."), "cart"),
+      ai(CART_AI("Open with the design and its story, and make them picture training in it."), "cart"),
       cart("cart"),
       button("Finish My Order NOW", "%SHOP_CHECKOUT_URL%"),
       text("Everything in the PRA Shop is something we use in our own training, at the Training Lab right here in Anchorage and online.", "Let's GET IT!"),
@@ -50,7 +50,7 @@ function checkoutEmails() {
     wait(1),
     email("train different", "the foundation of how we train...", [
       text("%FIRSTNAME%", "Train Different.", "It's the foundation of how we train. Strength, Skill, and Sustainability over reps, sets, and higher weights. Handstands, V Stands, and Muscle Ups over the same old routine."),
-      ai(CART_AI("Tie what they picked to training different: Strength, Skill, and Sustainability and the cool Skills it's made for."), "cart"),
+      ai(CART_AI("Focus on the Skills and the training it's made for (Handstands, Powermoves, Flips, Aerial, whatever its description names), tied to training different. Never open with or quote the description's first line."), "cart"),
       text("And it's a whole lot more fun when your gear is made for it..."),
       cart("cart"),
       button("Grab My Gear TODAY", "%SHOP_CHECKOUT_URL%"),
@@ -59,7 +59,7 @@ function checkoutEmails() {
     wait(2),
     email("stronger than yesterday", "be it physical strength...or mental strength", [
       text("%FIRSTNAME%", "Become Stronger Than You Were Yesterday.", "Be it physical strength...or mental strength.", "Sometimes it's a brand new Skill. Sometimes it's 1 more second in your Handstand. Sometimes it's just showing up and training when you didn't feel like it."),
-      ai(CART_AI("Tie what they picked to becoming stronger than they were yesterday."), "cart"),
+      ai(CART_AI("Focus on who they become when they train in it, stronger than they were yesterday, one Skill at a time. Never open with or quote the description's first line, and don't list its features again."), "cart"),
       cart("cart"),
       button("Finish My Order And Let's GET IT", "%SHOP_CHECKOUT_URL%"),
       text("Your cart is saved right here whenever you're ready.", "P.S. Hit reply and tell me: what's 1 Skill you're going after next!?!"),
@@ -80,7 +80,7 @@ function orderEmails() {
     wait(4),
     email("become that thing", "when you identify with something...", [
       text("%FIRSTNAME%", "When you identify with something, you begin to become that thing."),
-      ai(ORDER_AI("Picture their first training session in it: upside down in Handstands, on the bar, flipping, whatever it's made for."), "order"),
+      ai(ORDER_AI("Picture their first training session in it: upside down in Handstands, on the bar, flipping, whatever it's made for. Never open with or quote the description's first line."), "order"),
       text("So when your gear shows up, put it on and train in it. Handstands, Pullups, Rolls, Flips...whatever your next Skill is.", "And your 20% off with code GETIT is still good for your next order."),
       button("Use Code GETIT For 20% Off", SHOP),
       text("P.S. Hit reply and tell me: what's 1 Skill you're going after in your new gear!?!"),
