@@ -223,6 +223,9 @@ createServer(async (req, res) => {
   // once they've handled a request — server.js is just the dispatch chain
   // plus the static-file fallback below. Adding a feature (Phase 2+) means
   // adding one more line here, nothing else changes.
+  // pay.pacificrimathletics.com is only for payment links: its bare
+  // address goes to the website, never the CRM login.
+  if (/^pay\./i.test(String(req.headers.host || "")) && (url.pathname === "/" || url.pathname === "/login.html")) { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
   if (await handleWebhookRelayRequest(req, res, url)) return;
   if (await handleBulkDrainTriggerRequest(req, res, url)) return;
   if (await handleAuthRequest(req, res, url)) return;

@@ -29,6 +29,30 @@ const KURV_API = "https://api.kurv.app";
 const DETAIL_KEYS = ["venmo", "wiseLink", "wiseDetails", "zelle", "bank"];
 
 const publicBase = () => String(process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "https://crm-app-production-eb8f.up.railway.app").replace(/\/+$/, "");
+// Payment links go out on our own domain (Lee, 2026-12-05): pay.pacificrimathletics.com
+// is a Railway custom domain on this same service. Until its DNS + certificate
+// are live, links fall back to the Railway address; the switch happens by
+// itself once /pay/_ping answers through the new domain (checked at most
+// once a minute, only when a link is made).
+const PAY_DOMAIN = String(process.env.PAY_PUBLIC_URL || "https://pay.pacificrimathletics.com").replace(/\/+$/, "");
+let payDomainOk = false, payDomainCheckedAt = 0;
+async function payBase() {
+  if (!payDomainOk && Date.now() - payDomainCheckedAt > 60000) {
+    payDomainCheckedAt = Date.now();
+    try { const r = await fetch(`${PAY_DOMAIN}/pay/_ping`, { signal: AbortSignal.timeout(4000) }); payDomainOk = r.status === 204; } catch { /* not live yet */ }
+  }
+  return payDomainOk ? PAY_DOMAIN : publicBase();
+}
+// Short link code: 7 letters/digits (62^7 ~ 3.5 trillion), never reused.
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+function newPayToken() {
+  const used = new Set(readRecords().map(r => r.token));
+  for (;;) {
+    const b = randomBytes(7);
+    const t = Array.from(b, x => CODE_CHARS[x % CODE_CHARS.length]).join("");
+    if (!used.has(t)) return t;
+  }
+}
 const money = (n) => Number(n || 0).toFixed(2);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nowIso = () => new Date().toISOString();
@@ -256,7 +280,8 @@ export async function handleEnrollPayRequest(req, res, url) {
   const p = url.pathname;
 
   // Public: the buyer's payment page + its order/capture calls.
-  const pm = /^\/pay\/([A-Za-z0-9_-]{16,64})(\/order|\/capture)?\/?$/.exec(p);
+  if (p === "/pay/_ping") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
+  const pm = /^\/pay\/([A-Za-z0-9_-]{6,64})(\/order|\/capture)?\/?$/.exec(p);
   if (pm) {
     const rec = readRecords().find(r => r.token === pm[1] && r.processor === "paypal");
     if (!rec) { res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }); res.end("<p style='font-family:sans-serif'>This payment link is no longer valid.</p>"); return true; }
@@ -333,8 +358,8 @@ export async function handleEnrollPayRequest(req, res, url) {
       if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
       if (!(amt > 0)) return sendJson(res, 400, { error: "Enter the amount first" });
       if (!["paypal", "kurv"].includes(processor)) return sendJson(res, 400, { error: "Links are only for PayPal and Kurv" });
-      const rec = { id: randomUUID(), token: randomBytes(18).toString("base64url"), contactId, processor, method: "link", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "sent", snapshot: cleanSnapshot(snapshot), createdAt: nowIso(), sentAt: nowIso() };
-      rec.url = processor === "paypal" ? `${publicBase()}/pay/${rec.token}` : await createKurvLink(rec);
+      const rec = { id: randomUUID(), token: newPayToken(), contactId, processor, method: "link", amount: amt, program: String(program || "").slice(0, 120), name: [contact.first, contact.last].filter(Boolean).join(" "), first: contact.first || "", by: staffName(me), byId: me.id, status: "sent", snapshot: cleanSnapshot(snapshot), createdAt: nowIso(), sentAt: nowIso() };
+      rec.url = processor === "paypal" ? `${await payBase()}/pay/${rec.token}` : await createKurvLink(rec);
       addRecord(rec);
       return sendJson(res, 200, { ok: true, payment: publicRec(rec) });
     }
