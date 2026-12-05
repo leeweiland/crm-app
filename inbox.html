@@ -1027,6 +1027,17 @@ async function loadConversations(quiet) {
     if (stillThere) selectConversation(stillThere, true);
   }
 }
+// Opens a contact's thread in place (no page load). crm-nav.js uses this for
+// notification taps while a CRM call is live -- reloading the page would end
+// the call, since the call lives in this page.
+window.openInboxContact = async function (id) {
+  if (!id) return;
+  const match = conversations.find(c => c.contactId === id);
+  if (match) { selectConversation(match); return; }
+  const r = await fetch('/api/contacts/' + encodeURIComponent(id));
+  const contact = r.ok ? (await r.json()).contact : null;
+  if (contact) selectConversation({ key: contact.id, contactId: contact.id, contact, displayName: `${contact.first} ${contact.last}`.trim(), lastAt: null, unreadCount: 0 });
+};
 // Scroll-triggered -- fetches the next page under the SAME filter/sort/
 // search and appends it, rather than re-rendering everything (which would
 // also reset scroll position right as the user is scrolling).

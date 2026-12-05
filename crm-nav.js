@@ -1,3 +1,12 @@
+// Open a contact's Inbox thread. During a live CRM call (call-popup.js) a page
+// load would hang the call up, so on the Inbox page it opens in place instead.
+function openContactKeepingCall(id) {
+  if (window.CallPopup?.isInCall?.() && location.pathname === "/inbox.html" && window.openInboxContact) {
+    window.openInboxContact(id);
+    return;
+  }
+  location.href = id ? "/inbox.html?contact=" + encodeURIComponent(id) : "/inbox.html";
+}
 // PRA Inbox Android app = a Capacitor shell around /inbox.html whose
 // WebView user agent carries "PRAInboxApp" (capacitor.config.json's
 // appendUserAgent). Set before anything else so the nav filter below and
@@ -606,7 +615,7 @@ if (window.crmAppMode) (function () {
     // Tapped a notification: open that contact's thread.
     P.addListener("pushNotificationActionPerformed", a => {
       const id = a?.notification?.data?.contactId;
-      location.href = id ? "/inbox.html?contact=" + encodeURIComponent(id) : "/inbox.html";
+      openContactKeepingCall(id);
     });
     // Refresh the token every launch (FCM can rotate it), unless switched off.
     // First launch turns notifications on by default (asks permission once).
@@ -677,7 +686,7 @@ if (window.crmAppMode) (function () {
       el.onclick = (e) => {
         const id = el.dataset.id, contact = el.dataset.contact;
         if (e.target.closest(".fs-x")) { e.stopPropagation(); dismiss([id]); return; }
-        dismiss([id]).finally(() => { if (contact) location.href = "/inbox.html?contact=" + encodeURIComponent(contact); });
+        dismiss([id]).finally(() => { if (contact) openContactKeepingCall(contact); });
       };
     });
     const more = box.querySelector(".fs-more");

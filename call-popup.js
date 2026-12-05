@@ -197,6 +197,7 @@ window.CallPopup = (function () {
   }
   function minimize() { st.minimized = true; if (!bubbleEl) buildBubble(); render(); }
   function expand() { st.minimized = false; render(); }
+  let hangupListening = false;
   function hangUp() { if (activeCall) activeCall.disconnect(); else finish("Call ended"); }
 
   // Earpiece vs loudspeaker (app only). Re-applied on ringing/answer because
@@ -245,7 +246,12 @@ window.CallPopup = (function () {
         });
       }
       const n = nativeAudio();
-      if (n) await n.start({ speaker: st.speaker }).catch(() => {});
+      if (n) {
+        // App builds with the call service: an "On a call" notification keeps
+        // the call alive outside the app; its Hang up button lands here.
+        if (!hangupListening && n.addListener) { hangupListening = true; try { n.addListener("hangup", () => hangUp()); } catch {} }
+        await n.start({ speaker: st.speaker, name: st.name || prettyPhone(st.phone) }).catch(() => {});
+      }
       const call = await device.connect({ params: { To: phone, ContactId: contactId || "", FromUserId: c.myIdentity || "" } });
       activeCall = call;
       call.on("ringing", () => { st.statusText = "Ringing…"; applyRoute(); render(); });
