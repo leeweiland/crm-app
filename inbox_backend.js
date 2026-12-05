@@ -501,7 +501,7 @@ export async function handleInboxRequest(req, res, url) {
     const typeFilter = url.searchParams.get("type") || "";
     const ownerFilter = url.searchParams.get("owner") || ""; // a user id, "unassigned", or "" (no filter)
     const bucket = url.searchParams.get("filter") || "all"; // all|done|unresponded|archived|favorites|everyContact
-    const sortDir = url.searchParams.get("sort") === "oldest" ? "oldest" : "newest";
+    const sortDir = ["newest", "oldest"].includes(url.searchParams.get("sort")) ? url.searchParams.get("sort") : "recent"; // recent = last activity; newest/oldest = date added
     const search = (url.searchParams.get("search") || "").trim().toLowerCase();
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit"), 10) || 40));
     const offset = Math.max(0, parseInt(url.searchParams.get("offset"), 10) || 0);
@@ -614,8 +614,14 @@ export async function handleInboxRequest(req, res, url) {
     if (ownerFilter === "unassigned") rows = rows.filter(c => !c.contact?.ownerId);
     else if (ownerFilter) rows = rows.filter(c => c.contact?.ownerId === ownerFilter);
 
+    const addedMs = c => { const v = c.contact?.firstSeenAt || c.contact?.createdAt; return v ? new Date(v).getTime() : null; };
     rows.sort((a, b) => {
       if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      if (sortDir === "newest" || sortDir === "oldest") {
+        const x = addedMs(a), y = addedMs(b);
+        if (x == null || y == null) return (x == null) - (y == null);
+        return sortDir === "oldest" ? x - y : y - x;
+      }
       // Never-replied threads (lastInboundAt: null) sort after every thread
       // that has a real reply, oldest of the never-replied group last.
       if (!a.lastInboundAt || !b.lastInboundAt) {

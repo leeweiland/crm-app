@@ -405,8 +405,9 @@
               <option value="unassigned">Unassigned</option>
             </select>
             <select class="pra-select" id="convoSortSelect">
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
+              <option value="recent">Most recent</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
             </select>
           </div>
           <div class="convo-list" id="chatSidebarList"></div>
@@ -583,7 +584,7 @@ let composeReplyTo = null; // set by an email bubble's Reply button; { subject, 
 let currentUser = null, teamUsers = [];
 // The All Contacts/All/Unresponded/... dropdown reopens on the last choice (Lee 2026-11-23).
 const CONVO_FILTER_KEY = 'inbox.convoFilter';
-let convoFilter = (() => { try { const v = localStorage.getItem(CONVO_FILTER_KEY); return ['everyContact','all','unresponded','done','favorites','archived','hidden'].includes(v) ? v : 'unresponded'; } catch { return 'unresponded'; } })(), convoSort = 'newest', convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
+let convoFilter = (() => { try { const v = localStorage.getItem(CONVO_FILTER_KEY); return ['everyContact','all','unresponded','done','favorites','archived','hidden'].includes(v) ? v : 'unresponded'; } catch { return 'unresponded'; } })(), convoSort = (() => { try { const v = localStorage.getItem('pra.inbox.convoSort'); return ['recent','newest','oldest'].includes(v) ? v : 'recent'; } catch { return 'recent'; } })(), convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
 // Multi-select -- ctrl/cmd+click toggles a row, shift+click selects the
 // range since the last-clicked row (selectAnchorKey), then right-click
 // opens the SAME context menu but acting on every selected row instead of
@@ -946,7 +947,7 @@ function convoQueryParams(offset) {
   if (convoStatus) params.set('status', convoStatus);
   if (convoType) params.set('type', convoType);
   if (convoOwner) params.set('owner', convoOwner === 'me' ? (window.crmMe?.id || '') : convoOwner);
-  if (convoSort && convoSort !== 'newest') params.set('sort', convoSort);
+  if (convoSort && convoSort !== 'recent') params.set('sort', convoSort);
   if (convoSearchQuery.trim()) params.set('search', convoSearchQuery.trim());
   params.set('limit', CONVO_PAGE_SIZE);
   params.set('offset', offset);
@@ -1345,7 +1346,8 @@ document.getElementById('convoSearchInput').addEventListener('input', (e) => {
 });
 document.getElementById('convoFilterSelect').value = convoFilter;
 document.getElementById('convoFilterSelect').addEventListener('change', (e) => { convoFilter = e.target.value; try { localStorage.setItem(CONVO_FILTER_KEY, convoFilter); } catch {} loadConversations(); });
-document.getElementById('convoSortSelect').addEventListener('change', (e) => { convoSort = e.target.value; loadConversations(); });
+document.getElementById('convoSortSelect').value = convoSort;
+document.getElementById('convoSortSelect').addEventListener('change', (e) => { convoSort = e.target.value; try { localStorage.setItem('pra.inbox.convoSort', convoSort); } catch {} loadConversations(); });
 document.getElementById('convoChannelSelect').addEventListener('change', (e) => { convoChannel = e.target.value; loadConversations(); });
 document.getElementById('convoStatusSelect').addEventListener('change', (e) => { convoStatus = e.target.value; loadConversations(); });
 document.getElementById('convoTypeSelect').addEventListener('change', (e) => { convoType = e.target.value; loadConversations(); });

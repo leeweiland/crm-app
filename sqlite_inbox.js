@@ -702,13 +702,21 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // confirmed via EXPLAIN QUERY PLAN this uses idx_sort_default for the
   // pinned+last_inbound_at_ms part and only needs a (cheap, small-group)
   // temp sort for that last tie-break column, not a full-table one.
-  const dir = sortDir === "oldest" ? "ASC" : "DESC";
-  // A search ignores pins and puts name matches first, each by recency, so
-  // "anthony" shows the most recently active Anthony on top (Lee, 2026-11-24).
-  // Search result sets are small, so the extra sort term costs nothing.
-  const orderSql = search
-    ? `ORDER BY (LOWER(display_name) LIKE :search) DESC, last_inbound_at_ms ${dir}, last_at_ms ${dir}`
-    : `ORDER BY pinned DESC, last_inbound_at_ms ${dir}, last_at_ms ${dir}`;
+  // Sort dropdown (Lee, 2026-12-05): "recent" = last activity (the old
+  // default), "newest"/"oldest" = when the contact was added (its "Since"
+  // date, falling back to created_at). The date-added sort is a correlated
+  // lookup, not an index walk -- measured ~0.6s on All Chats, fine for an
+  // opt-in sort; "recent" keeps its indexed fast path.
+  const firstSort = search ? "(LOWER(display_name) LIKE :search) DESC" : "pinned DESC";
+  let orderSql;
+  if (sortDir === "newest" || sortDir === "oldest") {
+    const added = "(SELECT COALESCE(first_seen_at, created_at) FROM contacts_idx WHERE id = conversations.contact_id)";
+    orderSql = `ORDER BY ${firstSort}, (${added} IS NULL), ${added} ${sortDir === "oldest" ? "ASC" : "DESC"}, last_at_ms DESC`;
+  } else {
+    // A search ignores pins and puts name matches first, each by recency, so
+    // "anthony" shows the most recently active Anthony on top (Lee, 2026-11-24).
+    orderSql = `ORDER BY ${firstSort}, last_inbound_at_ms DESC, last_at_ms DESC`;
+  }
 
   const total = db.prepare(`SELECT COUNT(*) as n FROM conversations ${whereSql}`).get(params).n;
   // LIMIT/OFFSET as bound params (rather than literal ints) defeats SQLite's
@@ -818,12 +826,15 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
     if (digits.length >= 4) params.digits = `%${digits}%`;
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const dir = sortDir === "oldest" ? "ASC" : "DESC";
-  // Newest-CONTACT-first (contacts_idx.created_at), not newest-message --
-  // most rows here have no message at all to sort by. Closest equivalent
-  // to the normal buckets' "Newest first" for a bucket that's fundamentally
-  // about contacts, not conversations.
-  const orderSql = `ORDER BY ci.created_at ${dir}`;
+  // Same three sorts as the other buckets (Lee, 2026-12-05): "recent" = last
+  // activity, contacts with no messages last; "newest"/"oldest" = date added
+  // ("Since" date, falling back to created_at). A search puts name matches
+  // first, so "damon" shows the most recently active Damon on top.
+  const nameFirst = search ? "(LOWER(COALESCE(ci.first,'') || ' ' || COALESCE(ci.last,'')) LIKE :search) DESC, " : "";
+  const added = "COALESCE(ci.first_seen_at, ci.created_at)";
+  const orderSql = sortDir === "newest" || sortDir === "oldest"
+    ? `ORDER BY ${nameFirst}(${added} IS NULL), ${added} ${sortDir === "oldest" ? "ASC" : "DESC"}`
+    : `ORDER BY ${nameFirst}c.last_inbound_at_ms DESC, c.last_at_ms DESC, ${added} DESC`;
 
   const total = db.prepare(`SELECT COUNT(*) as n FROM contacts_idx ci ${whereSql}`).get(params).n;
   const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit) || 40));
