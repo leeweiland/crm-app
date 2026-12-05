@@ -17,6 +17,13 @@ const STORE_PRODUCTS_URL = "https://2emxpy-kg.myshopify.com/products.json?limit=
 export const shopRecordFor = contactId => (contactId && readJson(SHOP_CARTS_FILE, {})[contactId]) || null;
 export const hasShopBlocks = blocks => (blocks || []).some(b => b.type === "cart" || (b.type === "ai" && b.source === "shop"));
 export const productUrl = handle => handle ? `${SHOP_URL}?p=${encodeURIComponent(handle)}` : SHOP_URL;
+// The shop's own product link with their size picked ("Black / L" -> L, "10" -> 10), for texts.
+const SIZE_RE = /^(XXS|XS|S|M|L|XL|XXL|[2-6]XL|\d{1,2}T?|\d{1,2}\/\d{1,2})$/i;
+export function itemLink(item) {
+  if (!item?.handle) return SHOP_URL;
+  const size = String(item.variant || "").split("/").map(s => s.trim()).find(s => SIZE_RE.test(s));
+  return `https://www.pacificrimathletics.com/shop?p=${encodeURIComponent(item.handle)}${size ? `&size=${encodeURIComponent(size)}` : ""}`;
+}
 
 // The store's public product list (same one the website shop reads), for
 // photos, handles and descriptions. Kept an hour in memory.

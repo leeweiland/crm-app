@@ -216,6 +216,7 @@ export function applyMergeTags(html, contact) {
     // PRA Shop (shop_backend.js): their unfinished checkout, and the first
     // item in their cart / last order.
     .replace(/%SHOP_CHECKOUT_URL%/gi, escTok(cf.shopCheckoutUrl || "https://www.pacificrimathletics.com/shop"))
+    .replace(/%SHOP_ITEM_URL%/gi, escTok(cf.shopItemUrl || "https://www.pacificrimathletics.com/shop"))
     .replace(/%SHOP_ITEM%/gi, escTok(cf.shopItem || "your PRA gear"))
     .replace(/%APP_PASSWORD%/gi, appPasswordDisplay(contact));
 }

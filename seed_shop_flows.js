@@ -143,7 +143,7 @@ export function seedShopFlows() {
   for (const a of autos) for (const st of Object.values(a.steps || {})) for (const b of st.config?.blocks || []) if (b.type === "ai" && b.useVoice === undefined) b.useVoice = true;
   writeJson("crm_automations.json", [...autos, autoOrder, autoCheckout]);
 
-  const smsCheckout = smsSequence("1 SHOP: CLOTHING CHECKOUT", "%FIRSTNAME% it's Coach Lee. Your %SHOP_ITEM% is still in your cart, saved right where you left it. Let's GET IT! %SHOP_CHECKOUT_URL%", "%SHOP_ITEM_IMAGE%");
+  const smsCheckout = smsSequence("1 SHOP: CLOTHING CHECKOUT", "%FIRSTNAME% it's Coach Lee. Your %SHOP_ITEM% is still in your cart, saved right where you left it. Let's GET IT! %SHOP_ITEM_URL%", "%SHOP_ITEM_IMAGE%");
   const smsOrder = smsSequence("1 SHOP: CLOTHING", "%FIRSTNAME% it's Coach Lee. Your order is in! Now you can rep PRA wherever you train. Here's 20% off your next order with code GETIT. Let's GET IT! pacificrimathletics.com/shop", CARD);
   writeJson("crm_workflows.json", [...readJson("crm_workflows.json", []), smsOrder, smsCheckout]);
 

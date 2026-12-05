@@ -24,7 +24,7 @@ import { findContactMatchDb, createContact, updateContactById } from "./contacts
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { logMessage } from "./message_log.js";
-import { SHOP_CARTS_FILE, SHOP_URL, enrichItems } from "./shop_blocks.js";
+import { SHOP_CARTS_FILE, SHOP_URL, enrichItems, itemLink } from "./shop_blocks.js";
 
 const TAG = "[shop]";
 export const SHOP_PRODUCT = { sku: "shop", name: "PRA Shop (clothing, equipment, supplements)" };
@@ -116,7 +116,7 @@ async function handleOrder(p) {
   if (!contactId) return;
   const at = p.created_at || new Date().toISOString();
   saveShopRecord(contactId, "order", { orderName: p.name || "", total: p.total_price || "", items, at });
-  setShopFields(contactId, { shopItem: itemName(items[0]), shopItemImage: items[0]?.image || "", shopLastOrder: `${p.name || ""} ${at.slice(0, 10)}` });
+  setShopFields(contactId, { shopItem: itemName(items[0]), shopItemImage: items[0]?.image || "", shopItemUrl: itemLink(items[0]), shopLastOrder: `${p.name || ""} ${at.slice(0, 10)}` });
   try {
     logMessage({ channel: "purchase", direction: "inbound", contactId, sourceType: "shop_order", sourceId: String(p.id || p.name || ""),
       subject: `Shop order ${p.name || ""}: $${p.total_price || ""}`, body: items.map(i => `${i.title}${i.variant ? ` (${i.variant})` : ""} x${i.qty}`).join("\n"),
@@ -150,7 +150,7 @@ export async function runShopAbandonCheck() {
       if (!contactId) continue;
       const checkoutUrl = c.checkoutUrl || SHOP_URL;
       saveShopRecord(contactId, "cart", { checkoutUrl, total: c.total, items, at: c.updatedAt });
-      setShopFields(contactId, { shopCheckoutUrl: checkoutUrl, shopItem: itemName(items[0]), shopItemImage: items[0]?.image || "" });
+      setShopFields(contactId, { shopCheckoutUrl: checkoutUrl, shopItem: itemName(items[0]), shopItemImage: items[0]?.image || "", shopItemUrl: itemLink(items[0]) });
       try {
         logMessage({ channel: "purchase", direction: "inbound", contactId, sourceType: "shop_checkout_unfinished", sourceId: c.token,
           subject: `Unfinished shop checkout: $${c.total || ""}`, body: `${items.map(i => `${i.title}${i.variant ? ` (${i.variant})` : ""} x${i.qty}`).join("\n")}\nCheckout link: ${checkoutUrl}`,
