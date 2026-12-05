@@ -678,6 +678,11 @@ async function loadCampaign() {
   const r = await fetch('/api/campaigns/' + campaignId);
   if (!r.ok) { document.getElementById('campaignName').value = 'Campaign not found'; return; }
   campaign = (await r.json()).campaign;
+  // Drafts made through the API (Thumbnail Studio bridge, scripts) can carry a
+  // partial recipients object; a missing array crashed renderAll before the
+  // From / Footer / Exclude controls were filled in.
+  campaign.recipients = { listIds: [], tagIds: [], segmentId: null, excludeListIds: [], ...(campaign.recipients || {}) };
+  for (const k of ['listIds', 'tagIds', 'excludeListIds']) if (!Array.isArray(campaign.recipients[k])) campaign.recipients[k] = [];
   document.getElementById('campaignName').value = campaign.name;
   document.getElementById('subjectInput').value = campaign.subject || '';
   document.getElementById('previewTextInput').value = campaign.previewText || '';
