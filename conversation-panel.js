@@ -253,6 +253,19 @@
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
     return { answered, voicemail, inbound, secs, title, clock: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, icon: voicemail ? CALL_ICON_VOICEMAIL : answered ? CALL_ICON_OUT : CALL_ICON_MISSED };
   }
+  // Summary still on its way (Lee, 2026-12-05): an answered, recorded CRM call
+  // whose transcription/summary hasn't come back yet. callAnsweredBy is set
+  // once analysis finishes (with or without a summary), so the note goes
+  // away then; the 20-minute cap keeps old/failed calls from showing it forever.
+  const CALL_SUMMARY_WAIT_MS = 20 * 60 * 1000;
+  function callSummaryPending(item) {
+    if (item.sourceType !== 'crm_call' || item.callSummary || item.callAnsweredBy) return false;
+    const ci = callInfo(item);
+    if (!ci.answered || ci.voicemail) return false;
+    const recorded = !!(item.recordingDriveId || callRecordingLink(item)) || /^Recording is processing/.test(item.body || '');
+    return recorded && Date.now() - new Date(item.at).getTime() < CALL_SUMMARY_WAIT_MS;
+  }
+  const CALL_SUMMARY_PENDING_HTML = '<div class="call-log-summary call-log-summary-pending">Summary loading… check back in about 2 minutes.</div>';
   function callBubbleHtml(item) {
     const status = item.callStatus || (item.status === 'sent' ? 'completed' : ({ 'No answer': 'no-answer', 'Line busy': 'busy', 'Call canceled': 'canceled' }[item.failReason] || 'failed'));
     const answered = status === 'completed';
@@ -285,7 +298,7 @@
             <span><div class="call-log-title">${escapeHtml(title)}</div><div class="call-log-sub">${escapeHtml(sub)}</div></span>
           </div>
           ${rec}
-          ${item.callSummary ? `<div class="call-log-summary"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(item.callSummary)}</div>` : ''}
+          ${item.callSummary ? `<div class="call-log-summary"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(item.callSummary)}</div>` : callSummaryPending(item) ? CALL_SUMMARY_PENDING_HTML : ''}
         </div>
       </div>
     `;
@@ -777,7 +790,7 @@
             ${sum ? '<span class="cd-call-chev" aria-hidden="true">&#8250;</span>' : ''}
           </button>
           ${player ? `<div class="cd-call-player">${player}</div>` : ''}
-          ${sum ? `<div class="cd-call-sum"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(sum)}</div>` : ''}
+          ${sum ? `<div class="cd-call-sum"><div class="call-log-rec-label">Summary · staff only</div>${escapeHtml(sum)}</div>` : callSummaryPending(c) ? CALL_SUMMARY_PENDING_HTML : ''}
         </div>
       `;
     }
@@ -2950,7 +2963,14 @@ See you soon!`;
       autoPickReplyChannel(contactId);
       render();
       config.onThreadLoaded?.(state.threadItems);
+      // A call summary is still coming: reload this thread in 30s so the
+      // "Summary loading" note swaps for the summary without a page refresh.
+      clearTimeout(summaryRecheckTimer);
+      if (state.threadItems.some(i => i.itemType === 'call' && callSummaryPending(i))) {
+        summaryRecheckTimer = setTimeout(() => { if (state.contactId === contactId) loadThread(); }, 30000);
+      }
     }
+    let summaryRecheckTimer = null;
 
     // inbox.html builds ONE panel instance and reuses it across every
     // conversation via switchContact -- config.contactId (which the state

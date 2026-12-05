@@ -1191,6 +1191,7 @@ body { margin: 0; }
 .call-log-rec-label { font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pra-dim); margin-bottom: 4px; }
 .call-log-rec-pending { font-size: .74rem; color: var(--pra-dim); }
 .call-log-summary { border-top: 1px solid var(--pra-border); padding-top: 8px; font-size: .8rem; line-height: 1.45; white-space: pre-wrap; color: var(--pra-white); }
+.call-log-summary-pending, .cd-call .call-log-summary-pending { color: var(--pra-dim); font-size: .74rem; font-style: italic; }
 
 /* ── Phones: compose-focused accordion + one-line compose placeholder ──
    conversation-panel.js adds .compose-focused to the panel while the reply
