@@ -61,8 +61,25 @@ window.EnrollPay = (function () {
       .ep-pay-details label { display:block; font-size:.76rem; color:var(--pra-dim,#9a9aa5); margin:6px 0 4px; }
       .ep-pay-details textarea { width:100%; box-sizing:border-box; }
       .ep-pay-hint { font-size:.74rem; color:var(--pra-dim,#9a9aa5); margin-top:6px; }
+      .ep-pay-copy { background:transparent; font-family:inherit; font-size:.86rem; font-weight:700; cursor:pointer; }
+      .ep-pay-copy:disabled { opacity:.55; cursor:default; }
+      .ep-pay-copied { display:block; width:100%; box-sizing:border-box; margin-top:6px; padding:7px 9px; border-radius:8px; border:1px solid var(--pra-border,#2a2a33); background:#0b0b0e; color:#fff; font:inherit; font-size:.8rem; resize:none; }
     `;
     document.head.appendChild(st);
+  }
+
+  // Copy text that only exists after a fetch: a ClipboardItem holding a
+  // promise keeps the click's permission on Safari/iPhone; elsewhere it falls
+  // back to writeText. Resolves true/false, never throws.
+  function copyLater(textPromise) {
+    const plain = () => textPromise.then(t => navigator.clipboard.writeText(t)).then(() => true, () => false);
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const blob = textPromise.then(t => new Blob([t], { type: "text/plain" }));
+        return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(() => true, plain);
+      }
+    } catch { /* fall through */ }
+    return navigator.clipboard ? plain() : Promise.resolve(false);
   }
 
   function loadSdk(clientId) {
@@ -165,6 +182,79 @@ window.EnrollPay = (function () {
     const first = () => ctx.contact.first || "there";
     const sentLine = (r) => `Sent by ${r.sent.join(" & ")}${r.failed.length ? ` (failed: ${esc(r.failed.join(", "))})` : ""}`;
 
+    // What goes to them for the manual processors: the full message (sent)
+    // and the part worth copying (the link itself, or the details).
+    function manualPay(amount, program) {
+      const d = cfg.details;
+      const who = [ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ");
+      if (processor === "Venmo") {
+        const user = d.venmo.replace(/^@/, "").trim();
+        const note = `${who} ${program}`;
+        // A phone number can't go in a venmo.com link (usernames only), so
+        // the message tells them who to Venmo instead.
+        const digits = user.replace(/\D/g, "");
+        const isPhone = /^[\d\s()+.-]+$/.test(user) && digits.length >= 10;
+        const phone = isPhone ? (digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : user) : "";
+        const url = `https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
+        const text = isPhone
+          ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
+          : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: ${url}`;
+        return { text, copy: isPhone ? text : url, subject: `How to pay by Venmo: ${program}`, where: "Venmo" };
+      }
+      if (processor === "Wise") {
+        const text = `Hi ${first()}, you can pay $${money(amount)} for ${program} through Wise here: ${d.wiseLink}${d.wiseDetails ? `\n\nOr by bank transfer:\n${d.wiseDetails}` : ""}`;
+        return { text, copy: d.wiseLink, subject: `How to pay: ${program}`, where: "Wise" };
+      }
+      if (processor === "Zelle") {
+        const text = `Hi ${first()}, to pay $${money(amount)} for ${program} by Zelle, send it to ${d.zelle} (Pacific Rim Athletics) with the note "${who} ${program}".`;
+        return { text, copy: text, subject: `How to pay: ${program}`, where: "Zelle", noun: "the Zelle payment is in" };
+      }
+      if (processor === "Bank Transfer") {
+        const text = `Hi ${first()}, here are the bank transfer details for ${program} ($${money(amount)}):\n${d.bank}\n\nPlease put your name in the reference.`;
+        return { text, copy: text, subject: `Bank transfer details: ${program}`, where: "Bank", noun: "the transfer is in" };
+      }
+      return null;
+    }
+
+    // "Copy link": the same link/details the send button sends, to paste to
+    // them yourself (WhatsApp, IG, etc.). Nothing is sent from the CRM.
+    async function onCopy() {
+      if (busy) return;
+      setStatus("");
+      if (!checkReady()) return;
+      const amount = ctx.getAmount(), program = ctx.getProgram();
+      busy = true;
+      const cbtn = root.querySelector('[data-a="copyLink"]');
+      if (cbtn) cbtn.disabled = true;
+      let payment = null;
+      const linked = processor === "Paypal" || processor === "Kurv";
+      const manual = linked ? null : manualPay(amount, program);
+      const textP = linked
+        ? api("/api/enroll-pay/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, amount, program, processor: processor === "Paypal" ? "paypal" : "kurv", snapshot: ctx.getSnapshot && ctx.getSnapshot() }) }).then(j => { payment = j.payment; return payment.url; })
+        : Promise.resolve(manual ? manual.copy : "");
+      if (linked) setStatus("Making the link...", "wait");
+      const copied = await copyLater(textP);
+      let text;
+      try { text = await textP; }
+      catch (e) { setStatus(esc(e.message || "Couldn't make the link"), "err"); busy = false; if (cbtn) cbtn.disabled = false; return; }
+      const what = linked || processor === "Venmo" || processor === "Wise" ? "Link" : "Details";
+      const box = `<textarea class="ep-pay-copied" rows="${what === "Link" ? 2 : 4}" readonly onclick="this.select()">${esc(text)}</textarea>`;
+      const head = copied ? `${what} copied. Paste it to them.` : `Copy this ${what.toLowerCase()} and send it to them:`;
+      if (linked) {
+        poll(payment);
+        if (processor === "Paypal") setStatus(`${head} Waiting for the payment, this saves by itself once they pay.${box}`, "wait");
+        else {
+          setStatus(`${head} ` + root.querySelector(".ep-pay-status").innerHTML + box, "wait");
+          const a = root.querySelector('[data-a="checkKurv"]'); if (a) a.onclick = (e) => { e.preventDefault(); checkOnce(); };
+        }
+      } else {
+        setStatus(`${head} Saved as pending: finish in Step 2 once ${manual.noun || `the money is in ${manual.where}`}.${box}`, "wait");
+        await savePending();
+      }
+      busy = false;
+      if (cbtn) cbtn.disabled = false;
+    }
+
     function checkReady() {
       const err = ctx.validate();
       if (err) { setStatus(esc(err), "err"); return false; }
@@ -209,37 +299,10 @@ window.EnrollPay = (function () {
           const a = root.querySelector('[data-a="checkKurv"]'); if (a) a.onclick = (e) => { e.preventDefault(); checkOnce(); };
           return;
         }
-        if (processor === "Venmo") {
-          const user = d.venmo.replace(/^@/, "").trim();
-          const note = `${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}`;
-          // A phone number can't go in a venmo.com link (usernames only), so
-          // the message tells them who to Venmo instead.
-          const digits = user.replace(/\D/g, "");
-          const isPhone = /^[\d\s()+.-]+$/.test(user) && digits.length >= 10;
-          const phone = isPhone ? (digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : user) : "";
-          const text = isPhone
-            ? `Hi ${first()}, to pay $${money(amount)} for ${program} by Venmo, send it to ${phone} with the note "${note}".`
-            : `Hi ${first()}, you can pay $${money(amount)} for ${program} on Venmo here: https://venmo.com/${encodeURIComponent(user)}?txn=pay&amount=${encodeURIComponent(Number(amount).toFixed(2))}&note=${encodeURIComponent(note)}`;
-          const r = await sendMessage(text, `How to pay by Venmo: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the money is in Venmo.`, "wait");
-          await savePending();
-          return;
-        }
-        if (processor === "Wise") {
-          const r = await sendMessage(`Hi ${first()}, you can pay $${money(amount)} for ${program} through Wise here: ${d.wiseLink}${d.wiseDetails ? `\n\nOr by bank transfer:\n${d.wiseDetails}` : ""}`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the money is in Wise.`, "wait");
-          await savePending();
-          return;
-        }
-        if (processor === "Zelle") {
-          const r = await sendMessage(`Hi ${first()}, to pay $${money(amount)} for ${program} by Zelle, send it to ${d.zelle} (Pacific Rim Athletics) with the note "${[ctx.contact.first, ctx.contact.last].filter(Boolean).join(" ")} ${program}".`, `How to pay: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the Zelle payment is in.`, "wait");
-          await savePending();
-          return;
-        }
-        if (processor === "Bank Transfer") {
-          const r = await sendMessage(`Hi ${first()}, here are the bank transfer details for ${program} ($${money(amount)}):\n${d.bank}\n\nPlease put your name in the reference.`, `Bank transfer details: ${program}`);
-          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once the transfer is in.`, "wait");
+        const m = manualPay(amount, program);
+        if (m) {
+          const r = await sendMessage(m.text, m.subject);
+          setStatus(`${sentLine(r)}. Saved as pending: finish in Step 2 once ${m.noun || `the money is in ${m.where}`}.`, "wait");
           await savePending();
           return;
         }
@@ -271,7 +334,7 @@ window.EnrollPay = (function () {
       const app = SELLER_APPS[proc];
       root.innerHTML = `<div class="ep-pay">
         ${proc === "Paypal" && cfg.paypalClientId ? `<div id="epCfNumber" class="ep-cf"></div><div class="ep-cf-row"><div id="epCfExpiry" class="ep-cf"></div><div id="epCfCvv" class="ep-cf"></div></div>` : ""}
-        ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button>` : ""}
+        ${hasSend && !need.length ? `<button type="button" class="ep-pay-btn">${sendLabel}</button><div class="ep-pay-apps"><button type="button" class="ep-pay-app ep-pay-copy" data-a="copyLink">${proc === "Zelle" || proc === "Bank Transfer" ? "Copy details" : "Copy link"}</button></div>` : ""}
         ${proc === "Kurv" && cfg.kurv ? `<div class="ep-pay-apps"><button type="button" class="ep-pay-app" data-a="kurvType" style="background:transparent;font-family:inherit;font-size:.86rem;font-weight:700;cursor:pointer">Type card in Kurv</button></div>` : ""}
         ${need.length ? detailsEditor(need) : ""}
         ${app ? `<div class="ep-pay-apps"><a class="ep-pay-app" href="${esc(appHref(app))}"${isAndroid ? "" : ` target="_blank" rel="noopener"`}>${esc(app[0])}</a></div>` : ""}
@@ -287,6 +350,8 @@ window.EnrollPay = (function () {
         // form as pending so the banner reminds if Enroll isn't clicked.
         if (["SwipeSimple", "Melio"].includes(processor) && !ctx.validate()) savePending();
       }));
+      const cl = root.querySelector('[data-a="copyLink"]');
+      if (cl) cl.onclick = onCopy;
       const kt = root.querySelector('[data-a="kurvType"]');
       if (kt) kt.onclick = () => onButton("type");
       const sd = root.querySelector('[data-a="saveDetails"]');

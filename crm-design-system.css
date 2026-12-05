@@ -1359,6 +1359,14 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 .chat-panel-header .cph-phone { display: none; }
 .chat-panel-header .chat-panel-name-row { padding-right: 40px; } /* room for the history button */
 .chat-panel-header .chat-zoom-link { vertical-align: middle; } /* Zoom on the same line as the time */
+/* Enroll button (Lee, 2026-12-05): desktop above the status dropdown,
+   phone at the right end of the name line. */
+.chat-panel-header .cph-enroll-btn { margin: 0 !important; padding: 4px 9px; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.chat-panel-header .cph-enroll-inline { display: none; margin-left: auto !important; flex: none; }
+@media (max-width: 900px) {
+  .chat-panel-header .cph-enroll { display: none; }
+  .chat-panel-header .cph-enroll-inline { display: inline-flex; }
+}
 @media (max-width: 900px) {
   .chat-panel-header { grid-template-areas: "back top top" ". main side"; }
   .chat-panel-header .chat-panel-name-row { padding-right: 0; }

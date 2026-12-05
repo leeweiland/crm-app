@@ -2269,6 +2269,7 @@
           <span class="chat-panel-name-row">
             <span class="pra-badge pra-badge-${contact?.programType || ''}" id="chatPanelTypeBadge" title="Click to change">${contact?.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
             <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
+            ${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-inline" type="button" title="Enroll / take payment">Enroll</button>` : ''}
           </span>
           <div class="chat-panel-sub">
             <div class="cph-main">
@@ -2285,6 +2286,7 @@
             </div>
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
+            <div class="cph-right cph-enroll">${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">Enroll</button>` : ''}</div>
             <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
@@ -2850,6 +2852,8 @@ See you soon!`;
             },
           });
         }
+        // Header Enroll button (Lee, 2026-12-05): same popup as picking Enrolled.
+        [container, config.detachedRoot?.()].filter(Boolean).forEach(r => r.querySelectorAll('.cph-enroll-btn').forEach(b => { b.onclick = (e) => { e.stopPropagation(); openChatEnrollPopup(); }; }));
         // Re-picking Enrolled on an already-Enrolled contact reopens the
         // popup (renewal/travel) -- see crm-nav.js's praMakeEnrolledReselectable.
         window.praMakeEnrolledReselectable?.(statusSel);
