@@ -69,8 +69,8 @@ function updateRoom(code, fn) {
   return room;
 }
 const staffName = (u) => u ? `${u.first || ""} ${u.last || ""}`.trim() : "";
-const contactName = (c) => c ? (`${c.firstName || c.first_name || ""} ${c.lastName || c.last_name || ""}`.trim() || c.email || c.phone || "") : "";
-const contactFirst = (c) => c ? String(c.firstName || c.first_name || "").trim() : "";
+const contactName = (c) => c ? (`${c.first || c.firstName || ""} ${c.last || c.lastName || ""}`.trim() || c.email || c.phone || "") : "";
+const contactFirst = (c) => c ? String(c.first || c.firstName || "").trim() : "";
 
 function newCode(rooms) {
   for (;;) {

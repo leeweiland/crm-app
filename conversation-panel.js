@@ -275,7 +275,7 @@
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = voicemail ? 'Voicemail'
+    const title = item.callKind === 'zoome' ? 'CRM Zoom' : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
