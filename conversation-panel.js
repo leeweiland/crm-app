@@ -2506,14 +2506,27 @@
 
       const items = [...state.threadItems].filter(i => ['email', 'sms', 'form', 'booking', 'purchase', 'activity', 'meeting', 'click', 'task_due', 'buying_signal'].includes(i.itemType) || (i.itemType === 'call' && i.sourceType === 'crm_call')).sort((a, b) => new Date(a.at) - new Date(b.at));
       const threadEl = cq('#chatThread');
-      threadEl.innerHTML = items.length ? items.map((item, idx) => item.itemType === 'email' ? emailBubbleHtml(item, idx) : item.itemType === 'sms' ? smsBubbleHtml(item) : item.itemType === 'click' ? clickBubbleHtml(item) : noteBubbleHtml(item)).join('') : `<div class="pra-muted" style="text-align:center;padding:30px">${state.loading ? 'Loading…' : 'No messages yet.'}</div>`;
+      threadEl.innerHTML = items.length ? items.map((item, idx) => item.itemType === 'email' ? emailBubbleHtml(item, idx) : item.itemType === 'sms' ? smsBubbleHtml(item) : item.itemType === 'click' ? clickBubbleHtml(item) : noteBubbleHtml(item)).join('') : state.loadError
+          ? `<div class="pra-muted" style="text-align:center;padding:30px">Couldn't load this conversation.<br><button type="button" class="pra-btn" data-thread-retry style="margin-top:10px">Tap to retry</button></div>`
+          : `<div class="pra-muted" style="text-align:center;padding:30px">${state.loading ? 'Loading…' : 'No messages yet.'}</div>`;
+      const retryBtn = threadEl.querySelector('[data-thread-retry]');
+      if (retryBtn) retryBtn.onclick = () => { state.loadError = false; state.loading = true; render(); loadThread(); };
+      const emailFrameDoc = (html) => `<style>body,*{font-family:Arial,Helvetica,sans-serif!important;}</style>${html || '<p style="color:#888">(no content stored)</p>'}`;
       threadEl.querySelectorAll('[data-email-toggle]').forEach(el => el.onclick = () => {
         const wasExpanded = el.classList.contains('expanded');
         el.classList.toggle('expanded');
         if (!wasExpanded) {
           const iframe = el.querySelector('iframe');
           const item = items[Number(el.dataset.emailToggle)];
-          if (iframe && !iframe.srcdoc) iframe.srcdoc = `<style>body,*{font-family:Arial,Helvetica,sans-serif!important;}</style>${item.body || '<p style="color:#888">(no content stored)</p>'}`;
+          if (!iframe || (iframe.srcdoc && !item.bodyDeferred)) return;
+          if (item.body || !item.bodyDeferred) { iframe.srcdoc = emailFrameDoc(item.body); return; }
+          // ?lite=1 thread: this email's HTML wasn't sent with the thread.
+          iframe.srcdoc = '<p style="font-family:Arial,sans-serif;color:#888">Loading…</p>';
+          const cid = state.contactId;
+          fetch('/api/inbox/contact/' + encodeURIComponent(cid) + '/email-body?mid=' + encodeURIComponent(item.id))
+            .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+            .then(d => { item.body = d.body || ''; item.bodyDeferred = false; iframe.srcdoc = emailFrameDoc(item.body); })
+            .catch(() => { iframe.srcdoc = '<p style="font-family:Arial,sans-serif;color:#888">Couldn\'t load this email. Close and tap it again.</p>'; });
         }
       });
       threadEl.querySelectorAll('[data-reply-idx]').forEach(el => el.onclick = (e) => {
@@ -2959,25 +2972,52 @@ See you soon!`;
       const contactId = state.contactId;
       if (!contactId) { state.threadItems = []; state.aiAssistAvailable = false; render(); return; }
       const contact = getContact();
-      const [threadRes, matchRes, clickItems, bookingsRes] = await Promise.all([
-        fetch('/api/inbox/contact/' + contactId),
-        fetch('/api/ai-agents/matches?contactId=' + encodeURIComponent(contactId) + '&status=' + encodeURIComponent(contact?.status || '') + '&programType=' + encodeURIComponent(contact?.programType || '')),
-        fetchClickItems(contactId),
-        fetch('/api/scheduling/admin/bookings?contactId=' + encodeURIComponent(contactId)),
-      ]);
+      // Never sit on "Loading..." forever (Alexis, 2026-12-06: Stanley
+      // Collins's thread hung for 25 min on her phone mid-call): every load
+      // has a 25s timeout, retries twice, then shows "Tap to retry". Opening
+      // the thread again (or another one) cancels the old load, so repeated
+      // taps don't stack big downloads that block the call buttons' requests.
+      if (loadCtrl) loadCtrl.abort();
+      const ctrl = loadCtrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      const opt = { signal: ctrl.signal };
+      let threadRes, matchRes, clickItems, bookingsRes, threadData;
+      try {
+        [threadRes, matchRes, clickItems, bookingsRes] = await Promise.all([
+          fetch('/api/inbox/contact/' + contactId + '?lite=1', opt),
+          fetch('/api/ai-agents/matches?contactId=' + encodeURIComponent(contactId) + '&status=' + encodeURIComponent(contact?.status || '') + '&programType=' + encodeURIComponent(contact?.programType || ''), opt).catch(() => ({ ok: false })),
+          fetchClickItems(contactId),
+          fetch('/api/scheduling/admin/bookings?contactId=' + encodeURIComponent(contactId), opt).catch(() => ({ ok: false })),
+        ]);
+        if (!threadRes.ok) throw new Error('HTTP ' + threadRes.status);
+        threadData = await threadRes.json();
+      } catch (e) {
+        clearTimeout(timer);
+        if (loadCtrl !== ctrl || state.contactId !== contactId) return; // replaced by a newer load
+        loadCtrl = null;
+        if (loadAttempt < 2) { loadAttempt++; setTimeout(() => { if (state.contactId === contactId) loadThread(); }, 1500); return; }
+        loadAttempt = 0;
+        state.loadError = true;
+        render();
+        return;
+      }
+      clearTimeout(timer);
+      if (loadCtrl === ctrl) loadCtrl = null;
+      loadAttempt = 0;
+      state.loadError = false;
       // Discard a stale response -- switchContact() may have moved this
       // instance on to a different conversation while this fetch was still
       // in flight (inbox: clicking a different row before the first one
       // finished loading).
       if (state.contactId !== contactId) return;
-      state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
-      state.aiAssistAvailable = matchRes.ok ? (await matchRes.json()).match : false;
+      state.threadItems = [...threadData.items, ...clickItems];
+      state.aiAssistAvailable = matchRes.ok ? await matchRes.json().then(d => d.match).catch(() => false) : false;
       // The public booking calendar's own confirmed, still-upcoming booking
       // -- a separate system from the ad-hoc /api/meetings above (chatScheduleBtn),
       // which only ever knows about staff-created check-in calls, never a
       // student's actual booked call from the funnel. Soonest one first if
       // more than one somehow exists.
-      const bookingsData = bookingsRes.ok ? await bookingsRes.json() : { bookings: [] };
+      const bookingsData = bookingsRes.ok ? await bookingsRes.json().catch(() => ({ bookings: [] })) : { bookings: [] };
       state.bookings = bookingsData.bookings || [];
       state.upcomingBooking = (bookingsData.bookings || [])
         .filter(b => b.status === 'confirmed' && new Date(b.startAt).getTime() > Date.now())
@@ -2995,6 +3035,7 @@ See you soon!`;
       }
     }
     let summaryRecheckTimer = null;
+    let loadCtrl = null, loadAttempt = 0;
 
     // inbox.html builds ONE panel instance and reuses it across every
     // conversation via switchContact -- config.contactId (which the state
@@ -3031,6 +3072,9 @@ See you soon!`;
       // loadThread()'s four fetches finish -- on a phone that flash was the
       // first thing you saw after tapping a row or a push notification.
       state.loading = !!state.contactId;
+      state.loadError = false;
+      loadAttempt = 0;
+      if (loadCtrl) { loadCtrl.abort(); loadCtrl = null; }
       if (state.contactId) render();
     }
 

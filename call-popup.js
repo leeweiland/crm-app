@@ -17,12 +17,16 @@ window.CallPopup = (function () {
   let cfg = null; // { personalPhoneConfigured, voiceConfigured, myIdentity }
   async function loadConfig() {
     if (cfg) return cfg;
+    // A failed load isn't cached (it's preloaded on page open now, so a
+    // network blip then would otherwise grey out CRM calling until reload).
     try {
       const r = await fetch("/api/calls/config");
-      cfg = r.ok ? await r.json() : { personalPhoneConfigured: false, voiceConfigured: false };
-    } catch { cfg = { personalPhoneConfigured: false, voiceConfigured: false }; }
-    return cfg;
+      if (r.ok) { cfg = await r.json(); return cfg; }
+      if (r.status === 401 || r.status === 403) { cfg = { personalPhoneConfigured: false, voiceConfigured: false }; return cfg; }
+    } catch {}
+    return { personalPhoneConfigured: false, voiceConfigured: true };
   }
+  setTimeout(loadConfig, 0); // preload, so a number tap opens the popup instantly
   function toast(msg, isError) { if (window.showToast) window.showToast(msg, isError); }
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -56,7 +60,11 @@ window.CallPopup = (function () {
     if (!phone) return;
     if (activeCall) { expand(); toast("You're already on a call", true); return; }
     const displayName = name || anchorEl?.dataset?.callName || "";
-    const c = await loadConfig();
+    // Settings are preloaded when the page opens (below). If that hasn't
+    // come back yet, open the popup right away anyway instead of waiting on
+    // the network (Alexis, 2026-12-06: a stuck thread download on her phone
+    // kept this popup from ever appearing, so she dialed from her own phone).
+    const c = cfg || await Promise.race([loadConfig(), new Promise(r => setTimeout(() => r({ voiceConfigured: true }), 1200))]);
     const canCrm = !!c.voiceConfigured;
     const disabledAttr = canCrm ? "" : ' disabled title="An admin needs to click Set Up Voice Calling in Settings > Twilio first"';
     const routed = !!nativeAudio();

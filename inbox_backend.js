@@ -205,6 +205,18 @@ function withContact(item, contactsById) {
   return { ...item, contact: item.contactId ? contactsById.get(item.contactId) || null : null };
 }
 
+// A message's displayable body: AC and campaign/automation sends store a
+// reference instead of the HTML (see the thread route below).
+async function resolveEmailBody(m) {
+  let body = m.body;
+  if (!body && m.acCampaignId && (m.sourceType === "ac_campaign" || m.sourceType === "ac_import")) {
+    body = await getAcCampaignHtml(m.acCampaignId);
+  } else if (!body && m.channel === "email") {
+    body = reconstructEmailBody(m) || body;
+  }
+  return body;
+}
+
 // Close-style unified Inbox -- no telephony/call-recording integration in
 // scope, so Calls is a manually-logged record (like Close's own "log a
 // call" fallback for calls that didn't happen through their dialer)
@@ -428,6 +440,15 @@ export async function handleInboxRequest(req, res, url) {
   // (email/sms sends, inbound messages, manually-logged calls, tasks) is
   // already just one flat record per event, so "everything about this
   // contact" is a filter, not a new query shape.
+  // One email's full body, for a ?lite=1 thread's bubble when it's tapped open.
+  const emailBodyMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)\/email-body$/);
+  if (emailBodyMatch && req.method === "GET") {
+    const mid = url.searchParams.get("mid") || "";
+    const m = mid && getContactMessages(emailBodyMatch[1]).find(x => x.id === mid && x.channel === "email");
+    if (!m) return sendJson(res, 404, { error: "Email not found" });
+    return sendJson(res, 200, { body: (await resolveEmailBody(m)) || "" });
+  }
+
   const contactActivityMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)$/);
   if (contactActivityMatch && req.method === "GET") {
     const contactId = contactActivityMatch[1];
@@ -467,13 +488,19 @@ export async function handleInboxRequest(req, res, url) {
     // app's own send path instead). Resolved here, same as the AC case,
     // synchronously (no network call -- the shared template's already on
     // disk locally, unlike AC's which has to be fetched).
+    // ?lite=1 (the chat panel, 2026-12-06): outbound email bodies are left
+    // out and fetched one at a time from .../email-body when a bubble is
+    // tapped open. Stanley Collins's thread was 3.8MB, 3.5MB of it 134
+    // marketing-email HTML bodies, and on Alexis's phone over cell data
+    // mid-call it sat on "Loading..." for 25 minutes. Inbound bodies stay
+    // (reply text under the card, Reply quoting) and so do Calendly
+    // "New Event:" ones (the Application tab reads their answers).
+    const lite = url.searchParams.get("lite") === "1";
     const messages = await Promise.all(getContactMessages(contactId).filter(m => !isInternalStaffEmail(m)).map(async m => {
-      let body = m.body;
-      if (!body && m.acCampaignId && (m.sourceType === "ac_campaign" || m.sourceType === "ac_import")) {
-        body = await getAcCampaignHtml(m.acCampaignId);
-      } else if (!body && m.channel === "email") {
-        body = reconstructEmailBody(m) || body;
+      if (lite && m.channel === "email" && m.direction === "outbound" && !/^New Event:/i.test(m.subject || "")) {
+        return { ...m, body: undefined, bodyDeferred: true, itemType: m.channel, at: m.createdAt, done: !!m.inboxDone };
       }
+      const body = await resolveEmailBody(m);
       return { ...m, body, itemType: m.channel, at: m.createdAt, done: !!m.inboxDone };
     }));
     const calls = readJson(CALLS_FILE, []).filter(c => c.contactId === contactId).map(c => ({ ...c, itemType: "call", at: c.createdAt, done: !!c.inboxDone }));
