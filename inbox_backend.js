@@ -473,7 +473,12 @@ export async function handleInboxRequest(req, res, url) {
     const ownEmails = contactForFilter ? new Set([contactForFilter.email, ...(contactForFilter.altEmails || [])].filter(Boolean).map(e => e.toLowerCase())) : null;
     function isInternalStaffEmail(m) {
       if (m.channel !== "email" || m.direction !== "outbound" || !m.to || !ownEmails || !ownEmails.size) return false;
-      return !ownEmails.has(String(m.to).toLowerCase());
+      // Bare address: a reply sent from Gmail stores the whole To header
+      // ("Ian Macpherson <ian@x.com>"), which never equals the bare email
+      // and hid every Gmail-sent reply (2026-12-06, 1,065 across 208 contacts).
+      const toRaw = String(m.to);
+      const toAddr = (toRaw.match(/<([^>]+)>/)?.[1] || toRaw).trim().toLowerCase();
+      return !ownEmails.has(toAddr);
     }
     // AC-sourced messages carry a reference (acCampaignId), not the body
     // itself -- see ac_sync.js's own header comment for why (the same

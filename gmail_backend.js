@@ -459,6 +459,10 @@ function getContactIdByEmail(email) {
 // regardless of which path found it.
 async function processGmailMessage(user, msg) {
   if (isKnownProviderMessageId(msg.id)) return; // already logged, by this path or another
+  // Gmail autosaves a draft as a new message every few seconds while you
+  // type; each one used to be logged as a separate "sent" email (2026-12-06:
+  // one reply showed up 4 times, one copy just the signature).
+  if (msg.labelIds?.includes("DRAFT")) return;
   const fromHeader = headerValue(msg.payload?.headers, "From");
   const fromEmail = extractEmailAddress(fromHeader);
   if (!fromEmail) return;
