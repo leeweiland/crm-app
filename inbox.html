@@ -2079,9 +2079,20 @@ function renderOverlayCustomFields() {
 function renderOverlayOptOutBadges() {
   const emailOptOut = document.getElementById('ovEmailOptOut').checked;
   const smsOptOut = document.getElementById('ovSmsOptOut').checked;
-  const badge = (label) => `<span class="pra-badge" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55;white-space:nowrap">${label}</span>`;
-  document.getElementById('ovOptOutBadges').innerHTML =
-    (emailOptOut ? badge('EMAIL OPT-OUT') : '') + (smsOptOut ? badge('SMS OPT-OUT') : '');
+  // Tap a red badge to opt them back in (Lee, 2026-12-06: people kept
+  // replying without knowing they were opted out).
+  const badge = (label, id) => `<span class="pra-badge" data-optin="${id}" title="Click to opt them back in" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55;white-space:nowrap;cursor:pointer">${label} ✕</span>`;
+  const box = document.getElementById('ovOptOutBadges');
+  box.innerHTML = (emailOptOut ? badge('EMAIL OPT-OUT', 'ovEmailOptOut') : '') + (smsOptOut ? badge('SMS OPT-OUT', 'ovSmsOptOut') : '');
+  box.querySelectorAll('[data-optin]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const cb = document.getElementById(b.dataset.optin);
+    cb.checked = false;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+    const field = b.dataset.optin === 'ovEmailOptOut' ? 'emailOptOut' : 'smsOptOut';
+    if (overlayContact) { overlayContact[field] = false; chatPanelInstance?.handleRemoteUpdate({ type: 'optOut', contactId: overlayContact.id, field, value: false }); }
+    if (window.showToast) showToast('Opt-out removed');
+  });
 }
 // The contact's local time, left of the "Phone" label (contact-time.js) --
 // re-derived on every keystroke so editing the number updates it live,

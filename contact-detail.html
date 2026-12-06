@@ -271,9 +271,17 @@ function renderTypeBadge() {
 function renderOptOutBadges() {
   const emailOptOut = document.getElementById('fEmailOptOut').checked;
   const smsOptOut = document.getElementById('fSmsOptOut').checked;
-  const badge = (label) => `<span class="pra-badge" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55">${label}</span>`;
-  document.getElementById('optOutBadges').innerHTML =
-    (emailOptOut ? badge('EMAIL OPT-OUT') : '') + (smsOptOut ? badge('SMS OPT-OUT') : '');
+  // Tap a red badge to opt them back in (Lee, 2026-12-06).
+  const badge = (label, id) => `<span class="pra-badge" data-optin="${id}" title="Click to opt them back in" style="background:#3a1414;color:#ff6b6b;border:1px solid #ff6b6b55;cursor:pointer">${label} ✕</span>`;
+  const box = document.getElementById('optOutBadges');
+  box.innerHTML = (emailOptOut ? badge('EMAIL OPT-OUT', 'fEmailOptOut') : '') + (smsOptOut ? badge('SMS OPT-OUT', 'fSmsOptOut') : '');
+  box.querySelectorAll('[data-optin]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const cb = document.getElementById(b.dataset.optin);
+    cb.checked = false;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+    if (window.showToast) showToast('Opt-out removed');
+  });
 }
 function renderPhoneDialLink() {
   const link = document.getElementById('fPhoneDial');
