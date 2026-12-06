@@ -162,7 +162,7 @@
             ${item.direction !== 'outbound' ? `<button type="button" class="email-bubble-reply-btn" data-reply-idx="${idx}" title="Reply">↩ Reply</button>` : ''}
           </div>
           <div class="email-bubble-preview">${escapeHtml((item.bodyPreview || '').replace(/<[^>]+>/g, ' ')).trim()}</div>
-          <div class="email-bubble-body"><iframe data-src="${idx}" sandbox=""></iframe></div>
+          <div class="email-bubble-body"></div>
           <div class="email-bubble-meta">
             <span>${fmtDate(item.at)}</span>
             <span>${item.status || ''}</span>
@@ -2516,7 +2516,10 @@
         const wasExpanded = el.classList.contains('expanded');
         el.classList.toggle('expanded');
         if (!wasExpanded) {
-          const iframe = el.querySelector('iframe');
+          // The iframe is only built when an email is opened: one per email
+          // on every redraw (134 on Stanley Collins's thread) choked phones.
+          let iframe = el.querySelector('iframe');
+          if (!iframe) { const holder = el.querySelector('.email-bubble-body'); if (holder) { iframe = document.createElement('iframe'); iframe.setAttribute('sandbox', ''); holder.appendChild(iframe); } }
           const item = items[Number(el.dataset.emailToggle)];
           if (!iframe || (iframe.srcdoc && !item.bodyDeferred)) return;
           if (item.body || !item.bodyDeferred) { iframe.srcdoc = emailFrameDoc(item.body); return; }
