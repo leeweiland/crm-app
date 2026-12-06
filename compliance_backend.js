@@ -103,7 +103,10 @@ export function recheckStopStatus(contactId) {
 // account, and opting the contact out for it is wrong: confirmed live
 // 2026-11-13, a 1,281-character reply (20 segments, Twilio 30019) opted a
 // brand-new gym student out of texts.
-const SMS_RECIPIENT_SIDE_CODES = new Set(["21211", "21610", "21614", "30003", "30004", "30005", "30006"]);
+// 30003 ("unreachable handset") left out 2026-12-06 (Lee): it usually just
+// means the phone was off or had no signal -- Mark Galbreath, a working AT&T
+// cell that got a text the day before, was opted out by one 30003.
+const SMS_RECIPIENT_SIDE_CODES = new Set(["21211", "21610", "21614", "30004", "30005", "30006"]);
 async function twilioErrorCode(sid) {
   const { accountSid, authToken } = getTwilioSettings();
   if (!sid || !accountSid || !authToken) return null;
