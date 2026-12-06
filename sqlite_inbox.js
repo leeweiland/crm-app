@@ -809,7 +809,9 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
 export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter, sortDir, search, limit, offset, currentUserId }) {
   if (!sqliteInboxAvailable()) return null;
 
-  const where = [];
+  // Blacklisted contacts never show here (Lee, 2026-12-06); they're still
+  // under the Hidden filter and on the Contacts page.
+  const where = ["COALESCE(ci.status, '') <> 'BLACKLIST'"];
   const params = {};
   if (statusFilter) { where.push("ci.status = :status"); params.status = statusFilter; }
   if (typeFilter) { where.push("ci.program_type = :programType"); params.programType = typeFilter; }
