@@ -1468,3 +1468,20 @@ html.emb-open, html.emb-open body { overflow: hidden; }
   .emb-card { width: calc(100% - 12px); margin-bottom: 6px; border-radius: 12px; }
   .emb-row { padding: 6px 14px; }
 }
+
+/* CRM Zoom vs Zoom chooser (conversation-panel.js openZoomChoice, Lee 2026-12-06):
+   CRM Zoom is the bright glowing pick, Zoom the darkened fallback. */
+.call-popup.zoom-choice { min-width: 250px; max-width: 280px; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.call-popup.zoom-choice .call-popup-head { margin-bottom: 2px; }
+.call-popup.zoom-choice .zc-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
+.call-popup.zoom-choice .zc-btn b { font-size: .95rem; font-weight: 800; }
+.call-popup.zoom-choice .zc-btn span { font-size: .7rem; font-weight: 500; line-height: 1.3; }
+.call-popup.zoom-choice .zc-crm { background: #009bff; color: #fff; border: 1px solid #39b2ff; box-shadow: 0 0 14px rgba(0,155,255,.75); }
+.call-popup.zoom-choice .zc-crm span { color: rgba(255,255,255,.9); }
+.call-popup.zoom-choice .zc-crm:hover { background: #18a6ff; box-shadow: 0 0 20px 2px rgba(0,155,255,.85); }
+.call-popup.zoom-choice .zc-crm[aria-disabled="true"] { opacity: .7; cursor: progress; }
+.call-popup.zoom-choice .zc-zoom { background: #0e0e12; color: #8a8a96; border: 1px solid #23232b; box-shadow: none; }
+.call-popup.zoom-choice .zc-zoom span { color: #5f5f6a; }
+.call-popup.zoom-choice .zc-zoom:hover:not(:disabled) { background: #15151b; color: #b4b4c0; }
+.call-popup.zoom-choice .zc-zoom:disabled { opacity: .55; }
+.call-log-video { width: 100%; max-width: 360px; border-radius: 8px; background: #000; display: block; margin-top: 4px; }

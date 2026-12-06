@@ -79,7 +79,7 @@ function readFormBody(req) {
 // it gives: this is a separate deployment, not worth a shared module for one
 // token refresh call).
 let googleTokenCache = { token: null, exp: 0 };
-async function getGoogleAccessToken() {
+export async function getGoogleAccessToken() {
   if (googleTokenCache.token && Date.now() < googleTokenCache.exp) return googleTokenCache.token;
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -135,14 +135,14 @@ async function classifyCallTranscript(text) {
 }
 // Staff-only call summary (Lee, 2026-11-27): a few short lines a teammate
 // can read in the chat panel instead of replaying the recording.
-async function summarizeCallTranscript(text) {
+export async function summarizeCallTranscript(text, kind = "phone") {
   if (!process.env.ANTHROPIC_API_KEY || !text || text.split(/\s+/).length < 25) return "";
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
       model: "claude-sonnet-5", max_tokens: 1200,
-      system: "You summarize recorded phone calls between a fitness coaching business (Pacific Rim Athletics -- bodyweight strength/mobility coaching, online and in a gym) and a lead or client, for the sales/coaching staff. Write 3-6 short plain-text lines, each starting with '- ': who they are and their goal, pains/objections, what was offered or agreed (price, program, start date), and the next step with any date/time. Facts from the call only, no filler, no headings, no markdown besides the dashes. The transcript is one mixed track, so speakers aren't labeled -- infer who said what.",
+      system: (kind === "video" ? "You summarize recorded video calls between" : "You summarize recorded phone calls between") + " a fitness coaching business (Pacific Rim Athletics -- bodyweight strength/mobility coaching, online and in a gym) and a lead or client, for the sales/coaching staff. Write 3-6 short plain-text lines, each starting with '- ': who they are and their goal, pains/objections, what was offered or agreed (price, program, start date), and the next step with any date/time. Facts from the call only, no filler, no headings, no markdown besides the dashes. The transcript is one mixed track, so speakers aren't labeled -- infer who said what.",
       messages: [{ role: "user", content: `Call transcript:\n${text.slice(0, 60000)}` }],
     }),
     signal: AbortSignal.timeout(60000),
@@ -357,7 +357,7 @@ export async function handleCallsRequest(req, res, url) {
       if (req.headers.range) headers.Range = req.headers.range;
       const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers });
       if (!r.ok && r.status !== 206) return sendJson(res, 502, { error: `Drive returned ${r.status}` });
-      const out = { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes" };
+      const out = { "Content-Type": msg.recordingMime || "audio/mpeg", "Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes" };
       for (const h of ["content-length", "content-range"]) { const v = r.headers.get(h); if (v) out[h] = v; }
       res.writeHead(r.status, out);
       const reader = r.body.getReader();

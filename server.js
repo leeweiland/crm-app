@@ -16,6 +16,7 @@ import { handleAutomationsRequest } from "./automations_backend.js";
 import { handleSmsRequest } from "./sms_backend.js";
 import { handleWebhookRelayRequest, handleBulkDrainTriggerRequest } from "./webhook_relay_backend.js";
 import { handleCallsRequest } from "./calls_backend.js";
+import { handleZoomeRequest, startZoomeTicks } from "./zoome_backend.js";
 import { handleLogsRequest } from "./logs_backend.js";
 import { handleCallsSheetRequest } from "./calls_sheet_backend.js";
 import { handleWorkflowsRequest } from "./workflows_backend.js";
@@ -226,6 +227,17 @@ createServer(async (req, res) => {
   // pay.pacificrimathletics.com is only for payment links: its bare
   // address goes to the website, never the CRM login.
   if (/^pay\./i.test(String(req.headers.host || "")) && (url.pathname === "/" || url.pathname === "/login.html")) { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
+  // zoome.pacificrimathletics.com = CRM Zoom meeting links only (zoome_backend.js):
+  // /<10-digit code> is the meeting page, /api/zoome/* its API; nothing else
+  // of the CRM is served on that host.
+  if (/^zoome\./i.test(String(req.headers.host || ""))) {
+    if (url.pathname.startsWith("/api/zoome/") && await handleZoomeRequest(req, res, url)) return;
+    if (/^\/\d{10}\/?$/.test(url.pathname)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(readFileSync(join(__dirname, "zoome.html"))); return; }
+    if (url.pathname === "/favicon.svg") { res.writeHead(200, { "Content-Type": "image/svg+xml" }); res.end(readFileSync(join(__dirname, "favicon.svg"))); return; }
+    res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return;
+  }
+  if (/^\/zoome\/\d{10}\/?$/.test(url.pathname)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(readFileSync(join(__dirname, "zoome.html"))); return; }
+  if (await handleZoomeRequest(req, res, url)) return;
   if (await handleWebhookRelayRequest(req, res, url)) return;
   if (await handleBulkDrainTriggerRequest(req, res, url)) return;
   if (await handleAuthRequest(req, res, url)) return;
@@ -295,6 +307,7 @@ if (process.env.RAILWAY_ENVIRONMENT) startFinancialsSyncTimer();
 if (process.env.RAILWAY_ENVIRONMENT) startChallengeDailyEmails();
 if (process.env.RAILWAY_ENVIRONMENT) startProductFunnelTicks();
 if (process.env.RAILWAY_ENVIRONMENT) startShopTicks();
+if (process.env.RAILWAY_ENVIRONMENT) startZoomeTicks();
 // Pre-computes Reporting's default view in its own process (report_worker.js) so the page opens instantly (production only).
 if (process.env.RAILWAY_ENVIRONMENT) startReportPrewarm();
 

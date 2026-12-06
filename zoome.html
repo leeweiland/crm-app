@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pacific Rim Athletics Meeting</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg: #07070a; --panel: #121218; --panel-2: #1a1a22; --border: #2a2a34; --text: #f4f4f7; --dim: #9a9aa8; --blue: #009bff; --blue-glow: rgba(0,155,255,.55); --red: #e5484d; --font: 'Century Gothic', 'Poppins', 'Trebuchet MS', system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  button { font-family: inherit; }
+  .hidden { display: none !important; }
+
+  /* ── Pre-join ── */
+  #prejoin { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+  .pj-card { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .14em; font-size: .78rem; color: var(--dim); }
+  .brand img { width: 30px; height: 30px; }
+  .pj-title { font-size: 1.5rem; font-weight: 700; margin: 0; }
+  .pj-sub { color: var(--dim); font-size: .92rem; margin-top: -10px; }
+  .preview { position: relative; aspect-ratio: 16/10; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .preview video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .preview .pv-off { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: .9rem; text-align: center; padding: 20px; }
+  .preview .pv-ctrls { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 12px; }
+  .round { width: 48px; height: 48px; border-radius: 50%; border: none; display: inline-flex; align-items: center; justify-content: center; background: rgba(40,40,50,.85); color: #fff; cursor: pointer; transition: background .15s; }
+  .round:hover { background: rgba(60,60,72,.95); }
+  .round.off { background: var(--red); }
+  .round svg { width: 22px; height: 22px; }
+  .pj-name { display: flex; flex-direction: column; gap: 6px; font-size: .8rem; color: var(--dim); }
+  .pj-name input { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font: inherit; font-size: 1rem; padding: 12px 14px; outline: none; }
+  .pj-name input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,155,255,.18); }
+  .join-btn { background: var(--blue); color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 1.05rem; font-weight: 700; cursor: pointer; box-shadow: 0 0 18px var(--blue-glow); }
+  .join-btn:disabled { opacity: .6; cursor: default; }
+  .pj-note { color: var(--dim); font-size: .75rem; text-align: center; }
+  .pj-err { color: #ff8a8e; font-size: .85rem; text-align: center; }
+
+  /* ── Call ── */
+  #call { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; }
+  .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(rgba(0,0,0,.65), transparent); pointer-events: none; }
+  .topbar .brand { color: #ddd; }
+  .rec { display: none; align-items: center; gap: 6px; background: rgba(229,72,77,.18); border: 1px solid rgba(229,72,77,.6); color: #ffb3b5; font-size: .72rem; font-weight: 700; letter-spacing: .08em; border-radius: 999px; padding: 3px 10px; }
+  .rec.on { display: inline-flex; }
+  .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .timer { margin-left: auto; color: #ccc; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  .grid { position: absolute; inset: 0; display: grid; gap: 8px; padding: 8px; padding-top: calc(52px + env(safe-area-inset-top)); padding-bottom: 96px; grid-template-columns: repeat(var(--cols, 1), 1fr); grid-auto-rows: 1fr; }
+  .tile { position: relative; background: var(--panel); border-radius: 14px; overflow: hidden; border: 2px solid transparent; transition: border-color .2s; min-height: 0; }
+  .tile.speaking { border-color: var(--blue); box-shadow: 0 0 14px var(--blue-glow); }
+  .tile video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+  .tile.local video { transform: scaleX(-1); }
+  .tile.screen video { object-fit: contain; transform: none; }
+  .tile .av { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .tile .av span { width: 88px; height: 88px; border-radius: 50%; background: #1e2a36; color: var(--blue); font-size: 2.2rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .tile .nm { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); padding: 3px 9px; border-radius: 8px; font-size: .78rem; display: flex; align-items: center; gap: 5px; }
+  .tile .nm svg { width: 13px; height: 13px; color: var(--red); }
+  /* 1:1 -- the other person fills the screen, you're a corner inset */
+  .grid.one { display: block; padding: 0; }
+  .grid.one .tile { position: absolute; inset: 0; border-radius: 0; border: none; box-shadow: none; }
+  .grid.one .tile.local { inset: auto; right: 14px; bottom: 100px; width: 26%; max-width: 240px; min-width: 110px; aspect-ratio: 3/4; border-radius: 14px; border: 1px solid rgba(255,255,255,.25); z-index: 3; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+  @media (min-aspect-ratio: 1/1) { .grid.one .tile.local { aspect-ratio: 16/10; } }
+  .grid.one .tile.local .av span { width: 48px; height: 48px; font-size: 1.2rem; }
+  /* screen share: big share, people in a strip */
+  .grid.share { grid-template-columns: 1fr; grid-template-rows: 1fr 120px; }
+  .grid.share .tile.screen { grid-column: 1 / -1; }
+  .grid.share .strip { display: flex; gap: 8px; min-height: 0; overflow-x: auto; }
+  .grid.share .strip .tile { flex: 0 0 180px; }
+  .waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--dim); font-size: 1rem; text-align: center; padding: 20px; pointer-events: none; z-index: 1; }
+  .waiting b { color: var(--text); font-size: 1.15rem; }
+  .ctrlbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; gap: 14px; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.75)); }
+  .ctrlbar .round { width: 54px; height: 54px; }
+  .ctrlbar .round.leave { background: var(--red); width: 70px; border-radius: 28px; }
+  .ctrlbar .round.active { background: var(--blue); }
+  .warn { position: absolute; top: calc(56px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 7; background: rgba(30,20,8,.92); border: 1px solid #b7791f; color: #ffd591; padding: 8px 14px; border-radius: 10px; font-size: .85rem; max-width: 92%; text-align: center; }
+
+  /* ── Left ── */
+  #left { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+  #left h2 { margin: 0; }
+  .ghost-btn { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 12px 22px; font-size: .95rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="prejoin">
+  <div class="pj-card">
+    <div class="brand"><img src="/favicon.svg" alt=""> PACIFIC RIM ATHLETICS</div>
+    <h1 class="pj-title" id="pjTitle">Join meeting</h1>
+    <div class="pj-sub" id="pjSub"></div>
+    <div class="preview">
+      <video id="pvVideo" autoplay playsinline muted></video>
+      <div class="pv-off hidden" id="pvOff">Camera is off</div>
+      <div class="pv-ctrls">
+        <button class="round" id="pvMic" title="Microphone"></button>
+        <button class="round" id="pvCam" title="Camera"></button>
+      </div>
+    </div>
+    <label class="pj-name">Your name<input id="pjName" maxlength="60" autocomplete="name" placeholder="Your name"></label>
+    <button class="join-btn" id="joinBtn">Join now</button>
+    <div class="pj-err hidden" id="pjErr"></div>
+    <div class="pj-note">This call may be recorded.</div>
+  </div>
+</div>
+
+<div id="call" class="hidden">
+  <div class="topbar">
+    <div class="brand"><img src="/favicon.svg" alt=""></div>
+    <span class="rec" id="recBadge"><i></i>REC</span>
+    <span class="timer" id="timer"></span>
+  </div>
+  <div class="stage">
+    <div class="grid" id="grid"></div>
+    <div class="waiting" id="waiting"></div>
+    <div class="warn hidden" id="warn"></div>
+  </div>
+  <div class="ctrlbar">
+    <button class="round" id="micBtn" title="Mute"></button>
+    <button class="round" id="camBtn" title="Camera"></button>
+    <button class="round" id="flipBtn" title="Flip camera"></button>
+    <button class="round" id="shareBtn" title="Share screen"></button>
+    <button class="round leave" id="leaveBtn" title="Leave"></button>
+  </div>
+</div>
+
+<div id="left" class="hidden">
+  <div class="brand"><img src="/favicon.svg" alt=""> PACIFIC RIM ATHLETICS</div>
+  <h2>You left the meeting</h2>
+  <button class="join-btn" id="rejoinBtn" style="padding:12px 28px">Rejoin</button>
+</div>
+
+<script src="https://unpkg.com/@daily-co/daily-js@0.92.2/dist/daily.js"></script>
+<script>
+(function () {
+  const ICON = {
+    mic: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>',
+    micOff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-1.7c0 .7-.2 1.4-.4 2l1.2 1.2c.6-.9.9-2 .9-3.2zm-4 .2V5a3 3 0 0 0-5.9-.6L15 10.2v1zM4.3 3 3 4.3l6 6V11a3 3 0 0 0 4.4 2.7l1.6 1.6A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.9V21h2v-3.1c.9-.1 1.8-.4 2.5-.9l4.2 4.2L21 20 4.3 3z"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
+    camOff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6.5l-4 4V7a1 1 0 0 0-1-1H9.8L21 17.2V6.5zM3.3 2 2 3.3 4.7 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.2 0 .4-.1.5-.2l3.2 3.2 1.3-1.3L3.3 2z"/></svg>',
+    flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14 9v2h-2M10 17v-2h2"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M12 8v6M9 11l3-3 3 3"/></svg>',
+    leave: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.5 0 8.6 1.8 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg>',
+  };
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const code = (location.pathname.match(/(\d{10})\/?$/) || [])[1];
+  const api = (location.hostname.startsWith('zoome.') ? '' : '') + '/api/zoome/meeting/' + code;
+  const qs = new URLSearchParams(location.search);
+  // The host link carries ?host=<token>; keep it for API calls but take it
+  // out of the address bar so a copied URL is the plain guest link.
+  const HOST_KEY = 'zoomeHost:' + code;
+  let hostToken = qs.get('host') || '';
+  try { if (hostToken) sessionStorage.setItem(HOST_KEY, hostToken); else hostToken = sessionStorage.getItem(HOST_KEY) || ''; } catch {}
+  if (qs.has('host')) history.replaceState(null, '', location.pathname);
+  const isPhone = /iPhone|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || /iPad/.test(navigator.userAgent);
+
+  let info = null, co = null, isHost = false, micOn = true, camOn = true, facing = 'user';
+  let startedPosted = false, recording = false, recStarting = false, callStart = 0, timerInt = null, aliveInt = null, leftOnPurpose = false;
+  const tiles = new Map();
+
+  function setRound(btn, on, onIcon, offIcon) { btn.innerHTML = on ? onIcon : offIcon; btn.classList.toggle('off', !on); }
+  function paintPreviewBtns() { setRound($('pvMic'), micOn, ICON.mic, ICON.micOff); setRound($('pvCam'), camOn, ICON.cam, ICON.camOff); }
+  function paintCallBtns() { setRound($('micBtn'), micOn, ICON.mic, ICON.micOff); setRound($('camBtn'), camOn, ICON.cam, ICON.camOff); }
+  $('flipBtn').innerHTML = ICON.flip; $('shareBtn').innerHTML = ICON.share; $('leaveBtn').innerHTML = ICON.leave;
+  if (!isPhone) $('flipBtn').classList.add('hidden');
+  if (isPhone || !navigator.mediaDevices?.getDisplayMedia) $('shareBtn').classList.add('hidden');
+
+  function mediaOptions() {
+    const base = { subscribeToTracksAutomatically: true };
+    if (!isPhone) return base;
+    return { ...base,
+      inputSettings: { video: { settings: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 24 } } } },
+      sendSettings: { video: { maxQuality: 'medium', allowAdaptiveLayers: false, encodings: {
+        low: { maxBitrate: 150000, scaleResolutionDownBy: 2, maxFramerate: 15 },
+        medium: { maxBitrate: 700000, scaleResolutionDownBy: 1, maxFramerate: 24 } } } } };
+  }
+
+  function showErr(msg) { $('pjErr').textContent = msg; $('pjErr').classList.toggle('hidden', !msg); }
+
+  async function load() {
+    if (!code) { $('pjTitle').textContent = 'Meeting not found'; $('joinBtn').disabled = true; return; }
+    try {
+      const r = await fetch(api + (hostToken ? '?host=' + encodeURIComponent(hostToken) : ''));
+      info = await r.json();
+      if (!r.ok) throw new Error(info.error || 'This meeting link isn\'t valid.');
+    } catch (e) { $('pjTitle').textContent = 'Meeting not found'; showErr(e.message); $('joinBtn').disabled = true; return; }
+    isHost = !!info.isHost;
+    $('pjTitle').textContent = isHost ? 'Your meeting room' : `Meeting with ${info.hostName}`;
+    $('pjSub').textContent = isHost ? 'Send the lead this link from the CRM (Send Zoom > CRM Zoom).' : 'Pacific Rim Athletics';
+    let saved = ''; try { saved = localStorage.getItem('zoomeName') || ''; } catch {}
+    $('pjName').value = isHost ? (info.defaultName || '') : (saved || info.defaultName || '');
+    await startPreview();
+  }
+
+  async function startPreview() {
+    co = co || Daily.createCallObject(mediaOptions());
+    wireCall();
+    try {
+      await co.startCamera();
+    } catch (e) { console.warn('startCamera', e); }
+    co.setLocalAudio(micOn); co.setLocalVideo(camOn);
+    paintPreviewBtns();
+    renderPreview();
+  }
+  function renderPreview() {
+    if (!co) return;
+    const lp = co.participants().local;
+    const vt = lp?.tracks?.video;
+    const live = camOn && vt?.persistentTrack && vt.state === 'playable';
+    $('pvVideo').srcObject = live ? new MediaStream([vt.persistentTrack]) : null;
+    $('pvOff').textContent = !camOn ? 'Camera is off' : (vt?.state === 'blocked' ? 'Allow camera and microphone access in your browser to be seen and heard.' : 'Starting camera…');
+    $('pvOff').classList.toggle('hidden', !!live);
+  }
+  $('pvMic').onclick = () => { micOn = !micOn; co?.setLocalAudio(micOn); paintPreviewBtns(); };
+  $('pvCam').onclick = () => { camOn = !camOn; co?.setLocalVideo(camOn); paintPreviewBtns(); setTimeout(renderPreview, 300); };
+
+  let wired = false;
+  function wireCall() {
+    if (wired) return; wired = true;
+    const rerender = () => { if (!$('call').classList.contains('hidden')) renderCall(); else renderPreview(); };
+    ['participant-joined', 'participant-updated', 'participant-left', 'track-started', 'track-stopped'].forEach(ev => co.on(ev, rerender));
+    co.on('active-speaker-change', (e) => {
+      const id = e?.activeSpeaker?.peerId;
+      for (const [k, t] of tiles) t.el.classList.toggle('speaking', k === id + ':cam');
+    });
+    co.on('recording-started', () => { recording = true; recStarting = false; $('recBadge').classList.add('on'); });
+    co.on('recording-stopped', () => { recording = false; $('recBadge').classList.remove('on'); });
+    co.on('recording-error', (e) => { recStarting = false; console.error('recording-error', e); });
+    co.on('camera-error', (e) => { console.warn('camera-error', e); warn('Your camera or microphone is blocked or in use by another app. Close other video apps, allow access in your browser, then reload.'); rerender(); });
+    co.on('left-meeting', onLeft);
+    co.on('error', (e) => { console.error('daily error', e); warn('Connection problem. Reload the page to rejoin.'); });
+  }
+
+  let warnTimer = null;
+  function warn(msg) { $('warn').textContent = msg; $('warn').classList.remove('hidden'); clearTimeout(warnTimer); warnTimer = setTimeout(() => $('warn').classList.add('hidden'), 9000); }
+
+  $('joinBtn').onclick = async () => {
+    const name = $('pjName').value.trim();
+    if (!name) { $('pjName').focus(); showErr('Enter your name to join.'); return; }
+    showErr('');
+    try { if (!isHost) localStorage.setItem('zoomeName', name); } catch {}
+    $('joinBtn').disabled = true; $('joinBtn').textContent = 'Joining…';
+    try {
+      const r = await fetch(api + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, host: hostToken }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Could not join.');
+      isHost = !!d.isHost;
+      await co.join({ url: d.roomUrl, token: d.token, userName: name, startAudioOff: !micOn, startVideoOff: !camOn });
+      $('prejoin').classList.add('hidden'); $('left').classList.add('hidden'); $('call').classList.remove('hidden');
+      leftOnPurpose = false;
+      paintCallBtns(); renderCall();
+    } catch (e) {
+      console.error(e); showErr(e.message || 'Could not join.');
+    } finally { $('joinBtn').disabled = false; $('joinBtn').textContent = 'Join now'; }
+  };
+
+  function tileFor(key, local) {
+    let t = tiles.get(key);
+    if (!t) {
+      const el = document.createElement('div');
+      el.className = 'tile' + (local ? ' local' : '') + (key.endsWith(':screen') ? ' screen' : '');
+      el.innerHTML = `<video autoplay playsinline${local ? ' muted' : ''}></video><div class="av"><span></span></div><div class="nm"></div>`;
+      t = { el, video: el.querySelector('video'), av: el.querySelector('.av'), avTxt: el.querySelector('.av span'), nm: el.querySelector('.nm'), sig: '' };
+      tiles.set(key, t);
+    }
+    return t;
+  }
+  function setTracks(t, tracks) {
+    const sig = tracks.map(x => x.id).join(',');
+    if (t.sig === sig) return;
+    t.sig = sig;
+    t.video.srcObject = tracks.length ? new MediaStream(tracks) : null;
+    if (tracks.length) t.video.play?.().catch(() => {});
+  }
+  function renderCall() {
+    if (!co) return;
+    const ps = Object.values(co.participants());
+    const seen = new Set();
+    const camTiles = [], screenTiles = [];
+    for (const p of ps) {
+      const key = p.session_id + ':cam';
+      seen.add(key);
+      const t = tileFor(key, p.local);
+      const v = p.tracks?.video, a = p.tracks?.audio;
+      const hasV = v?.state === 'playable' && v.persistentTrack;
+      const tr = [];
+      if (hasV) tr.push(v.persistentTrack);
+      if (!p.local && a?.state === 'playable' && a.persistentTrack) tr.push(a.persistentTrack);
+      setTracks(t, tr);
+      t.video.style.display = hasV ? '' : 'none';
+      t.av.style.display = hasV ? 'none' : 'flex';
+      t.avTxt.textContent = (p.user_name || '?').trim().charAt(0).toUpperCase();
+      const muted = !(a?.state === 'playable');
+      t.nm.innerHTML = (muted ? ICON.micOff : '') + esc(p.local ? 'You' : (p.user_name || 'Guest'));
+      camTiles.push(t);
+      const sv = p.tracks?.screenVideo;
+      if (sv?.state === 'playable' && sv.persistentTrack) {
+        const sk = p.session_id + ':screen';
+        seen.add(sk);
+        const st = tileFor(sk, false);
+        setTracks(st, [sv.persistentTrack]);
+        st.av.style.display = 'none';
+        st.nm.textContent = (p.local ? 'You are' : (p.user_name || 'Guest') + ' is') + ' sharing';
+        screenTiles.push(st);
+      }
+    }
+    for (const [k, t] of tiles) if (!seen.has(k)) { t.el.remove(); tiles.delete(k); }
+
+    const grid = $('grid');
+    const n0 = ps.length, layoutSig = [screenTiles.length ? 'share' : n0 === 2 ? 'one' : 'grid', innerWidth > innerHeight, ...[...tiles.keys()]].join('|');
+    if (grid.dataset.sig !== layoutSig) {
+    grid.dataset.sig = layoutSig;
+    grid.className = 'grid';
+    grid.innerHTML = '';
+    if (screenTiles.length) {
+      grid.classList.add('share');
+      grid.appendChild(screenTiles[0].el);
+      const strip = document.createElement('div'); strip.className = 'strip';
+      camTiles.forEach(t => strip.appendChild(t.el));
+      grid.appendChild(strip);
+    } else if (ps.length === 2) {
+      grid.classList.add('one');
+      const remote = camTiles.find(t => !t.el.classList.contains('local')), local = camTiles.find(t => t.el.classList.contains('local'));
+      grid.appendChild(remote.el); grid.appendChild(local.el);
+    } else {
+      const n = ps.length, wide = innerWidth > innerHeight;
+      grid.style.setProperty('--cols', n <= 1 ? 1 : wide ? Math.ceil(Math.sqrt(n)) : (n <= 3 ? 1 : 2));
+      camTiles.forEach(t => grid.appendChild(t.el));
+    }
+    grid.querySelectorAll('video').forEach(v => { if (v.srcObject) v.play().catch(() => {}); });
+    }
+
+    // Waiting text while alone
+    const alone = ps.length < 2;
+    $('waiting').innerHTML = alone ? (isHost ? `<b>Waiting for the other person to join…</b><span>Your link: ${esc(location.origin + location.pathname)}</span>` : `<b>Waiting for ${esc(info?.hostName || 'your coach')} to join…</b>`) : '';
+    $('waiting').classList.toggle('hidden', !alone);
+
+    // Host: once someone else is here, mark the call started and record it.
+    if (isHost && ps.length >= 2) {
+      if (!startedPosted) { startedPosted = true; post('started'); }
+      if (!recording && !recStarting) { recStarting = true; co.startRecording().catch(e => { recStarting = false; console.error('startRecording', e); }); }
+      if (!callStart) startTimer();
+    } else if (!isHost && ps.length >= 2 && !callStart) startTimer();
+
+    const lp = co.participants().local;
+    micOn = lp?.tracks?.audio?.state !== 'off' && lp?.audio !== false;
+    camOn = lp?.tracks?.video?.state !== 'off' && lp?.video !== false;
+    paintCallBtns();
+    $('shareBtn').classList.toggle('active', lp?.tracks?.screenVideo?.state === 'playable' || lp?.tracks?.screenVideo?.state === 'sendable');
+  }
+  function startTimer() {
+    callStart = Date.now();
+    clearInterval(timerInt);
+    timerInt = setInterval(() => {
+      const s = Math.floor((Date.now() - callStart) / 1000);
+      $('timer').textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0');
+    }, 1000);
+    if (isHost) { clearInterval(aliveInt); aliveInt = setInterval(() => post('alive'), 60000); }
+  }
+  function post(type, beacon) {
+    if (!isHost) return;
+    const body = JSON.stringify({ type, host: hostToken });
+    if (beacon && navigator.sendBeacon) { navigator.sendBeacon(api + '/event', new Blob([body], { type: 'application/json' })); return; }
+    fetch(api + '/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  }
+
+  $('micBtn').onclick = () => { micOn = !micOn; co.setLocalAudio(micOn); paintCallBtns(); };
+  $('camBtn').onclick = () => { camOn = !camOn; co.setLocalVideo(camOn); paintCallBtns(); };
+  $('flipBtn').onclick = async () => { try { await co.cycleCamera(); } catch (e) { console.warn(e); } };
+  $('shareBtn').onclick = () => {
+    const lp = co.participants().local;
+    if (lp?.tracks?.screenVideo?.state === 'playable' || lp?.tracks?.screenVideo?.state === 'sendable') co.stopScreenShare(); else co.startScreenShare();
+  };
+  $('leaveBtn').onclick = async () => {
+    leftOnPurpose = true;
+    if (isHost) { try { if (recording) await co.stopRecording(); } catch {} if (startedPosted) post('ended'); }
+    await co.leave();
+  };
+  function onLeft() {
+    clearInterval(timerInt); clearInterval(aliveInt);
+    callStart = 0; startedPosted = false; recording = false; recStarting = false;
+    $('recBadge').classList.remove('on'); $('timer').textContent = '';
+    for (const t of tiles.values()) t.el.remove(); tiles.clear();
+    $('call').classList.add('hidden'); $('left').classList.remove('hidden');
+  }
+  $('rejoinBtn').onclick = async () => { $('left').classList.add('hidden'); $('prejoin').classList.remove('hidden'); await co.startCamera().catch(() => {}); renderPreview(); };
+  window.addEventListener('pagehide', () => { if (isHost && startedPosted && !leftOnPurpose) post('ended', true); });
+  window.addEventListener('beforeunload', (e) => { if (!$('call').classList.contains('hidden') && !isPhone) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('resize', () => { if (!$('call').classList.contains('hidden')) renderCall(); });
+
+  paintPreviewBtns(); paintCallBtns();
+  load();
+})();
+</script>
+</body>
+</html>

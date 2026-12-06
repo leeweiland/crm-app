@@ -247,7 +247,8 @@
     if (!Number.isFinite(secs)) { const m = /([\d.]+)\s*min call/.exec(item.bodyPreview || ''); secs = m ? Math.round(Number(m[1]) * 60) : 0; }
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = voicemail ? 'Voicemail'
+    const title = item.callKind === 'zoome' ? 'CRM Zoom'
+      : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
@@ -284,7 +285,9 @@
     let rec = '';
     if (hasRec) {
       const src = '/api/calls/recording/' + encodeURIComponent(item.id);
-      rec = `<div class="call-log-rec"><div class="call-log-rec-label">Recording · staff only</div>${window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src, duration: item.recordingDuration || secs }) : `<audio controls preload="none" src="${escapeHtml(src)}"></audio>`}</div>`;
+      rec = String(item.recordingMime || '').startsWith('video/')
+        ? `<div class="call-log-rec"><div class="call-log-rec-label">Recording · staff only</div><video class="call-log-video" controls preload="none" playsinline src="${escapeHtml(src)}"></video></div>`
+        : `<div class="call-log-rec"><div class="call-log-rec-label">Recording · staff only</div>${window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src, duration: item.recordingDuration || secs }) : `<audio controls preload="none" src="${escapeHtml(src)}"></audio>`}</div>`;
     } else if (/^Recording is processing/.test(item.body || '')) {
       rec = '<div class="call-log-rec"><div class="call-log-rec-pending">Recording processing…</div></div>';
     } else if (/^Recording finished/.test(item.body || '')) {
@@ -373,10 +376,43 @@
   // the contact's -- whoever's actually in the conversation is who'd be
   // running the call. Full-layout only (part of the header sub-info line).
   function zoomLinkHtml(currentUser) {
-    if (!currentUser?.zoomLink) return '';
+    if (!currentUser) return '';
     // Two small outline pills beside the time (Lee, 2026-11-29): "Zoom" opens
-    // this user's own room, "Send Zoom" texts + emails the lead the link.
-    return `<span class="chat-zoom-link"><a class="zoom-pill" href="${escapeHtml(currentUser.zoomLink)}" target="_blank" rel="noopener noreferrer" title="Open your Zoom room">Zoom</a><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead your Zoom link">Send Zoom</button></span>`;
+    // a room, "Send Zoom" texts + emails the lead a link. Both ask first
+    // (Lee, 2026-12-06): CRM Zoom (our own zoome.pacificrimathletics.com
+    // room, recorded to the sales call folder -- zoome_backend.js) or Zoom
+    // (this user's own Zoom link).
+    return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">Zoom</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send Zoom</button></span>`;
+  }
+  // The CRM Zoom vs Zoom chooser under a pill. CRM Zoom is the bright,
+  // glowing pick; Zoom is the darkened fallback.
+  let zoomChoiceEl = null;
+  function closeZoomChoice() {
+    if (!zoomChoiceEl) return;
+    zoomChoiceEl.remove(); zoomChoiceEl = null;
+    document.removeEventListener('mousedown', onZoomChoiceOutside, true);
+    document.removeEventListener('touchstart', onZoomChoiceOutside, true);
+  }
+  function onZoomChoiceOutside(e) { if (zoomChoiceEl && !zoomChoiceEl.contains(e.target) && !e.target.closest?.('.chat-zoom-link')) closeZoomChoice(); }
+  function openZoomChoice(anchor, { title, crmLabel, crmSub, zoomLabel, zoomSub, zoomLink, onCrm, onZoom, crmHref, zoomHref }) {
+    closeZoomChoice();
+    const el = document.createElement('div');
+    el.className = 'call-popup zoom-choice';
+    const r = anchor.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 270)) + 'px';
+    el.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 170)) + 'px';
+    const crmTag = crmHref ? 'a' : 'button', zTag = zoomHref ? 'a' : 'button';
+    el.innerHTML = `
+      <div class="call-popup-head">${escapeHtml(title)}</div>
+      <${crmTag} class="zc-btn zc-crm"${crmHref ? ` href="${escapeHtml(crmHref)}" target="_blank" rel="noopener"` : ' type="button"'}><b>${escapeHtml(crmLabel)}</b><span>${escapeHtml(crmSub)}</span></${crmTag}>
+      <${zTag} class="zc-btn zc-zoom"${zoomLink ? (zoomHref ? ` href="${escapeHtml(zoomHref)}" target="_blank" rel="noopener noreferrer"` : ' type="button"') : ' type="button" disabled'}><b>${escapeHtml(zoomLabel)}</b><span>${escapeHtml(zoomLink ? zoomSub : 'No Zoom link on your user (Settings > Team Users)')}</span></${zTag}>`;
+    document.body.appendChild(el);
+    zoomChoiceEl = el;
+    const crmEl = el.querySelector('.zc-crm'), zEl = el.querySelector('.zc-zoom');
+    crmEl.addEventListener('click', (e) => { if (!crmHref) e.preventDefault(); if (crmEl.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; } closeZoomChoice(); onCrm?.(); });
+    if (zoomLink) zEl.addEventListener('click', (e) => { if (!zoomHref) e.preventDefault(); closeZoomChoice(); onZoom?.(); });
+    setTimeout(() => { document.addEventListener('mousedown', onZoomChoiceOutside, true); document.addEventListener('touchstart', onZoomChoiceOutside, true); }, 0);
+    return el;
   }
 
   // Delegated click handler for the Task/Note/Schedule popovers -- registered
@@ -2727,18 +2763,63 @@
       const backBtn = cq('#chatBackBtn');
       if (backBtn) backBtn.onclick = () => config.onBack?.();
       wireComposeResize();
+      // The CRM Zoom room for this contact: guest url + a host url (12h host token).
+      const zoomeRoom = async (cid) => {
+        const r = await fetch('/api/zoome/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId: cid }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Could not open a CRM Zoom room');
+        return d;
+      };
+      const zoomOpenBtn = cq('#chatZoomOpenBtn');
+      if (zoomOpenBtn) zoomOpenBtn.onclick = async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const cid = state.contactId, me = config.currentUser || {};
+        if (!cid) return;
+        if (zoomChoiceEl) { closeZoomChoice(); return; }
+        const el = openZoomChoice(zoomOpenBtn, {
+          title: 'Start a video call', crmLabel: 'CRM Zoom', crmSub: 'Opens your room, recorded to the sales call folder',
+          zoomLabel: 'Zoom', zoomSub: 'Opens your Zoom room', zoomLink: me.zoomLink, zoomHref: me.zoomLink, crmHref: '#',
+        });
+        // The CRM Zoom option is a real link (opens a tab everywhere, incl. the
+        // phone app), so its address is filled in as soon as the room comes back.
+        const crmA = el.querySelector('.zc-crm');
+        crmA.setAttribute('aria-disabled', 'true'); crmA.querySelector('span').textContent = 'Getting your room ready…';
+        try {
+          const d = await zoomeRoom(cid);
+          crmA.href = d.hostUrl; crmA.removeAttribute('aria-disabled');
+          crmA.querySelector('span').textContent = 'Opens your room, recorded to the sales call folder';
+        } catch (err) { crmA.querySelector('span').textContent = err.message; }
+      };
       const zoomSendBtn = cq('#chatZoomSendBtn');
       if (zoomSendBtn) zoomSendBtn.onclick = async (e) => {
         e.preventDefault(); e.stopPropagation();
+        if (zoomChoiceEl) { closeZoomChoice(); return; }
+        const me = config.currentUser || {};
+        openZoomChoice(zoomSendBtn, {
+          title: 'Text + email the lead a link', crmLabel: 'CRM Zoom', crmSub: 'zoome.pacificrimathletics.com link (recorded)',
+          zoomLabel: 'Zoom', zoomSub: 'Your Zoom link', zoomLink: me.zoomLink,
+          onCrm: () => sendMeetingLink('crm'), onZoom: () => sendMeetingLink('zoom'),
+        });
+      };
+      const sendMeetingLink = async (kind) => {
         const c = getContact(), cid = state.contactId, me = config.currentUser || {};
-        if (!c || !cid || !me.zoomLink || zoomSendBtn.disabled) return;
+        if (!c || !cid || zoomSendBtn.disabled) return;
+        let link = me.zoomLink;
+        if (kind === 'crm') {
+          try { link = (await zoomeRoom(cid)).url; } catch (err) { showToast(err.message, true); return; }
+        }
+        if (!link) return;
         const name = (me.first || '').trim() || 'your coach';
-        const text = `Hey, this is ${name} from Pacific Rim Athletics, here's the Zoom link for our meeting today: ${me.zoomLink}
+        const text = kind === 'crm'
+          ? `Hey, this is ${name} from Pacific Rim Athletics, here's the link for our meeting today: ${link}
+
+It opens right in your browser, no app needed. See you soon!`
+          : `Hey, this is ${name} from Pacific Rim Athletics, here's the Zoom link for our meeting today: ${link}
 
 See you soon!`;
         const jobs = [];
         if (c.phone && !c.smsOptOut) jobs.push(['text', { contactId: cid, channel: 'sms', body: text }]);
-        if (c.email && !c.emailOptOut) jobs.push(['email', { contactId: cid, channel: 'email', subject: 'Zoom link for our meeting today', body: text }]);
+        if (c.email && !c.emailOptOut) jobs.push(['email', { contactId: cid, channel: 'email', subject: kind === 'crm' ? 'Link for our meeting today' : 'Zoom link for our meeting today', body: text }]);
         if (!jobs.length) { showToast('No phone or email to send to (or opted out)', true); return; }
         zoomSendBtn.disabled = true; zoomSendBtn.textContent = 'Sending…';
         const sent = [], failed = [];
@@ -2751,7 +2832,8 @@ See you soon!`;
           } catch (err) { failed.push(`${label} (${err.message})`); }
         }));
         if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send Zoom'; }
-        showToast(failed.length ? `Zoom ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `Zoom link sent by ${sent.join(' + ')}`, !!failed.length);
+        const what = kind === 'crm' ? 'CRM Zoom' : 'Zoom';
+        showToast(failed.length ? `${what} ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `${what} link sent by ${sent.join(' + ')}`, !!failed.length);
         if (!sent.length || state.contactId !== cid) return;
         const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + cid), fetchClickItems(cid)]);
         state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
