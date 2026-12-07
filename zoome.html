@@ -119,6 +119,7 @@
     <button class="round" id="camBtn" title="Camera"></button>
     <button class="round" id="flipBtn" title="Flip camera"></button>
     <button class="round" id="shareBtn" title="Share screen"></button>
+    <button class="round" id="fsBtn" title="Full screen"></button>
     <button class="round leave" id="leaveBtn" title="Leave"></button>
   </div>
 </div>
@@ -139,6 +140,8 @@
     camOff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6.5l-4 4V7a1 1 0 0 0-1-1H9.8L21 17.2V6.5zM3.3 2 2 3.3 4.7 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.2 0 .4-.1.5-.2l3.2 3.2 1.3-1.3L3.3 2z"/></svg>',
     flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14 9v2h-2M10 17v-2h2"/></svg>',
     share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M12 8v6M9 11l3-3 3 3"/></svg>',
+    fs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    fsOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
     leave: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.5 0 8.6 1.8 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg>',
   };
   const $ = (id) => document.getElementById(id);
@@ -164,6 +167,23 @@
   $('flipBtn').innerHTML = ICON.flip; $('shareBtn').innerHTML = ICON.share; $('leaveBtn').innerHTML = ICON.leave;
   if (!isPhone) $('flipBtn').classList.add('hidden');
   if (isPhone || !navigator.mediaDevices?.getDisplayMedia) $('shareBtn').classList.add('hidden');
+  // Full screen: phones/tablets go full screen on Join (Android, iPad); iPhone Safari has no page full screen, so the button hides there.
+  const docEl = document.documentElement;
+  const fsSupported = !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function enterFull() {
+    if (!fsSupported || fsEl()) return;
+    try { const p = (docEl.requestFullscreen || docEl.webkitRequestFullscreen).call(docEl, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  function exitFull() {
+    if (!fsEl()) return;
+    try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch {}
+  }
+  function paintFs() { $('fsBtn').innerHTML = fsEl() ? ICON.fsOff : ICON.fs; $('fsBtn').title = fsEl() ? 'Exit full screen' : 'Full screen'; }
+  if (!fsSupported) $('fsBtn').classList.add('hidden');
+  $('fsBtn').onclick = () => { if (fsEl()) exitFull(); else enterFull(); };
+  document.addEventListener('fullscreenchange', paintFs); document.addEventListener('webkitfullscreenchange', paintFs);
+  paintFs();
 
   function mediaOptions() {
     const base = { subscribeToTracksAutomatically: true };
@@ -238,6 +258,7 @@
     const name = $('pjName').value.trim();
     if (!name) { $('pjName').focus(); showErr('Enter your name to join.'); return; }
     showErr('');
+    if (isPhone) enterFull(); // must run inside the tap, before any await
     try { if (!isHost) localStorage.setItem('zoomeName', name); } catch {}
     $('joinBtn').disabled = true; $('joinBtn').textContent = 'Joining…';
     try {
@@ -250,7 +271,7 @@
       leftOnPurpose = false;
       paintCallBtns(); renderCall();
     } catch (e) {
-      console.error(e); showErr(e.message || 'Could not join.');
+      console.error(e); showErr(e.message || 'Could not join.'); exitFull();
     } finally { $('joinBtn').disabled = false; $('joinBtn').textContent = 'Join now'; }
   };
 
@@ -382,6 +403,7 @@
     $('recBadge').classList.remove('on'); $('timer').textContent = '';
     for (const t of tiles.values()) t.el.remove(); tiles.clear();
     $('call').classList.add('hidden'); $('left').classList.remove('hidden');
+    exitFull();
   }
   $('rejoinBtn').onclick = async () => { $('left').classList.add('hidden'); $('prejoin').classList.remove('hidden'); await co.startCamera().catch(() => {}); renderPreview(); };
   window.addEventListener('pagehide', () => { if (isHost && startedPosted && !leftOnPurpose) post('ended', true); });
