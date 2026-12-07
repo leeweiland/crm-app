@@ -458,7 +458,7 @@ window.EnrollPopup = (function () {
     }
     // Or send with Signet (signet-step.js): PRA's own e-signature app, CRM only.
     if (!window.PRA_CRM_API_BASE) {
-      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=2"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       loadSg.then(() => {
         if (!backdropEl || !window.SignetStep) return;
         backdropEl.querySelector("#epSgWrap").hidden = false;

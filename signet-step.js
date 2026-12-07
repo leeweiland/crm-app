@@ -12,11 +12,13 @@ window.SignetStep = (function () {
     st.textContent = `
       .sg-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
       .sg-row select { flex:1; min-width:200px; }
-      .sg-btn { border:0; border-radius:8px; padding:8px 16px; background:#f2b705; color:#111; font:inherit; font-weight:700; font-size:.86rem; cursor:pointer; text-decoration:none; }
+      .sg-btn { border:0; border-radius:8px; padding:8px 16px; background:var(--pra-blue,#009bff); color:#fff; font:inherit; font-weight:700; font-size:.86rem; cursor:pointer; text-decoration:none; }
+      a.sg-btn.ol { background:transparent; border:1.5px solid var(--pra-blue,#009bff); color:var(--pra-blue,#009bff); }
+      .sg-btn:hover { box-shadow:0 0 14px var(--pra-blue-glow,rgba(0,155,255,.55)); }
       .sg-btn:disabled { opacity:.55; cursor:default; }
       .sg-status { margin-top:8px; font-size:.82rem; line-height:1.4; color:var(--pra-dim,#9a9aa5); }
       .sg-status.ok { color:#4ade80; } .sg-status.err { color:#ff6b6b; } .sg-status.wait { color:#ffd36b; }
-      .sg-status a { color:#f2b705; }
+      .sg-status a { color:var(--pra-blue,#009bff); }
     `;
     document.head.appendChild(st);
   }
@@ -34,7 +36,7 @@ window.SignetStep = (function () {
       root.innerHTML = `<div class="sg-row">
           <select class="pra-select" data-k="tpl"><option value="">No agreement</option>${list.map(t => `<option value="${esc(t.id)}"${t.id === p ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
           <button type="button" class="sg-btn" data-a="send">Send with Signet</button>
-          <a class="sg-btn" href="${esc(cfg.url)}" target="_blank" rel="noopener" style="background:transparent;border:1px solid #f2b705;color:#f2b705">Open Signet</a>
+          <a class="sg-btn ol" href="${esc(cfg.url)}" target="_blank" rel="noopener">Open Signet</a>
         </div><div class="sg-status"></div>`;
       root.querySelector('[data-a="send"]').onclick = send;
       showLatest();
