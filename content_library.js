@@ -96,17 +96,17 @@ export function isPrivateDriveName(name) { return PRIVATE_NAME.test(String(name 
 export async function searchDriveVideos(q, accessToken, extraSkipFolders = []) {
   const skip = new Set([...DRIVE_SKIP_FOLDERS, ...extraSkipFolders].filter(Boolean));
   const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4);
-  if (!words.length) return [];
+  // No search words = the most recent uploads (Lee 2026-12-07).
   const nameQ = words.map(w => `name contains '${w.replace(/\\/g, "").replace(/'/g, "\\'")}'`).join(" and ");
-  const query = `mimeType contains 'video/' and trashed = false and ${nameQ}`;
-  const u = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&pageSize=100&corpora=allDrives&includeItemsFromAllDrives=true&supportsAllDrives=true&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,parents,thumbnailLink,videoMediaMetadata(durationMillis))`;
+  const query = `mimeType contains 'video/' and trashed = false` + (nameQ ? ` and ${nameQ}` : "");
+  const u = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&pageSize=${words.length ? 100 : 300}&corpora=allDrives&includeItemsFromAllDrives=true&supportsAllDrives=true&orderBy=${words.length ? "modifiedTime" : "createdTime"} desc&fields=files(id,name,modifiedTime,parents,thumbnailLink,videoMediaMetadata(durationMillis))`;
   const r = await fetch(u, { headers: { Authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(15000) });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error?.message || `Drive ${r.status}`);
   const seen = new Set();
   return (d.files || [])
     .filter(f => !(f.parents || []).some(pid => skip.has(pid)) && !isPrivateDriveName(f.name))
-    .filter(f => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return matchesQuery(f.name, q); })
+    .filter(f => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return !words.length || matchesQuery(f.name, q); })
     .slice(0, 40)
     .map(f => ({ source: "drive", fileId: f.id, title: f.name.replace(/\.[a-z0-9]{2,4}$/i, ""), thumb: f.thumbnailLink || "", durationSec: f.videoMediaMetadata?.durationMillis ? Math.round(Number(f.videoMediaMetadata.durationMillis) / 1000) : null, modifiedTime: f.modifiedTime }));
 }

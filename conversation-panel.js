@@ -1533,13 +1533,13 @@
           </div>`;
       let html = '';
       const vfSrc = mkVf().src;
-      if (!q && vfSrc === 'drive') html = '';
+      if (!q && vfSrc === 'drive') html = drive.length ? '<div class="mk-label">Recent uploads</div>' + drive.map(card).join('') : '';
       else if (!q) html = yt.length ? '<div class="mk-label">Newest on YouTube</div>' + yt.map(card).join('') : '';
       else {
         if (yt.length) html += '<div class="mk-label">YouTube</div>' + yt.map(card).join('');
         if (drive.length) html += '<div class="mk-label">Google Drive</div>' + drive.map((v, i) => card(v, yt.length + i)).join('');
       }
-      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : vfSrc === 'drive' ? 'Type to search Drive' : 'No videos found'}</div>`;
+      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : vfSrc === 'drive' ? 'No Drive videos found' : 'No videos found'}</div>`;
       scroll.scrollTop = 0;
     }
     async function useVideo(v) {
