@@ -65,6 +65,7 @@ function prefillFor(templateId, contact, s) {
   // application answers already on the contact (two copies of each field exist)
   const cf = contact.customFields || {};
   const firstOf = (...ids) => ids.map(id => String(cf[id] || "").trim()).find(Boolean) || "";
+  out.client_height_weight = firstOf("ec728712-751a-43bd-aeba-a23760e50eb1", "dd61181b-0980-4ed2-a45b-0cf01a844a76").slice(0, 200);
   if (templateId === "gym") {
     out.client_height_weight = firstOf("ec728712-751a-43bd-aeba-a23760e50eb1", "dd61181b-0980-4ed2-a45b-0cf01a844a76").slice(0, 200);
     out.client_health = firstOf("dfa5fac1-3d6f-4db5-8ccd-7a0d858f1f8b", "c2c0b3e5-a831-4bd9-bff6-cf0948923686").slice(0, 300);
