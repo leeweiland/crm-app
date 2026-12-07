@@ -260,8 +260,7 @@ window.EnrollPopup = (function () {
           <button class="pra-btn pra-btn-ghost" id="epCancelBtn">Cancel</button>
         </div>
         <div class="pra-muted" id="epMsg" style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
-        <div id="epDsWrap" hidden><div class="ep-step">Step 3. DocuSign (if requested)</div><div id="epDocusign"></div></div>
-        <div id="epSgWrap" hidden><div class="ep-step" style="margin-top:14px">Or send with Signet</div><div id="epSignet"></div></div>
+        <div id="epSgWrap" hidden><div class="ep-step">Step 3. SigNet (if requested)</div><div id="epSignet"></div></div>
       </div>
     `;
     document.body.appendChild(backdropEl);
@@ -441,24 +440,10 @@ window.EnrollPopup = (function () {
       });
     }).catch(() => { /* plain dropdown */ });
 
-    // Step 3. DocuSign (docusign-step.js), CRM only.
+    // Step 3. SigNet (signet-step.js): PRA's own e-signature app, CRM only.
+    // DocuSign (docusign-step.js) is no longer shown here (Lee, 2026-12-06).
     if (!window.PRA_CRM_API_BASE) {
-      const loadDs = window.DocusignStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/docusign-step.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
-      loadDs.then(() => {
-        if (!backdropEl || !window.DocusignStep) return;
-        backdropEl.querySelector("#epDsWrap").hidden = false;
-        const dsBox = window.DocusignStep.mount(backdropEl.querySelector("#epDocusign"), {
-          contact, crmApi,
-          getKind: () => selectedKind,
-          getSheet: () => backdropEl.querySelector('input[name="epSheet"]:checked').value,
-          getSnapshot: () => ({ ...getSnapshot(), programLabel: programLabel(programSel.value), startDateLong: longDate(backdropEl.querySelector("#epStartDate").value), endDateLong: longDate(endDateEl.value), enrollDateLong: longDate(backdropEl.querySelector("#epEnrollDate").value) }),
-        });
-        backdropEl.querySelectorAll('input[name="epKind"], input[name="epSheet"]').forEach(r => r.addEventListener("change", () => dsBox.refresh()));
-      }).catch(() => {});
-    }
-    // Or send with Signet (signet-step.js): PRA's own e-signature app, CRM only.
-    if (!window.PRA_CRM_API_BASE) {
-      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=4"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       loadSg.then(() => {
         if (!backdropEl || !window.SignetStep) return;
         backdropEl.querySelector("#epSgWrap").hidden = false;
