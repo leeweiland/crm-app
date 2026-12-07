@@ -9,6 +9,7 @@ import { getPublicBaseUrl } from "./integrations_backend.js";
 import { renderEmailBody } from "./block_editor_shared.js";
 import { maybeCoverInboundReply } from "./ai_coverage_backend.js";
 import { handleYoutubeCallback } from "./youtube_backend.js";
+import { pushInboundEmail } from "./crm_push.js";
 
 // Per-user Gmail connection -- same idea as Close's "just add it as a
 // user", not a domain-level SES/MX setup: each staff member connects
@@ -521,6 +522,8 @@ async function processGmailMessage(user, msg) {
     messageIdHeader: headerValue(msg.payload?.headers, "Message-ID"),
   })).catch(e => console.error("[automations] reply branch failed:", e.message));
   maybeCoverInboundReply(contactId); // no-op unless this lead's owner is Away and an agent covers for them
+  // PRA Inbox Android app: push the email to registered devices, like texts.
+  pushInboundEmail({ contact: getContactById(contactId), from: fromHeader, subject, body: plainPreview(body, 400), createdAt });
 }
 
 // Re-derives truth straight from a Gmail search instead of trusting

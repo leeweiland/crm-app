@@ -108,6 +108,33 @@ export async function pushInboundSms({ contact, from, body }) {
   }
 }
 
+// Fire-and-forget from gmail_backend.js's processGmailMessage, for a reply
+// from a known contact. Gmail reconciliation can find a message hours late,
+// so anything older than 30 min is skipped instead of buzzing phones with
+// stale mail. Never throws.
+export async function pushInboundEmail({ contact, from, subject, body, createdAt }) {
+  try {
+    if (createdAt && Date.now() - new Date(createdAt).getTime() > 30 * 60_000) return;
+    const targets = getTokens();
+    if (!targets.length || !serviceAccount()) return;
+    const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || from : from;
+    const preview = String(body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const payload = {
+      title: (name || "New email") + " (email)",
+      body: ([subject, preview].filter(Boolean).join(" - ") || "(no text)").slice(0, 180),
+      data: { contactId: contact?.id ? String(contact.id) : "", channel: "email" },
+    };
+    const dead = [];
+    await Promise.all(targets.map(async t => {
+      const res = await sendOne(t.token, payload).catch(e => ({ ok: false, error: e.message }));
+      if (!res.ok) { console.error("[crm_push] email send failed for user", t.userId, res.error); if (res.dead) dead.push(t.token); }
+    }));
+    if (dead.length) writeJson(TOKENS_FILE, getTokens().filter(t => !dead.includes(t.token)));
+  } catch (e) {
+    console.error("[crm_push] pushInboundEmail failed:", e.message);
+  }
+}
+
 export async function handlePushRequest(req, res, url) {
   const p = url.pathname;
   if (!p.startsWith("/api/push/")) return false;
