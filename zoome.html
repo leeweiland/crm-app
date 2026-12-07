@@ -186,7 +186,7 @@
     } catch (e) { $('pjTitle').textContent = 'Meeting not found'; showErr(e.message); $('joinBtn').disabled = true; return; }
     isHost = !!info.isHost;
     $('pjTitle').textContent = isHost ? 'Your meeting room' : `Meeting with ${info.hostName}`;
-    $('pjSub').textContent = isHost ? 'Send the lead this link from the CRM (Send Zoom > CRM Zoom).' : 'Pacific Rim Athletics';
+    $('pjSub').textContent = isHost ? 'Send the lead this link from the CRM (Send Flipside > Flipside).' : 'Pacific Rim Athletics';
     let saved = ''; try { saved = localStorage.getItem('zoomeName') || ''; } catch {}
     $('pjName').value = isHost ? (info.defaultName || '') : (saved || info.defaultName || '');
     await startPreview();

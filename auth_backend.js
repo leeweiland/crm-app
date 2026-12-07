@@ -1264,6 +1264,14 @@ function praAppBridgeUser(req) {
   const sched = (req.method === "GET" && (path === "/api/scheduling/admin/my-calendar" || path === "/api/scheduling/admin/event-types" || path === "/api/scheduling/admin/staff-calendars" || path === "/api/scheduling/admin/contact-timezone" || path === "/api/inbox/conversations"))
     || (req.method === "POST" && (path === "/api/scheduling/admin/bookings" || path === "/api/scheduling/admin/manual-event" || path === "/api/scheduling/admin/manual-event/delete" || /^\/api\/scheduling\/admin\/bookings\/[^/]+\/(reschedule|cancel)$/.test(path)));
   const ok = sched || (req.method === "GET" && (path === "/api/contacts" || path === "/api/custom-fields" || path === "/api/statuses" || path === "/api/calls-sheet/options" || /^\/api\/contacts\/[^/]+$/.test(path))) || (req.method === "PATCH" && /^\/api\/contacts\/[^/]+$/.test(path)) || (req.method === "POST" && path === "/api/tasks");
+  // POST /api/inbox/send: the app's Video Call > Zoom > SMS / Email sends the
+  // coach's Zoom link (Lee, 2026-12-06). It goes out as the coach's own CRM
+  // user (matched by x-pra-app-actor-email), never as a made-up sender.
+  if (req.method === "POST" && path === "/api/inbox/send") {
+    const em = String(req.headers["x-pra-app-actor-email"] || "").trim().toLowerCase();
+    const u = em && readJson(USERS_FILE, []).find(x => !x.archived && String(x.email || "").toLowerCase() === em);
+    return u || null;
+  }
   if (!ok) return null;
   // Which app admin did it (x-pra-app-actor), so "recorded by" shows their name.
   const actor = String(req.headers["x-pra-app-actor"] || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);

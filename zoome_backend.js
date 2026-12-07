@@ -136,9 +136,9 @@ function logZoomeSession(room, session) {
   const row = logMessage({
     channel: "call", direction: "outbound", contactId: room.contactId, sourceType: "crm_call", sourceId: room.hostUserId,
     to: contact?.email || contact?.phone || null, from: staffName(host) || null,
-    subject: `CRM Zoom${host ? ` -- ${host.first}` : ""}`,
+    subject: `Flipside${host ? ` -- ${host.first}` : ""}`,
     body: "Recording is processing...",
-    bodyPreview: `CRM Zoom · ${clock}`,
+    bodyPreview: `Flipside · ${clock}`,
     status: "sent",
     extra: { callKind: "zoome", callStatus: "completed", callDuration: secs, callRecorded: true, zoomeCode: room.code },
   });
@@ -226,7 +226,7 @@ async function archiveRecording(code, rec) {
   const users = readJson(USERS_FILE, []);
   const host = users.find(u => u.id === room.hostUserId);
   const folderId = getTwilioSettings().recordingsFolderId;
-  const base = `CRM Zoom ${akStamp(recStartMs || Date.now())} - ${contactName(contact) || "Lead"}${host ? ` - ${host.first}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
+  const base = `Flipside ${akStamp(recStartMs || Date.now())} - ${contactName(contact) || "Lead"}${host ? ` - ${host.first}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
   const tmpVideo = join(tmpdir(), `zoome-${rec.id}.mp4`), tmpAudio = join(tmpdir(), `zoome-${rec.id}.mp3`);
   try {
     if (!folderId) { if (messageId) updateMessageById(messageId, { body: "Recording finished but no Drive folder is set (Settings > Twilio)." }); return; }

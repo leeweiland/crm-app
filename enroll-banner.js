@@ -28,7 +28,8 @@
       .peb-text { flex:1; min-width:200px; }
       .peb-text b { font-weight:800; }
       .peb button { border:0; border-radius:8px; padding:7px 14px; font:inherit; font-weight:800; font-size:.84rem; cursor:pointer; }
-      .peb .peb-enroll { background:#fff; color:#15803d; }
+      .peb .peb-enroll { background:#009bff; color:#fff; border:1px solid #39b2ff; box-shadow:0 0 10px rgba(0,155,255,.75); }
+      .peb .peb-enroll:hover { background:#18a6ff; box-shadow:0 0 14px 2px rgba(0,155,255,.85); }
       .peb .peb-cancel { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.7); }
       .peb .peb-x { background:transparent; color:#fff; font-size:1.2rem; line-height:1; padding:2px 6px; opacity:.85; }
     `;

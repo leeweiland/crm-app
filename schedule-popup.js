@@ -155,7 +155,8 @@
   .sp-overlay .sp-contact a:hover { text-decoration: underline; }
   .sp-overlay .sp-sms { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font: 700 .78rem var(--font-primary); cursor: pointer; }
   .sp-overlay .sp-sms:hover { border-color: var(--pra-blue); }
-  .sp-overlay .sp-enroll { border-color: #39ff14 !important; color: #39ff14 !important; background: transparent !important; }
+  .sp-overlay .sp-enroll { border-color: #009bff !important; color: #fff !important; background: rgba(0,155,255,.14) !important; box-shadow: 0 0 9px rgba(0,155,255,.6) !important; }
+  .sp-overlay .sp-enroll:hover { background: rgba(0,155,255,.26) !important; box-shadow: 0 0 12px 2px rgba(0,155,255,.75) !important; }
   /* Phones: chips show just the name (time is on the grid already), and the
      reschedule / cancel buttons sit bottom right. */
   @media (max-width: 700px) {

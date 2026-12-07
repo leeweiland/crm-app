@@ -247,7 +247,7 @@
     if (!Number.isFinite(secs)) { const m = /([\d.]+)\s*min call/.exec(item.bodyPreview || ''); secs = m ? Math.round(Number(m[1]) * 60) : 0; }
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = item.callKind === 'zoome' ? 'CRM Zoom'
+    const title = item.callKind === 'zoome' ? 'Flipside'
       : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
@@ -275,7 +275,7 @@
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = item.callKind === 'zoome' ? 'CRM Zoom' : voicemail ? 'Voicemail'
+    const title = item.callKind === 'zoome' ? 'Flipside' : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
@@ -382,7 +382,7 @@
     // (Lee, 2026-12-06): CRM Zoom (our own flipside.pacificrimathletics.com
     // room, recorded to the sales call folder -- zoome_backend.js) or Zoom
     // (this user's own Zoom link).
-    return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">Zoom</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send Zoom</button></span>`;
+    return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">Flipside</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send Flipside</button></span>`;
   }
   // The CRM Zoom vs Zoom chooser under a pill. CRM Zoom is the bright,
   // glowing pick; Zoom is the darkened fallback.
@@ -2777,7 +2777,7 @@
         if (!cid) return;
         if (zoomChoiceEl) { closeZoomChoice(); return; }
         const el = openZoomChoice(zoomOpenBtn, {
-          title: 'Start a video call', crmLabel: 'CRM Zoom', crmSub: 'Opens your room, recorded to the sales call folder',
+          title: 'Start a video call', crmLabel: 'Flipside', crmSub: 'Opens your room, recorded to the sales call folder',
           zoomLabel: 'Zoom', zoomSub: 'Opens your Zoom room', zoomLink: me.zoomLink, zoomHref: me.zoomLink, crmHref: '#',
         });
         // The CRM Zoom option is a real link (opens a tab everywhere, incl. the
@@ -2796,7 +2796,7 @@
         if (zoomChoiceEl) { closeZoomChoice(); return; }
         const me = config.currentUser || {};
         openZoomChoice(zoomSendBtn, {
-          title: 'Text + email the lead a link', crmLabel: 'CRM Zoom', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
+          title: 'Text + email the lead a link', crmLabel: 'Flipside', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
           zoomLabel: 'Zoom', zoomSub: 'Your Zoom link', zoomLink: me.zoomLink,
           onCrm: () => sendMeetingLink('crm'), onZoom: () => sendMeetingLink('zoom'),
         });
@@ -2831,8 +2831,8 @@ See you soon!`;
             else failed.push(`${label} (${d.error === 'international_number_blocked' ? 'international number' : (d.error || 'failed')})`);
           } catch (err) { failed.push(`${label} (${err.message})`); }
         }));
-        if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send Zoom'; }
-        const what = kind === 'crm' ? 'CRM Zoom' : 'Zoom';
+        if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send Flipside'; }
+        const what = kind === 'crm' ? 'Flipside' : 'Zoom';
         showToast(failed.length ? `${what} ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `${what} link sent by ${sent.join(' + ')}`, !!failed.length);
         if (!sent.length || state.contactId !== cid) return;
         const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + cid), fetchClickItems(cid)]);
