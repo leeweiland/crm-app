@@ -24,9 +24,12 @@ window.SignetStep = (function () {
     `;
     document.head.appendChild(st);
   }
+  const loadPanel = () => window.SignetPanel ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=1"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  const pathOf = (u) => { try { return new URL(u).pathname; } catch { return "/"; } };
   // ctx: { contact, crmApi, getSnapshot(), getKind(), getSheet() }
   function mount(root, ctx) {
     injectStyles();
+    const panel = (path, title) => loadPanel().then(() => window.SignetPanel.open(path, { title, onSigned: () => showLatest() })).catch(e => status(esc(e.message), "err"));
     const api = (path, opts) => ctx.crmApi(path, opts).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j; });
     let cfg = null, sending = false;
     const status = (t, k) => { const el = root.querySelector(".sg-status"); if (el) { el.className = "sg-status" + (k ? " " + k : ""); el.innerHTML = t || ""; } };
@@ -42,11 +45,12 @@ window.SignetStep = (function () {
       root.innerHTML = `<div class="sg-row">
           <select class="pra-select" data-k="tpl"><option value="">No agreement</option>${cfg.templates.map(t => `<option value="${esc(t.id)}"${t.id === p ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
           <button type="button" class="sg-btn" data-a="send">Send agreement</button>
-          <a class="sg-btn ol" href="${esc(cfg.url)}" target="_blank" rel="noopener">Open SigNet</a>
+          <a class="sg-btn ol" href="${esc(cfg.url)}" data-a="open">Open SigNet</a>
         </div>
         <div class="sg-status"></div>
         ${cfg.canEdit ? `<div class="sg-set"><a href="/settings.html?tab=signet" target="_blank" rel="noopener">SigNet settings</a></div>` : ""}`;
       root.querySelector('[data-a="send"]').onclick = send;
+      root.querySelector('[data-a="open"]').onclick = (ev) => { ev.preventDefault(); panel("/", "SigNet"); };
       showLatest();
     }
     async function showLatest() {
@@ -57,14 +61,16 @@ window.SignetStep = (function () {
         const st = e.status === "client" ? (e.clientViewedAt ? "delivered" : "sent") : e.status;
         const label = { staff: "waiting on PRA staff to sign", sent: "sent, waiting for signatures", delivered: "opened, not signed yet", completed: "signed by everyone", voided: "voided" }[st] || st;
         const links = [];
-        if (st === "staff" && e.canSign) links.push(`<a href="${esc(e.staffUrl)}" target="sgSign" data-a="sign">Sign as PRA staff</a>`);
+        if (st === "staff" && e.canSign) links.push(`<a href="#" data-a="sign">Sign as PRA staff</a>`);
         if (st === "sent" || st === "delivered") links.push(`<a href="#" data-a="copy">Copy client link</a>`);
-        if (st === "completed") links.push(`<a href="${esc(e.docUrl)}" target="_blank" rel="noopener">View</a>`, `<a href="${esc(e.docUrl)}.pdf?dl=1">PDF</a>`);
+        if (st === "completed") links.push(`<a href="#" data-a="view">View</a>`, `<a href="${esc(e.docUrl)}.pdf?dl=1">PDF</a>`);
         status(`${esc(e.templateName)} ${when}: <b>${esc(label)}</b>${links.length ? " " + links.join(" · ") : ""}`, st === "completed" ? "ok" : "wait");
         const cp = root.querySelector('[data-a="copy"]');
         if (cp) cp.onclick = (ev) => { ev.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(e.clientUrl); cp.textContent = "Copied"; };
         const sg = root.querySelector('[data-a="sign"]');
-        if (sg) sg.onclick = (ev) => { ev.preventDefault(); window.open(e.staffUrl, "sgSign", "width=1000,height=900"); };
+        if (sg) sg.onclick = (ev) => { ev.preventDefault(); panel(pathOf(e.staffUrl), `${e.templateName} - sign as PRA staff`); };
+        const vw = root.querySelector('[data-a="view"]');
+        if (vw) vw.onclick = (ev) => { ev.preventDefault(); panel(pathOf(e.docUrl), e.templateName); };
       } catch { /* nothing sent yet */ }
     }
     async function send() {
@@ -73,16 +79,16 @@ window.SignetStep = (function () {
       if (!id) { status("Pick the agreement first.", "err"); return; }
       sending = true;
       const btn = root.querySelector('[data-a="send"]'); btn.disabled = true;
-      const win = window.open("about:blank", "sgSign", "width=1000,height=900"); // opened on the click so it isn't blocked
       status("Sending the agreement...", "wait");
       try {
         const j = await api("/api/signet/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, templateId: id, snapshot: ctx.getSnapshot() }) });
-        if (win) win.location.href = j.signUrl; else window.open(j.signUrl, "_blank");
-        status("Sent. Sign as PRA staff in the SigNet window; then SigNet emails it to the client.", "ok");
-      } catch (e) { if (win) win.close(); status(esc(e.message), "err"); }
+        const name = (root.querySelector('[data-k="tpl"] option:checked') || {}).textContent || "Agreement";
+        panel(pathOf(j.signUrl), `${name} - sign as PRA staff`);
+        status("Created. Review, fill in and sign as PRA staff in the SigNet panel; when you click Finish, SigNet emails it to the client.", "ok");
+        showLatest();
+      } catch (e) { status(esc(e.message), "err"); }
       sending = false; btn.disabled = false;
     }
-    window.addEventListener("message", (e) => { if (e.data && e.data.signet && document.body.contains(root)) showLatest(); });
     render();
     return { refresh: render };
   }

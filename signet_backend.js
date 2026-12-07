@@ -84,6 +84,12 @@ export async function handleSignetRequest(req, res, url) {
       const c = await signetCfg();
       return sendJson(res, 200, { configured: true, templates: c.templates, defaults: c.settings.defaults || {}, url: base(), canEdit: isAdmin(me) });
     }
+    // One-time link that opens SigNet signed in as this CRM user (signet-panel.js).
+    if (p === "/api/signet/sso" && req.method === "POST") {
+      const b = await readJsonBody(req);
+      const j = await seg("POST", "/api/ext/sso", { name: staffName(me) || "PRA Staff", email: me.email || "", next: typeof b.next === "string" ? b.next : "/" });
+      return sendJson(res, 200, { url: j.url });
+    }
     // Settings > SigNet
     if (p === "/api/signet/settings" && req.method === "GET") {
       const c = await signetCfg(true);

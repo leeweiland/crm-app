@@ -20,7 +20,7 @@
     panel.innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
         <div class="pra-h2">SigNet</div>
-        <a class="pra-btn pra-btn-outline pra-btn-sm" href="${esc(data.url)}" target="_blank" rel="noopener" style="text-decoration:none">Open SigNet</a>
+        <button class="pra-btn pra-btn-outline pra-btn-sm" data-a="open">Open SigNet</button>
       </div>
       <div class="pra-muted" style="font-size:.82rem;margin-bottom:6px">PRA's own e-signature app at <a href="${esc(data.url)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">${esc(data.url.replace(/^https?:\/\//, ''))}</a>. Agreements go out from Step 3 of the Enroll popup.</div>
       <div style="font-size:.82rem;margin-bottom:18px;color:${s.emailOn ? '#39ff14' : 'var(--pra-red)'}">${s.emailOn ? 'Connected. Email is on.' : 'Connected, but email is off on SigNet (SES keys missing).'}</div>
@@ -68,6 +68,7 @@
     if (window.matchMedia('(max-width: 900px)').matches) panel.querySelector('#sgGrid').style.gridTemplateColumns = '1fr';
     if (ro) panel.querySelectorAll('[data-k],[data-def]').forEach(el => { el.disabled = true; });
     panel.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => { previewKind = b.dataset.prev; panel.querySelectorAll('[data-prev]').forEach(x => x.classList.toggle('pra-btn-ghost', x !== b)); preview(); });
+    panel.querySelector('[data-a="open"]').onclick = () => { const go = () => window.SignetPanel.open("/", { title: "SigNet" }); if (window.SignetPanel) return go(); const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=1"; sc.onload = go; document.head.appendChild(sc); };
     const save = panel.querySelector('[data-a="save"]'); if (save) save.onclick = doSave;
     const test = panel.querySelector('[data-a="test"]'); if (test) test.onclick = doTest;
     preview();
