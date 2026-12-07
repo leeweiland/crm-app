@@ -261,7 +261,7 @@ window.EnrollPopup = (function () {
         </div>
         <div class="pra-muted" id="epMsg" style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
         <div id="epDsWrap" hidden><div class="ep-step">Step 3. DocuSign (if requested)</div><div id="epDocusign"></div></div>
-        <div id="epSgWrap" hidden><div class="ep-step" style="margin-top:14px">Or send with Segnet</div><div id="epSegnet"></div></div>
+        <div id="epSgWrap" hidden><div class="ep-step" style="margin-top:14px">Or send with Signet</div><div id="epSignet"></div></div>
       </div>
     `;
     document.body.appendChild(backdropEl);
@@ -456,13 +456,13 @@ window.EnrollPopup = (function () {
         backdropEl.querySelectorAll('input[name="epKind"], input[name="epSheet"]').forEach(r => r.addEventListener("change", () => dsBox.refresh()));
       }).catch(() => {});
     }
-    // Or send with Segnet (segnet-step.js): PRA's own e-signature app, CRM only.
+    // Or send with Signet (signet-step.js): PRA's own e-signature app, CRM only.
     if (!window.PRA_CRM_API_BASE) {
-      const loadSg = window.SegnetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/segnet-step.js?v=1"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=2"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       loadSg.then(() => {
-        if (!backdropEl || !window.SegnetStep) return;
+        if (!backdropEl || !window.SignetStep) return;
         backdropEl.querySelector("#epSgWrap").hidden = false;
-        const sgBox = window.SegnetStep.mount(backdropEl.querySelector("#epSegnet"), {
+        const sgBox = window.SignetStep.mount(backdropEl.querySelector("#epSignet"), {
           contact, crmApi,
           getKind: () => selectedKind,
           getSheet: () => backdropEl.querySelector('input[name="epSheet"]:checked').value,

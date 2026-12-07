@@ -32,7 +32,7 @@ import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_b
 import { handleSavedProtocolsRequest } from "./saved_protocols.js";
 import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
 import { handleDocusignRequest } from "./docusign_backend.js";
-import { handleSegnetRequest } from "./segnet_backend.js";
+import { handleSignetRequest } from "./signet_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
 import "./strength_protocol.js"; // registers the Bodyweight Strength Protocol funnel
 import "./gym_protocol.js"; // registers the Handstand Protocol: Anchorage funnel (hc21-gym)
@@ -265,7 +265,7 @@ createServer(async (req, res) => {
   if (await handleProductFunnels(req, res, url)) return;
   if (await handleEnrollPayRequest(req, res, url)) return;
   if (await handleDocusignRequest(req, res, url)) return;
-  if (await handleSegnetRequest(req, res, url)) return;
+  if (await handleSignetRequest(req, res, url)) return;
   if (await handleSavedProtocolsRequest(req, res, url)) return;
   if (await handleChallengeRequest(req, res, url)) return;
   if (await handleFormsRequest(req, res, url)) return;

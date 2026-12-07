@@ -1,8 +1,8 @@
-// "Or send with Segnet" under Step 3. DocuSign in the Enroll popup
-// (enroll-popup.js). Starts the agreement in Segnet (PRA's own e-signature app)
-// with the client + program filled in, opens Segnet so PRA STAFF fills/signs
-// first, then Segnet emails the client. Backend: segnet_backend.js.
-window.SegnetStep = (function () {
+// "Or send with Signet" under Step 3. DocuSign in the Enroll popup
+// (enroll-popup.js). Starts the agreement in Signet (PRA's own e-signature app)
+// with the client + program filled in, opens Signet so PRA STAFF fills/signs
+// first, then Signet emails the client. Backend: signet_backend.js.
+window.SignetStep = (function () {
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pick = (kind, sheet) => kind === "renewal" ? (sheet === "gym" ? "" : "renewal") : kind === "new" ? (sheet === "gym" ? "gym" : "online") : "";
   function injectStyles() {
@@ -28,25 +28,25 @@ window.SegnetStep = (function () {
     const status = (t, k) => { const el = root.querySelector(".sg-status"); if (el) { el.className = "sg-status" + (k ? " " + k : ""); el.innerHTML = t || ""; } };
     async function render() {
       let cfg;
-      try { cfg = await api("/api/segnet/templates"); } catch { root.innerHTML = ""; return; }
+      try { cfg = await api("/api/signet/templates"); } catch { root.innerHTML = ""; return; }
       list = cfg.templates || [];
       const p = pick(ctx.getKind(), ctx.getSheet());
       root.innerHTML = `<div class="sg-row">
           <select class="pra-select" data-k="tpl"><option value="">No agreement</option>${list.map(t => `<option value="${esc(t.id)}"${t.id === p ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
-          <button type="button" class="sg-btn" data-a="send">Send with Segnet</button>
-          <a class="sg-btn" href="${esc(cfg.url)}" target="_blank" rel="noopener" style="background:transparent;border:1px solid #f2b705;color:#f2b705">Open Segnet</a>
+          <button type="button" class="sg-btn" data-a="send">Send with Signet</button>
+          <a class="sg-btn" href="${esc(cfg.url)}" target="_blank" rel="noopener" style="background:transparent;border:1px solid #f2b705;color:#f2b705">Open Signet</a>
         </div><div class="sg-status"></div>`;
       root.querySelector('[data-a="send"]').onclick = send;
       showLatest();
     }
     async function showLatest() {
       try {
-        const { envelope: e } = await api(`/api/segnet/status?contactId=${encodeURIComponent(ctx.contact.id)}`);
+        const { envelope: e } = await api(`/api/signet/status?contactId=${encodeURIComponent(ctx.contact.id)}`);
         if (!e) return;
         const when = new Date(e.sentAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         const label = { staff: "waiting on PRA STAFF to sign", client: "sent, waiting on the client", completed: "signed by everyone", voided: "voided" }[e.status] || e.status;
         const link = e.status === "staff" ? ` <a href="${esc(e.staffUrl)}" target="_blank" rel="noopener">Sign as PRA staff</a>` : e.status === "client" ? ` <a href="#" data-a="copy">Copy client link</a>` : e.status === "completed" ? ` <a href="${esc(e.docUrl)}" target="_blank" rel="noopener">View</a>` : "";
-        status(`Segnet: ${esc(e.templateName)} ${when}: <b>${esc(label)}</b>${link}`, e.status === "completed" ? "ok" : "wait");
+        status(`Signet: ${esc(e.templateName)} ${when}: <b>${esc(label)}</b>${link}`, e.status === "completed" ? "ok" : "wait");
         const cp = root.querySelector('[data-a="copy"]');
         if (cp) cp.onclick = (ev) => { ev.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(e.clientUrl); cp.textContent = "Copied"; };
       } catch { /* nothing sent yet */ }
@@ -60,13 +60,13 @@ window.SegnetStep = (function () {
       const win = window.open("about:blank", "sgSign", "width=1000,height=900"); // opened on the click so it isn't blocked
       status("Starting the agreement...", "wait");
       try {
-        const j = await api("/api/segnet/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, templateId: id, snapshot: ctx.getSnapshot() }) });
+        const j = await api("/api/signet/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId: ctx.contact.id, templateId: id, snapshot: ctx.getSnapshot() }) });
         if (win) win.location.href = j.signUrl; else window.open(j.signUrl, "_blank");
-        status(`Started. Fill in and sign as PRA staff in the Segnet window; when you click Finish, Segnet emails it to ${esc(ctx.contact.email || "the client")}.`, "ok");
+        status(`Started. Fill in and sign as PRA staff in the Signet window; when you click Finish, Signet emails it to ${esc(ctx.contact.email || "the client")}.`, "ok");
       } catch (e) { if (win) win.close(); status(esc(e.message), "err"); }
       sending = false; btn.disabled = false;
     }
-    window.addEventListener("message", (e) => { if (e.data && e.data.segnet && document.body.contains(root)) showLatest(); });
+    window.addEventListener("message", (e) => { if (e.data && e.data.signet && document.body.contains(root)) showLatest(); });
     render();
     return { refresh: render };
   }

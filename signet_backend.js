@@ -1,18 +1,18 @@
-// Segnet (segnet.pacificrimathletics.com) - PRA's own e-signature app - as an
+// Signet (signet.pacificrimathletics.com) - PRA's own e-signature app - as an
 // option under DocuSign in the Enroll popup (Lee, 2026-12-06). The CRM creates
-// the agreement in Segnet with the client + program filled in from the popup,
-// PRA STAFF fills/signs first in a Segnet window, then Segnet emails the client.
-// Env: SEGNET_URL, SEGNET_API_KEY. Sent agreements are kept in
-// /data/crm_segnet_envelopes.json.
+// the agreement in Signet with the client + program filled in from the popup,
+// PRA STAFF fills/signs first in a Signet window, then Signet emails the client.
+// Env: SIGNET_URL, SIGNET_API_KEY. Sent agreements are kept in
+// /data/crm_signet_envelopes.json.
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { getContactById } from "./contacts_db.js";
 import { logMessage } from "./message_log.js";
 
-const FILE = "crm_segnet_envelopes.json";
-const base = () => String(process.env.SEGNET_URL || "https://segnet.pacificrimathletics.com").replace(/\/+$/, "");
+const FILE = "crm_signet_envelopes.json";
+const base = () => String(process.env.SIGNET_URL || "https://signet.pacificrimathletics.com").replace(/\/+$/, "");
 const nowIso = () => new Date().toISOString();
-export const SEGNET_TEMPLATES = [
+export const SIGNET_TEMPLATES = [
   { id: "online", name: "PRA Online Agreement" },
   { id: "gym", name: "PRA Gym Agreement" },
   { id: "renewal", name: "PRA Online Renewal Agreement" },
@@ -22,14 +22,14 @@ const shortDate = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "
 function monthsOf(program) { let m = /(\d+)\s*year/i.exec(program || ""); if (m) return +m[1] * 12; m = /(\d+)\s*month/i.exec(program || ""); return m ? +m[1] : null; }
 
 async function seg(method, path, body) {
-  if (!process.env.SEGNET_API_KEY) throw new Error("Segnet isn't set up on the CRM (SEGNET_API_KEY)");
-  const r = await fetch(`${base()}${path}`, { method, headers: { "Content-Type": "application/json", "x-segnet-key": process.env.SEGNET_API_KEY }, body: body ? JSON.stringify(body) : undefined });
+  if (!process.env.SIGNET_API_KEY) throw new Error("Signet isn't set up on the CRM (SIGNET_API_KEY)");
+  const r = await fetch(`${base()}${path}`, { method, headers: { "Content-Type": "application/json", "x-signet-key": process.env.SIGNET_API_KEY }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `Segnet ${r.status}`);
+  if (!r.ok) throw new Error(j.error || `Signet ${r.status}`);
   return j;
 }
 
-// Popup snapshot -> Segnet field names (templates/*.html in the segnet repo).
+// Popup snapshot -> Signet field names (templates/*.html in the signet repo).
 function prefillFor(templateId, contact, s) {
   const out = {};
   const mo = monthsOf(s.programLabel || s.program);
@@ -66,18 +66,18 @@ function prefillFor(templateId, contact, s) {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== "" && v != null));
 }
 
-export async function handleSegnetRequest(req, res, url) {
+export async function handleSignetRequest(req, res, url) {
   const p = url.pathname;
-  if (!p.startsWith("/api/segnet/")) return false;
+  if (!p.startsWith("/api/signet/")) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
   try {
-    if (p === "/api/segnet/templates" && req.method === "GET") return sendJson(res, 200, { templates: SEGNET_TEMPLATES, configured: !!process.env.SEGNET_API_KEY, url: base() });
-    if (p === "/api/segnet/send" && req.method === "POST") {
+    if (p === "/api/signet/templates" && req.method === "GET") return sendJson(res, 200, { templates: SIGNET_TEMPLATES, configured: !!process.env.SIGNET_API_KEY, url: base() });
+    if (p === "/api/signet/send" && req.method === "POST") {
       const b = await readJsonBody(req);
       const contact = b.contactId && getContactById(b.contactId);
       if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
-      const tpl = SEGNET_TEMPLATES.find(t => t.id === b.templateId);
+      const tpl = SIGNET_TEMPLATES.find(t => t.id === b.templateId);
       if (!tpl) return sendJson(res, 400, { error: "Pick an agreement" });
       const name = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || "Client";
       const env = await seg("POST", "/api/ext/envelopes", {
@@ -85,31 +85,31 @@ export async function handleSegnetRequest(req, res, url) {
         client: { name, email: contact.email || "", phone: contact.phone || "" },
         prefill: prefillFor(tpl.id, contact, b.snapshot || {}),
       });
-      const rec = { id: randomUUID(), segnetId: env.id, contactId: contact.id, templateId: tpl.id, templateName: tpl.name, by: staffName(me), byId: me.id, sentAt: nowIso(), status: env.status, staffUrl: env.staffUrl, clientUrl: env.clientUrl, docUrl: env.docUrl };
+      const rec = { id: randomUUID(), signetId: env.id, contactId: contact.id, templateId: tpl.id, templateName: tpl.name, by: staffName(me), byId: me.id, sentAt: nowIso(), status: env.status, staffUrl: env.staffUrl, clientUrl: env.clientUrl, docUrl: env.docUrl };
       const all = readJson(FILE, []); all.push(rec); writeJson(FILE, all.slice(-3000));
-      try { logMessage({ channel: "activity", direction: "outbound", contactId: contact.id, sourceType: "segnet", sourceId: env.id, subject: `Segnet agreement started: ${tpl.name}`, body: `Started by ${rec.by}; PRA STAFF signs first, then Segnet emails ${contact.email || "the client"}`, bodyPreview: tpl.name, status: "sent" }); } catch { /* thread note only */ }
+      try { logMessage({ channel: "activity", direction: "outbound", contactId: contact.id, sourceType: "signet", sourceId: env.id, subject: `Signet agreement started: ${tpl.name}`, body: `Started by ${rec.by}; PRA STAFF signs first, then Signet emails ${contact.email || "the client"}`, bodyPreview: tpl.name, status: "sent" }); } catch { /* thread note only */ }
       return sendJson(res, 200, { ok: true, envelope: rec, signUrl: env.staffUrl });
     }
-    if (p === "/api/segnet/status" && req.method === "GET") {
+    if (p === "/api/signet/status" && req.method === "GET") {
       const contactId = url.searchParams.get("contactId");
       const all = readJson(FILE, []);
       const rec = all.filter(e => e.contactId === contactId).sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
       if (!rec) return sendJson(res, 200, { envelope: null });
       if (!["completed", "voided"].includes(rec.status)) {
         try {
-          const e = await seg("GET", `/api/ext/envelopes/${rec.segnetId}`);
+          const e = await seg("GET", `/api/ext/envelopes/${rec.signetId}`);
           if (e.status !== rec.status) {
             const x = all.find(z => z.id === rec.id); if (x) { x.status = e.status; x.statusAt = nowIso(); writeJson(FILE, all); }
             rec.status = e.status;
-            if (e.status === "completed") { try { logMessage({ channel: "activity", direction: "inbound", contactId, sourceType: "segnet", sourceId: rec.segnetId, subject: `Segnet signed: ${rec.templateName}`, body: "All parties signed", bodyPreview: rec.templateName, status: "received" }); } catch {} }
+            if (e.status === "completed") { try { logMessage({ channel: "activity", direction: "inbound", contactId, sourceType: "signet", sourceId: rec.signetId, subject: `Signet signed: ${rec.templateName}`, body: "All parties signed", bodyPreview: rec.templateName, status: "received" }); } catch {} }
           }
         } catch { /* last known status */ }
       }
       return sendJson(res, 200, { envelope: rec });
     }
   } catch (e) {
-    console.error("[segnet]", p, e.message);
-    return sendJson(res, 500, { error: e.message || "Segnet error" });
+    console.error("[signet]", p, e.message);
+    return sendJson(res, 500, { error: e.message || "Signet error" });
   }
   return sendJson(res, 404, { error: "Not found" });
 }
