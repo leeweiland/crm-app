@@ -1376,6 +1376,19 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 .chat-panel-header .cph-enroll .cph-cal-btn { display: inline-flex; }
 .chat-panel-header .chat-panel-name-row .cph-cal-btn.cph-enroll-inline { margin-left: auto !important; }
 .chat-panel-header .chat-panel-name-row .cph-cal-btn.cph-enroll-inline + .cph-enroll-inline { margin-left: 6px !important; }
+/* Desktop: the side column's control rule (left-aligned, 400 weight, 22px
+   right padding for a dropdown arrow, ellipsis) must not hit these two --
+   calendar = small square, Enroll / Renew = bold, centered, never cut off. */
+.chat-panel-header .cph-right.cph-enroll .cph-cal-btn { flex: none; width: 32px; height: 30px; padding: 0; justify-content: center; }
+.chat-panel-header .cph-right.cph-enroll .cph-enroll-btn { flex: 1 1 auto; width: auto; padding: 5px 12px; font-size: .84rem; font-weight: 800; text-align: center; overflow: visible; text-overflow: clip; display: inline-flex; align-items: center; justify-content: center; }
+/* Phone: calendar + Enroll stay on the name line; the name pill wraps its own text instead. */
+@media (max-width: 900px) {
+  .chat-panel-header .chat-panel-name-row { flex-wrap: nowrap; }
+  .chat-panel-header a.chat-panel-name { min-width: 0; flex: 0 1 auto; overflow-wrap: normal; word-break: normal; }
+  .chat-panel-header .chat-panel-name-row .cph-enroll-inline { flex: none; }
+  .chat-panel-header .chat-panel-name-row .cph-cal-btn { min-width: 32px; }
+  .chat-panel-header .chat-panel-name-row .cph-enroll-btn { font-weight: 800; }
+}
 @media (max-width: 900px) {
   .chat-panel-header .cph-timezoom .chat-zoom-link { display: flex; margin: 5px 0 0 -10px; }
   .chat-panel-header .cph-status { margin-bottom: 2px; }
