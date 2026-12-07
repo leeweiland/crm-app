@@ -136,9 +136,9 @@ function logZoomeSession(room, session) {
   const row = logMessage({
     channel: "call", direction: "outbound", contactId: room.contactId, sourceType: "crm_call", sourceId: room.hostUserId,
     to: contact?.email || contact?.phone || null, from: staffName(host) || null,
-    subject: `Flipside${host ? ` -- ${host.first}` : ""}`,
+    subject: `FlipSide${host ? ` -- ${host.first}` : ""}`,
     body: "Recording is processing...",
-    bodyPreview: `Flipside · ${clock}`,
+    bodyPreview: `FlipSide · ${clock}`,
     status: "sent",
     extra: { callKind: "zoome", callStatus: "completed", callDuration: secs, callRecorded: true, zoomeCode: room.code },
   });
@@ -226,7 +226,7 @@ async function archiveRecording(code, rec) {
   const users = readJson(USERS_FILE, []);
   const host = users.find(u => u.id === room.hostUserId);
   const folderId = getTwilioSettings().recordingsFolderId;
-  const base = `Flipside ${akStamp(recStartMs || Date.now())} - ${contactName(contact) || "Lead"}${host ? ` - ${host.first}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
+  const base = `FlipSide ${akStamp(recStartMs || Date.now())} - ${contactName(contact) || "Lead"}${host ? ` - ${host.first}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
   const tmpVideo = join(tmpdir(), `zoome-${rec.id}.mp4`), tmpAudio = join(tmpdir(), `zoome-${rec.id}.mp3`);
   try {
     if (!folderId) { if (messageId) updateMessageById(messageId, { body: "Recording finished but no Drive folder is set (Settings > Twilio)." }); return; }
@@ -293,8 +293,36 @@ export function startZoomeTicks() {
 }
 
 // ── Routes ───────────────────────────────────────────────────────────────
+// Settings > FlipSide (Lee, 2026-12-06): the texts/emails "Send FlipSide"
+// sends (FlipSide link, or the staff member's own Zoom link), and which
+// email footer goes on them. Emails always go out from the sending staff
+// member's own address (their Gmail if connected, else SES as them).
+const FLIPSIDE_SETTINGS_FILE = "crm_flipside_settings.json";
+const FLIPSIDE_DEFAULTS = {
+  flipsideSms: "Hey, this is {me} from Pacific Rim Athletics, here's the link for our meeting today: {link}\n\nIt opens right in your browser, no app needed. See you soon!",
+  flipsideEmailSubject: "Link for our meeting today",
+  flipsideEmailBody: "Hey {first}, this is {me} from Pacific Rim Athletics, here's the link for our meeting today: {link}\n\nIt opens right in your browser, no app needed. See you soon!",
+  zoomSms: "Hey, this is {me} from Pacific Rim Athletics, here's the Zoom link for our meeting today: {link}\n\nSee you soon!",
+  zoomEmailSubject: "Zoom link for our meeting today",
+  zoomEmailBody: "Hey {first}, this is {me} from Pacific Rim Athletics, here's the Zoom link for our meeting today: {link}\n\nSee you soon!",
+  footerTemplateId: "", // "" = the sending staff member's own footer
+};
+export function getFlipsideSettings() { return { ...FLIPSIDE_DEFAULTS, ...readJson(FLIPSIDE_SETTINGS_FILE, {}) }; }
+
 export async function handleZoomeRequest(req, res, url) {
   const p = url.pathname;
+
+  if (p === "/api/flipside/settings" && (req.method === "GET" || req.method === "PUT")) {
+    const me = getSessionUser(req);
+    if (!me) return sendJson(res, 401, { error: "Not logged in" });
+    if (req.method === "GET") return sendJson(res, 200, { settings: getFlipsideSettings(), defaults: FLIPSIDE_DEFAULTS, canEdit: me.role === "admin", host: ZOOME_HOST });
+    if (me.role !== "admin") return sendJson(res, 403, { error: "Admins only" });
+    const body = await readJsonBody(req);
+    const next = getFlipsideSettings();
+    for (const k of Object.keys(FLIPSIDE_DEFAULTS)) if (typeof body[k] === "string") next[k] = body[k].slice(0, 4000);
+    writeJson(FLIPSIDE_SETTINGS_FILE, next);
+    return sendJson(res, 200, { settings: next });
+  }
 
   // CRM: the room for this contact (host link + guest link)
   if (p === "/api/zoome/room" && req.method === "POST") {

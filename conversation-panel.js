@@ -247,7 +247,7 @@
     if (!Number.isFinite(secs)) { const m = /([\d.]+)\s*min call/.exec(item.bodyPreview || ''); secs = m ? Math.round(Number(m[1]) * 60) : 0; }
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = item.callKind === 'zoome' ? 'Flipside'
+    const title = item.callKind === 'zoome' ? 'FlipSide'
       : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
@@ -275,7 +275,7 @@
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const inbound = item.direction === 'inbound';
     const voicemail = answered && item.callAnsweredBy === 'voicemail';
-    const title = item.callKind === 'zoome' ? 'Flipside' : voicemail ? 'Voicemail'
+    const title = item.callKind === 'zoome' ? 'FlipSide' : voicemail ? 'Voicemail'
       : answered ? (inbound ? 'Incoming call' : 'Outgoing call')
       : inbound ? 'Missed call'
       : ({ 'no-answer': 'No answer', busy: 'Line busy', canceled: 'Canceled call' }[status] || 'Call failed');
@@ -382,7 +382,7 @@
     // (Lee, 2026-12-06): CRM Zoom (our own flipside.pacificrimathletics.com
     // room, recorded to the sales call folder -- zoome_backend.js) or Zoom
     // (this user's own Zoom link).
-    return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">Flipside</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send Flipside</button></span>`;
+    return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">FlipSide</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send FlipSide</button></span>`;
   }
   // The CRM Zoom vs Zoom chooser under a pill. CRM Zoom is the bright,
   // glowing pick; Zoom is the darkened fallback.
@@ -2307,7 +2307,7 @@
           <span class="chat-panel-name-row">
             <span class="pra-badge pra-badge-${contact?.programType || ''}" id="chatPanelTypeBadge" title="Click to change">${contact?.programType ? escapeHtml(contact.programType) : 'SET TYPE'}</span>
             <a class="chat-panel-name" id="chatPanelNameLink" role="button" tabindex="0" title="Open contact details">${escapeHtml(config.getDisplayName ? (config.getDisplayName() || '') : `${contact?.first || ''} ${contact?.last || ''}`.trim())}<span class="cpn-chev" aria-hidden="true">&rsaquo;</span></a>
-            ${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-inline" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}
+            ${contactId ? `<button type="button" class="pra-btn pra-btn-outline cph-cal-btn cph-enroll-inline" title="Book a call on a calendar">${CALENDAR_ICON}</button>` : ''}${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-inline" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}
           </span>
           <div class="chat-panel-sub">
             <div class="cph-main">
@@ -2324,7 +2324,7 @@
             </div>
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
-            <div class="cph-right cph-enroll">${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}</div>
+            <div class="cph-right cph-enroll">${contactId ? `<button type="button" class="pra-btn pra-btn-outline cph-cal-btn" title="Book a call on a calendar">${CALENDAR_ICON}</button>` : ''}${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}</div>
             <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
@@ -2508,7 +2508,6 @@
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
                 <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'} (hold or right-click to send later)">${SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
-                  <button type="button" class="pra-btn pra-btn-outline compose-mini-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeScheduleBtn" title="Book a call on a calendar">${CALENDAR_ICON}</button>
                   <div class="task-panel compose-schedule-panel" id="composeSchedulePanel">
                     <div class="task-panel-list" id="composeSchedulePanelList"></div>
                     <div class="task-panel-add">
@@ -2692,8 +2691,8 @@
         const voiceBtn = cq('#composeVoiceBtn'); if (voiceBtn) voiceBtn.onclick = (e) => { e.stopPropagation(); startVoiceNote(); };
         const vnTrash = cq('#composeVnTrash'); if (vnTrash) vnTrash.onclick = (e) => { e.stopPropagation(); cancelVoiceNote(); };
         vnSyncUi(); // a re-render mid-recording keeps the recording bar up
-        const scheduleBtn = cq('#composeScheduleBtn');
-        if (scheduleBtn) scheduleBtn.onclick = (e) => { e.stopPropagation(); openSchedulePopup(); };
+        // Calendar button sits left of Enroll in the header (Lee, 2026-12-06).
+        [container, config.detachedRoot?.()].filter(Boolean).forEach(r => r.querySelectorAll('.cph-cal-btn').forEach(b => { b.onclick = (e) => { e.stopPropagation(); openSchedulePopup(); }; }));
         // Send later: hold Send (phone) or right-click it (desktop).
         const sendBtnEl = cq('#composeSendBtn');
         if (sendBtnEl) {
@@ -2777,7 +2776,7 @@
         if (!cid) return;
         if (zoomChoiceEl) { closeZoomChoice(); return; }
         const el = openZoomChoice(zoomOpenBtn, {
-          title: 'Start a video call', crmLabel: 'Flipside', crmSub: 'Opens your room, recorded to the sales call folder',
+          title: 'Start a video call', crmLabel: 'FlipSide', crmSub: 'Opens your room, recorded to the sales call folder',
           zoomLabel: 'Zoom', zoomSub: 'Opens your Zoom room', zoomLink: me.zoomLink, zoomHref: me.zoomLink, crmHref: '#',
         });
         // The CRM Zoom option is a real link (opens a tab everywhere, incl. the
@@ -2796,7 +2795,7 @@
         if (zoomChoiceEl) { closeZoomChoice(); return; }
         const me = config.currentUser || {};
         openZoomChoice(zoomSendBtn, {
-          title: 'Text + email the lead a link', crmLabel: 'Flipside', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
+          title: 'Text + email the lead a link', crmLabel: 'FlipSide', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
           zoomLabel: 'Zoom', zoomSub: 'Your Zoom link', zoomLink: me.zoomLink,
           onCrm: () => sendMeetingLink('crm'), onZoom: () => sendMeetingLink('zoom'),
         });
@@ -2809,17 +2808,17 @@
           try { link = (await zoomeRoom(cid)).url; } catch (err) { showToast(err.message, true); return; }
         }
         if (!link) return;
-        const name = (me.first || '').trim() || 'your coach';
-        const text = kind === 'crm'
-          ? `Hey, this is ${name} from Pacific Rim Athletics, here's the link for our meeting today: ${link}
-
-It opens right in your browser, no app needed. See you soon!`
-          : `Hey, this is ${name} from Pacific Rim Athletics, here's the Zoom link for our meeting today: ${link}
-
-See you soon!`;
+        // Wording + footer come from Settings > FlipSide (Lee, 2026-12-06).
+        let fs = {};
+        try { const r = await fetch('/api/flipside/settings'); if (r.ok) fs = (await r.json()).settings || {}; } catch {}
+        const fill = (t) => String(t || '').replace(/\{me\}/g, (me.first || '').trim() || 'your coach').replace(/\{first\}/g, (c.first || c.firstName || '').trim()).replace(/\{link\}/g, link).replace(/Hey ,/g, 'Hey,');
+        const pre = kind === 'crm' ? 'flipside' : 'zoom';
+        const smsText = fill(fs[pre + 'Sms']) || `Here's the link for our meeting today: ${link}`;
+        const emailBody = fill(fs[pre + 'EmailBody']) || smsText;
+        const subject = fill(fs[pre + 'EmailSubject']) || 'Link for our meeting today';
         const jobs = [];
-        if (c.phone && !c.smsOptOut) jobs.push(['text', { contactId: cid, channel: 'sms', body: text }]);
-        if (c.email && !c.emailOptOut) jobs.push(['email', { contactId: cid, channel: 'email', subject: kind === 'crm' ? 'Link for our meeting today' : 'Zoom link for our meeting today', body: text }]);
+        if (c.phone && !c.smsOptOut) jobs.push(['text', { contactId: cid, channel: 'sms', body: smsText }]);
+        if (c.email && !c.emailOptOut) jobs.push(['email', { contactId: cid, channel: 'email', subject, body: emailBody, ...(fs.footerTemplateId ? { footerTemplateId: fs.footerTemplateId } : {}) }]);
         if (!jobs.length) { showToast('No phone or email to send to (or opted out)', true); return; }
         zoomSendBtn.disabled = true; zoomSendBtn.textContent = 'Sending…';
         const sent = [], failed = [];
@@ -2831,8 +2830,8 @@ See you soon!`;
             else failed.push(`${label} (${d.error === 'international_number_blocked' ? 'international number' : (d.error || 'failed')})`);
           } catch (err) { failed.push(`${label} (${err.message})`); }
         }));
-        if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send Flipside'; }
-        const what = kind === 'crm' ? 'Flipside' : 'Zoom';
+        if (zoomSendBtn.isConnected) { zoomSendBtn.disabled = false; zoomSendBtn.textContent = 'Send FlipSide'; }
+        const what = kind === 'crm' ? 'FlipSide' : 'Zoom';
         showToast(failed.length ? `${what} ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `${what} link sent by ${sent.join(' + ')}`, !!failed.length);
         if (!sent.length || state.contactId !== cid) return;
         const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + cid), fetchClickItems(cid)]);

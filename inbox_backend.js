@@ -824,7 +824,7 @@ export async function handleInboxRequest(req, res, url) {
   // logged-in staff member's own address (see email_backend.js's `from`
   // override), not the single shared campaign sender.
   if (p === "/api/inbox/send" && req.method === "POST") {
-    const { contactId, channel, subject, body, bodyHtml, fromUserId, quotedHtml, quotedMeta, mediaUrl } = await readJsonBody(req);
+    const { contactId, channel, subject, body, bodyHtml, fromUserId, quotedHtml, quotedMeta, mediaUrl, footerTemplateId } = await readJsonBody(req);
     // getContactByIdFast, not a full readJson(CONTACTS_FILE, []).find() linear
     // scan over ~190MB just to grab this one contact -- same fix already
     // applied to this file's own internal-staff-email filter above, and to
@@ -853,6 +853,9 @@ export async function handleInboxRequest(req, res, url) {
       const other = teamUsers.find(u => u.id === fromUserId && !u.archived);
       if (other) sender = other;
     }
+    // footerTemplateId: a footer picked for this send (Settings > FlipSide);
+    // still the sender's own address, only the footer changes.
+    if (footerTemplateId && typeof footerTemplateId === "string") sender = { ...sender, footerTemplateId };
     const result = await sendInboxMessage({ contact, channel, subject, body, bodyHtml: channel === "email" ? bodyHtml : undefined, sender, quotedHtml, quotedMeta, mediaUrl });
     if (!result.ok) return sendJson(res, result.status, { error: result.reason });
     return sendJson(res, 200, { ok: true });

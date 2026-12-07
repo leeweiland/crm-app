@@ -233,7 +233,7 @@ function payPage(rec, clientId) {
 <link rel="stylesheet" href="/challenge/hc.css">
 <style>.pp-wrap{max-width:520px;margin:0 auto;padding:24px 16px}.pp-amt{font-family:CGB,Jost,sans-serif;font-size:40px;text-align:center;margin:4px 0 2px}.pp-prog{text-align:center;color:#d9d9e0;margin:0 0 16px}#venmo-button{margin-top:10px}</style>
 </head><body>
-<div class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></div>
+<div class="hc-top" style="justify-content:center;padding:18px 20px 14px"><img src="/assets/pra-logo.png" alt="Pacific Rim Athletics" style="width:150px;height:auto;display:block"></div>
 <div class="pp-wrap"><div class="card">
   <div class="label center">${first ? `${first}, your payment` : "Your payment"}</div>
   <div class="pp-amt">$${money(rec.amount)}</div>

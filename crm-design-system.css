@@ -1362,10 +1362,24 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* Enroll button (Lee, 2026-12-05): desktop above the status dropdown,
    phone at the right end of the name line. */
 .chat-panel-header .cph-enroll-btn { margin: 0 !important; padding: 4px 9px; letter-spacing: 0; text-transform: none; font-weight: 700; }
-/* Same glowing green outline as chat-app's Renewal / Travel button (Lee, 2026-12-05). */
-.chat-panel-header .cph-enroll-btn, .chat-panel-header .cph-enroll-btn:focus { border: 1.5px solid #009bff !important; border-radius: 9px; background: rgba(0,155,255,.14) !important; box-shadow: 0 0 9px rgba(0,155,255,.6); color: #fff !important; transition: box-shadow .15s, background .15s; }
-.chat-panel-header .cph-enroll-btn:hover, .chat-panel-header .cph-enroll-btn:focus-visible { background: rgba(0,155,255,.26) !important; box-shadow: 0 0 12px 2px rgba(0,155,255,.75); color: #fff !important; }
+/* Solid PRA blue, white text, blue glow (Lee, 2026-12-06; was green). */
+.chat-panel-header .cph-enroll-btn, .chat-panel-header .cph-enroll-btn:focus { border: 1.5px solid #39b2ff !important; border-radius: 9px; background: #009bff !important; box-shadow: 0 0 10px rgba(0,155,255,.75); color: #fff !important; transition: box-shadow .15s, background .15s; }
+.chat-panel-header .cph-enroll-btn:hover, .chat-panel-header .cph-enroll-btn:focus-visible { background: #18a6ff !important; box-shadow: 0 0 14px 2px rgba(0,155,255,.85); color: #fff !important; }
 .chat-panel-header .cph-enroll-inline { display: none; margin-left: auto !important; flex: none; }
+/* Calendar (book a call) left of Enroll (Lee, 2026-12-06); FlipSide pills on
+   their own line on a phone, first pill's TEXT lined up with the time above
+   (pill padding 9px + 1px border = 10px). 2px under the status dropdown. */
+.chat-panel-header .cph-enroll { display: flex; gap: 6px; justify-content: flex-end; }
+.chat-panel-header .cph-enroll .cph-enroll-btn { flex: 1 1 auto; }
+.chat-panel-header .cph-cal-btn { margin: 0 !important; padding: 0; width: 32px; height: 30px; flex: none; align-items: center; justify-content: center; border-radius: 9px; }
+.chat-panel-header .cph-cal-btn svg { width: 17px; height: 17px; display: block; }
+.chat-panel-header .cph-enroll .cph-cal-btn { display: inline-flex; }
+.chat-panel-header .chat-panel-name-row .cph-cal-btn.cph-enroll-inline { margin-left: auto !important; }
+.chat-panel-header .chat-panel-name-row .cph-cal-btn.cph-enroll-inline + .cph-enroll-inline { margin-left: 6px !important; }
+@media (max-width: 900px) {
+  .chat-panel-header .cph-timezoom .chat-zoom-link { display: flex; margin: 5px 0 0 -10px; }
+  .chat-panel-header .cph-status { margin-bottom: 2px; }
+}
 @media (max-width: 900px) {
   .chat-panel-header .cph-enroll { display: none; }
   .chat-panel-header .cph-enroll-inline { display: inline-flex; }
