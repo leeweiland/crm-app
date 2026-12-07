@@ -25,7 +25,7 @@
       <div class="pra-muted" style="font-size:.82rem;margin-bottom:6px">PRA's own e-signature app at <a href="${esc(data.url)}" target="_blank" rel="noopener" style="color:var(--pra-blue)">${esc(data.url.replace(/^https?:\/\//, ''))}</a>. Agreements go out from Step 3 of the Enroll popup.</div>
       <div style="font-size:.82rem;margin-bottom:18px;color:${s.emailOn ? '#39ff14' : 'var(--pra-red)'}">${s.emailOn ? 'Connected. Email is on.' : 'Connected, but email is off on SigNet (SES keys missing).'}</div>
       ${ro ? '<div class="pra-muted" style="font-size:.82rem;margin-bottom:14px">Only admins can change these.</div>' : ''}
-      <div style="display:grid;grid-template-columns:minmax(300px,440px) 1fr;gap:28px;align-items:start" id="sgGrid">
+      <div style="display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:28px;align-items:start" id="sgGrid">
         <div>
           <div class="pra-label" style="margin-bottom:10px;color:var(--pra-white)">Email</div>
           ${field('From name', input('fromName', s.fromName, 'Pacific Rim Athletics via SigNet'))}
