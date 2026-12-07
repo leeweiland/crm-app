@@ -443,7 +443,7 @@ window.EnrollPopup = (function () {
     // Step 3. SigNet (signet-step.js): PRA's own e-signature app, CRM only.
     // DocuSign (docusign-step.js) is no longer shown here (Lee, 2026-12-06).
     if (!window.PRA_CRM_API_BASE) {
-      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=5"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const loadSg = window.SignetStep ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-step.js?v=6"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
       loadSg.then(() => {
         if (!backdropEl || !window.SignetStep) return;
         backdropEl.querySelector("#epSgWrap").hidden = false;

@@ -24,12 +24,12 @@ window.SignetStep = (function () {
     `;
     document.head.appendChild(st);
   }
-  const loadPanel = () => window.SignetPanel ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=1"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  const loadPanel = () => window.SignetPanel ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=2"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
   const pathOf = (u) => { try { return new URL(u).pathname; } catch { return "/"; } };
   // ctx: { contact, crmApi, getSnapshot(), getKind(), getSheet() }
   function mount(root, ctx) {
     injectStyles();
-    const panel = (path, title) => loadPanel().then(() => window.SignetPanel.open(path, { title, onSigned: () => showLatest() })).catch(e => status(esc(e.message), "err"));
+    const panel = (path, title, sso) => loadPanel().then(() => window.SignetPanel.open(path, { title, sso, onSigned: () => showLatest() })).catch(e => status(esc(e.message), "err"));
     const api = (path, opts) => ctx.crmApi(path, opts).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j; });
     let cfg = null, sending = false;
     const status = (t, k) => { const el = root.querySelector(".sg-status"); if (el) { el.className = "sg-status" + (k ? " " + k : ""); el.innerHTML = t || ""; } };
@@ -50,7 +50,7 @@ window.SignetStep = (function () {
         <div class="sg-status"></div>
         ${cfg.canEdit ? `<div class="sg-set"><a href="/settings.html?tab=signet" target="_blank" rel="noopener">SigNet settings</a></div>` : ""}`;
       root.querySelector('[data-a="send"]').onclick = send;
-      root.querySelector('[data-a="open"]').onclick = (ev) => { ev.preventDefault(); panel("/", "SigNet"); };
+      root.querySelector('[data-a="open"]').onclick = (ev) => { ev.preventDefault(); panel("/", "SigNet", { contactId: ctx.contact.id, snapshot: ctx.getSnapshot(), kind: ctx.getKind(), sheet: ctx.getSheet() }); };
       showLatest();
     }
     async function showLatest() {

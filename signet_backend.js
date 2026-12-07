@@ -7,10 +7,11 @@
 // PDF to the client and to us. Settings > SigNet edits SigNet's email and
 // agreement settings (stored in SigNet, through its x-signet-key API).
 // Env: SIGNET_URL, SIGNET_API_KEY. Sent agreements: /data/crm_signet_envelopes.json.
-import { randomUUID } from "crypto";
+import { randomUUID, timingSafeEqual } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
 import { getContactById } from "./contacts_db.js";
 import { logMessage } from "./message_log.js";
+import { queryContactsSqlite, sqliteInboxAvailable } from "./sqlite_inbox.js";
 
 const FILE = "crm_signet_envelopes.json";
 const base = () => String(process.env.SIGNET_URL || "https://signet.pacificrimathletics.com").replace(/\/+$/, "");
@@ -71,10 +72,43 @@ function prefillFor(templateId, contact, s) {
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== "" && v != null));
 }
+const fullName = (c) => [c.first, c.last].filter(Boolean).join(" ") || c.email || "";
+// What SigNet's New agreement box fills in for this contact: client + every agreement's fields + which agreement.
+async function draftFor(contact, snapshot, kind, sheet) {
+  const s = snapshot || {};
+  const prefill = {};
+  for (const id of ["online", "gym", "renewal"]) prefill[id] = prefillFor(id, contact, s);
+  let pick = "";
+  try { if (kind === "new" || kind === "renewal") pick = ((await signetCfg()).settings.defaults || {})[`${kind}_${sheet === "gym" ? "gym" : "online"}`] || ""; } catch { /* no pick */ }
+  return { contactId: contact.id, client: { name: fullName(contact), email: contact.email || "", phone: contact.phone || "" }, prefill, pick };
+}
+const keyOk = (req) => {
+  const k = String(req.headers["x-signet-key"] || ""), want = String(process.env.SIGNET_API_KEY || "");
+  if (!want || k.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(k), Buffer.from(want));
+};
 const note = (o) => { try { logMessage(o); } catch { /* thread note only */ } };
 
 export async function handleSignetRequest(req, res, url) {
   const p = url.pathname;
+  // SigNet -> CRM (x-signet-key): contact search + fields for its New agreement box.
+  if (p.startsWith("/api/signet-ext/")) {
+    if (!keyOk(req)) return sendJson(res, 401, { error: "Bad key" });
+    try {
+      if (p === "/api/signet-ext/contacts" && req.method === "GET") {
+        const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+        if (q.length < 2 || !sqliteInboxAvailable()) return sendJson(res, 200, { contacts: [] });
+        const r = queryContactsSqlite({ q, limit: 8, offset: 0 });
+        return sendJson(res, 200, { contacts: (r?.contacts || []).map(c => ({ id: c.id, name: fullName(c), email: c.email || "", phone: c.phone || "" })) });
+      }
+      if (p === "/api/signet-ext/prefill" && req.method === "GET") {
+        const c = getContactById(url.searchParams.get("contactId") || "");
+        if (!c) return sendJson(res, 404, { error: "Unknown contact" });
+        return sendJson(res, 200, { prefill: prefillFor(url.searchParams.get("templateId") || "online", c, {}) });
+      }
+    } catch (e) { console.error("[signet-ext]", p, e.message); return sendJson(res, 500, { error: e.message }); }
+    return sendJson(res, 404, { error: "Not found" });
+  }
   if (!p.startsWith("/api/signet/")) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -87,7 +121,9 @@ export async function handleSignetRequest(req, res, url) {
     // One-time link that opens SigNet signed in as this CRM user (signet-panel.js).
     if (p === "/api/signet/sso" && req.method === "POST") {
       const b = await readJsonBody(req);
-      const j = await seg("POST", "/api/ext/sso", { name: staffName(me) || "PRA Staff", email: me.email || "", next: typeof b.next === "string" ? b.next : "/" });
+      const contact = b.contactId && getContactById(b.contactId);
+      const draft = contact ? await draftFor(contact, b.snapshot, b.kind, b.sheet) : undefined;
+      const j = await seg("POST", "/api/ext/sso", { name: staffName(me) || "PRA Staff", email: me.email || "", next: typeof b.next === "string" ? b.next : "/", draft });
       return sendJson(res, 200, { url: j.url });
     }
     // Settings > SigNet
@@ -121,7 +157,7 @@ export async function handleSignetRequest(req, res, url) {
       if (!tpl) return sendJson(res, 400, { error: "Pick an agreement" });
       const name = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email;
       const env = await seg("POST", "/api/ext/envelopes", {
-        templateId: tpl.id, source: "crm", by: staffName(me),
+        templateId: tpl.id, source: "crm", by: staffName(me), crmContactId: contact.id,
         client: { name, email: contact.email, phone: contact.phone || "" },
         prefill: prefillFor(tpl.id, contact, b.snapshot || {}),
       });
@@ -134,6 +170,18 @@ export async function handleSignetRequest(req, res, url) {
     if (p === "/api/signet/status" && req.method === "GET") {
       const contactId = url.searchParams.get("contactId");
       const all = readJson(FILE, []);
+      // Agreements started inside SigNet for this contact (its New agreement box) count too.
+      try {
+        const known = new Set(all.filter(e => e.contactId === contactId).map(e => e.segnetId));
+        const fresh = (await seg("GET", `/api/ext/envelopes?crmContactId=${encodeURIComponent(contactId || "")}`)).filter(e => !known.has(e.id));
+        if (fresh.length) {
+          for (const e of fresh) {
+            all.push({ id: randomUUID(), segnetId: e.id, contactId, templateId: e.templateId, templateName: e.templateName, by: e.createdBy || "", byId: null, sentAt: e.createdAt, status: e.status, clientViewedAt: e.clientViewedAt || null, staffUrl: e.staffUrl, clientUrl: e.clientUrl, docUrl: e.docUrl, fromSignet: true });
+            note({ channel: "activity", direction: "outbound", contactId, sourceType: "signet", sourceId: e.id, subject: `SigNet sent: ${e.templateName}`, body: `Started in SigNet by ${e.createdBy || "PRA staff"}`, bodyPreview: e.templateName, status: "sent" });
+          }
+          writeJson(FILE, all.slice(-3000));
+        }
+      } catch { /* SigNet unreachable: CRM records only */ }
       const rec = all.filter(e => e.contactId === contactId).sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
       if (!rec) return sendJson(res, 200, { envelope: null });
       if (!["completed", "voided"].includes(rec.status)) {
@@ -152,7 +200,7 @@ export async function handleSignetRequest(req, res, url) {
           if (changed) writeJson(FILE, all);
         } catch { /* last known status */ }
       }
-      return sendJson(res, 200, { envelope: { ...rec, canSign: rec.byId === me.id || isAdmin(me) } });
+      return sendJson(res, 200, { envelope: { ...rec, canSign: !rec.byId || rec.byId === me.id || isAdmin(me) } });
     }
   } catch (e) {
     console.error("[signet]", p, e.message);

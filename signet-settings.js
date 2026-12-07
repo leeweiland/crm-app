@@ -68,7 +68,7 @@
     if (window.matchMedia('(max-width: 900px)').matches) panel.querySelector('#sgGrid').style.gridTemplateColumns = '1fr';
     if (ro) panel.querySelectorAll('[data-k],[data-def]').forEach(el => { el.disabled = true; });
     panel.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => { previewKind = b.dataset.prev; panel.querySelectorAll('[data-prev]').forEach(x => x.classList.toggle('pra-btn-ghost', x !== b)); preview(); });
-    panel.querySelector('[data-a="open"]').onclick = () => { const go = () => window.SignetPanel.open("/", { title: "SigNet" }); if (window.SignetPanel) return go(); const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=1"; sc.onload = go; document.head.appendChild(sc); };
+    panel.querySelector('[data-a="open"]').onclick = () => { const go = () => window.SignetPanel.open("/", { title: "SigNet" }); if (window.SignetPanel) return go(); const sc = document.createElement("script"); sc.src = "/signet-panel.js?v=2"; sc.onload = go; document.head.appendChild(sc); };
     const save = panel.querySelector('[data-a="save"]'); if (save) save.onclick = doSave;
     const test = panel.querySelector('[data-a="test"]'); if (test) test.onclick = doTest;
     preview();

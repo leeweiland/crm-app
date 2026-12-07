@@ -6,7 +6,8 @@
 window.SignetPanel = (function () {
   let el = null, onMsg = null;
   const api = (p, o) => fetch((window.PRA_CRM_API_BASE || "") + p, o).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j; });
-  const link = (path) => api("/api/signet/sso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next: path || "/" }) }).then(j => j.url);
+  // sso: { contactId, snapshot, kind, sheet } fills SigNet's New agreement box from the CRM contact.
+  const link = (path, sso) => api("/api/signet/sso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(sso || {}), next: path || "/" }) }).then(j => j.url);
   function styles() {
     if (document.getElementById("sgPanelCss")) return;
     const st = document.createElement("style");
@@ -42,13 +43,13 @@ window.SignetPanel = (function () {
     el = { bg, box };
     bg.onclick = close;
     box.querySelector('[data-a="close"]').onclick = close;
-    box.querySelector('[data-a="tab"]').onclick = async () => { try { const w = window.open("about:blank", "_blank"); const u = await link(path); if (w) w.location.href = u; } catch (e) { alert(e.message); } };
+    box.querySelector('[data-a="tab"]').onclick = async () => { try { const w = window.open("about:blank", "_blank"); const u = await link(path, opts.sso); if (w) w.location.href = u; } catch (e) { alert(e.message); } };
     document.addEventListener("keydown", onKey, true);
     if (onMsg) window.removeEventListener("message", onMsg);
     onMsg = (e) => { if (e.data && e.data.signet === "staff_signed" && typeof opts.onSigned === "function") opts.onSigned(e.data); };
     window.addEventListener("message", onMsg);
     try {
-      const url = await link(path);
+      const url = await link(path, opts.sso);
       if (!el || el.box !== box) return;
       const f = document.createElement("iframe");
       f.src = url; f.title = "SigNet"; f.allow = "clipboard-write";
