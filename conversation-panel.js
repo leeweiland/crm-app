@@ -1472,6 +1472,44 @@
     // Videos tab: newest long-form YouTube from all 3 channels, or a title
     // search. Picking one puts its title + link into the reply box.
     let mkVideoItems = [];
+    // Filter row under the search (Lee, 2026-12-07): All / Drive / YouTube,
+    // and for YouTube the LW / PRA / PB channels + Long / Shorts. Same
+    // choice in the reply box and the Email Builder, kept in localStorage.
+    const MK_VF_BRANDS = ['LW', 'PRA', 'PB'], MK_VF_KINDS = [['long', 'Long'], ['short', 'Shorts']];
+    function mkVf() {
+      try { const f = JSON.parse(localStorage.getItem('crm-video-filter')); if (f && f.src) return f; } catch {}
+      return { src: 'all', brands: MK_VF_BRANDS.slice(), kinds: ['long', 'short'] };
+    }
+    function mkVfParams() {
+      const f = mkVf();
+      return '&src=' + f.src + (f.src === 'youtube' ? '&brands=' + f.brands.join(',') + '&kinds=' + f.kinds.join(',') : '');
+    }
+    function renderMkVf(el) {
+      if (!el) return;
+      const f = mkVf();
+      const b = (attr, val, label, on) => `<button type="button" class="mk-vf${on ? ' on' : ''}" data-${attr}="${val}">${label}</button>`;
+      el.innerHTML = `<div class="mk-vf-group">${[['all', 'All'], ['drive', 'Drive'], ['youtube', 'YouTube']].map(([v, l]) => b('src', v, l, f.src === v)).join('')}</div>`
+        + (f.src === 'youtube' ? `<span class="mk-vf-sep"></span><div class="mk-vf-group">${MK_VF_BRANDS.map(x => b('brand', x, x, f.brands.includes(x))).join('')}</div><span class="mk-vf-sep"></span><div class="mk-vf-group">${MK_VF_KINDS.map(([v, l]) => b('kind', v, l, f.kinds.includes(v))).join('')}</div>` : '');
+    }
+    // One document listener for every panel; it reloads through the newest
+    // panel's loader (this closure runs again for each conversation).
+    window._crmVfReload = (input, list) => loadMkVideos(input ? input.value.trim() : '', list && list.id === 'composeVideoList' ? undefined : list);
+    if (!window._crmVfBound) {
+      window._crmVfBound = true;
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.mk-vfilter .mk-vf');
+        if (!btn) return;
+        e.stopPropagation();
+        const f = mkVf();
+        const toggle = (arr, v) => arr.includes(v) ? (arr.length > 1 ? arr.filter(x => x !== v) : arr) : [...arr, v];
+        if (btn.dataset.src) f.src = btn.dataset.src;
+        if (btn.dataset.brand) f.brands = toggle(f.brands, btn.dataset.brand);
+        if (btn.dataset.kind) f.kinds = toggle(f.kinds, btn.dataset.kind);
+        try { localStorage.setItem('crm-video-filter', JSON.stringify(f)); } catch {}
+        const sec = btn.closest('.mk-sec');
+        window._crmVfReload(sec && sec.querySelector('.mk-search'), sec && sec.querySelector('.mk-video-grid'));
+      }, true);
+    }
     // listArg: the Email Builder's own list (picks are read from list._items).
     async function loadMkVideos(q, listArg) {
       const list = listArg || cq('#composeVideoList');
@@ -1479,9 +1517,10 @@
       const scroll = list.parentElement;
       const seq = list._seq = (list._seq || 0) + 1;
       if (!listArg) mkVideoQuery = q;
+      renderMkVf(list.closest('.mk-sec')?.querySelector('.mk-vfilter'));
       if (list.querySelector('.mk-video')) scroll.style.opacity = '.55';
       else list.innerHTML = '<div class="mk-empty">Loading…</div>';
-      const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q)).catch(() => null);
+      const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q) + mkVfParams()).catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => ({})) : {};
       if (seq !== list._seq || !list.isConnected) return;
       scroll.style.opacity = '';
@@ -1493,12 +1532,14 @@
             <div class="mk-video-title">${escapeHtml(v.title)}</div>
           </div>`;
       let html = '';
-      if (!q) html = yt.length ? '<div class="mk-label">Newest on YouTube</div>' + yt.map(card).join('') : '';
+      const vfSrc = mkVf().src;
+      if (!q && vfSrc === 'drive') html = '';
+      else if (!q) html = yt.length ? '<div class="mk-label">Newest on YouTube</div>' + yt.map(card).join('') : '';
       else {
         if (yt.length) html += '<div class="mk-label">YouTube</div>' + yt.map(card).join('');
         if (drive.length) html += '<div class="mk-label">Google Drive</div>' + drive.map((v, i) => card(v, yt.length + i)).join('');
       }
-      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : 'Could not load videos'}</div>`;
+      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : vfSrc === 'drive' ? 'Type to search Drive' : 'No videos found'}</div>`;
       scroll.scrollTop = 0;
     }
     async function useVideo(v) {
@@ -1703,6 +1744,7 @@
               </div>
               <div class="mk-sec" data-sec="video">
                 <input class="pra-input mk-search" id="embVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
+                <div class="mk-vfilter"></div>
                 <div class="mk-scroll"><div class="mk-video-grid" id="embVideoList"></div></div>
               </div>
               <div class="mk-sec" data-sec="saved">
@@ -2477,6 +2519,7 @@
                     </div>
                     <div class="mk-sec" data-sec="video">
                       <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
+                      <div class="mk-vfilter"></div>
                       <div class="mk-scroll"><div class="mk-video-grid" id="composeVideoList"></div></div>
                     </div>
                     <div class="mk-sec" data-sec="saved">

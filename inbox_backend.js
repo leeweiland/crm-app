@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
-import { searchYouTube, searchDriveVideos, isPrivateDriveName, DRIVE_SKIP_FOLDERS } from "./content_library.js";
+import { searchYouTube, contentFilterFromUrl, searchDriveVideos, isPrivateDriveName, DRIVE_SKIP_FOLDERS } from "./content_library.js";
 
 // lee@pacificrimathletics.com Drive (GOOGLE_REFRESH_TOKEN_LW, full drive
 // scope) for the Videos tab's Drive search + share links. Cached to expiry.
@@ -317,9 +317,10 @@ export async function handleInboxRequest(req, res, url) {
   // Google Drive videos. See content_library.js.
   if (p === "/api/inbox/content" && req.method === "GET") {
     const q = (url.searchParams.get("q") || "").trim();
+    const f = contentFilterFromUrl(url);
     const [youtube, drive] = await Promise.all([
-      searchYouTube(q, q ? 60 : 40).catch(e => { console.error("[content yt]", e.message); return []; }),
-      q ? getLwDriveToken().then(t => searchDriveVideos(q, t)).catch(e => { console.error("[content drive]", e.message); return []; }) : Promise.resolve([]),
+      f.src === "drive" ? Promise.resolve([]) : searchYouTube(q, q ? 60 : 40, f).catch(e => { console.error("[content yt]", e.message); return []; }),
+      q && f.src !== "youtube" ? getLwDriveToken().then(t => searchDriveVideos(q, t)).catch(e => { console.error("[content drive]", e.message); return []; }) : Promise.resolve([]),
     ]);
     return sendJson(res, 200, { youtube, drive });
   }

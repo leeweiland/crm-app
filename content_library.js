@@ -63,9 +63,20 @@ export function matchesQuery(text, q) {
   return words.every(w => t.includes(w));
 }
 
-export async function searchYouTube(q, limit = 60) {
+// opts.brands (["LW","PRA","PB"]) / opts.kinds (["long","short"]) narrow
+// the list -- the composer's YouTube channel + Long/Shorts toggles.
+export async function searchYouTube(q, limit = 60, opts = {}) {
   const all = await getAllYouTube();
-  return (q ? all.filter(v => matchesQuery(v.title, q)) : all).slice(0, limit);
+  const brands = opts.brands && opts.brands.length ? opts.brands : null;
+  const kinds = opts.kinds && opts.kinds.length ? opts.kinds : null;
+  return all.filter(v => (!q || matchesQuery(v.title, q)) && (!brands || brands.includes(v.brand)) && (!kinds || kinds.includes(v.kind))).slice(0, limit);
+}
+
+// The composer's "All / Drive / YouTube" filter, read from a request URL.
+export function contentFilterFromUrl(url) {
+  const src = ["drive", "youtube"].includes(url.searchParams.get("src")) ? url.searchParams.get("src") : "all";
+  const list = (k) => (url.searchParams.get(k) || "").split(",").map(s => s.trim()).filter(Boolean);
+  return { src, brands: src === "youtube" ? list("brands") : [], kinds: src === "youtube" ? list("kinds") : [] };
 }
 
 // ── Google Drive videos (lee@pacificrimathletics.com, all drives) ──────────

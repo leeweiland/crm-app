@@ -939,6 +939,14 @@ body { margin: 0; }
 #composeMkPanel .emoji-grid span { font-size: 1.6rem; padding: 5px 0; }
 #composeMkPanel .gif-grid { grid-template-columns: repeat(3, 1fr); align-content: start; }
 #composeMkPanel .gif-grid img { height: 112px; object-fit: cover; background: #15151a; }
+/* Videos tab filter (Lee, 2026-12-07): All / Drive / YouTube; YouTube adds
+   channel toggles + Long / Shorts. Remembered per browser. */
+.mk-vfilter { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 8px; }
+.mk-vf-group { display: flex; gap: 4px; }
+.mk-vf-sep { width: 1px; height: 18px; background: var(--pra-border); margin: 0 2px; }
+.mk-vf { font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: .03em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--pra-border); background: transparent; color: var(--pra-dim, #8a8f98); cursor: pointer; transition: all .15s; }
+.mk-vf:hover { color: #fff; }
+.mk-vf.on { color: #fff; border-color: var(--pra-blue); background: rgba(0,155,255,.18); }
 .mk-video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; }
 .mk-video { cursor: pointer; border-radius: 9px; overflow: hidden; background: #15151a; border: 1px solid var(--pra-border); transition: border-color .15s; }
 .mk-video:hover { border-color: var(--pra-blue); }
