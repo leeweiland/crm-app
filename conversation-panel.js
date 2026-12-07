@@ -393,7 +393,7 @@
     document.removeEventListener('mousedown', onZoomChoiceOutside, true);
     document.removeEventListener('touchstart', onZoomChoiceOutside, true);
   }
-  function onZoomChoiceOutside(e) { if (zoomChoiceEl && !zoomChoiceEl.contains(e.target) && !e.target.closest?.('.chat-zoom-link')) closeZoomChoice(); }
+  function onZoomChoiceOutside(e) { if (zoomChoiceEl && !zoomChoiceEl.contains(e.target) && !e.target.closest?.('.chat-zoom-link, .fs-pills')) closeZoomChoice(); }
   function openZoomChoice(anchor, { title, crmLabel, crmSub, zoomLabel, zoomSub, zoomLink, onCrm, onZoom, crmHref, zoomHref }) {
     closeZoomChoice();
     const el = document.createElement('div');
@@ -3226,4 +3226,79 @@
   }
 
   window.ConversationPanel = { init, createdPillHtml };
+
+  // FlipSide / Send FlipSide outside the chat panel (Calendar event popup,
+  // Logs Online Calls cards -- Lee, 2026-12-07). Same chooser, same room,
+  // same Settings > FlipSide wording as the chat header pills.
+  const fsToast = (m, err) => (window.showToast ? window.showToast(m, err) : alert(m));
+  const fsRoom = async (cid) => {
+    const r = await fetch('/api/zoome/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId: cid }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not open a FlipSide room');
+    return d;
+  };
+  async function fsOpen(anchor, contactId) {
+    if (!contactId) return;
+    if (zoomChoiceEl) { closeZoomChoice(); return; }
+    const me = window.crmMe || {};
+    const el = openZoomChoice(anchor, {
+      title: 'Start a video call', crmLabel: 'FlipSide', crmSub: 'Opens your room, recorded to the sales call folder',
+      zoomLabel: 'Zoom', zoomSub: 'Opens your Zoom room', zoomLink: me.zoomLink, zoomHref: me.zoomLink, crmHref: '#',
+    });
+    el.style.zIndex = '2500';
+    const crmA = el.querySelector('.zc-crm');
+    crmA.setAttribute('aria-disabled', 'true'); crmA.querySelector('span').textContent = 'Getting your room ready…';
+    try {
+      const d = await fsRoom(contactId);
+      crmA.href = d.hostUrl; crmA.removeAttribute('aria-disabled');
+      crmA.querySelector('span').textContent = 'Opens your room, recorded to the sales call folder';
+    } catch (err) { crmA.querySelector('span').textContent = err.message; }
+  }
+  async function fsSendLink(btn, contactId, kind) {
+    const me = window.crmMe || {};
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const cr = await fetch('/api/contacts/' + encodeURIComponent(contactId));
+      const cj = cr.ok ? await cr.json().catch(() => ({})) : {};
+      const c = cj.contact || cj;
+      let link = me.zoomLink;
+      if (kind === 'crm') link = (await fsRoom(contactId)).url;
+      if (!link) return;
+      let fs = {};
+      try { const r = await fetch('/api/flipside/settings'); if (r.ok) fs = (await r.json()).settings || {}; } catch {}
+      const fill = (t) => String(t || '').replace(/\{me\}/g, (me.first || '').trim() || 'your coach').replace(/\{first\}/g, (c.first || c.firstName || '').trim()).replace(/\{link\}/g, link).replace(/Hey ,/g, 'Hey,');
+      const pre = kind === 'crm' ? 'flipside' : 'zoom';
+      const smsText = fill(fs[pre + 'Sms']) || `Here's the link for our meeting today: ${link}`;
+      const emailBody = fill(fs[pre + 'EmailBody']) || smsText;
+      const subject = fill(fs[pre + 'EmailSubject']) || 'Link for our meeting today';
+      const jobs = [];
+      if (c.phone && !c.smsOptOut) jobs.push(['text', { contactId, channel: 'sms', body: smsText }]);
+      if (c.email && !c.emailOptOut) jobs.push(['email', { contactId, channel: 'email', subject, body: emailBody, ...(fs.footerTemplateId ? { footerTemplateId: fs.footerTemplateId } : {}) }]);
+      if (!jobs.length) { fsToast('No phone or email to send to (or opted out)', true); return; }
+      const sent = [], failed = [];
+      await Promise.all(jobs.map(async ([l, payload]) => {
+        try {
+          const r = await fetch('/api/inbox/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok) sent.push(l); else failed.push(`${l} (${d.error === 'international_number_blocked' ? 'international number' : (d.error || 'failed')})`);
+        } catch (err) { failed.push(`${l} (${err.message})`); }
+      }));
+      const what = kind === 'crm' ? 'FlipSide' : 'Zoom';
+      fsToast(failed.length ? `${what} ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `${what} link sent by ${sent.join(' + ')}`, !!failed.length);
+    } catch (err) { fsToast(err.message, true); }
+    finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+  }
+  function fsSend(anchor, contactId) {
+    if (!contactId || anchor.disabled) return;
+    if (zoomChoiceEl) { closeZoomChoice(); return; }
+    const me = window.crmMe || {};
+    openZoomChoice(anchor, {
+      title: 'Text + email the lead a link', crmLabel: 'FlipSide', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
+      zoomLabel: 'Zoom', zoomSub: 'Your Zoom link', zoomLink: me.zoomLink,
+      onCrm: () => fsSendLink(anchor, contactId, 'crm'), onZoom: () => fsSendLink(anchor, contactId, 'zoom'),
+    });
+    zoomChoiceEl.style.zIndex = '2500';
+  }
+  window.FlipSideActions = { open: fsOpen, send: fsSend };
 })();

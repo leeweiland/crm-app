@@ -155,6 +155,8 @@
   .sp-overlay .sp-contact a:hover { text-decoration: underline; }
   .sp-overlay .sp-sms { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--pra-border); background: var(--pra-panel-2); color: var(--pra-white); font: 700 .78rem var(--font-primary); cursor: pointer; }
   .sp-overlay .sp-sms:hover { border-color: var(--pra-blue); }
+  .sp-overlay .sp-fs { display: flex; gap: 8px; margin-top: 10px; }
+  .sp-overlay .sp-fs .zoom-pill { font-size: .85rem; padding: 4px 12px; }
   .sp-overlay .sp-enroll { border-color: #39b2ff !important; color: #fff !important; background: #009bff !important; box-shadow: 0 0 10px rgba(0,155,255,.75) !important; }
   .sp-overlay .sp-enroll:hover { background: #18a6ff !important; box-shadow: 0 0 12px 2px rgba(0,155,255,.75) !important; }
   /* Phones: chips show just the name (time is on the grid already), and the
@@ -424,6 +426,8 @@
       if (b.dataset.d === 'email' && window.SchedulePopupOpenChat && bk?.contactId) { e.preventDefault(); hideDetail(); return window.SchedulePopupOpenChat(bk.contactId, 'email'); }
       if (b.dataset.d === 'sms') { hideDetail(); if (window.SchedulePopupOpenChat && bk?.contactId) return window.SchedulePopupOpenChat(bk.contactId, 'sms'); location.href = 'sms:' + String(bk?.phone || '').replace(/[^\d+]/g, ''); return; }
       if (b.dataset.d === 'call' && window.SchedulePopupCall && bk?.contactId) { e.preventDefault(); return window.SchedulePopupCall(bk.contactId, String(bk.phone || '').replace(/[^\d+]/g, ''), b, `${bk.first || ''} ${bk.last || ''}`.trim()); }
+      if (b.dataset.d === 'fsopen') { e.preventDefault(); return window.FlipSideActions.open(b, bk.contactId); }
+      if (b.dataset.d === 'fssend') { e.preventDefault(); return window.FlipSideActions.send(b, bk.contactId); }
       if (b.dataset.d === 'email' || b.dataset.d === 'call') return;
       if (b.dataset.d === 'enroll') { hideDetail(); return window.EnrollPopup.open(bk.contactId, { forceKind: 'new', onCommitted: () => toast('Saved') }); }
       hideDetail();
@@ -826,7 +830,7 @@
       const canEnroll = !!window.EnrollPopup && b.contactId;
       html = html.replace('</div>', `</div><div class="sp-modal-btns top one-line">${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}<button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel</button></div>`);
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
-        ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span><div class="sp-contact">${b.email ? `<a href="mailto:${esc(b.email)}" data-d="email">${esc(b.email)}</a>` : ''}${b.phone ? `<button type="button" class="sp-sms" data-d="sms"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>SMS</button><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}" data-d="call">${esc(b.phone)}</a>` : ''}</div></div>` : ''}
+        ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span><div class="sp-contact">${b.email ? `<a href="mailto:${esc(b.email)}" data-d="email">${esc(b.email)}</a>` : ''}${b.phone ? `<button type="button" class="sp-sms" data-d="sms"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>SMS</button><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}" data-d="call">${esc(b.phone)}</a>` : ''}</div>${window.FlipSideActions && b.contactId ? `<div class="sp-fs fs-pills"><button type="button" class="zoom-pill" data-d="fsopen">FlipSide</button><button type="button" class="zoom-pill" data-d="fssend">Send FlipSide</button></div>` : ''}</div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
         ${b.notes ? `<div class="sp-modal-row"><span class="k">Notes</span><span style="white-space:pre-wrap;font-weight:400">${esc(b.notes)}</span></div>` : ''}
         <div class="sp-app"><span class="k" style="color:var(--pra-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Application</span>

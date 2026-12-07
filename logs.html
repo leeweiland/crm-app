@@ -90,6 +90,8 @@
   .lg-table tr.cancel::after { content: "CANCELED"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 .9rem var(--font-primary); letter-spacing: .18em; color: #fff; text-shadow: 0 0 8px rgba(255,59,59,.9), 0 1px 2px rgba(0,0,0,.8); pointer-events: none; z-index: 2; }
   .lg-table .muted { color: var(--pra-dim); }
   .lg-table .nowrap { white-space: nowrap; }
+  .lg-fs { display: flex; gap: 4px; margin-top: 3px; }
+  .lg-fs .zoom-pill { font-size: .6rem; padding: 0 6px; border-radius: 6px; box-shadow: 0 0 4px rgba(0,155,255,.4); }
   .lg-link { color: var(--pra-blue); cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
   .lg-link:hover { text-decoration: underline; }
   .lg-link[data-mail] { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
@@ -559,7 +561,7 @@ function contactCells(r) {
   return `
     <td class="c-email">${r.email ? `<button class="lg-link" data-mail="${esc(r.contactId || '')}" title="Email ${esc(r.email)}">${esc(r.email)}</button>` : '<span class="muted">—</span>'}</td>
     <td class="c-sms">${r.contactId && r.phone ? `<button class="lg-chip" data-sms="${esc(r.contactId)}">${ICON.sms}SMS</button>` : '<span class="muted">—</span>'}</td>
-    <td class="nowrap c-phone">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}</td>`;
+    <td class="nowrap c-phone">${r.phone ? `<button class="lg-link" data-call="${esc(r.contactId || '')}" data-phone="${esc(r.phone)}" data-name="${esc(`${r.first} ${r.last}`.trim())}">${esc(r.phone)}</button>` : '<span class="muted">—</span>'}${r.contactId && r.status !== 'cancelled' && TABS[state.tab]?.kind === 'online' ? `<span class="lg-fs fs-pills"><button class="zoom-pill" data-fsopen="${esc(r.contactId)}">FlipSide</button><button class="zoom-pill" data-fssend="${esc(r.contactId)}">Send FlipSide</button></span>` : ''}</td>`;
 }
 // "ONLINE ENROLLMENTS:  4 · $10,900 revenue" in the sticky header. The title
 // column is a fixed width so the numbers sit in the same place on every tab.
@@ -692,8 +694,10 @@ document.getElementById('lgHead').addEventListener('click', (e) => {
   if (el.dataset.schedule) return openSearch('schedule:' + el.dataset.schedule);
 });
 document.getElementById('lgBody').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel],[data-enroll-row],[data-resched]');
+  const el = e.target.closest('[data-fsopen],[data-fssend],[data-acc],[data-open],[data-mail],[data-sms],[data-call],[data-enroll],[data-renew],[data-cancel],[data-enroll-row],[data-resched]');
   if (!el) return;
+  if (el.dataset.fsopen) return window.FlipSideActions?.open(el, el.dataset.fsopen);
+  if (el.dataset.fssend) return window.FlipSideActions?.send(el, el.dataset.fssend);
   if (el.dataset.acc != null) { const i = +el.dataset.acc; state.open.has(i) ? state.open.delete(i) : state.open.add(i); renderTable(); return; }
   if (el.dataset.open) return openChat(el.dataset.open, null);
   if (el.dataset.mail) return openChat(el.dataset.mail, 'email');
