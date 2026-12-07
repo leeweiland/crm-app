@@ -244,6 +244,8 @@
         <div class="pra-panel">
           <div class="pra-h2" style="margin-bottom:10px;font-size:1rem">Footer</div>
           <select class="pra-select" id="emailStepFooter"><option value="">Default</option></select>
+          <div class="pra-h2" style="margin:16px 0 10px;font-size:1rem">Send from</div>
+          <select class="pra-select" id="emailStepFrom"><option value="">Default sender</option></select>
           <div id="emailStepFooterDirtyBar" style="display:none;margin-top:12px">
             <div class="pra-muted" style="font-size:.78rem;margin-bottom:8px">Footer content changed here -- these edits aren't saved yet.</div>
             <button class="pra-btn pra-btn-sm" id="emailStepFooterUpdateBtn" type="button" style="width:100%;margin-bottom:6px">Update this footer everywhere</button>
@@ -1251,6 +1253,18 @@ function openEmailStepEditor(step, isNew) {
   document.getElementById('emailStepPreviewText').value = step.config.previewText || '';
   const footerSel = document.getElementById('emailStepFooter');
   footerSel.innerHTML = `<option value="">${escapeHtml(defaultFooterLabel())}</option>` + allFooters.map(f => `<option value="${f.id}" ${step.config.footerTemplateId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`).join('');
+  // Send from a teammate (Lee, 2026-12-06): their name + address; picking
+  // one also picks their own footer when this step has none of its own yet.
+  const fromSel = document.getElementById('emailStepFrom');
+  const fillFrom = (users) => {
+    fromSel.innerHTML = `<option value="">Default sender</option>` + users.filter(u => !u.archived && u.email).map(u => `<option value="${u.id}" ${step.config.fromUserId === u.id ? 'selected' : ''}>${escapeHtml(`${u.first || ''} ${u.last || ''}`.trim())} (${escapeHtml(u.email)})</option>`).join('');
+  };
+  fillFrom([]);
+  fetch('/api/auth/users').then(r => r.ok ? r.json() : { users: [] }).then(d => { window._teamUsers = d.users || []; fillFrom(window._teamUsers); }).catch(() => {});
+  fromSel.onchange = () => {
+    const u = (window._teamUsers || []).find(x => x.id === fromSel.value);
+    if (u?.footerTemplateId && allFooters.some(f => f.id === u.footerTemplateId)) footerSel.value = u.footerTemplateId;
+  };
   const root = document.getElementById('emailStepEditorRoot');
   root.innerHTML = '';
   // Offered on every automation regardless of trigger type -- most aren't
@@ -1333,6 +1347,7 @@ function openEmailStepEditor(step, isNew) {
     step.config.subject = document.getElementById('emailStepSubject').value;
     step.config.previewText = document.getElementById('emailStepPreviewText').value;
     step.config.footerTemplateId = footerSel.value || null;
+    step.config.fromUserId = document.getElementById('emailStepFrom').value || null;
     const state = emailStepEditor.getState();
     step.config.blocks = state.blocks;
     step.config.theme = state.theme;

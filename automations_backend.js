@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
+import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, USERS_FILE } from "./auth_backend.js";
 import { matchesSegment, resolveBulkContactIds, segmentMembers } from "./segments_shared.js";
 import { getAllContacts, getContactById, queueContactTagChange, getContactsMapByIds } from "./contacts_db.js";
 // Enrollments live in SQLite now (2026-10-08) -- see automation_enrollments_db.js
@@ -308,8 +308,12 @@ async function advanceEnrollment(enrollment, automation) {
           if (previewText) previewText = applyBookingTokens(previewText, tokens);
           blocks = blocks.map(b => (b.type === "text" && b.html) ? { ...b, html: applyBookingTokens(b.html, tokens) } : b);
         }
+        // "Send from" a teammate (Lee, 2026-12-06): their name + address
+        // (replies go to them). Unset = the account's default sender.
+        const fromUser = step.config.fromUserId ? readJson(USERS_FILE, []).find(u => u.id === step.config.fromUserId && !u.archived && u.email) : null;
         const result = await sendEmail({
           to: contact.email, subject, previewText, blocks, theme: step.config.theme,
+          ...(fromUser ? { from: `${`${fromUser.first || ""} ${fromUser.last || ""}`.trim() || fromUser.email} <${fromUser.email}>` } : {}),
           footerTemplateId: step.config.footerTemplateId, contactId: contact.id,
           sourceType: "automation_step", sourceId: `${automation.id}:${step.id}`,
           ...(enrollment.replyHeaders ? { headers: enrollment.replyHeaders } : {}),

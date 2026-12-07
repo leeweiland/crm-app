@@ -228,6 +228,21 @@ createServer(async (req, res) => {
   // pay.pacificrimathletics.com is only for payment links: its bare
   // address goes to the website, never the CRM login.
   if (/^pay\./i.test(String(req.headers.host || "")) && (url.pathname === "/" || url.pathname === "/login.html")) { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
+  // go.pacificrimathletics.com = the nice address for student pages (Lee,
+  // 2026-12-06): /p/<slug> quizzes + homework, /f/<id> forms, and short
+  // names for the ones we text. Its bare address goes to the website.
+  if (/^go\./i.test(String(req.headers.host || ""))) {
+    const GO_SHORT = {
+      "/quiz": "/p/10-move-quiz", "/quiz2": "/p/10-move-quiz-2",
+      "/homework": "/p/week-1-homework", "/homework2": "/p/week-1-homework-level-2", "/homework3": "/p/week-1-homework-level-3",
+      "/intake": "/f/53b1e2cc-bf54-4e81-98f5-aa3a862fbd4e",
+      "/apple": "https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403",
+      "/android": "https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app",
+    };
+    const short = GO_SHORT[url.pathname.toLowerCase().replace(/\/+$/, "")];
+    if (short) { res.writeHead(302, { Location: short.startsWith("/") ? short + url.search : short }); res.end(); return; }
+    else if (url.pathname === "/" || url.pathname === "/login.html") { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
+  }
   // flipside.pacificrimathletics.com = CRM Zoom meeting links only (zoome_backend.js):
   // /<10-digit code> is the meeting page, /api/zoome/* its API; nothing else
   // of the CRM is served on that host.

@@ -944,6 +944,7 @@ export async function handleEmailRequest(req, res, url) {
   const setDefaultMatch = p.match(/^\/api\/footer-templates\/([^/]+)\/set-default$/);
   if (setDefaultMatch && req.method === "POST") {
     const templates = readJson(FOOTER_TEMPLATES_FILE, []);
+    if (!templates.some(t => t.id === setDefaultMatch[1])) return sendJson(res, 404, { error: "Footer not found" });
     templates.forEach(t => { t.isDefault = t.id === setDefaultMatch[1]; });
     writeJson(FOOTER_TEMPLATES_FILE, templates);
     return sendJson(res, 200, { ok: true });
