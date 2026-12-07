@@ -228,10 +228,10 @@ createServer(async (req, res) => {
   // pay.pacificrimathletics.com is only for payment links: its bare
   // address goes to the website, never the CRM login.
   if (/^pay\./i.test(String(req.headers.host || "")) && (url.pathname === "/" || url.pathname === "/login.html")) { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
-  // zoome.pacificrimathletics.com = CRM Zoom meeting links only (zoome_backend.js):
+  // flipside.pacificrimathletics.com = CRM Zoom meeting links only (zoome_backend.js):
   // /<10-digit code> is the meeting page, /api/zoome/* its API; nothing else
   // of the CRM is served on that host.
-  if (/^zoome\./i.test(String(req.headers.host || ""))) {
+  if (/^flipside\./i.test(String(req.headers.host || ""))) {
     if (url.pathname.startsWith("/api/zoome/") && await handleZoomeRequest(req, res, url)) return;
     if (/^\/\d{10}\/?$/.test(url.pathname)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(readFileSync(join(__dirname, "zoome.html"))); return; }
     if (url.pathname === "/favicon.svg") { res.writeHead(200, { "Content-Type": "image/svg+xml" }); res.end(readFileSync(join(__dirname, "favicon.svg"))); return; }

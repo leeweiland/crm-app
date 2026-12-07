@@ -144,7 +144,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const code = (location.pathname.match(/(\d{10})\/?$/) || [])[1];
-  const api = (location.hostname.startsWith('zoome.') ? '' : '') + '/api/zoome/meeting/' + code;
+  const api = (location.hostname.startsWith('flipside.') ? '' : '') + '/api/zoome/meeting/' + code;
   const qs = new URLSearchParams(location.search);
   // The host link carries ?host=<token>; keep it for API calls but take it
   // out of the address bar so a copied URL is the plain guest link.

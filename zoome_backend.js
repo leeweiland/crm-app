@@ -1,6 +1,6 @@
 // ── CRM Zoom (Lee, 2026-12-06) ─────────────────────────────────────────
 // Our own video-call rooms for sales calls, so a lead gets a familiar-looking
-// link (https://zoome.pacificrimathletics.com/<10-digit code>) instead of a
+// link (https://flipside.pacificrimathletics.com/<10-digit code>) instead of a
 // Zoom link. Video runs on the same Daily.co account the student app's
 // in-app calls use (DAILY_API_KEY); this module only mints rooms/tokens.
 //
@@ -37,7 +37,7 @@ import { logMessage, updateMessageById } from "./message_log.js";
 import { getGoogleAccessToken, summarizeCallTranscript } from "./calls_backend.js";
 
 const ROOMS_FILE = "crm_zoome_rooms.json";
-export const ZOOME_HOST = "zoome.pacificrimathletics.com";
+export const ZOOME_HOST = "flipside.pacificrimathletics.com";
 const DAILY_API_BASE = "https://api.daily.co/v1";
 const ROOM_LIFE_S = 8 * 3600;          // a Daily room lives 8h...
 const ROOM_ROLL_BEFORE_S = 4 * 3600;   // ...and is replaced once under 4h are left (only between calls)

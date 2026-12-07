@@ -379,7 +379,7 @@
     if (!currentUser) return '';
     // Two small outline pills beside the time (Lee, 2026-11-29): "Zoom" opens
     // a room, "Send Zoom" texts + emails the lead a link. Both ask first
-    // (Lee, 2026-12-06): CRM Zoom (our own zoome.pacificrimathletics.com
+    // (Lee, 2026-12-06): CRM Zoom (our own flipside.pacificrimathletics.com
     // room, recorded to the sales call folder -- zoome_backend.js) or Zoom
     // (this user's own Zoom link).
     return `<span class="chat-zoom-link"><button type="button" class="zoom-pill" id="chatZoomOpenBtn" title="Start a video call">Zoom</button><button type="button" class="zoom-pill" id="chatZoomSendBtn" title="Text and email this lead a video call link">Send Zoom</button></span>`;
@@ -2796,7 +2796,7 @@
         if (zoomChoiceEl) { closeZoomChoice(); return; }
         const me = config.currentUser || {};
         openZoomChoice(zoomSendBtn, {
-          title: 'Text + email the lead a link', crmLabel: 'CRM Zoom', crmSub: 'zoome.pacificrimathletics.com link (recorded)',
+          title: 'Text + email the lead a link', crmLabel: 'CRM Zoom', crmSub: 'flipside.pacificrimathletics.com link (recorded)',
           zoomLabel: 'Zoom', zoomSub: 'Your Zoom link', zoomLink: me.zoomLink,
           onCrm: () => sendMeetingLink('crm'), onZoom: () => sendMeetingLink('zoom'),
         });
