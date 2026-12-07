@@ -210,7 +210,7 @@ function logCompletedCall({ contactId, fromUserId, to, direction, status, durati
   // Both keys are kept so either shape matches.
   if (recorded && (parentCallSid || dialCallSid)) {
     const pending = readJson(CALL_PENDING_FILE, {});
-    const entry = { messageId: row.id, contactId, at: Date.now() };
+    const entry = { messageId: row.id, contactId, staffName: staff ? `${staff.first || ""} ${staff.last || ""}`.trim() : "", at: Date.now() };
     if (parentCallSid) pending[parentCallSid] = entry;
     if (dialCallSid) pending[dialCallSid] = entry;
     writeJson(CALL_PENDING_FILE, pending);
@@ -320,10 +320,11 @@ export async function handleCallsRequest(req, res, url) {
         const auth = Buffer.from(`${t.accountSid}:${t.authToken}`).toString("base64");
         const audio = await fetch(`${form.RecordingUrl}.mp3`, { headers: { Authorization: `Basic ${auth}` } });
         const buffer = Buffer.from(await audio.arrayBuffer());
-        // Named "First Last Enrollment Call" (Lee, 2026-12-07) -- was call-<iso>-<sid>.mp3.
+        // Named "<Contact First Last>, <Staff First Last> Enrollment Call"
+        // (Lee, 2026-12-07) -- was call-<iso>-<sid>.mp3.
         const c = entry?.contactId ? getContact(entry.contactId) : null;
         const who = c ? (`${c.first || c.firstName || ""} ${c.last || c.lastName || ""}`.trim() || c.phone || c.email || "") : "";
-        const filename = who ? `${who} Enrollment Call.mp3`.replace(/[\\/:*?"<>|]/g, "-") : `call-${new Date().toISOString().replace(/[:.]/g, "-")}-${form.CallSid}.mp3`;
+        const filename = who ? `${who}${entry?.staffName ? `, ${entry.staffName}` : ""} Enrollment Call.mp3`.replace(/[\\/:*?"<>|]/g, "-") : `call-${new Date().toISOString().replace(/[:.]/g, "-")}-${form.CallSid}.mp3`;
         const up = t.recordingsFolderId ? await uploadRecordingToDrive(buffer, filename, t.recordingsFolderId) : null;
         if (entry) {
           updateMessageById(entry.messageId, up
