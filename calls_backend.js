@@ -320,7 +320,10 @@ export async function handleCallsRequest(req, res, url) {
         const auth = Buffer.from(`${t.accountSid}:${t.authToken}`).toString("base64");
         const audio = await fetch(`${form.RecordingUrl}.mp3`, { headers: { Authorization: `Basic ${auth}` } });
         const buffer = Buffer.from(await audio.arrayBuffer());
-        const filename = `call-${new Date().toISOString().replace(/[:.]/g, "-")}-${form.CallSid}.mp3`;
+        // Named "First Last Enrollment Call" (Lee, 2026-12-07) -- was call-<iso>-<sid>.mp3.
+        const c = entry?.contactId ? getContact(entry.contactId) : null;
+        const who = c ? (`${c.first || c.firstName || ""} ${c.last || c.lastName || ""}`.trim() || c.phone || c.email || "") : "";
+        const filename = who ? `${who} Enrollment Call.mp3`.replace(/[\\/:*?"<>|]/g, "-") : `call-${new Date().toISOString().replace(/[:.]/g, "-")}-${form.CallSid}.mp3`;
         const up = t.recordingsFolderId ? await uploadRecordingToDrive(buffer, filename, t.recordingsFolderId) : null;
         if (entry) {
           updateMessageById(entry.messageId, up

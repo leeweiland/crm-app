@@ -226,7 +226,8 @@ async function archiveRecording(code, rec) {
   const users = readJson(USERS_FILE, []);
   const host = users.find(u => u.id === room.hostUserId);
   const folderId = getTwilioSettings().recordingsFolderId;
-  const base = `FlipSide ${akStamp(recStartMs || Date.now())} - ${contactName(contact) || "Lead"}${host ? ` - ${host.first}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
+  // "First Last Enrollment Call" (Lee, 2026-12-07), same as phone recordings.
+  const base = `${contactName(contact) || "Lead"} Enrollment Call`.replace(/[\\/:*?"<>|]/g, "-");
   const tmpVideo = join(tmpdir(), `zoome-${rec.id}.mp4`), tmpAudio = join(tmpdir(), `zoome-${rec.id}.mp3`);
   try {
     if (!folderId) { if (messageId) updateMessageById(messageId, { body: "Recording finished but no Drive folder is set (Settings > Twilio)." }); return; }
