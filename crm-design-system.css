@@ -1381,13 +1381,14 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
    calendar = small square, Enroll / Renew = bold, centered, never cut off. */
 .chat-panel-header .cph-right.cph-enroll .cph-cal-btn { flex: none; width: 32px; height: 30px; padding: 0; justify-content: center; }
 .chat-panel-header .cph-right.cph-enroll .cph-enroll-btn { flex: 1 1 auto; width: auto; padding: 5px 12px; font-size: .84rem; font-weight: 800; text-align: center; overflow: visible; text-overflow: clip; display: inline-flex; align-items: center; justify-content: center; }
-/* Phone: calendar + Enroll stay on the name line; the name pill wraps its own text instead. */
+/* Phone (Lee, 2026-12-06): name on its own row; under it the Online/Gym
+   badge on the left and calendar + Enroll / Renew on the right. */
 @media (max-width: 900px) {
-  .chat-panel-header .chat-panel-name-row { flex-wrap: nowrap; }
-  .chat-panel-header a.chat-panel-name { min-width: 0; flex: 0 1 auto; overflow-wrap: normal; word-break: normal; }
-  .chat-panel-header .chat-panel-name-row .cph-enroll-inline { flex: none; }
-  .chat-panel-header .chat-panel-name-row .cph-cal-btn { min-width: 32px; }
-  .chat-panel-header .chat-panel-name-row .cph-enroll-btn { font-weight: 800; }
+  .chat-panel-header .chat-panel-name-row { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-areas: "name name name name" "badge . cal enroll"; align-items: center; column-gap: 6px; row-gap: 8px; }
+  .chat-panel-header .chat-panel-name-row #chatPanelTypeBadge { grid-area: badge; justify-self: start; }
+  .chat-panel-header a.chat-panel-name { grid-area: name; justify-self: start; max-width: 100%; min-width: 0; }
+  .chat-panel-header .chat-panel-name-row .cph-cal-btn { grid-area: cal; min-width: 32px; margin: 0 !important; }
+  .chat-panel-header .chat-panel-name-row .cph-enroll-btn { grid-area: enroll; margin: 0 !important; font-weight: 800; }
 }
 @media (max-width: 900px) {
   .chat-panel-header .cph-timezoom .chat-zoom-link { display: flex; margin: 5px 0 0 -10px; }
