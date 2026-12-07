@@ -61,7 +61,7 @@ function prefillFor(templateId, contact, s) {
   if (s.noMedia && templateId !== "gym") out.pra_detail_no_media = true;
   const name = [contact.first, contact.last].filter(Boolean).join(" ");
   out.client_card_name = name;
-  if (templateId === "gym" && Array.isArray(s.names)) s.names.slice(1, 5).forEach((n, i) => { const full = [n.first, n.last].filter(Boolean).join(" ").trim(); if (full) out[`p${i + 2}_name`] = full; });
+  if (Array.isArray(s.names)) s.names.slice(1, 5).forEach((n, i) => { const full = [n.first, n.last].filter(Boolean).join(" ").trim(); if (full) out[`p${i + 2}_name`] = full; });
   // application answers already on the contact (two copies of each field exist)
   const cf = contact.customFields || {};
   const firstOf = (...ids) => ids.map(id => String(cf[id] || "").trim()).find(Boolean) || "";
