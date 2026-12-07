@@ -188,6 +188,11 @@ export function contactForVisitor(file, visitorId) {
   );
   return rows[0]?.c || null;
 }
+// One browser's records (records_visitor index), oldest first.
+export function readByVisitor(file, visitorId) {
+  if (!visitorId) return [];
+  return q(`SELECT data FROM records WHERE collection = $1 AND data->>'visitorId' = $2 ORDER BY seq`, [coll(file), String(visitorId)]).map(r => r.data);
+}
 // One contact's records only (records_contact index), oldest first.
 export function readByContact(file, contactId) {
   return q(`SELECT data FROM records WHERE collection = $1 AND data->>'contactId' = $2 ORDER BY seq`, [coll(file), String(contactId)]).map(r => r.data);

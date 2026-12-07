@@ -6,7 +6,7 @@ import { markContactVisitedPage } from "./contacts_backend.js";
 import { queueBehavioralTrigger, parseVisitContext } from "./behavioral_triggers_backend.js";
 import { findContactMatch } from "./segments_shared.js";
 import { getAllContacts, findContactMatchDb } from "./contacts_db.js";
-import { isPgRecordFile, claimVisits, contactForVisitor } from "./records_db.js";
+import { isPgRecordFile, claimVisits, contactForVisitor, readByVisitor } from "./records_db.js";
 
 export const PAGE_VISITS_FILE = "crm_page_visits.json";
 const IP_LOCATION_CACHE_FILE = "crm_ip_location_cache.json";
@@ -282,6 +282,12 @@ export async function handleTrackingRequest(req, res, url) {
       } catch (e) { console.error("[track] thank-you claim:", e.message); }
     }
 
+    // Low-ticket welcome page (?t=<order access token> or /welcome|access/<token>):
+    // this browser just paid. Link its visits to the buyer and credit the order to
+    // the ad it last clicked, like the online/gym forms do (2026-12-07: 16 of 44
+    // handstand orders had no ad, so the black columns showed 15 of 25 sales).
+    try { creditLowTicketOrderFromVisit(parsed.vid, parsed.path || "", search); } catch (e) { console.error("[track] low-ticket credit:", e.message); }
+
     res.writeHead(204, { "Access-Control-Allow-Origin": "*" }); res.end();
     return true;
   }
@@ -342,6 +348,42 @@ export function claimVisitorHistory(vid, contactId) {
   }
   if (claimed) writeJson(PAGE_VISITS_FILE, visits);
   return claimed;
+}
+
+export const LOW_TICKET_ORDER_FILES_ALL = ["crm_challenge_orders.json", "crm_hca_orders.json", "crm_bsp_orders.json"];
+const metaAdIdOfVisit = (v) => {
+  try { const q = new URLSearchParams(v.search || ""); const id = String(q.get("h_ad_id") || "").replace(/\D/g, ""); return id && q.get("fbc_id") ? id : null; } catch { return null; }
+};
+// The order a welcome/access page view belongs to: claim the browser's visits
+// for its buyer, and if the order has no ad id, stamp the ad from this browser's
+// newest Meta ad click at or before payment.
+export function creditLowTicketOrderFromVisit(vid, path, search) {
+  if (!vid || !/welcome|access/i.test(path + " " + search)) return null;
+  let token = null;
+  try { token = new URLSearchParams(search || "").get("t"); } catch {}
+  if (!/^[a-f0-9]{32}$/.test(token || "")) token = (String(path).match(/\/(?:welcome|access)\/([a-f0-9]{32})/) || [])[1] || null;
+  if (!token) return null;
+  for (const file of LOW_TICKET_ORDER_FILES_ALL) {
+    const orders = readJson(file, []);
+    const i = orders.findIndex(o => o.access === token);
+    if (i < 0) continue;
+    const o = orders[i];
+    if (o.contactId) claimVisitorHistory(vid, o.contactId);
+    if (o.attr?.h_ad_id || !o.paidAt) return o;
+    const paidMs = new Date(o.paidAt).getTime() + 60000;
+    const visits = isPgRecordFile(PAGE_VISITS_FILE) ? readByVisitor(PAGE_VISITS_FILE, vid) : readJson(PAGE_VISITS_FILE, []).filter(v => v.visitorId === vid);
+    let adId = null, fbc = null;
+    for (const v of visits) {
+      if (new Date(v.at).getTime() > paidMs) continue;
+      const id = metaAdIdOfVisit(v);
+      if (id) { adId = id; fbc = new URLSearchParams(v.search).get("fbc_id"); }
+    }
+    if (!adId) return o;
+    orders[i] = { ...o, attr: { ...(o.attr || {}), h_ad_id: adId, fbc_id: fbc, attrSrc: "visitor-history" } };
+    writeJson(file, orders);
+    return orders[i];
+  }
+  return null;
 }
 
 const VISITOR_IDENTITIES_FILE = "crm_visitor_identities.json";

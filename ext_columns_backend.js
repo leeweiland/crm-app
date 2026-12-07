@@ -30,8 +30,8 @@ const MAP_FILE = { meta: "crm_ext_meta_ad_map.json", google: "crm_ext_google_ad_
 const CHALLENGE_ORDERS_FILE = "crm_challenge_orders.json";
 const CHALLENGE_LEADS_FILE = "crm_challenge_leads.json"; // step 1 of the $17 order form
 // The Handstand Protocol: Anchorage (gym_protocol.js, sku hc21-gym): same funnel, its own files.
-const LOW_TICKET_ORDER_FILES = [CHALLENGE_ORDERS_FILE, "crm_hca_orders.json"];
-const LOW_TICKET_LEAD_FILES = [CHALLENGE_LEADS_FILE, "crm_hca_leads.json"];
+const LOW_TICKET_ORDER_FILES = [CHALLENGE_ORDERS_FILE, "crm_hca_orders.json", "crm_bsp_orders.json"];
+const LOW_TICKET_LEAD_FILES = [CHALLENGE_LEADS_FILE, "crm_hca_leads.json", "crm_bsp_leads.json"];
 const readAll = files => files.flatMap(f => readJson(f, []));
 
 // ── Spend + ad -> ad set -> campaign, from the platform ──
