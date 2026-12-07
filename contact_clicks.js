@@ -1,5 +1,6 @@
 import { readJson } from "./auth_backend.js";
 import { PAGE_VISITS_FILE } from "./tracking_backend.js";
+import { isPgRecordFile, readByContact } from "./records_db.js";
 import { getContactMessages } from "./message_index.js";
 
 // {{click.first}} / {{click.last}} in a flow: a contact's first and most recent
@@ -24,7 +25,7 @@ function sourceFromTag(tag) {
 
 function adLabel(platform, id, info) {
   const base = AD_PLATFORMS[platform];
-  if (info?.name) return `${base}: ${[info.name, info.campaign].filter(Boolean).join(" · ")}`;
+  if (info?.name) return `${base}: ${[info.name, info.adGroup, info.campaign].filter(Boolean).join(" · ")}`;
   return id ? `${base}: ${id}` : base;
 }
 
@@ -93,14 +94,56 @@ function formatTouch(t) {
   return date ? `${t.label} · ${date}` : t.label;
 }
 
+// One contact's page visits (indexed query on Postgres, not every visit).
+function contactVisits(contactId) {
+  if (isPgRecordFile(PAGE_VISITS_FILE)) return readByContact(PAGE_VISITS_FILE, contactId);
+  return readJson(PAGE_VISITS_FILE, []).filter(v => v.contactId === contactId);
+}
+const adInfoCache = () => Object.fromEntries(Object.entries(readJson("crm_ad_info_cache.json", {})).map(([k, v]) => [k, v.info]));
+
+// {{clickIds.fbclid}} / {{clickIds.gclid}}: the ad behind this person's click on
+// that platform -- "Ad · Ad set: X · Campaign: Y" -- never the raw click ID
+// (Lee 2026-12-07). Saved ad first, else the newest tracked ad visit on that
+// platform, else "Meta ad (ad not identified)"; "" when they never clicked one.
+export function describeAdClick(contact, platform) {
+  if (!contact) return "";
+  try {
+    const fmt = (info, id) => info?.name
+      ? [info.name, info.adGroup && `${platform === "google" ? "Ad group" : "Ad set"}: ${info.adGroup}`, info.campaign && `Campaign: ${info.campaign}`].filter(Boolean).join(" · ")
+      : `${AD_PLATFORMS[platform]} ${id}`;
+    for (const saved of [contact.clickIds, contact.firstClickIds]) {
+      const ad = saved?.ads?.[platform];
+      if (ad?.name || ad?.id) return fmt(ad, ad.id);
+    }
+    if (contact.id) {
+      const param = platform === "google" ? "gc_id" : "fbc_id";
+      let best = null;
+      for (const v of contactVisits(contact.id)) {
+        if (!v.search) continue;
+        let p;
+        try { p = new URLSearchParams(v.search); } catch { continue; }
+        const h = p.get("h_ad_id");
+        if (h && p.get(param) && (!best || v.at > best.at)) best = { id: h, at: v.at };
+      }
+      if (best) return fmt(adInfoCache()[`${platform}:${best.id}`], best.id);
+    }
+    const ids = contact.clickIds || {};
+    const clicked = platform === "google" ? (ids.gclid || ids.gbraid || ids.wbraid) : ids.fbclid;
+    return clicked ? `${AD_PLATFORMS[platform]} (ad not identified)` : "";
+  } catch (e) {
+    console.error(`[contact_clicks] ad ${contact.id}:`, e.message);
+    return "";
+  }
+}
+
 // which: "first" | "last". Never throws into a send -- a notification with
 // "Unknown" on one line beats no notification.
 export function describeContactClick(contact, which) {
   if (!contact?.id) return "Unknown";
   try {
-    const adInfo = Object.fromEntries(Object.entries(readJson("crm_ad_info_cache.json", {})).map(([k, v]) => [k, v.info]));
+    const adInfo = adInfoCache();
     const emailClicks = emailClickTouches(contact);
-    const visits = readJson(PAGE_VISITS_FILE, []).filter(v => v.contactId === contact.id).flatMap(v => {
+    const visits = contactVisits(contact.id).flatMap(v => {
       const label = visitLabel(v, adInfo);
       return label ? [{ label: v.inferred ? `${label} (inferred)` : label, at: Date.parse(v.at) }] : [];
     }).filter(t => !(t.label.startsWith("Email:") && emailClicks.some(c => Math.abs(t.at - c.at) <= SAME_CLICK_MS)));

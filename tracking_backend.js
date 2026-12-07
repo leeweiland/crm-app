@@ -6,7 +6,7 @@ import { markContactVisitedPage } from "./contacts_backend.js";
 import { queueBehavioralTrigger, parseVisitContext } from "./behavioral_triggers_backend.js";
 import { findContactMatch } from "./segments_shared.js";
 import { getAllContacts, findContactMatchDb } from "./contacts_db.js";
-import { isPgRecordFile, claimVisits } from "./records_db.js";
+import { isPgRecordFile, claimVisits, contactForVisitor } from "./records_db.js";
 
 export const PAGE_VISITS_FILE = "crm_page_visits.json";
 const IP_LOCATION_CACHE_FILE = "crm_ip_location_cache.json";
@@ -259,14 +259,22 @@ export async function handleTrackingRequest(req, res, url) {
     // built the same way message_log.js's live-send path had to be fixed
     // to be (see that file's history) rather than repeating the mistake
     // of finding out the hard way once traffic grows.
-    appendJsonRecordFast(PAGE_VISITS_FILE, { contactId: cid || null, visitorId: parsed.vid || null, path: parsed.path || "", el, search, ip, location, at: new Date().toISOString() });
+    // No contact cookie, but this browser already belongs to someone (an earlier
+    // opt-in claimed it): save the visit under them, so a known person's later
+    // ad click isn't stored anonymous. Record only -- page_visit triggers above
+    // still fire for a cookie-identified visitor alone, as before.
+    let ownerId = cid || null;
+    if (!ownerId && parsed.vid && isPgRecordFile(PAGE_VISITS_FILE)) {
+      try { ownerId = contactForVisitor(PAGE_VISITS_FILE, String(parsed.vid)); } catch (e) { console.error("[track] visitor lookup:", e.message); }
+    }
+    appendJsonRecordFast(PAGE_VISITS_FILE, { contactId: ownerId, visitorId: parsed.vid || null, path: parsed.path || "", el, search, ip, location, at: new Date().toISOString() });
 
     // Backstop for bookings: the calendar redirects to a thank-you page with
     // ?email=... on the URL. If this browser is still anonymous there, the
     // booking didn't link it (e.g. the embed loaded before track.js set crm_vid),
     // so link it now -- otherwise the ad click that brought them in counts for
     // nobody (2026-11-15: an ONLINE WARM click -> booking 4 min later, uncredited).
-    if (!cid && parsed.vid && /thank-you/i.test(parsed.path || "")) {
+    if (!ownerId && parsed.vid && /thank-you/i.test(parsed.path || "")) {
       try {
         const email = String(new URLSearchParams(search).get("email") || "").trim().toLowerCase();
         const match = email.includes("@") ? findContactMatchDb(email, null) : null;

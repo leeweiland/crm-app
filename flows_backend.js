@@ -17,7 +17,7 @@ import { fetchChannelFeed, addVideoToPlaylist } from "./youtube_backend.js";
 import { addPeopleToAudience, endWindowAndTrim, normPhone } from "./facebook_backend.js";
 import { getBookingById, cancelBookingById, applicationFromBooking, findApplicationOnFile, attachApplicationToBooking, applicationLinkFor, applicationText } from "./scheduling_backend.js";
 import { getContactMessages } from "./message_index.js";
-import { describeContactClick } from "./contact_clicks.js";
+import { describeContactClick, describeAdClick } from "./contact_clicks.js";
 import { sendSms } from "./sms_backend.js";
 import { timingSafeEqual } from "crypto";
 
@@ -442,18 +442,8 @@ async function markAudienceSheetRows(spreadsheetId, sheetName, updates) {
 // actually fired (run.enteredAt) -- not "whenever this step happens to
 // execute", which would read differently if an earlier delay step pushed
 // this step minutes/hours/days past the real capture time.
-// {{clickIds.gclid}} / {{clickIds.fbclid}} started as bare click IDs (flows
-// already use them). They now print the ad behind the click -- "Ad name · Ad
-// set · Campaign (click ID: ...)" -- so those flows pick it up unedited. Falls
-// back to just the click ID when the ad couldn't be identified, or to just the
-// ad when there's no click ID, and to "" for a lead from the other platform.
-function describeAdClick(clickIds, platform) {
-  if (!clickIds) return "";
-  const id = clickIds[platform === "google" ? "gclid" : "fbclid"] || "";
-  const ad = clickIds.ads?.[platform];
-  const adText = ad ? [ad.name || `Ad ${ad.id}`, ad.adGroup && `${platform === "google" ? "Ad group" : "Ad set"}: ${ad.adGroup}`, ad.campaign && `Campaign: ${ad.campaign}`].filter(Boolean).join(" · ") : "";
-  return adText && id ? `${adText} (click ID: ${id})` : adText || id;
-}
+// {{clickIds.gclid}} / {{clickIds.fbclid}}: the ad behind the click, never the
+// raw click ID -- see describeAdClick in contact_clicks.js.
 // {{tokens}} inside a visual-editor block's HTML. Values are HTML-escaped
 // (newlines -> <br>) so a form answer can't break the email's markup, and
 // &nbsp; inside a token (contenteditable inserts it around spaces) is
@@ -482,7 +472,7 @@ function resolveTemplate(str, { contact, payload, timestamp }) {
   return String(str || "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, path) => {
     if (path === "timestamp") return timestamp || "";
     if (path === "click.first" || path === "click.last") return describeContactClick(contact, path === "click.first" ? "first" : "last");
-    if (path === "clickIds.gclid" || path === "clickIds.fbclid") return describeAdClick(contact?.clickIds, path === "clickIds.gclid" ? "google" : "meta");
+    if (path === "clickIds.gclid" || path === "clickIds.fbclid") return describeAdClick(contact, path === "clickIds.gclid" ? "google" : "meta");
     if (path.startsWith("payload.")) {
       // Payload keys are always flat (the raw webhook body / form answers /
       // booking fields) -- no further dot-splitting, so a field literally

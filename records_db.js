@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE INDEX IF NOT EXISTS records_seq ON records (collection, seq);
 CREATE INDEX IF NOT EXISTS records_id ON records (collection, (data->>'id'));
 CREATE INDEX IF NOT EXISTS records_contact ON records (collection, (data->>'contactId'));
+CREATE INDEX IF NOT EXISTS records_visitor ON records (collection, (data->>'visitorId'));
 CREATE TABLE IF NOT EXISTS records_imported (collection text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), count integer);`;
 
 let _q = null;
@@ -171,6 +172,25 @@ export function claimVisits(file, visitorId, contactId) {
       WHERE collection = $1 AND data->>'visitorId' = $2 AND coalesce(data->>'contactId', '') = '' RETURNING pk`,
     [coll(file), visitorId, contactId]
   ).length;
+}
+
+// The contact a browser (crm_vid) already belongs to, from its newest
+// identified visit -- so a known person's later ad click is saved under them
+// even when their crm_cid cookie is gone (2026-12-07: ~200 online ad browsers
+// since Nov 1 had their return visits stored anonymous). Uses records_visitor.
+export function contactForVisitor(file, visitorId) {
+  if (!visitorId) return null;
+  const rows = q(
+    `SELECT data->>'contactId' AS c FROM records
+      WHERE collection = $1 AND data->>'visitorId' = $2 AND coalesce(data->>'contactId', '') <> ''
+      ORDER BY seq DESC LIMIT 1`,
+    [coll(file), visitorId]
+  );
+  return rows[0]?.c || null;
+}
+// One contact's records only (records_contact index), oldest first.
+export function readByContact(file, contactId) {
+  return q(`SELECT data FROM records WHERE collection = $1 AND data->>'contactId' = $2 ORDER BY seq`, [coll(file), String(contactId)]).map(r => r.data);
 }
 
 // First boot with RECORDS_STORE=pg: copy each file in once, in order.
