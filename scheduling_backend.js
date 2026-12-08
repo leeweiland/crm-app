@@ -4,7 +4,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, updateJsonArrayRecordsByIds, USERS_FILE } from "./auth_backend.js";
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
-import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById, getContactsMapByIds } from "./contacts_db.js";
+import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById, getContactsMapByIds, anyIdentityMatchHasStatus } from "./contacts_db.js";
 import { STATUSES_FILE } from "./statuses_backend.js";
 import { logMessage } from "./message_log.js";
 import { fireTrigger } from "./automations_backend.js";
@@ -1464,6 +1464,11 @@ async function sendCancellationNotification(booking, eventType, contact) {
   ]);
 }
 
+const BLACKLIST_BOOKING_MESSAGE = "Sorry, no times are available right now.";
+function isBlacklistedBooker(email, phone) {
+  return anyIdentityMatchHasStatus(email, phone, "BLACKLIST");
+}
+
 export function getBookingById(id) {
   return readJson(BOOKINGS_FILE, []).find(b => b.id === id) || null;
 }
@@ -1618,6 +1623,16 @@ export async function handleSchedulingRequest(req, res, url) {
     return sendJson(res, 200, r.pass ? { pass: true, token: signScreen(et, answers) } : { pass: false, hidden: !!r.hidden, redirectUrl: r.redirectUrl || "" });
   }
 
+  // Blacklist check while the visitor types (Lee, 2026-12-08). The page hides
+  // Confirm on {blocked:true}, so a blacklisted person never reaches the
+  // thank-you page (and its pixel) at all. Says nothing about why.
+  if (p === "/api/scheduling/check-contact" && req.method === "POST") {
+    const { email, phone } = await readJsonBody(req);
+    let blocked = false;
+    try { blocked = isBlacklistedBooker(email, phone); } catch (e) { console.error("[scheduling] blacklist check failed (letting through):", e.message); }
+    return sendJson(res, 200, { blocked });
+  }
+
   if (p === "/api/scheduling/bookings" && req.method === "POST") {
     const { slug, startAt, timezone, answers, formAnswers, formAnswerLabels, vid, screenToken } = await readJsonBody(req);
     const eventTypes = getEventTypes();
@@ -1642,6 +1657,14 @@ export async function handleSchedulingRequest(req, res, url) {
     if (phoneQ && phone && answers && typeof answers === "object") answers[phoneQ.id] = phone;
     const notes = formatExtraAnswers(et.questions, answers);
     if (!name || !email) return sendJson(res, 400, { error: "Name and email are required" });
+    // Backstop for the page's own check: a blacklisted person's booking is
+    // never saved (no contact change, calendar event, reminders or flows).
+    let blacklisted = false;
+    try { blacklisted = isBlacklistedBooker(email, phone); } catch (e) { console.error("[scheduling] blacklist check failed (letting through):", e.message); }
+    if (blacklisted) {
+      console.log(`[scheduling] blocked a booking from a blacklisted contact (${et.slug || et.id})`);
+      return sendJson(res, 403, { error: BLACKLIST_BOOKING_MESSAGE, blocked: true });
+    }
 
     // Race-safe recheck: confirm this exact slot is still open before booking
     // it. A conflict here used to always 409 -- fine when the visitor's own

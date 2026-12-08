@@ -456,6 +456,29 @@ export function findContactMatchDb(email, phone) {
   }
   return null;
 }
+// True when ANY contact matching this email or phone (same identity rule
+// as findContactMatchDb, not just the oldest match) has the given status.
+// The booking page's blacklist check (Lee, 2026-12-08): a blacklisted
+// person must not book, whichever of their records the email/phone hits.
+// One GIN-indexed query, called while the visitor types.
+export function anyIdentityMatchHasStatus(email, phone, status) {
+  assertLoaded();
+  const normEmail = String(email || "").trim().toLowerCase();
+  const digits = lastTen(phone);
+  const normPhone = digits.length === 10 ? digits : "";
+  if (!normEmail && !normPhone) return false;
+  if (!_remote) return _cache.some(x => x.status === status && matchesIdentity(x, normEmail, normPhone));
+  for (const o of _overlay.values()) if (o.c && matchesIdentity(o.c, normEmail, normPhone) && applyPending(clone(o.c)).status === status) return true;
+  const keys = [...(normEmail ? [`e:${normEmail}`] : []), ...(normPhone ? [`p:${normPhone}`] : [])];
+  const rows = _remote(
+    `SELECT * FROM contacts WHERE contact_identity_keys(email, phone, extra) && $1::text[] LIMIT 50`, [keys]
+  );
+  return rows.some(r => {
+    if (_overlay.has(r.id)) return false;
+    const c = applyPending(rowToContact(r));
+    return c.status === status && matchesIdentity(c, normEmail, normPhone);
+  });
+}
 // Gmail's sender lookup: the contact whose email or one of its altEmails is
 // exactly this address (lowercase), or null.
 export function findContactIdByEmailOrAlt(email) {

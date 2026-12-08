@@ -459,10 +459,52 @@ function renderForm() {
   document.getElementById('backToPicker').onclick = () => { selectedSlot = null; renderPicker(); };
   document.getElementById('bkSubmit').onclick = submitBooking;
   document.querySelectorAll('[data-q]').forEach(el => {
-    el.addEventListener('input', (e) => { updateSubmitVisibility(); scheduleAiScreen(e); });
-    el.addEventListener('change', (e) => { updateSubmitVisibility(); scheduleAiScreen(e); });
+    el.addEventListener('input', (e) => { updateSubmitVisibility(); scheduleAiScreen(e); scheduleBlCheck(e); });
+    el.addEventListener('change', (e) => { updateSubmitVisibility(); scheduleAiScreen(e); scheduleBlCheck(e); });
   });
   updateSubmitVisibility();
+  runBlCheckNow(); // email/phone already prefilled by an earlier form step
+}
+
+// ── Blacklist check (Lee, 2026-12-08): as soon as an email or phone is
+// typed, ask the CRM whether it belongs to a BLACKLIST contact. If so the
+// Confirm button never shows, so they never reach the thank-you page (or
+// fire its pixel). Fails open; the server refuses the save regardless. ──
+let blCheck = { key: '', state: '', blocked: false };
+let blTimer = null, blPromise = null;
+function blIdentity() {
+  const a = currentAnswers();
+  const eq = (eventType.questions || []).find(q => q.type === 'email');
+  const pq = (eventType.questions || []).find(q => q.type === 'phone');
+  const email = eq ? String(a[eq.id] || '').trim().toLowerCase() : '';
+  const phone = pq ? String(a[pq.id] || '').replace(/\D/g, '') : '';
+  return { email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : '', phone: phone.length >= 10 ? phone : '' };
+}
+function blKey(id) { return `${id.email}|${id.phone}`; }
+function blBlockedNow() { return blCheck.blocked && blCheck.key === blKey(blIdentity()); }
+function runBlCheckNow() {
+  const id = blIdentity(), key = blKey(id);
+  if (!id.email && !id.phone) { blCheck = { key, state: 'done', blocked: false }; updateSubmitVisibility(); return Promise.resolve(); }
+  if (blCheck.key === key && blCheck.state === 'done') return Promise.resolve();
+  if (blCheck.key === key && blCheck.state === 'pending' && blPromise) return blPromise;
+  blCheck = { key, state: 'pending', blocked: false };
+  blPromise = (async () => {
+    let blocked = false;
+    try {
+      const r = await fetch('/api/scheduling/check-contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, email: id.email, phone: id.phone }), signal: AbortSignal.timeout(8000) });
+      if (r.ok) blocked = !!(await r.json()).blocked;
+    } catch { /* fail open */ }
+    if (blKey(blIdentity()) !== key) return; // they kept typing -- the newer check wins
+    blCheck = { key, state: 'done', blocked };
+    updateSubmitVisibility();
+  })();
+  return blPromise;
+}
+function scheduleBlCheck(e) {
+  const q = (eventType.questions || []).find(x => x.id === e?.target?.dataset?.q);
+  if (!q || (q.type !== 'email' && q.type !== 'phone')) return;
+  clearTimeout(blTimer);
+  blTimer = setTimeout(runBlCheckNow, e.type === 'change' ? 0 : 400);
 }
 
 // ── Question logic (Lee, 2026-11-14) -- same ops as the form builder's
@@ -534,13 +576,18 @@ function scheduleAiScreen(e) {
   clearTimeout(aiScreenTimer);
   aiScreenTimer = setTimeout(runAiScreenNow, e.type === 'change' ? 0 : 1200);
 }
+const BL_MESSAGE = 'Sorry, no times are available right now.';
 function updateSubmitVisibility() {
   const btn = document.getElementById('bkSubmit');
   if (!btn || formEmbed) return;
   const answers = currentAnswers();
   const current = aiScreen.key && aiScreen.key === aiKey(answers);
   const aiHidden = current && aiScreen.state === 'fail' && aiScreen.hidden;
-  btn.style.display = matchingQuestionRule(answers, 'hide_submit') || aiHidden ? 'none' : '';
+  const blocked = blBlockedNow();
+  const errEl = document.getElementById('bkError');
+  if (errEl && blocked) errEl.textContent = BL_MESSAGE;
+  else if (errEl && errEl.textContent === BL_MESSAGE) errEl.textContent = '';
+  btn.style.display = matchingQuestionRule(answers, 'hide_submit') || aiHidden || blocked ? 'none' : '';
   const checking = current && aiScreen.state === 'pending';
   btn.disabled = !!checking;
   btn.textContent = checking ? 'Checking…' : 'Confirm Booking';
@@ -594,6 +641,21 @@ async function submitBooking() {
     return;
   }
   const btn = document.getElementById('bkSubmit');
+  // Wait out a blacklist check still in flight (Confirm clicked right after
+  // typing) -- the redirect below leaves this page before the server's own
+  // refusal could stop the thank-you page from loading.
+  clearTimeout(blTimer);
+  if (blCheck.key !== blKey(blIdentity()) || blCheck.state !== 'done') {
+    btn.disabled = true; btn.textContent = 'Checking…';
+    await runBlCheckNow();
+    btn.disabled = false; btn.textContent = 'Confirm Booking';
+  }
+  if (blBlockedNow()) {
+    errEl.textContent = BL_MESSAGE;
+    btn.style.display = 'none';
+    if (formEmbed) parent.postMessage({ type: 'pf-booked', success: false, error: BL_MESSAGE }, location.origin);
+    return;
+  }
   if (matchingQuestionRule(answers, 'hide_submit')) { btn.style.display = 'none'; return; }
   const redirectRule = matchingQuestionRule(answers, 'redirect');
   if (redirectRule) { leaveTo(redirectRule.redirectUrl || 'https://www.youtube.com/@leeweiland'); return; }
