@@ -396,6 +396,7 @@ export function absolutizeUploadUrls(html, baseUrl) {
 // at this point and would otherwise get mangled into a broken double-
 // encoded link; the real unsubscribe URL is inserted after this step and
 // deliberately stays a direct, unwrapped link.
+const APP_LINK_RE = /^https:\/\/app-production-3c6a1\.up\.railway\.app\/go\//i;
 function wrapLinksForClickTracking(html, rowId) {
   const base = getPublicBaseUrl();
   if (!base) return html;
@@ -403,6 +404,11 @@ function wrapLinksForClickTracking(html, rowId) {
     // Case-insensitive, matching the %UNSUBSCRIBE% replace's own /gi flag --
     // the footer template actually carries it lowercase.
     if (!url || /^%unsubscribe%/i.test(url) || url.includes("/api/email/unsubscribe") || /^(mailto:|tel:|#)/i.test(url)) return match;
+    // PRA app links (chat-app /go/*, 2026-12-08) stay direct: iOS only opens
+    // the app from a universal link the reader tapped, never after a 302 from
+    // this redirect. The /go page reports the click itself (beacon=1 below)
+    // using this pm= row id.
+    if (APP_LINK_RE.test(url)) return `href="${url.replace(/&amp;/g, "&")}${url.includes("?") ? "&" : "?"}pm=${encodeURIComponent(rowId)}"`;
     return `href="${base}/api/email/click?m=${encodeURIComponent(rowId)}&u=${encodeURIComponent(url)}"`;
   });
 }
@@ -733,6 +739,13 @@ export async function handleEmailRequest(req, res, url) {
       } catch {
         taggedDest += `${taggedDest.includes("?") ? "&" : "?"}crm_cid=${encodeURIComponent(row.contactId)}`;
       }
+    }
+    // beacon=1: the PRA app's /go page reporting a direct app-link click
+    // (see APP_LINK_RE) -- answer with the contact id instead of redirecting.
+    if (url.searchParams.get("beacon") === "1") {
+      res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ok: !!row, cid: row?.contactId || null }));
+      return true;
     }
     res.writeHead(302, { Location: taggedDest || "/" });
     res.end();
