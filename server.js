@@ -75,6 +75,11 @@ import { seedCertificateFlow, addCertificateDiscount } from "./seed_certificate_
 import { seedShopFlows } from "./seed_shop_flows.js";
 import { syncKickoffFlows } from "./sync_kickoff_flows.js";
 import { runEmailFontSize16Migration } from "./email_font_size_migration.js";
+import { broadcastInboxUpdate } from "./inbox_events.js";
+// Worker threads have their own (empty) copy of inbox_events.js's sseClients, so
+// a message they log posts its live-sync event here instead -- this main
+// thread holds the open Inbox tabs' connections and sends it on to them.
+function relayInboxBroadcast(msg) { if (msg?.type === "inbox_broadcast") broadcastInboxUpdate(msg.payload); }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // Explicit path, not dotenv's default (process.cwd()) -- the preview
@@ -339,6 +344,7 @@ if (process.env.BACKGROUND_WORKER === "1") {
   let consecutiveCrashes = 0;
   function spawnBackgroundWorker() {
     const worker = new Worker(join(__dirname, "background_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[background-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -374,6 +380,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveSendWorkerCrashes = 0;
   function spawnSendWorker() {
     const worker = new Worker(join(__dirname, "send_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[send-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -400,6 +407,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveSmsWorkerCrashes = 0;
   function spawnSmsWorker() {
     const worker = new Worker(join(__dirname, "sms_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[sms-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -421,6 +429,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveAutomationNotificationWorkerCrashes = 0;
   function spawnAutomationNotificationWorker() {
     const worker = new Worker(join(__dirname, "automation_notification_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[automation-notification-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -440,6 +449,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveSequenceNotificationWorkerCrashes = 0;
   function spawnSequenceNotificationWorker() {
     const worker = new Worker(join(__dirname, "sequence_notification_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[sequence-notification-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -476,6 +486,7 @@ if (process.env.SEND_WORKER === "1") {
     let consecutiveCrashes = 0;
     function spawnSesNotificationWorker() {
       const worker = new Worker(join(__dirname, "ses_notification_worker.js"), { env: process.env });
+      worker.on("message", relayInboxBroadcast);
       const startedAt = Date.now();
       worker.on("error", (e) => console.error(`[ses-notification-worker:${slot}] crashed:`, e.message));
       worker.on("exit", (code) => {
@@ -503,6 +514,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveAiActiveWorkerCrashes = 0;
   function spawnAiActiveWorker() {
     const worker = new Worker(join(__dirname, "ai_active_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[ai-active-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -521,6 +533,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveAutomationSendWorkerCrashes = 0;
   function spawnAutomationSendWorker() {
     const worker = new Worker(join(__dirname, "automation_send_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[automation-send-worker] crashed:", e.message));
     worker.on("exit", (code) => {
@@ -538,6 +551,7 @@ if (process.env.SEND_WORKER === "1") {
   let consecutiveSequenceSendWorkerCrashes = 0;
   function spawnSequenceSendWorker() {
     const worker = new Worker(join(__dirname, "sequence_send_worker.js"), { env: process.env });
+    worker.on("message", relayInboxBroadcast);
     const startedAt = Date.now();
     worker.on("error", (e) => console.error("[sequence-send-worker] crashed:", e.message));
     worker.on("exit", (code) => {
