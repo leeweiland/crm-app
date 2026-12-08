@@ -125,12 +125,27 @@ async function relayOne(row) {
 // requests onto crm-app's single background-worker thread at once --
 // same class of bug as scheduler.js's own "previous tick still running"
 // guard on the crm-app side, just in this service instead.
-let relayLoopRunning = false;
-async function runRelayLoop() {
+// Two lanes (2026-12-08), each with its own guard: texts (twilio_inbound +
+// twilio_status) and everything else (ses_notification). One shared loop
+// meant a text arriving mid-pass waited behind up to 500 email events
+// relayed one at a time -- confirmed live: a reply sat 64s in this queue
+// during a big send with 23k+ SES events pending. Each row type belongs to
+// exactly one lane, so no row can be relayed twice. The text lane is also
+// kicked the moment a Twilio webhook is queued (see the server below), not
+// just on the 10s interval. `again` reruns a lane right after its current
+// pass when it was kicked mid-pass, so a new text is never left for the
+// next tick.
+const TEXT_TYPES_SQL = `type IN ('twilio_inbound','twilio_status')`;
+function makeRelayLane(laneName, typeFilterSql) {
+  let running = false;
+  let again = false;
+  return async function runLane() {
   if (!CRM_APP_URL || !RELAY_SECRET) return;
-  if (relayLoopRunning) return;
-  relayLoopRunning = true;
+  if (running) { again = true; return; }
+  running = true;
   try {
+  do {
+    again = false;
     // Three real priority tiers, oldest-first within each -- a simple
     // "SMS before SES" split (first version of this fix, same day) wasn't
     // enough: twilio_status (delivery confirmations) sat in the same tier
@@ -174,7 +189,7 @@ async function runRelayLoop() {
     // unset, same as the manual paused_disk_pressure sweep this replaces.
     const PAUSE_SES_NOTIFICATIONS = process.env.PAUSE_SES_NOTIFICATIONS === "1";
     const { rows } = await pool.query(
-      `SELECT * FROM webhook_queue WHERE status IN ('pending','failed') AND (last_attempt_at IS NULL OR last_attempt_at < now() - interval '10 seconds') AND ($1::boolean IS FALSE OR type <> 'ses_notification') ORDER BY (CASE type WHEN 'twilio_inbound' THEN 0 WHEN 'twilio_status' THEN 1 ELSE 2 END) ASC, created_at ASC LIMIT 500`,
+      `SELECT * FROM webhook_queue WHERE status IN ('pending','failed') AND (last_attempt_at IS NULL OR last_attempt_at < now() - interval '10 seconds') AND ${typeFilterSql} AND ($1::boolean IS FALSE OR type <> 'ses_notification') ORDER BY (CASE type WHEN 'twilio_inbound' THEN 0 WHEN 'twilio_status' THEN 1 ELSE 2 END) ASC, created_at ASC LIMIT 500`,
       [PAUSE_SES_NOTIFICATIONS]
     );
     // REVERTED same day (2026-10-05) -- tried Promise.all here on the
@@ -215,12 +230,16 @@ async function runRelayLoop() {
         console.error(`[webhook-receiver] relay failed for ${row.id} (attempt ${row.attempts + 1}):`, e.message);
       }
     }
+  } while (again);
   } catch (e) {
-    console.error("[webhook-receiver] relay loop error:", e.message);
+    console.error(`[webhook-receiver] ${laneName} relay loop error:`, e.message);
   } finally {
-    relayLoopRunning = false;
+    running = false;
   }
+  };
 }
+const runTextLane = makeRelayLane("text", TEXT_TYPES_SQL);
+const runEmailLane = makeRelayLane("email", `NOT (${TEXT_TYPES_SQL})`);
 
 function readRawBody(req, maxBytes = Infinity) {
   return new Promise((resolve) => {
@@ -253,6 +272,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(403); res.end(); return;
     }
     await enqueue("twilio_inbound", { from: params.From, body: params.Body || "" });
+    runTextLane(); // relay now, not on the next tick (not awaited -- Twilio gets its 200 right away)
     res.writeHead(200, { "Content-Type": "text/xml" });
     res.end("<Response></Response>");
     return;
@@ -269,6 +289,7 @@ const server = createServer(async (req, res) => {
     const statusMap = { queued: "queued", sent: "sent", delivered: "delivered", undelivered: "failed", failed: "failed" };
     if (params.MessageSid && statusMap[params.MessageStatus]) {
       await enqueue("twilio_status", { sid: params.MessageSid, status: statusMap[params.MessageStatus] });
+      runTextLane();
     }
     res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true }));
     return;
@@ -296,6 +317,7 @@ const server = createServer(async (req, res) => {
 ensureSchema()
   .then(() => {
     server.listen(PORT, () => console.log(`[webhook-receiver] listening on ${PORT}`));
-    setInterval(runRelayLoop, RELAY_INTERVAL_MS);
+    setInterval(runTextLane, RELAY_INTERVAL_MS);
+    setInterval(runEmailLane, RELAY_INTERVAL_MS);
   })
   .catch((e) => { console.error("[webhook-receiver] schema setup failed, exiting:", e.message); process.exit(1); });
