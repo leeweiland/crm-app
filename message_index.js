@@ -9,6 +9,7 @@ import { getContactById } from "./contacts_db.js";
 // the files are retired.
 import * as mdb from "./messages_db.js";
 import { MESSAGES_PG } from "./messages_db.js";
+import { broadcastInboxUpdate } from "./inbox_events.js";
 
 // The Inbox's two hottest reads -- "everything said with contact X" and
 // "one summary row per contact, most-recently-active first" -- both used to
@@ -576,6 +577,16 @@ function safeSqliteSync(fn) { try { fn(); } catch (e) { console.error("[sqlite_i
 const _pendingUpsertMessages = new Map(); // key -> queued messages to fold in on the next flush
 const _pendingRecomputeIds = new Set(); // contactIds needing a from-scratch recompute
 const _pendingRemoveKeys = new Set(); // keys to delete
+// Contacts with a new inbound message whose open Inbox tabs should reload.
+// Sent from the flush, AFTER their SQLite row is written: the tab re-fetches
+// the list as soon as it hears about it, so telling it any earlier (the
+// message is logged up to FLUSH_DELAY_MS before this) handed it the old row
+// and the new message only showed after a manual refresh.
+const _pendingNotifyIds = new Set();
+export function notifyInboxAfterFlush(contactId) {
+  _pendingNotifyIds.add(contactId);
+  scheduleConversationFlush();
+}
 let _flushTimer = null;
 const FLUSH_DELAY_MS = 5000;
 
@@ -605,7 +616,9 @@ function scheduleConversationFlush() {
 const RECOMPUTE_CHUNK = 25;
 function flushConversationIndex() {
   _flushTimer = null;
-  if (!_pendingUpsertMessages.size && !_pendingRecomputeIds.size && !_pendingRemoveKeys.size) return;
+  if (!_pendingUpsertMessages.size && !_pendingRecomputeIds.size && !_pendingRemoveKeys.size && !_pendingNotifyIds.size) return;
+  const notifyIds = Array.from(_pendingNotifyIds); _pendingNotifyIds.clear();
+  const sendNotifies = () => { for (const contactId of notifyIds) broadcastInboxUpdate({ type: "new_message", contactId }); };
   const upserts = new Map(_pendingUpsertMessages); _pendingUpsertMessages.clear();
   const recomputes = Array.from(_pendingRecomputeIds); _pendingRecomputeIds.clear();
   const removes = new Set(_pendingRemoveKeys); _pendingRemoveKeys.clear();
@@ -654,7 +667,7 @@ function flushConversationIndex() {
     // upsertConversationSummary's own redirect), but a flush triggered by
     // recomputes/removes ALONE would otherwise still reach this unconditionally
     // and pay the full cost on every single one regardless.
-    if (!conversationFlushEnabled()) return;
+    if (!conversationFlushEnabled()) { sendNotifies(); return; }
 
     const rows = readJson(CONVERSATION_INDEX_FILE, []);
     const byKey = new Map(rows.map(r => [r.key, r]));
@@ -665,6 +678,7 @@ function flushConversationIndex() {
       for (const m of messages) foldMessageIntoGroup(g, m);
       safeSqliteSync(() => syncMessageFields(g));
     }
+    sendNotifies(); // SQLite rows are current; the slow legacy JSON write below isn't what the Inbox reads
     for (const [contactId, g] of recomputedGroups) byKey.set(contactId, g);
     for (const contactId of deletedRecomputeIds) byKey.delete(contactId);
     for (const key of removes) byKey.delete(key);

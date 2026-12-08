@@ -2279,12 +2279,23 @@ function applyRemoteConvoUpdate(data) {
 document.addEventListener('crm-call-ended', () => {
   [3000, 20000, 45000].forEach(ms => setTimeout(() => { if (selectedConvo) selectConversation(selectedConvo, true); }, ms));
 });
-(function connectInboxEvents() {
+// The browser only auto-reconnects a DROPPED connection: a non-200 answer
+// (the 502s every deploy serves while the new container boots) closes the
+// EventSource for good, so a tab left open across a deploy silently stopped
+// getting live updates until a manual refresh. Reconnect ourselves when it
+// closes, and reload the list once on each reconnect to pick up whatever
+// arrived while it was down.
+(function connectInboxEvents(isReconnect) {
   const es = new EventSource('/api/inbox/events');
+  es.onopen = () => { if (isReconnect) { isReconnect = false; loadConversations(true); } };
   es.onmessage = (e) => {
     try { applyRemoteConvoUpdate(JSON.parse(e.data)); } catch { /* malformed payload -- ignore rather than throw */ }
   };
-})();
+  es.onerror = () => {
+    if (es.readyState !== EventSource.CLOSED) { isReconnect = true; return; } // browser is retrying on its own
+    setTimeout(() => connectInboxEvents(true), 10000);
+  };
+})(false);
 </script>
 </body>
 </html>
