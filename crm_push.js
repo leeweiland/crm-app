@@ -112,16 +112,41 @@ export async function pushInboundSms({ contact, from, body }) {
 // from a known contact. Gmail reconciliation can find a message hours late,
 // so anything older than 30 min is skipped instead of buzzing phones with
 // stale mail. Never throws.
+// Just what they wrote, like a text: no quoted thread ("On Mon, Dec 7 ...
+// wrote:"), forwarded header or "Sent from my iPhone" signature.
+const CUTS = [
+  /\bOn (Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? /i,
+  /\bOn (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d/i,
+  /\bOn \d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/i,
+  /-{2,}\s*(Original|Forwarded) message/i,
+  /\bFrom: .{1,120}?\b(Sent|Date): /i,
+  /\bSent from (my|AOL|Yahoo|Mail|Outlook)\b/i,
+  /\bSent via\b/i,
+  /\bGet Outlook for\b/i,
+  /(^|\s)>\s/,
+];
+export function cleanEmailReply(text) {
+  const t = String(text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  let cut = t.length;
+  for (const re of CUTS) { const m = t.match(re); if (m && m.index < cut) cut = m.index; }
+  return t.slice(0, cut).trim();
+}
+
 export async function pushInboundEmail({ contact, from, subject, body, createdAt }) {
   try {
     if (createdAt && Date.now() - new Date(createdAt).getTime() > 30 * 60_000) return;
     const targets = getTokens();
     if (!targets.length || !serviceAccount()) return;
+    // Staff notification emails the flows send (ONLINE LEAD / GYM BOOKING /
+    // GYM APP ...). Online opt-ins don't buzz phones (Lee 2026-12-08); the
+    // rest show their subject as the title.
+    const subj = String(subject || "").trim();
+    const staffNote = /^(ONLINE|GYM)( STAFF)? (LEAD|APP|APPLICATION|BOOKING)\b/i.test(subj);
+    if (/^ONLINE LEAD\b/i.test(subj)) return;
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || from : from;
-    const preview = String(body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const payload = {
-      title: (name || "New email") + " (email)",
-      body: ([subject, preview].filter(Boolean).join(" - ") || "(no text)").slice(0, 180),
+      title: staffNote ? subj : (name || "New email"),
+      body: (cleanEmailReply(body) || "(no text)").slice(0, 180),
       data: { contactId: contact?.id ? String(contact.id) : "", channel: "email" },
     };
     const dead = [];
