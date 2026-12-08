@@ -1848,8 +1848,14 @@ export async function handleFlowsRequest(req, res, url) {
       return sendJson(res, 200, { samples: [{ status: "", prevStatus: "" }] });
     }
     if (type === "level_up") {
-      // What the PRA app sends for a level-up, plus what the certificate step adds.
-      return sendJson(res, 200, { samples: [{ first: "Lee", last: "Weiland", program: "Gym", category: "HANDSTAND", from: "9", to: "10", label: "HANDSTAND · LEVEL 10", certificateUrl: "https://app-production-3c6a1.up.railway.app/cert/example.jpg", discountCode: "LEVELUP30", discountPercent: 30, storeUrl: "https://www.pacificrimathletics.com/shop", discountImageUrl: "https://app-production-3c6a1.up.railway.app/cert/example2.jpg" }] });
+      // The newest real run's payload (its certificate + discount card links),
+      // so the step editors show what students actually got. Falls back to a
+      // made-up row (no pictures) before the first run.
+      const latest = readJson(RUNS_FILE, [])
+        .filter(r => r.flowId === flow.id && r.triggerPayload && (r.triggerPayload.certificateUrl || r.triggerPayload.discountImageUrl))
+        .sort((a, b) => String(b.enteredAt || "").localeCompare(String(a.enteredAt || "")))[0];
+      if (latest) return sendJson(res, 200, { samples: [latest.triggerPayload] });
+      return sendJson(res, 200, { samples: [{ first: "Lee", last: "Weiland", program: "Gym", category: "HANDSTAND", from: "9", to: "10", label: "HANDSTAND · LEVEL 10", certificateUrl: "", discountCode: "LEVELUP30", discountPercent: 30, storeUrl: "https://www.pacificrimathletics.com/shop", discountImageUrl: "" }] });
     }
     return sendJson(res, 200, { samples: [] });
   }

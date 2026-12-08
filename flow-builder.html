@@ -6,6 +6,13 @@
 <title>Flow — CRM</title>
 <link rel="stylesheet" href="/crm-design-system.css"/>
 <style>
+  /* Step editors: the latest real picture (certificate / discount card) */
+  .step-sample{margin:0 0 14px;text-align:center}
+  .step-sample:empty{display:none}
+  .step-sample img{max-width:100%;max-height:240px;border-radius:10px;border:1px solid #2a2a34;display:inline-block}
+  .step-sample .cap{font-size:.72rem;color:#8b8b96;margin-top:6px}
+  .step-toggle{display:flex;align-items:center;gap:8px;margin:2px 0 14px;font-size:.86rem;cursor:pointer}
+  .step-hint{font-size:.74rem;color:#8b8b96;margin-top:4px}
   .ab-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
   .ab-name-input { font-family: var(--font-primary); font-weight: 700; font-size: 1.4rem; background: none; border: none; color: #fff; outline: none; flex: 1; min-width: 120px; border-bottom: 1px solid transparent; }
   .ab-name-input:focus { border-bottom-color: var(--pra-blue); }
@@ -330,7 +337,6 @@
   <div class="pra-panel modal-box eb-fullscreen">
     <div class="eb-modal-head">
       <div class="pra-h2" style="margin-bottom:6px">Send Email</div>
-      <div class="pra-muted" style="font-size:.8rem;margin-bottom:12px">"To" can be staff addresses (a "new lead" notification), the lead itself via a token, or both -- separate multiple recipients with commas. Use the editor's Personalize menu to drop in this flow's fields.</div>
       <div id="flowEmailFields"></div>
       <div class="field">
         <label class="pra-label">Preview text</label>
@@ -793,6 +799,20 @@ let cachedFieldLabels = {};
 // offer this form's own dropdown/multiple_choice questions with their REAL
 // configured options as Value choices, same as loadFormFieldOptions below.
 let cachedFormFields = [];
+// Step editors' [data-sample-key] boxes: the newest real run's picture
+// (certificate / discount card) from /samples, with who it was for.
+function fillStepSamples(root) {
+  const boxes = [...(root || document).querySelectorAll('[data-sample-key]')].filter(el => el.dataset.sampleKey);
+  if (!boxes.length) return;
+  fetchRawSamples().then(list => {
+    const s = (list || [])[0] || {};
+    boxes.forEach(el => {
+      const url = s[el.dataset.sampleKey];
+      const who = [s.first, s.last].filter(Boolean).join(' ');
+      el.innerHTML = /^https?:\/\//.test(url || '') ? `<img src="${escapeHtml(url)}" alt=""/><div class="cap">Latest: ${escapeHtml(who)}${s.label ? ' · ' + escapeHtml(s.label) : ''}</div>` : '';
+    });
+  }).catch(() => {});
+}
 async function fetchRawSamples(force) {
   if (cachedRawSamples && !force) return cachedRawSamples;
   const r = await fetch(`/api/flows/${flow.id}/samples`);
@@ -1334,12 +1354,15 @@ async function openFlowEmailEditor(step, isNew) {
   fillFooters(c.footerTemplateId);
 
   const tokens = await getAvailableTokens().catch(() => []);
+  await fetchRawSamples().catch(() => []);
   const root = document.getElementById('flowEmailEditorRoot');
   root.innerHTML = '';
   const dirtyBar = document.getElementById('flowEmailFooterDirtyBar');
   flowEmailEditor = BlockEditor.init(root, { blocks, theme: c.theme }, () => {},
     () => { dirtyBar.style.display = 'block'; },
-    { extraPersonalizeOptions: tokens.map(o => ({ value: escapeHtml(o.token), label: escapeHtml(o.label) })) });
+    { extraPersonalizeOptions: tokens.map(o => ({ value: escapeHtml(o.token), label: escapeHtml(o.label) })),
+      // {{payload.certificateUrl}}-style pictures show the newest real one here.
+      previewTokenSrc: (tok) => { const m = /^\{\{payload\.(\w+)\}\}$/.exec(tok); const v = m ? ((cachedRawSamples || [])[0] || {})[m[1]] : ''; return /^https?:\/\//.test(v || '') ? v : ''; } });
   const currentFooter = () => allFooters.find(f => f.id === footerSel.value) || allFooters.find(f => f.isDefault) || null;
   const applyFooter = () => { flowEmailEditor.setFooter(currentFooter()); dirtyBar.style.display = 'none'; };
   applyFooter();
@@ -1553,40 +1576,45 @@ function openStepConfigModal(step, isNew) {
         </div>`;
     }
   } else if (step.type === 'level_check') {
-    body.innerHTML = `<div class="pra-muted" style="font-size:.84rem;line-height:1.55">Reads the student's row on the Levels sheet right now. If they're still at the level they moved up to (or higher), they go down <b>STILL UP</b>. If the coach put them back (a slip), they go down <b>PUT BACK</b> and nothing is sent. Put a Delay before this to give coaches time to fix a mistake. If the app can't be reached it retries every 2 minutes (5 tries).</div>`;
+    body.innerHTML = `<div class="pra-muted" style="font-size:.86rem;line-height:1.6">Still at the new level on the Levels sheet → <b>STILL UP</b><br>Coach put them back → <b>PUT BACK</b> (nothing sent)</div>`;
   } else if (step.type === 'level_discount') {
     body.innerHTML = `
-      <div class="pra-muted" style="font-size:.8rem;margin-bottom:10px;line-height:1.5">Makes their discount image (website shop style, product photos, the code, the store link) and posts it in their app group. Later steps can use <code>{{payload.discountCode}}</code>, <code>{{payload.discountPercent}}</code>, <code>{{payload.storeUrl}}</code> and <code>{{payload.discountImageUrl}}</code>. The code itself must exist in Shopify (Discounts) with the same percent.</div>
+      <div class="step-sample" data-sample-key="discountImageUrl"></div>
       <div class="field-row">
-        <div class="field"><label class="pra-label">Discount code</label><input class="pra-input" id="cfgDiscCode" value="${escapeHtml(step.config.code || '')}"/></div>
-        <div class="field" style="max-width:120px"><label class="pra-label">Percent off</label><input class="pra-input" type="number" min="1" max="100" id="cfgDiscPct" value="${Number(step.config.percent) || 30}"/></div>
+        <div class="field"><label class="pra-label">Shopify code</label><input class="pra-input" id="cfgDiscCode" value="${escapeHtml(step.config.code || '')}"/></div>
+        <div class="field" style="max-width:120px"><label class="pra-label">% off</label><input class="pra-input" type="number" min="1" max="100" id="cfgDiscPct" value="${Number(step.config.percent) || 30}"/></div>
       </div>
       <div class="field"><label class="pra-label">Store link</label><input class="pra-input" id="cfgDiscStore" value="${escapeHtml(step.config.storeUrl || 'https://www.pacificrimathletics.com/shop')}"/></div>
-      <label class="pra-label" style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><input type="checkbox" id="cfgDiscPost" ${step.config.postToApp === false ? '' : 'checked'}/> Post it in their app group chat (under the certificate)</label>
-      <div class="field"><label class="pra-label">Message under the discount in the app</label><textarea class="pra-input" id="cfgDiscMessage" rows="3" style="width:100%;resize:vertical">${escapeHtml(step.config.message || '')}</textarea></div>`;
+      <label class="step-toggle"><input type="checkbox" id="cfgDiscPost" ${step.config.postToApp === false ? '' : 'checked'}/> Post it in their app group</label>
+      <div class="field"><label class="pra-label">App message</label><textarea class="pra-input" id="cfgDiscMessage" rows="3" style="width:100%;resize:vertical">${escapeHtml(step.config.message || '')}</textarea></div>`;
+    fillStepSamples(body);
   } else if (step.type === 'post_certificate_app') {
     body.innerHTML = `
-      <div class="pra-muted" style="font-size:.8rem;margin-bottom:10px;line-height:1.5">Makes their certificate (name, element, level, date, Lee's signature) and saves a shareable link in <code>{{payload.certificateUrl}}</code> for the SMS and email steps after this.</div>
-      <label class="pra-label" style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><input type="checkbox" id="cfgCertPost" ${step.config.postToApp === false ? '' : 'checked'}/> Post it in their app group chat (from Lee, or their first coach)</label>
-      <div class="field"><label class="pra-label">Message under the certificate in the app</label><textarea class="pra-input" id="cfgCertMessage" rows="3" style="width:100%;resize:vertical">${escapeHtml(step.config.message || '')}</textarea></div>`;
+      <div class="step-sample" data-sample-key="certificateUrl"></div>
+      <label class="step-toggle"><input type="checkbox" id="cfgCertPost" ${step.config.postToApp === false ? '' : 'checked'}/> Post it in their app group</label>
+      <div class="field"><label class="pra-label">App message</label><textarea class="pra-input" id="cfgCertMessage" rows="3" style="width:100%;resize:vertical">${escapeHtml(step.config.message || '')}</textarea></div>`;
+    fillStepSamples(body);
   } else if (step.type === 'send_sms') {
     body.innerHTML = `
       <div class="field"><label class="pra-label">To</label><input class="pra-input" id="cfgSmsTo" value="${escapeHtml(step.config.to || '{{contact.phone}}')}"/></div>
       <div class="field"><label class="pra-label">Message</label><textarea class="pra-input" id="cfgSmsBody" rows="4" style="width:100%;resize:vertical">${escapeHtml(step.config.body || '')}</textarea>
-        <div class="pra-muted" style="font-size:.74rem;margin-top:4px">Tokens work here, e.g. <code>{{contact.first}}</code>, <code>{{payload.label}}</code>. Skips anyone who opted out of texts.</div></div>
+        <div class="step-hint">Skips anyone who opted out of texts.</div></div>
       <div class="field"><label class="pra-label">Picture</label><select class="pra-select" id="cfgSmsCert">
         <option value="" ${!step.config.mediaUrl ? 'selected' : ''}>None</option>
-        <option value="{{payload.certificateUrl}}" ${step.config.mediaUrl === '{{payload.certificateUrl}}' ? 'selected' : ''}>The certificate (from "Post Certificate to App")</option>
-        <option value="{{payload.discountImageUrl}}" ${step.config.mediaUrl === '{{payload.discountImageUrl}}' ? 'selected' : ''}>The discount image (from "Level-Up Discount")</option>
-        <option value="__upload__" ${step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? 'selected' : ''}>A picture or GIF I upload</option>
+        <option value="{{payload.certificateUrl}}" ${step.config.mediaUrl === '{{payload.certificateUrl}}' ? 'selected' : ''}>Their certificate</option>
+        <option value="{{payload.discountImageUrl}}" ${step.config.mediaUrl === '{{payload.discountImageUrl}}' ? 'selected' : ''}>Their discount card</option>
+        <option value="__upload__" ${step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? 'selected' : ''}>Upload a picture or GIF</option>
       </select>
       <input type="hidden" id="cfgSmsUploadUrl" value="${escapeHtml(step.config.mediaUrl && !/^\{\{payload\./.test(step.config.mediaUrl) ? step.config.mediaUrl : '')}"/>
       <div id="cfgSmsUploadWrap"></div>
-      <div class="pra-muted" style="font-size:.74rem;margin-top:4px">With a picture it goes out as one picture message: up to 1,600 characters, emoji included, one price. GIFs are shrunk to a phone-size copy under 300KB so they still animate on phones.</div></div>`;
+      <div class="step-sample" id="cfgSmsSample" style="margin-top:10px"></div></div>`;
     const drawSmsUpload = () => {
       const wrap = document.getElementById('cfgSmsUploadWrap'), sel = document.getElementById('cfgSmsCert'), hid = document.getElementById('cfgSmsUploadUrl');
       if (!wrap || !window.MmsMedia) return;
       wrap.innerHTML = sel.value === '__upload__' ? MmsMedia.pickerHtml(hid.value) : '';
+      const tok = /^\{\{payload\.(\w+)\}\}$/.exec(sel.value);
+      const sampleEl = document.getElementById('cfgSmsSample');
+      if (sampleEl) { sampleEl.dataset.sampleKey = tok ? tok[1] : ''; sampleEl.innerHTML = ''; fillStepSamples(body); }
       const picker = wrap.querySelector('.mms-picker');
       if (picker) MmsMedia.wirePicker(picker, (url) => { hid.value = url; if (!url) sel.value = ''; drawSmsUpload(); });
     };

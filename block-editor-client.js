@@ -819,6 +819,13 @@ window.BlockEditor = (function () {
     function blockBodyPreviewHtml(b) {
       if (b.type !== 'image') return renderBlockHtml(b);
       if (!b.src) return `<div class="be-image-upload-placeholder" data-upload-for="${b.id}">${ICON.image}<span>Click or drop an image here</span></div>`;
+      // A token picture ({{payload.certificateUrl}}) is filled in per person at
+      // send time; the host can hand over a sample to show here instead.
+      if (/^\{\{[^}]+\}\}$/.test(String(b.src).trim())) {
+        const sample = opts.previewTokenSrc ? opts.previewTokenSrc(String(b.src).trim()) : "";
+        return sample ? renderBlockHtml({ ...b, src: sample, link: "" })
+          : `<div class="be-image-upload-placeholder" style="cursor:default">${ICON.image}<span>Their picture goes here when it sends</span></div>`;
+      }
       return renderBlockHtml(b);
     }
 
