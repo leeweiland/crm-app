@@ -711,8 +711,19 @@
         if (r?.ok) scheduled = (await r.json()).items || [];
       }
       if (state.contactId !== contactId) return; // superseded by a later switchContact/loadThread
-      const rowsHtml = scheduled.map(scheduledPanelRowHtml).join('') + tasks.map(taskPanelRowHtml).join('');
-      list.innerHTML = rowsHtml || '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No tasks yet.</div>';
+      // Notes live here too (Lee 2026-12-08): one timeline, oldest at the
+      // top, upcoming tasks at the bottom by the add box. A note is an entry
+      // added without a date -- stamped with when it was written.
+      const notes = state.threadItems.filter(i => i.itemType === 'note');
+      const rows = [
+        ...notes.map(n => ({ at: n.at, html: notePanelRowHtml(n) })),
+        ...tasks.map(t => ({ at: t.dueAt || t.createdAt, html: taskPanelRowHtml(t) })),
+        ...scheduled.map(m => ({ at: m.scheduledAt, html: scheduledPanelRowHtml(m) })),
+      ].sort((a, b) => new Date(a.at) - new Date(b.at));
+      const rowsHtml = rows.map(r => r.html).join('');
+      list.innerHTML = rowsHtml || '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No tasks or notes yet.</div>';
+      wireNoteRows(list, renderTaskPanel);
+      requestAnimationFrame(() => { const d = cq('#chatDrawer'); if (d && d.contains(list)) d.scrollTop = d.scrollHeight; });
       list.querySelectorAll('[data-task-title]').forEach(inp => {
         const commit = async () => {
           const id = inp.dataset.taskTitle;
@@ -754,6 +765,17 @@
       const dateVal = cq('#taskPanelDate').value;
       const timeVal = cq('#taskPanelTime').value;
       const dueAt = dateVal ? new Date(`${dateVal}T${timeVal || '00:00'}`).toISOString() : null;
+      if (!dueAt) {
+        // No date = a note, stamped now (like a task that already happened).
+        const rn = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId: state.contactId, text: title }) });
+        if (!rn.ok) { showToast('Could not save', true); return; }
+        const { note } = await rn.json();
+        state.threadItems.push({ ...note, itemType: 'note', at: note.createdAt });
+        titleEl.value = '';
+        cq('#taskPanelTime').value = '';
+        renderTaskPanel();
+        return;
+      }
       const r = await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'task', contactId: state.contactId, title, dueAt }) });
       const { task } = await r.json();
       state.threadItems.push({ ...task, itemType: 'task', at: task.dueAt || task.createdAt });
@@ -778,6 +800,9 @@
       if (!list) return;
       const notes = state.threadItems.filter(i => i.itemType === 'note').sort((a, b) => new Date(b.at) - new Date(a.at));
       list.innerHTML = notes.length ? notes.map(notePanelRowHtml).join('') : '<div class="pra-muted" style="font-size:.78rem;padding:4px 0">No notes yet.</div>';
+      wireNoteRows(list, renderNotePanel);
+    }
+    function wireNoteRows(list, rerender) {
       list.querySelectorAll('[data-note-text]').forEach(inp => {
         const commit = async () => {
           const id = inp.dataset.noteText;
@@ -793,7 +818,7 @@
         const id = btn.dataset.noteDelete;
         await fetch('/api/notes/' + id, { method: 'DELETE' });
         state.threadItems = state.threadItems.filter(i => i.id !== id);
-        renderNotePanel();
+        rerender();
       });
     }
     // Read-only list of every call logged for this contact (calls_backend.js
@@ -2382,7 +2407,7 @@
             <div class="task-panel" id="taskPanel">
               <div class="task-panel-list" id="taskPanelList"></div>
               <div class="task-panel-add">
-                <input class="pra-input" id="taskPanelTitle" placeholder="New task..."/>
+                <input class="pra-input" id="taskPanelTitle" placeholder="New task or note (no date = note)..."/>
                 <div class="task-panel-add-row">
                   <input class="pra-input" type="date" id="taskPanelDate"/>
                   <input class="pra-input" type="time" id="taskPanelTime"/>
@@ -2394,7 +2419,7 @@
               </div>
             </div>
           </div>
-          <div class="chat-panel-task-btn">
+          <div class="chat-panel-task-btn" style="display:none">
             <button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatAddNoteBtn" type="button">Notes</button>
             <div class="task-panel" id="notePanel">
               <div class="task-panel-list" id="notePanelList"></div>
