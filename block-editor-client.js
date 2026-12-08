@@ -1350,6 +1350,10 @@ window.BlockEditor = (function () {
       { value: '%BSP_CHECKOUT_URL%', label: 'Bodyweight Strength Protocol checkout link (unfinished checkout)' },
       { value: '%HCA_ACCESS_URL%', label: 'Handstand Protocol: Anchorage link (no login)' },
       { value: '%HCA_CHECKOUT_URL%', label: 'Handstand Protocol: Anchorage checkout link (unfinished checkout)' },
+      { value: '__appLinks__', label: 'App links (Apple | Android)', joiner: ' | ', links: [
+        { href: 'https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403', text: 'Apple' },
+        { href: 'https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app', text: 'Android' },
+      ] },
       ...(opts.extraPersonalizeOptions || []),
     ];
     let pzRange = null;
@@ -1375,15 +1379,29 @@ window.BlockEditor = (function () {
       renderPzList();
       pzMenu.hidden = false;
       pzBtn.setAttribute('aria-expanded', 'true');
-      // Fixed so the modal's scroll box can't clip it; kept fully on screen.
+      positionPz();
+      pzSearch.focus();
+    }
+    // Fixed so a modal's scroll box can't clip it -- so it has to follow the
+    // button itself: re-placed on every scroll/resize (it used to stay put
+    // on screen, "sticky", while the page scrolled), closed once the button
+    // scrolls out of view, and opened UPWARD when there's more room above
+    // (near the bottom of the screen it used to show 3-4 items and hide the
+    // rest below the fold).
+    function positionPz() {
       const r = pzBtn.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) { closePz(); return; }
       const width = Math.min(460, window.innerWidth - 24);
       pzMenu.style.width = width + 'px';
       pzMenu.style.left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12)) + 'px';
-      pzMenu.style.top = (r.bottom + 4) + 'px';
-      pzList.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 76) + 'px';
-      pzSearch.focus();
+      const below = window.innerHeight - r.bottom - 16, above = r.top - 16;
+      const up = below < 320 && above > below;
+      pzList.style.maxHeight = Math.max(120, Math.min(480, (up ? above : below) - 64)) + 'px';
+      pzMenu.style.top = up ? Math.max(8, r.top - 4 - pzMenu.offsetHeight) + 'px' : (r.bottom + 4) + 'px';
     }
+    const onPzViewportChange = () => { if (!rootEl.isConnected) { window.removeEventListener('scroll', onPzViewportChange, true); window.removeEventListener('resize', onPzViewportChange); return; } if (!pzMenu.hidden) positionPz(); };
+    window.addEventListener('scroll', (e) => { if (!pzMenu.contains(e.target)) onPzViewportChange(); }, true);
+    window.addEventListener('resize', onPzViewportChange);
     function pickPz(value) {
       closePz();
       const sel = window.getSelection();
@@ -1392,7 +1410,28 @@ window.BlockEditor = (function () {
         sel.removeAllRanges();
         sel.addRange(pzRange);
       }
+      const opt = pzOptions.find(o => o.value === value);
       if (ADD_TO_CALENDAR_BUTTONS[value]) insertAddToCalendarButton(value);
+      else if (opt && opt.links) {
+        // Several links joined by opt.joiner (App links: "Apple | Android"),
+        // built as nodes -- see addToCalendarButtonNode for why not
+        // execCommand('insertHTML'). Only into the email's own text.
+        const r0 = sel.rangeCount ? sel.getRangeAt(0) : null;
+        const host = r0 && (r0.startContainer.nodeType === 1 ? r0.startContainer : r0.startContainer.parentElement);
+        if (!host || !canvas.contains(host) || !host.closest('[contenteditable="true"]')) return;
+        const frag = document.createDocumentFragment();
+        opt.links.forEach((l, i) => {
+          if (i) frag.appendChild(document.createTextNode(opt.joiner || ' | '));
+          const a = document.createElement('a');
+          a.href = l.href; a.textContent = l.text;
+          a.setAttribute('style', 'color:#009bff;text-decoration:underline');
+          frag.appendChild(a);
+        });
+        const last = frag.lastChild;
+        r0.deleteContents(); r0.insertNode(frag);
+        r0.setStartAfter(last); r0.collapse(true);
+        sel.removeAllRanges(); sel.addRange(r0);
+      }
       else document.execCommand('insertText', false, value);
       syncSelectedText();
     }
