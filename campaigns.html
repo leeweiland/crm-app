@@ -154,7 +154,7 @@ function segmentName(segmentId) {
   return allSegments.find(s => s.id === segmentId)?.name || segmentId;
 }
 function campaignSearchText(c) {
-  const blockText = (c.blocks || []).map(b => b.html || b.text || '').join(' ');
+  const blockText = c.searchText ?? (c.blocks || []).map(b => b.html || b.text || '').join(' ');
   return `${c.name} ${c.subject || ''} ${blockText}`.replace(/<[^>]+>/g, ' ').toLowerCase();
 }
 // "sent"/"send_error"/"cancelled" show as-is; "sending" shows live progress

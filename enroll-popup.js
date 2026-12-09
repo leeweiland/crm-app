@@ -124,6 +124,13 @@ window.EnrollPopup = (function () {
       .ep-add-plus { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:var(--pra-blue); color:#fff; font-size:1.3rem; line-height:1; }
       .ep-step { margin:18px 0 10px; padding-top:14px; border-top:1px solid var(--pra-border); font-weight:800; font-size:1rem; color:#fff; letter-spacing:.02em; }
       .ep-family-label { font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:8px; }
+      .ep-member { margin-bottom:10px; }
+      .ep-member .ep-name-row { margin-bottom:6px; }
+      .ep-plan { display:flex; gap:10px; }
+      .ep-plan-item { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
+      .ep-plan-item > span { font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--pra-dim); }
+      .ep-plan .enroll-kind-toggle { flex:1; }
+      .ep-plan .enroll-kind-option { padding:5px 6px; font-size:.76rem; }
     `;
     document.head.appendChild(st);
   }
@@ -215,7 +222,7 @@ window.EnrollPopup = (function () {
           <div class="ep-family-label" id="epFamilyLabel"></div>
           <div id="epNames"></div>
           <button type="button" class="ep-add-name" id="epAddName"><span class="ep-add-plus">+</span> Add names</button>
-          <div class="pra-muted" style="font-size:.74rem;margin-top:6px">Family or couple on one enrollment? Add each person who trains. They each count as a student and get their own levels in the app.</div>
+          <div class="pra-muted" style="font-size:.74rem;margin-top:6px">Family or couple on one enrollment? Add each person who trains. Group and Protocol: Same shares the first person's, New gets their own.</div>
         </div>
         <div class="field">
           <label class="pra-label">Program</label>
@@ -286,23 +293,47 @@ window.EnrollPopup = (function () {
     const fam = sheetOptions.familyFields || { members: "family-members", name: "family-name" };
     const savedMembers = parseMemberList(contact.customFields?.[fam.members], contact.last);
     let nameRows = savedMembers.length ? savedMembers : [{ first: contact.first || "", last: contact.last || "" }];
+    // Each added person: Same/New group and Same/New protocol as the first
+    // person (shared group + protocol, shared group + own protocols, or
+    // everyone their own). Saved as customFields.familyPlan (JSON).
+    let savedPlan = [];
+    try { savedPlan = JSON.parse(contact.customFields?.familyPlan || "[]"); } catch {}
+    const planKey = n => `${n.first} ${n.last}`.trim().toLowerCase();
+    nameRows.forEach((n, i) => {
+      const hit = savedPlan.find(p => String(p.name || "").trim().toLowerCase() === planKey(n));
+      n.group = hit?.group === "new" ? "new" : "same";
+      n.protocol = hit?.protocol === "new" ? "new" : "same";
+    });
     const namesEl = backdropEl.querySelector("#epNames");
     const familyLabelEl = backdropEl.querySelector("#epFamilyLabel");
-    function filledNames() { return nameRows.map(n => ({ first: n.first.trim(), last: n.last.trim() })).filter(n => n.first); }
+    function filledNames() { return nameRows.map(n => ({ first: n.first.trim(), last: n.last.trim(), group: n.group || "same", protocol: n.protocol || "same" })).filter(n => n.first); }
     function updateFamilyLabel() {
       const names = filledNames();
       familyLabelEl.textContent = names.length > 1 ? `${familyNameFor(names, contact.last)} · ${names.length} students` : "";
       familyLabelEl.style.display = names.length > 1 ? "" : "none";
     }
     function renderNames() {
+      const seg = (i, key, label) => `
+        <div class="ep-plan-item"><span>${label}</span>
+          <div class="enroll-kind-toggle">${["same", "new"].map(v => `
+            <label class="enroll-kind-option${nameRows[i][key] === v ? " checked" : ""}"><input type="radio" name="epPlan_${key}_${i}" value="${v}" ${nameRows[i][key] === v ? "checked" : ""}/>${v === "same" ? "Same" : "New"}</label>`).join("")}
+          </div>
+        </div>`;
       namesEl.innerHTML = nameRows.map((n, i) => `
-        <div class="ep-name-row" data-i="${i}">
+        <div class="ep-member" data-i="${i}">
+        <div class="ep-name-row">
           <input class="pra-input ep-name-first" placeholder="First name" value="${esc(n.first)}"/>
           <input class="pra-input ep-name-last" placeholder="Last name" value="${esc(n.last)}"/>
           ${nameRows.length > 1 ? `<button type="button" class="ep-name-remove" title="Remove">&times;</button>` : ""}
+        </div>
+        ${i > 0 ? `<div class="ep-plan">${seg(i, "group", "Group")}${seg(i, "protocol", "Protocol")}</div>` : ""}
         </div>`).join("");
-      namesEl.querySelectorAll(".ep-name-row").forEach(row => {
+      namesEl.querySelectorAll(".ep-member").forEach(row => {
         const i = +row.dataset.i;
+        row.querySelectorAll(".ep-plan input").forEach(r => r.addEventListener("change", () => {
+          nameRows[i][r.name.split("_")[1]] = r.value;
+          r.closest(".enroll-kind-toggle").querySelectorAll(".enroll-kind-option").forEach(o => o.classList.toggle("checked", o.querySelector("input").checked));
+        }));
         row.querySelector(".ep-name-first").addEventListener("input", e => { nameRows[i].first = e.target.value; updateFamilyLabel(); });
         row.querySelector(".ep-name-last").addEventListener("input", e => { nameRows[i].last = e.target.value; updateFamilyLabel(); });
         const rm = row.querySelector(".ep-name-remove");
@@ -311,7 +342,7 @@ window.EnrollPopup = (function () {
       updateFamilyLabel();
     }
     backdropEl.querySelector("#epAddName").onclick = () => {
-      nameRows.push({ first: "", last: (nameRows[0]?.last || contact.last || "").trim() });
+      nameRows.push({ first: "", last: (nameRows[0]?.last || contact.last || "").trim(), group: "same", protocol: "same" });
       renderNames();
       const inputs = namesEl.querySelectorAll(".ep-name-first");
       inputs[inputs.length - 1]?.focus();
@@ -556,10 +587,13 @@ window.EnrollPopup = (function () {
       if (names.length > 1) {
         customFieldsPatch[fam.members] = names.map(n => `${n.first} ${n.last}`).join(", ");
         customFieldsPatch[fam.name] = familyNameFor(names, contact.last);
+        // first person is the anchor; everyone after is Same/New vs them
+        customFieldsPatch.familyPlan = JSON.stringify(names.slice(1).map(n => ({ name: `${n.first} ${n.last}`, group: n.group, protocol: n.protocol })));
       } else if (savedMembers.length) {
         // Back down to one person: clear the family so they count once again.
         customFieldsPatch[fam.members] = "";
         customFieldsPatch[fam.name] = "";
+        customFieldsPatch.familyPlan = "";
       }
       btn.disabled = true; msg.textContent = "Saving...";
       try {

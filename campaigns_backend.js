@@ -5,7 +5,7 @@ import { join } from "path";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, DATA_DIR, TS_BRIDGE_USER_ID } from "./auth_backend.js";
 import { matchesSegment, SEGMENTS_FILE } from "./contacts_backend.js";
 import { segmentMembers } from "./segments_shared.js";
-import { getAllContacts, filterContacts, getContactById } from "./contacts_db.js";
+import { getAllContacts, filterContacts, getContactById, contactsPool } from "./contacts_db.js";
 import { sendEmail, reconstructEmailBody, previewEmailForContact } from "./email_backend.js";
 import { getMessagesForSource, logMessagesBatch } from "./message_log.js";
 import { MESSAGES_PG, sourceStatusCounts } from "./messages_db.js";
@@ -145,6 +145,44 @@ export function rollupStats(campaignId) {
   const stats = computeRollupStats(campaignId);
   _statsCache.set(campaignId, { key, stats });
   return { ...stats };
+}
+// Campaigns list (2026-12-09): one stats query per sent campaign ran
+// synchronously on every page load -- 140 campaigns = ~1.5s with the whole
+// server blocked, and it grew with every new campaign. Now: one async
+// grouped query for every campaign whose cached stats went stale (recent
+// sends refresh each minute, older ones every 30 min).
+const _listStats = new Map(); // id -> { stats, at }
+function listStatsTtlMs(c) {
+  const sentMs = Date.parse(c.sentAt || c.updatedAt) || 0;
+  return Date.now() - sentMs < 3 * 86400000 ? 60 * 1000 : 30 * 60 * 1000;
+}
+async function listRollupStats(campaigns) {
+  if (!MESSAGES_PG) { for (const c of campaigns) c.stats = rollupStats(c.id); return; }
+  const now = Date.now();
+  const stale = campaigns.filter(c => { const h = _listStats.get(c.id); return !h || now - h.at > listStatsTtlMs(c); }).map(c => c.id);
+  if (stale.length) {
+    try {
+      const { rows } = await contactsPool.query(
+        `SELECT source_id, status, provider_message_id IS NOT NULL AS has_pid, count(*)::int AS n FROM messages
+          WHERE source_type = 'campaign' AND source_id = ANY($1) GROUP BY 1, 2, 3`, [stale]);
+      const fresh = new Map(stale.map(id => [id, { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, unsubscribed: 0 }]));
+      for (const { source_id, status, has_pid, n } of rows) {
+        const st = fresh.get(source_id); if (!st) continue;
+        if (["sent", "delivered", "opened", "clicked"].includes(status)) st.sent += n;
+        if (["delivered", "opened", "clicked"].includes(status) || (status === "sent" && has_pid)) st.delivered += n;
+        if (["opened", "clicked"].includes(status)) st.opened += n;
+        if (status === "clicked") st.clicked += n;
+        if (status === "bounced") st.bounced += n;
+        if (status === "complained") st.unsubscribed += n;
+      }
+      for (const [id, stats] of fresh) _listStats.set(id, { stats, at: now });
+    } catch (e) { console.error("[campaigns] list stats:", e.message); }
+  }
+  for (const c of campaigns) { const h = _listStats.get(c.id); if (h) c.stats = { ...h.stats }; }
+}
+// The list only needs the email's words for search, not every block's HTML.
+function campaignSearchText(c) {
+  return (c.blocks || []).map(b => b.html || b.text || "").join(" ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 function computeRollupStats(campaignId) {
   const messages = getMessagesForSource("campaign", campaignId);
@@ -528,8 +566,9 @@ export async function handleCampaignsRequest(req, res, url) {
     // hundreds of opens. Recomputed live here instead of trusting the
     // stale stored field, for "sent" campaigns only (a "sending" one's
     // live progress already comes from sendProgress, not stats).
-    for (const c of campaigns) if (c.status === "sent") c.stats = rollupStats(c.id);
-    return sendJson(res, 200, { campaigns });
+    await listRollupStats(campaigns.filter(c => c.status === "sent"));
+    const slim = campaigns.map(({ blocks, theme, ...c }) => ({ ...c, searchText: campaignSearchText({ blocks }) }));
+    return sendJson(res, 200, { campaigns: slim });
   }
   // Full HTML for one native campaign, fetched separately from the list
   // (which never needs more than name/subject/stats) -- placed ahead of
