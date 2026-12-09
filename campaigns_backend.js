@@ -1,5 +1,6 @@
 import { bestSendHours, releaseAtForHour } from "./send_time_db.js";
 import { randomUUID } from "crypto";
+import { isMainThread } from "worker_threads";
 import { statSync } from "fs";
 import { join } from "path";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, DATA_DIR, TS_BRIDGE_USER_ID } from "./auth_backend.js";
@@ -156,30 +157,41 @@ function listStatsTtlMs(c) {
   const sentMs = Date.parse(c.sentAt || c.updatedAt) || 0;
   return Date.now() - sentMs < 3 * 86400000 ? 60 * 1000 : 30 * 60 * 1000;
 }
+let _listStatsInflight = null;
+async function refreshListStats(ids) {
+  const now = Date.now();
+  const { rows } = await contactsPool.query(
+    `SELECT source_id, status, provider_message_id IS NOT NULL AS has_pid, count(*)::int AS n FROM messages
+      WHERE source_type = 'campaign' AND source_id = ANY($1) GROUP BY 1, 2, 3`, [ids]);
+  const fresh = new Map(ids.map(id => [id, { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, unsubscribed: 0 }]));
+  for (const { source_id, status, has_pid, n } of rows) {
+    const st = fresh.get(source_id); if (!st) continue;
+    if (["sent", "delivered", "opened", "clicked"].includes(status)) st.sent += n;
+    if (["delivered", "opened", "clicked"].includes(status) || (status === "sent" && has_pid)) st.delivered += n;
+    if (["opened", "clicked"].includes(status)) st.opened += n;
+    if (status === "clicked") st.clicked += n;
+    if (status === "bounced") st.bounced += n;
+    if (status === "complained") st.unsubscribed += n;
+  }
+  for (const [id, stats] of fresh) _listStats.set(id, { stats, at: now });
+}
+// Never-seen campaigns are awaited; stale ones show their last numbers and
+// refresh in the background (one refresh at a time).
 async function listRollupStats(campaigns) {
   if (!MESSAGES_PG) { for (const c of campaigns) c.stats = rollupStats(c.id); return; }
   const now = Date.now();
-  const stale = campaigns.filter(c => { const h = _listStats.get(c.id); return !h || now - h.at > listStatsTtlMs(c); }).map(c => c.id);
-  if (stale.length) {
-    try {
-      const { rows } = await contactsPool.query(
-        `SELECT source_id, status, provider_message_id IS NOT NULL AS has_pid, count(*)::int AS n FROM messages
-          WHERE source_type = 'campaign' AND source_id = ANY($1) GROUP BY 1, 2, 3`, [stale]);
-      const fresh = new Map(stale.map(id => [id, { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, unsubscribed: 0 }]));
-      for (const { source_id, status, has_pid, n } of rows) {
-        const st = fresh.get(source_id); if (!st) continue;
-        if (["sent", "delivered", "opened", "clicked"].includes(status)) st.sent += n;
-        if (["delivered", "opened", "clicked"].includes(status) || (status === "sent" && has_pid)) st.delivered += n;
-        if (["opened", "clicked"].includes(status)) st.opened += n;
-        if (status === "clicked") st.clicked += n;
-        if (status === "bounced") st.bounced += n;
-        if (status === "complained") st.unsubscribed += n;
-      }
-      for (const [id, stats] of fresh) _listStats.set(id, { stats, at: now });
-    } catch (e) { console.error("[campaigns] list stats:", e.message); }
+  const missing = campaigns.filter(c => !_listStats.has(c.id)).map(c => c.id);
+  const stale = campaigns.filter(c => { const h = _listStats.get(c.id); return h && now - h.at > listStatsTtlMs(c); }).map(c => c.id);
+  if (missing.length) { try { await refreshListStats(missing); } catch (e) { console.error("[campaigns] list stats:", e.message); } }
+  if (stale.length && !_listStatsInflight) {
+    _listStatsInflight = refreshListStats(stale).catch(e => console.error("[campaigns] list stats:", e.message)).finally(() => { _listStatsInflight = null; });
   }
   for (const c of campaigns) { const h = _listStats.get(c.id); if (h) c.stats = { ...h.stats }; }
 }
+// Warm the cache a minute after boot so the first page load isn't the slow one.
+if (isMainThread && MESSAGES_PG && process.env.DATABASE_URL) setTimeout(() => {
+  listRollupStats(readJson(CAMPAIGNS_FILE, []).filter(c => c.status === "sent")).catch(() => {});
+}, 60 * 1000).unref?.();
 // The list only needs the email's words for search, not every block's HTML.
 function campaignSearchText(c) {
   return (c.blocks || []).map(b => b.html || b.text || "").join(" ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
