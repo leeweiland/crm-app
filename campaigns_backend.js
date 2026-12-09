@@ -1,6 +1,5 @@
 import { bestSendHours, releaseAtForHour } from "./send_time_db.js";
 import { randomUUID } from "crypto";
-import { isMainThread } from "worker_threads";
 import { statSync } from "fs";
 import { join } from "path";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, DATA_DIR, TS_BRIDGE_USER_ID } from "./auth_backend.js";
@@ -147,25 +146,20 @@ export function rollupStats(campaignId) {
   _statsCache.set(campaignId, { key, stats });
   return { ...stats };
 }
-// Campaigns list (2026-12-09): one stats query per sent campaign ran
-// synchronously on every page load -- 140 campaigns = ~1.5s with the whole
-// server blocked, and it grew with every new campaign. Now: one async
-// grouped query for every campaign whose cached stats went stale (recent
-// sends refresh each minute, older ones every 30 min).
-const _listStats = new Map(); // id -> { stats, at }
-function listStatsTtlMs(c) {
-  const sentMs = Date.parse(c.sentAt || c.updatedAt) || 0;
-  return Date.now() - sentMs < 3 * 86400000 ? 60 * 1000 : 30 * 60 * 1000;
-}
-let _listStatsInflight = null;
-async function refreshListStats(ids) {
-  const now = Date.now();
+// Campaigns list (2026-12-09): stats are lazy-loaded for the rows on
+// screen -- one async grouped query, always live. Before, the list ran one
+// synchronous stats query per sent campaign on every load (140 campaigns =
+// ~1.5s with the whole server blocked, growing with every campaign).
+async function liveCampaignStats(ids) {
+  const out = {};
+  if (!ids.length) return out;
+  if (!MESSAGES_PG) { for (const id of ids) out[id] = rollupStats(id); return out; }
+  for (const id of ids) out[id] = { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, unsubscribed: 0 };
   const { rows } = await contactsPool.query(
     `SELECT source_id, status, provider_message_id IS NOT NULL AS has_pid, count(*)::int AS n FROM messages
       WHERE source_type = 'campaign' AND source_id = ANY($1) GROUP BY 1, 2, 3`, [ids]);
-  const fresh = new Map(ids.map(id => [id, { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, unsubscribed: 0 }]));
   for (const { source_id, status, has_pid, n } of rows) {
-    const st = fresh.get(source_id); if (!st) continue;
+    const st = out[source_id]; if (!st) continue;
     if (["sent", "delivered", "opened", "clicked"].includes(status)) st.sent += n;
     if (["delivered", "opened", "clicked"].includes(status) || (status === "sent" && has_pid)) st.delivered += n;
     if (["opened", "clicked"].includes(status)) st.opened += n;
@@ -173,25 +167,8 @@ async function refreshListStats(ids) {
     if (status === "bounced") st.bounced += n;
     if (status === "complained") st.unsubscribed += n;
   }
-  for (const [id, stats] of fresh) _listStats.set(id, { stats, at: now });
+  return out;
 }
-// Never-seen campaigns are awaited; stale ones show their last numbers and
-// refresh in the background (one refresh at a time).
-async function listRollupStats(campaigns) {
-  if (!MESSAGES_PG) { for (const c of campaigns) c.stats = rollupStats(c.id); return; }
-  const now = Date.now();
-  const missing = campaigns.filter(c => !_listStats.has(c.id)).map(c => c.id);
-  const stale = campaigns.filter(c => { const h = _listStats.get(c.id); return h && now - h.at > listStatsTtlMs(c); }).map(c => c.id);
-  if (missing.length) { try { await refreshListStats(missing); } catch (e) { console.error("[campaigns] list stats:", e.message); } }
-  if (stale.length && !_listStatsInflight) {
-    _listStatsInflight = refreshListStats(stale).catch(e => console.error("[campaigns] list stats:", e.message)).finally(() => { _listStatsInflight = null; });
-  }
-  for (const c of campaigns) { const h = _listStats.get(c.id); if (h) c.stats = { ...h.stats }; }
-}
-// Warm the cache a minute after boot so the first page load isn't the slow one.
-if (isMainThread && MESSAGES_PG && process.env.DATABASE_URL) setTimeout(() => {
-  listRollupStats(readJson(CAMPAIGNS_FILE, []).filter(c => c.status === "sent")).catch(() => {});
-}, 60 * 1000).unref?.();
 // The list only needs the email's words for search, not every block's HTML.
 function campaignSearchText(c) {
   return (c.blocks || []).map(b => b.html || b.text || "").join(" ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -578,9 +555,15 @@ export async function handleCampaignsRequest(req, res, url) {
     // hundreds of opens. Recomputed live here instead of trusting the
     // stale stored field, for "sent" campaigns only (a "sending" one's
     // live progress already comes from sendProgress, not stats).
-    await listRollupStats(campaigns.filter(c => c.status === "sent"));
-    const slim = campaigns.map(({ blocks, theme, ...c }) => ({ ...c, searchText: campaignSearchText({ blocks }) }));
+    // Sent campaigns' stats come from /api/campaigns/stats for the rows on
+    // screen (the stored snapshot is stale, so it isn't sent).
+    const slim = campaigns.map(({ blocks, theme, ...c }) => ({ ...c, ...(c.status === "sent" ? { stats: null } : {}), searchText: campaignSearchText({ blocks }) }));
     return sendJson(res, 200, { campaigns: slim });
+  }
+  if (p === "/api/campaigns/stats" && req.method === "GET") {
+    const ids = [...new Set(String(url.searchParams.get("ids") || "").split(",").map(s => s.trim()).filter(Boolean))].slice(0, 500);
+    try { return sendJson(res, 200, { stats: await liveCampaignStats(ids) }); }
+    catch (e) { console.error("[campaigns] stats:", e.message); return sendJson(res, 500, { error: "Could not load stats" }); }
   }
   // Full HTML for one native campaign, fetched separately from the list
   // (which never needs more than name/subject/stats) -- placed ahead of
