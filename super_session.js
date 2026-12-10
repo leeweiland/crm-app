@@ -1,4 +1,4 @@
-// Body Mastery Super Session: Anchorage (2026-12-10, Lee): the gym front end.
+// Anchorage Super Session (2026-12-10, Lee): the gym front end.
 // $17 for a 1-on-1, in-person session in all 6 Elements of Powerbatics
 // (Foundation, Handbalancing, Ninja Strength, Powermoves, Cirque, Freerun) at
 // the Training Lab, plus BONUS 1 Backstage Pass (do real moves on the
@@ -6,7 +6,7 @@
 // It replaces The Handstand Protocol: Anchorage (gym_protocol.js) as the gym
 // ad offer. Booking is the "3 GYM BOOKING" calendar (/book/gym-session).
 //
-// The members page is the PRA app template "Body Mastery Super Session:
+// The members page is the PRA app template "Anchorage Super Session:
 // Anchorage" (6 moves, 1 per Element, plus the /gym video), mirrored over the
 // bridge by sku. Flows "1 GYM SUPER SESSION / UNFINISHED CHECKOUT / REFUND"
 // (product_* triggers pinned to bmss-gym) do the visible work.
@@ -22,7 +22,7 @@ const GYM_BOOK_URL = "https://crm-app-production-eb8f.up.railway.app/book/gym-se
 
 export const SUPER_SESSION = createProductFunnel({
   sku: "bmss-gym",
-  name: "Body Mastery Super Session: Anchorage",
+  name: "Anchorage Super Session",
   price: 17, anchor: 17,
   bumps: [
     { sku: "ss_partner", name: "Bring A Partner Or Your Kid", price: 17, anchor: 17 },
@@ -38,7 +38,7 @@ export const SUPER_SESSION = createProductFunnel({
   checkoutField: "ssCheckoutUrl",
   accessField: "ssAccessUrl",
   tokens: { checkout: "%SS_CHECKOUT_URL%", access: "%SS_ACCESS_URL%" },
-  appTemplateName: "Body Mastery Super Session: Anchorage",
+  appTemplateName: "Anchorage Super Session",
   appTemplateSku: "bmss-gym",
   bookUrl: `${GYM_BOOK_URL}?src=super-session`,
   // The sales page lives on Framer; the CRM base URL redirects there.
@@ -58,7 +58,7 @@ export const SUPER_SESSION = createProductFunnel({
   includesNote: "Bump \"The 21-Day Handstand Protocol\" (ss_hc): a paid Super Session with this bump gets a linked $0 order of Powerbatics Handstand Protocol: Anchorage (hc21-gym), with its app account and the login email; it skips that product's Product is purchased flows (their emails push the free gym session this buyer already has). Refunding the Super Session refunds the linked order too.",
   backupSubject: "You're in: pick your Super Session time",
   backupHtml: `<p>Hey %FIRSTNAME%,</p>
-<p>You're in. Your Body Mastery Super Session is paid for.{{ADDONS}}</p>
+<p>You're in. Your Anchorage Super Session is paid for.{{ADDONS}}</p>
 <p><a href="${GYM_BOOK_URL}?src=super-session" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Pick My Super Session Time</a></p>
 <p>Then try your 6 moves, 1 from each Element: <a href="%SS_ACCESS_URL%">open my 6 moves</a>.</p>
 <p>See you in the Lab,<br>Coach Lee</p>`,

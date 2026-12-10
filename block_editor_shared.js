@@ -182,7 +182,7 @@ export const DEFAULT_BSP_CHECKOUT_URL = "https://crm-app-production-eb8f.up.rail
 // %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
 export const DEFAULT_HCA_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/access";
 export const DEFAULT_HCA_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/checkout";
-// %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Body Mastery Super Session: Anchorage (super_session.js).
+// %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Anchorage Super Session (super_session.js).
 export const DEFAULT_SS_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/access";
 export const DEFAULT_SS_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/checkout";
 export const APP_PASSWORD_MASK = "••••••••";
