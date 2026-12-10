@@ -109,6 +109,7 @@ const MIME = {
   ".gif":  "image/gif",
   ".svg":  "image/svg+xml",
   ".ico":  "image/x-icon",
+  ".webmanifest": "application/manifest+json",
 };
 
 // Temporary diagnostic (2026-09-05): the server has frozen hard multiple

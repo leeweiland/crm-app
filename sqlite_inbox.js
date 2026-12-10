@@ -350,7 +350,7 @@ export function renewalForContact(contact, win) {
   if (!contact || contact.status !== "ENROLLED") return null; // cheap early-out: the full list endpoint calls this for every contact
   const ms = endDateMsFromContact(contact, endDateFieldIdCached());
   const level = renewalLevel(contact.status, ms, win || renewalWindow());
-  return level ? { level: level === 2 ? "pink" : "orange", endDate: new Date(ms).toISOString().slice(0, 10) } : null;
+  return level ? { level: "orange", endDate: new Date(ms).toISOString().slice(0, 10) } : null;
 }
 // Run at boot -- every contact that already has an end date gets its row
 // stamped without waiting for something to touch that contact.
@@ -765,7 +765,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     }
     const lastSeenMs = lastSeenByMeMs(r, currentUserId);
     const rLevel = r.contact_id ? renewalLevel(r.status, r.renew_by_ms, renewWin) : 0;
-    const renewal = rLevel ? { level: rLevel === 2 ? "pink" : "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
+    const renewal = rLevel ? { level: "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
     return {
       key: r.key, contactId: r.contact_id, renewal,
       hasUpcomingBooking: !!r.contact_id && bookedContactIds.has(r.contact_id),
@@ -858,7 +858,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   const conversations = rows.map(r => {
     const lastSeenMs = lastSeenByMeMs(r, currentUserId);
     const rLevel = renewalLevel(r.status, r.renew_by_ms, renewWin);
-    const renewal = rLevel ? { level: rLevel === 2 ? "pink" : "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
+    const renewal = rLevel ? { level: "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
     return {
       key: r.key || r.contact_id, contactId: r.contact_id, renewal,
       hasUpcomingBooking: bookedContactIds.has(r.contact_id),
