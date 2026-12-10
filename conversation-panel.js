@@ -2662,14 +2662,19 @@
         // Outbound bubbles open the same bar with only "Copy text" (Lee,
         // 2026-11-14: reuse a good text on another lead); inbound get the
         // reactions plus Copy.
+        // Phones: the phone's own text menu (Copy / Select all / Paste)
+        // handles text (Lee, 2026-12-10: the custom "Copy text" bar hid it).
+        // Only inbound messages still get the reaction bar on a long-press.
+        const touchUI = matchMedia('(hover: none), (pointer: coarse)').matches;
         const openMsgMenu = (bubble, x, y) => {
           const text = bubble.textContent.trim();
           const inbound = !!bubble.closest('.bubble-row.inbound');
+          if (touchUI && !inbound) return;
           reactingToText = text; copyingText = text;
           const panel = cq('#msgReactPanel');
           if (panel) panel.classList.toggle('copy-only', !inbound);
           const copyBtn = cq('#msgCopyBtn');
-          if (copyBtn) copyBtn.style.display = text ? '' : 'none';
+          if (copyBtn) copyBtn.style.display = text && !touchUI ? '' : 'none';
           if (!inbound && !text) return;
           _toggleMsgReactPanel(true, x, y);
         };
@@ -2683,12 +2688,27 @@
           // if there'd been nothing to quote.
           msgLongPressTimer = setTimeout(() => { openMsgMenu(bubble, x, y); msgLongPressTimer = null; }, 450);
         }, { passive: true });
+        if (!window.__crmBubbleSelClamp) {
+          // Dragging the selection handles stays inside the message you
+          // pressed instead of spilling over the header and tabs.
+          window.__crmBubbleSelClamp = true;
+          document.addEventListener('selectionchange', () => {
+            const sel = document.getSelection();
+            if (!sel || sel.isCollapsed || !sel.anchorNode || !sel.focusNode) return;
+            const a = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+            const bubble = a && a.closest && a.closest('#chatThread .sms-bubble');
+            if (!bubble || bubble.contains(sel.focusNode)) return;
+            const r = document.createRange(); r.selectNodeContents(bubble);
+            const before = bubble.compareDocumentPosition(sel.focusNode) & Node.DOCUMENT_POSITION_PRECEDING;
+            try { before ? sel.extend(r.startContainer, r.startOffset) : sel.extend(r.endContainer, r.endOffset); } catch {}
+          });
+        }
         threadEl.addEventListener('touchmove', cancelMsgLongPress, { passive: true });
         threadEl.addEventListener('touchend', cancelMsgLongPress);
         threadEl.addEventListener('touchcancel', cancelMsgLongPress);
         threadEl.addEventListener('contextmenu', (e) => {
           const bubble = e.target.closest('.bubble-row .sms-bubble');
-          if (!bubble) return;
+          if (!bubble || touchUI) return;
           e.preventDefault();
           openMsgMenu(bubble, e.clientX, e.clientY);
         });
@@ -2703,12 +2723,24 @@
             composePasteMenu.querySelectorAll('[data-edit="cut"], [data-edit="copy"]').forEach(b => { b.hidden = !hasSel; });
             composePasteMenu.querySelector('[data-edit="selectall"]').hidden = !composeBodyForPaste.value || (composeBodyForPaste.selectionStart === 0 && composeBodyForPaste.selectionEnd === composeBodyForPaste.value.length);
           };
-          composeBodyForPaste.addEventListener('contextmenu', (e) => {
+          // The typing box uses the phone's / browser's own Cut-Copy-Paste-
+          // Select all menu (Lee, 2026-12-10). A pasted picture or
+          // screenshot attaches to the message, like the paperclip.
+          void syncEditMenu;
+          composeBodyForPaste.addEventListener('paste', async (e) => {
+            const img = Array.from(e.clipboardData?.items || []).find(it => it.kind === 'file' && /^image\//.test(it.type));
+            const file = img && img.getAsFile();
+            if (!file) return;
             e.preventDefault();
-            _toggleMsgReactPanel(false);
-            syncEditMenu();
-            composePasteMenu.classList.add('open');
-            placePanelAt(composePasteMenu, e.clientX, e.clientY);
+            const forContact = state.contactId;
+            try {
+              if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+              showToast('Attaching picture…');
+              const { blob } = await window.MmsMedia.prepare(file);
+              const url = await window.MmsMedia.upload(blob);
+              state.composePendingMediaByContact[forContact] = url;
+              if (state.contactId === forContact) render();
+            } catch (err) { showToast(err.message || 'Could not attach that picture', true); }
           });
           // Keep the typing box focused (and its selection) while tapping the menu.
           composePasteMenu.addEventListener('pointerdown', (e) => e.preventDefault());
