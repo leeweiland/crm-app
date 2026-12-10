@@ -2739,11 +2739,22 @@
           // Select all menu (Lee, 2026-12-10). A pasted picture or
           // screenshot attaches to the message, like the paperclip.
           void syncEditMenu;
-          composeBodyForPaste.addEventListener('paste', async (e) => {
+          composeBodyForPaste.addEventListener('paste', (e) => {
             const img = Array.from(e.clipboardData?.items || []).find(it => it.kind === 'file' && /^image\//.test(it.type));
             const file = img && img.getAsFile();
             if (!file) return;
             e.preventDefault();
+            attachPastedImage(file);
+          });
+          // PRA Inbox app: the keyboard's "Paste" screenshot chip (PraWebView).
+          if (!window.__crmKbImage) {
+            window.__crmKbImage = true;
+            window.addEventListener('pra-keyboard-image', async (e) => {
+              if (!state.contactId || !e.detail?.dataUrl) return;
+              try { const blob = await (await fetch(e.detail.dataUrl)).blob(); attachPastedImage(new File([blob], 'screenshot', { type: e.detail.mime || blob.type || 'image/png' })); } catch {}
+            });
+          }
+          async function attachPastedImage(file) {
             const forContact = state.contactId;
             try {
               if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
@@ -2753,7 +2764,7 @@
               state.composePendingMediaByContact[forContact] = url;
               if (state.contactId === forContact) render();
             } catch (err) { showToast(err.message || 'Could not attach that picture', true); }
-          });
+          }
           // Keep the typing box focused (and its selection) while tapping the menu.
           composePasteMenu.addEventListener('pointerdown', (e) => e.preventDefault());
           composePasteMenu.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => {
