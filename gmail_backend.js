@@ -490,6 +490,14 @@ async function processGmailMessage(user, msg) {
     return;
   }
 
+  // A teammate's own email CC'd/BCC'd into this mailbox (Lee replies to a lead
+  // with Alexis on copy) isn't an inbound reply: the sender's mailbox already
+  // logs it as outbound, and treating it as inbound buzzed Lee's phone with his
+  // own reply (2026-12-10). Flow staff notices (GYM LEAD, ONLINE BOOKING ...)
+  // are sent from lee@ to staff on purpose and keep their inbound log + push.
+  const isTeamSender = readJson(USERS_FILE, []).some(u => [u.email, u.gmailEmail].some(a => a && a.toLowerCase() === fromEmail));
+  if (isTeamSender && !/^(ONLINE|GYM)( STAFF)? (LEAD|APP|APPLICATION|BOOKING)\b/i.test(String(subject || "").trim())) return;
+
   const contactId = getContactIdByEmail(fromEmail);
   if (!contactId) return; // not a known lead/contact -- not the CRM's concern
   // In-Reply-To names the exact Message-ID this is replying to; when a mail
