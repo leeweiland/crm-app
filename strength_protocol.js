@@ -27,6 +27,8 @@ export const STRENGTH_PROTOCOL = createProductFunnel({
   accessField: "bspAccessUrl",
   tokens: { checkout: "%BSP_CHECKOUT_URL%", access: "%BSP_ACCESS_URL%" },
   appTemplateName: "Bodyweight Strength Protocol",
+  // The PRA app's template is the master copy: the members page mirrors it over the bridge (60s cache).
+  appTemplateSku: "bsp21",
   bookUrl: "https://www.pacificrimathletics.com/strength-protocol-welcome?src=strength-protocol",
   // The sales page lives on Framer (a duplicate of /handstand-challenge); the CRM base URL redirects there.
   salesUrl: "https://www.pacificrimathletics.com/strength-protocol",
