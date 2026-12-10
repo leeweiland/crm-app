@@ -135,7 +135,9 @@
   }
   /* Search on the right of the date row (Lee, 2026-12-09): the magnifier
      opens a box that finds bookings / sessions by name, email or phone. */
-  .sp-find { position: relative; display: flex; align-items: center; gap: 6px; }
+  .sp-overlay .cal-daterow { flex: 1; min-width: 140px; display: flex; align-items: center; gap: 8px; }
+  .sp-overlay .cal-daterow .cal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-find { position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto; }
   .sp-find-btn { display: flex; align-items: center; justify-content: center; padding: 5px 8px !important; }
   .sp-find-btn svg { width: 16px; height: 16px; }
   .sp-find.open .sp-find-btn { border-color: var(--pra-blue); }
@@ -144,7 +146,7 @@
   .sp-find .sp-results { left: auto; right: 0; width: 380px; max-width: calc(100vw - 24px); max-height: 420px; }
   .sp-find .sp-res-sec { padding: 6px 12px 4px; font-size: .64rem; font-weight: 700; color: var(--pra-dim); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--pra-border); }
   .sp-find .sp-res i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-  @media (max-width: 700px) { .sp-find.open input { width: min(220px, 52vw); } }
+  @media (max-width: 700px) { .sp-overlay .cal-daterow { order: 9; flex-basis: 100%; } .sp-overlay .cal-daterow .cal-label { flex: 1; order: 0; flex-basis: auto; } .sp-find.open input { width: min(220px, 52vw); } }
   /* Page mode (calendar.html): the same calendar, not a popup, with a lead
      search in the top bar. */
   .sp-overlay.sp-page { position: relative; inset: auto; z-index: auto; background: none; display: flex; height: 100%; }
@@ -220,14 +222,14 @@
         <button type="button" class="cal-btn" id="spToday">Today</button>
         <button type="button" class="cal-btn" id="spNext" title="Forward">&#8250;</button>
       </div>
-      <span class="cal-label" id="spLabel"></span>
-      <div class="cal-views">
-        <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
-      </div>
+      <div class="cal-daterow"><span class="cal-label" id="spLabel"></span>
       <div class="sp-find" id="spFind">
         <input class="pra-input" id="spFindInput" placeholder="Search name, email, phone…" autocomplete="off"/>
         <button type="button" class="cal-btn sp-find-btn" id="spFindBtn" title="Search bookings and sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         <div class="sp-results" id="spFindResults"></div>
+      </div></div>
+      <div class="cal-views">
+        <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
       </div>
     </div>
     <div class="cal-body" id="spBody"></div>
@@ -564,7 +566,7 @@
     s.people = [...(me ? [{ ...me, name: 'My calendar' }] : []), ...rest]
       // Alexis = aquamarine (goes with the gym-consult neon pink), Alfred =
       // purple (Lee, 2026-11-28 / 11-30).
-      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ec8f0', mix: .55 } : /alfred/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#7986cb' } : /^gym sessions$/i.test(p.name || '') ? { ...p, color: '#ff4fa3', mix: .4 } : { ...p, color: PALETTE[i % PALETTE.length] });
+      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ec8f0', mix: .55 } : /alfred/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#7986cb' } : /^gym sessions$/i.test(p.name || '') ? { ...p, color: '#616161', mix: 1 } : { ...p, color: PALETTE[i % PALETTE.length] });
     if (!s.people.length) s.people = [{ id: window.crmMe?.id || '', name: 'My calendar', kind: 'user', color: PALETTE[0] }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
     let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
