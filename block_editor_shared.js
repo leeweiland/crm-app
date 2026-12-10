@@ -182,6 +182,9 @@ export const DEFAULT_BSP_CHECKOUT_URL = "https://crm-app-production-eb8f.up.rail
 // %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
 export const DEFAULT_HCA_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/access";
 export const DEFAULT_HCA_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/checkout";
+// %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Body Mastery Super Session: Anchorage (super_session.js).
+export const DEFAULT_SS_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/access";
+export const DEFAULT_SS_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/checkout";
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -213,6 +216,8 @@ export function applyMergeTags(html, contact) {
     .replace(/%BSP_CHECKOUT_URL%/gi, escTok(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL))
     .replace(/%HCA_ACCESS_URL%/gi, escTok(cf.hcaAccessUrl || DEFAULT_HCA_ACCESS_URL))
     .replace(/%HCA_CHECKOUT_URL%/gi, escTok(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL))
+    .replace(/%SS_ACCESS_URL%/gi, escTok(cf.ssAccessUrl || DEFAULT_SS_ACCESS_URL))
+    .replace(/%SS_CHECKOUT_URL%/gi, escTok(cf.ssCheckoutUrl || DEFAULT_SS_CHECKOUT_URL))
     // PRA Shop (shop_backend.js): their unfinished checkout, and the first
     // item in their cart / last order.
     .replace(/%SHOP_CHECKOUT_URL%/gi, escTok(cf.shopCheckoutUrl || "https://www.pacificrimathletics.com/shop"))

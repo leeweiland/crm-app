@@ -155,6 +155,9 @@ export function funnelForOrder(orderId) { return FUNNELS.find(f => f.hasOrder(or
  *  appTemplateName   the Student App program template the bridge enrolls
  *  bookUrl     Body Mastery Call booking link
  *  backupSubject / backupHtml   default backup login email
+ *  onPaid(order) / onRefunded(order)   optional: another product included with a bump
+ *              (Super Session -> Handstand Protocol: Anchorage), shown on the Products tab via includesNote
+ *  includesNote   the Products-tab line that describes onPaid/onRefunded
  */
 export function createProductFunnel(cfg) {
   const PRODUCT = { sku: cfg.sku, name: cfg.name, price: cfg.price, anchor: cfg.anchor };
@@ -306,7 +309,9 @@ export function createProductFunnel(cfg) {
   function enrollInProtocol(order) {
     if (order.protocolEnrolledAt) return order;
     let run = 0;
-    if (order.contactId) {
+    // A copy included with another product's bump skips this product's purchase
+    // flows (that product's own flows talk to the buyer); it gets the login email.
+    if (order.contactId && !order.included) {
       try { run = fireFlowTrigger("product_purchased", { contactId: order.contactId, payload: productPayload(order) }); }
       catch (e) { console.error(TAG, "product_purchased flows failed:", e.message); }
     }
@@ -319,10 +324,10 @@ export function createProductFunnel(cfg) {
     const fresh = readOrders().find(o => o.id === order.id) || order;
     fresh.protocolEnrolledAt = new Date().toISOString();
     fresh.protocolVia = run ? "flow" : "fallback_email";
-    if (!run) console.error(`${TAG} ${order.id}: no active "Product is purchased: ${PRODUCT.name}" flow, or no contact -- backup login email`);
+    if (!run && !order.included) console.error(`${TAG} ${order.id}: no active "Product is purchased: ${PRODUCT.name}" flow, or no contact -- backup login email`);
     if ((!run || optedOut || noEmail) && !settings().backupEmailEnabled) fresh.loginEmailFallback = "off";
     else if (!run || optedOut || noEmail) {
-      fresh.loginEmailFallback = optedOut ? "opted_out" : noEmail ? "emails_off" : "no_flow";
+      fresh.loginEmailFallback = optedOut ? "opted_out" : noEmail ? "emails_off" : order.included ? "included" : "no_flow";
       setImmediate(() => sendLoginFallbackEmail(fresh).catch(e => console.error(TAG, "backup login email failed:", e.message)));
     }
     saveOrder(fresh);
@@ -368,7 +373,23 @@ export function createProductFunnel(cfg) {
     paid.appBridge = { status: "pending", attempts: 0 };
     saveOrder(paid);
     console.log(`${TAG} ${paid.test ? "TEST " : ""}PAID ${paid.id} $${money(paid.total)} bumps=${paid.bumps.join(",") || "-"} contact=${paid.contactId || "-"}`);
+    if (typeof cfg.onPaid === "function") setImmediate(() => Promise.resolve().then(() => cfg.onPaid(paid)).catch(e => console.error(TAG, "onPaid failed:", e.message)));
     return setupAppAccount(paid.id);
+  }
+  // A $0 order of this product that came with another product's bump (cfg.onPaid of
+  // that product). It runs this product's own purchase flows; once per source order.
+  function grantIncluded({ first, last, email, phone, test, viaSku, viaOrderId, attr }) {
+    email = String(email || "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || !viaOrderId) return null;
+    const existing = readOrders().find(o => o.includedWith === viaOrderId);
+    if (existing) return existing;
+    const now = new Date().toISOString();
+    return finalizePaidOrder({
+      id: randomUUID(), ...(test ? { test: true } : {}), paypalOrderId: null, status: "paid",
+      email, first: first || "", last: last || "", phone: phone || "", bumps: [], lines: [], total: 0,
+      included: true, includedWith: viaOrderId, includedVia: viaSku || "", attr: attr || {},
+      createdAt: now, paidAt: now, access: accessToken(), captureId: null, payerEmail: "",
+    });
   }
   let _bridgeRetrying = false;
   async function runAppBridgeRetries() {
@@ -528,7 +549,7 @@ export function createProductFunnel(cfg) {
     if (!order) return { ok: false, error: "Order not found." };
     if (order.status === "refunded") return { ok: true, already: true, order: publicOrder(order) };
     if (order.status !== "paid") return { ok: false, error: `Order is ${order.status}, not paid.` };
-    if (!order.test) {
+    if (!order.test && !order.included) {
       if (!order.captureId) return { ok: false, error: "No PayPal payment on this order to refund." };
       try {
         const r = await paypal("POST", `/v2/payments/captures/${encodeURIComponent(order.captureId)}/refund`, {}, `${cfg.sku}-refund-${order.id}`);
@@ -550,6 +571,7 @@ export function createProductFunnel(cfg) {
       catch (e) { console.error(TAG, "product_refunded flows failed:", e.message); }
     }
     if (via !== "app") await revokeAppAccess(order).catch(e => console.error(TAG, "app revoke failed:", e.message));
+    if (typeof cfg.onRefunded === "function") await Promise.resolve().then(() => cfg.onRefunded(order)).catch(e => console.error(TAG, "onRefunded failed:", e.message));
     console.log(`${TAG} REFUNDED ${order.id} by ${order.refundedBy || "-"} via ${via || "-"}`);
   }
   async function revokeAppAccess(order) {
@@ -702,9 +724,10 @@ export function createProductFunnel(cfg) {
         { name: "Backup login email", what: "Sent when no Product is purchased flow ran, when those flows enroll no active email automation (the purchase emails are switched off), or when the buyer is opted out of email: one email with the app login.", on: st.backupEmailEnabled },
         { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as ${cfg.tokens.checkout} -> a row in the conversation -> the Checkout is unfinished flows run (once per email per week).`, on: true },
         { name: "PayPal refund sweep", what: "Once a day: paid orders refunded directly in PayPal are marked refunded, the refund flows run and the Student App access is turned off.", on: true },
+        ...(cfg.includesNote ? [{ name: "Included product", what: cfg.includesNote, on: true }] : []),
       ],
       stats: {
-        paid: count(o => o.status === "paid" && !o.test), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
+        paid: count(o => o.status === "paid" && !o.test && !o.included), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
         revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
         unfinishedFired: Object.keys(unfinished.fired || {}).length,
         started: count(o => ["created", "capture_problem"].includes(o.status) && !o.test),
@@ -945,7 +968,7 @@ export function createProductFunnel(cfg) {
 
   const funnel = {
     sku: PRODUCT.sku, name: PRODUCT.name, cfg,
-    handle, overview, settings, saveSettings, refundOrder, publicOrder,
+    handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded,
     hasOrder: id => readOrders().some(o => o.id === id),
     ordersFor: ({ contactId, email, appUserId }) => readOrders().filter(o => ["paid", "refunded"].includes(o.status)
       && ((contactId && o.contactId === contactId) || (email && o.email === email) || (appUserId && o.appUserId === appUserId))),

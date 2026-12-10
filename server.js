@@ -36,6 +36,7 @@ import { handleSignetRequest } from "./signet_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
 import "./strength_protocol.js"; // registers the Bodyweight Strength Protocol funnel
 import "./gym_protocol.js"; // registers the Handstand Protocol: Anchorage funnel (hc21-gym)
+import "./super_session.js"; // registers the Body Mastery Super Session: Anchorage funnel (bmss-gym)
 import { handleSchedulingRequest } from "./scheduling_backend.js";
 import { handleIntegrationsRequest } from "./integrations_backend.js";
 import { handleUploadsRequest } from "./uploads_backend.js";

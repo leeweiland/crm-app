@@ -1357,6 +1357,8 @@ window.BlockEditor = (function () {
       { value: '%BSP_CHECKOUT_URL%', label: 'Bodyweight Strength Protocol checkout link (unfinished checkout)' },
       { value: '%HCA_ACCESS_URL%', label: 'Handstand Protocol: Anchorage link (no login)' },
       { value: '%HCA_CHECKOUT_URL%', label: 'Handstand Protocol: Anchorage checkout link (unfinished checkout)' },
+      { value: '%SS_ACCESS_URL%', label: 'Super Session: 6 moves page link (no login)' },
+      { value: '%SS_CHECKOUT_URL%', label: 'Super Session checkout link (unfinished checkout)' },
       { value: '__appLinks__', label: 'App links (Apple | Android)', joiner: ' | ', links: [
         { href: 'https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403', text: 'Apple' },
         { href: 'https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app', text: 'Android' },

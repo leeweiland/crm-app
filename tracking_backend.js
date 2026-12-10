@@ -350,7 +350,7 @@ export function claimVisitorHistory(vid, contactId) {
   return claimed;
 }
 
-export const LOW_TICKET_ORDER_FILES_ALL = ["crm_challenge_orders.json", "crm_hca_orders.json", "crm_bsp_orders.json"];
+export const LOW_TICKET_ORDER_FILES_ALL = ["crm_challenge_orders.json", "crm_hca_orders.json", "crm_bsp_orders.json", "crm_ss_orders.json"];
 const metaAdIdOfVisit = (v) => {
   try { const q = new URLSearchParams(v.search || ""); const id = String(q.get("h_ad_id") || "").replace(/\D/g, ""); return id && q.get("fbc_id") ? id : null; } catch { return null; }
 };
