@@ -295,6 +295,9 @@ export function createProductFunnel(cfg) {
     return {
       productSku: PRODUCT.sku, productName: PRODUCT.name, orderId: order.id, total: money(order.total || 0),
       bumps: (order.bumps || []).join(","), bumpNames: bumpNames.join(", "), test: order.test ? "yes" : "",
+      // The same add-ons as a list, so a flow's If/Then can ask
+      // "payload.bumpSkus includes bsp_fastpass" (the Fast Pass branch).
+      bumpSkus: [...(order.bumps || [])],
       email: order.email, first: order.first || "", ...extra,
     };
   }
