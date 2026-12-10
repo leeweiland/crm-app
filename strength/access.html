@@ -54,7 +54,7 @@ details.d .body { padding: 16px; }
   </section>
   <div id="today"><p class="load">Loading your protocol...</p></div>
   <section class="blk" id="startWrap" hidden><div class="label">START HERE</div><div id="start"></div></section>
-  <section class="blk" id="pastWrap" hidden><div class="label">YOUR 21 MOVES</div><div id="past"></div></section>
+  <section class="blk" id="pastWrap" hidden><div class="label">YOUR 6 MOVES</div><div id="past"></div></section>
   <section class="blk" id="nextWrap" hidden><div class="label">COMING UP</div><div id="next" class="day-list"></div></section>
   <section class="blk" id="bumpWrap" hidden><div class="label">YOUR ADD-ONS</div><div id="bumps"></div></section>
   <section class="blk" id="appWrap" hidden>
@@ -149,7 +149,7 @@ function render() {
   if (!D.days.some(d => d.locked)) {
     $('#headline').textContent = `All ${D.days.length} moves are open`;
     $('#today').innerHTML = '';
-    if (D.start.length) { $('#startWrap').hidden = false; $('#start').innerHTML = `<details class="d" open><summary><span class="n">START</span><span>The Powerbatics Philosophy + your Day 1 Joint Check</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`; }
+    if (D.start.length) { $('#startWrap').hidden = false; $('#start').innerHTML = `<details class="d" open><summary><span class="n">START</span><span>The Powerbatics Philosophy + how to record your Day 1 numbers</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`; }
     $('#pastWrap').hidden = false; $('#past').innerHTML = D.days.map((d, i) => dayBlock(d, false)).join('');
     renderTail(); return;
   }
@@ -161,7 +161,7 @@ function render() {
   } else { $('#today').innerHTML = ''; }
   if (D.start.length) {
     $('#startWrap').hidden = false;
-    $('#start').innerHTML = `<details class="d"${today && today.day === 1 ? ' open' : ''}><summary><span class="n">START</span><span>The Powerbatics Philosophy + your Day 1 Joint Check</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`;
+    $('#start').innerHTML = `<details class="d"${today && today.day === 1 ? ' open' : ''}><summary><span class="n">START</span><span>The Powerbatics Philosophy + how to record your Day 1 numbers</span></summary><div class="body">${D.start.map(stepHtml).join('')}</div></details>`;
     // On Day 1 the diagnostic comes first: show Start here above today's drill.
     if (today && today.day === 1) $('#today').before($('#startWrap'));
   }
