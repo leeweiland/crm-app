@@ -133,6 +133,18 @@
     .sp-overlay .cal-mday { min-height: 64px; }
     .sp-overlay .cal-mev { display: none; }
   }
+  /* Search on the right of the date row (Lee, 2026-12-09): the magnifier
+     opens a box that finds bookings / sessions by name, email or phone. */
+  .sp-find { position: relative; display: flex; align-items: center; gap: 6px; }
+  .sp-find-btn { display: flex; align-items: center; justify-content: center; padding: 5px 8px !important; }
+  .sp-find-btn svg { width: 16px; height: 16px; }
+  .sp-find.open .sp-find-btn { border-color: var(--pra-blue); }
+  .sp-find input { display: none; width: 240px; padding: 6px 10px; font-size: .82rem; }
+  .sp-find.open input { display: block; }
+  .sp-find .sp-results { left: auto; right: 0; width: 380px; max-width: calc(100vw - 24px); max-height: 420px; }
+  .sp-find .sp-res-sec { padding: 6px 12px 4px; font-size: .64rem; font-weight: 700; color: var(--pra-dim); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--pra-border); }
+  .sp-find .sp-res i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  @media (max-width: 700px) { .sp-find.open input { width: min(220px, 52vw); } }
   /* Page mode (calendar.html): the same calendar, not a popup, with a lead
      search in the top bar. */
   .sp-overlay.sp-page { position: relative; inset: auto; z-index: auto; background: none; display: flex; height: 100%; }
@@ -211,6 +223,11 @@
       <span class="cal-label" id="spLabel"></span>
       <div class="cal-views">
         <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
+      </div>
+      <div class="sp-find" id="spFind">
+        <input class="pra-input" id="spFindInput" placeholder="Search name, email, phone…" autocomplete="off"/>
+        <button type="button" class="cal-btn sp-find-btn" id="spFindBtn" title="Search bookings and sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+        <div class="sp-results" id="spFindResults"></div>
       </div>
     </div>
     <div class="cal-body" id="spBody"></div>
@@ -436,6 +453,62 @@
       else if (b.dataset.d === 'delmanual') deleteManual(ev);
     });
     $('spConfirmBook').onclick = book;
+    wireFind();
+  }
+  // ── Search bookings / sessions (Lee, 2026-12-09) ─────────────────────
+  // Every calendar that's switched on, a year back and a year ahead, via
+  // Google's own search (title, description, guests: names, emails, phones).
+  let findTimer = null, findSeq = 0, findRes = [];
+  function wireFind() {
+    const wrap = $('spFind'), inp = $('spFindInput'), box = $('spFindResults');
+    const closeFind = () => { wrap.classList.remove('open'); box.classList.remove('show'); inp.value = ''; };
+    $('spFindBtn').onclick = () => {
+      if (!wrap.classList.contains('open')) { wrap.classList.add('open'); inp.focus(); return; }
+      if (inp.value.trim()) { runFind(); inp.focus(); } else closeFind();
+    };
+    inp.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(runFind, 350); });
+    inp.addEventListener('focus', () => { if (inp.value.trim() && findRes.length) box.classList.add('show'); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFind(); else if (e.key === 'Enter') { clearTimeout(findTimer); runFind(); } });
+    box.addEventListener('mousedown', (e) => { const el = e.target.closest('[data-find]'); if (el) { e.preventDefault(); goFind(findRes[+el.dataset.find]); } });
+    document.addEventListener('mousedown', (e) => { if (!e.target.closest('#spFind')) { box.classList.remove('show'); if (!inp.value.trim()) wrap.classList.remove('open'); } });
+  }
+  async function runFind() {
+    const q = $('spFindInput').value.trim(), box = $('spFindResults');
+    if (q.length < 2) { box.classList.remove('show'); return; }
+    const seq = ++findSeq;
+    box.innerHTML = '<div class="sp-res-empty">Searching…</div>'; box.classList.add('show');
+    const a = new Date(Date.now() - 365 * 864e5).toISOString(), b = new Date(Date.now() + 365 * 864e5).toISOString();
+    const lists = await Promise.all((s.whos || ['']).map(async (who) => {
+      const whoQ = !who ? '' : who.startsWith('cal:') ? `&calendar=${encodeURIComponent(who.slice(4))}` : `&userId=${encodeURIComponent(who)}`;
+      try {
+        const d = await (await apiFetch(`/api/scheduling/admin/my-calendar?start=${encodeURIComponent(a)}&end=${encodeURIComponent(b)}&q=${encodeURIComponent(q)}${whoQ}`)).json();
+        return (d.events || []).map(e => ({ ...e, owner: who, s: new Date(e.start), e: new Date(e.end) }));
+      } catch { return []; }
+    }));
+    if (seq !== findSeq) return;
+    const seen = new Set(), now = Date.now();
+    const all = lists.flat().filter(e => !seen.has(e.id) && seen.add(e.id));
+    const up = all.filter(e => +e.e >= now).sort((x, y) => x.s - y.s), past = all.filter(e => +e.e < now).sort((x, y) => y.s - x.s);
+    findRes = [...up, ...past];
+    if (!findRes.length) { box.innerHTML = '<div class="sp-res-empty">No bookings or sessions match.</div>'; return; }
+    const row = (e, i) => {
+      const p = person(e.owner);
+      const when = e.allDay ? e.s.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : `${e.s.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}, ${fmtT(e.s)}`;
+      const what = e.booking ? (e.booking.eventName || '') : /^GYM 90 MINUTE/i.test(e.title || '') ? 'Gym session' : (evTitle(e) !== e.title ? e.title : '');
+      return `<div class="sp-res" data-find="${i}"><b>${esc(evTitle(e))}</b><span class="sp-res-sub"><i style="background:${p.color}"></i>${esc(when)} · ${esc(p.name)}${what ? ' · ' + esc(what) : ''}</span></div>`;
+    };
+    box.innerHTML = (up.length ? '<div class="sp-res-sec">Upcoming</div>' + up.map((e, i) => row(e, i)).join('') : '')
+      + (past.length ? '<div class="sp-res-sec">Past</div>' + past.map((e, i) => row(e, up.length + i)).join('') : '');
+  }
+  async function goFind(ev) {
+    if (!ev) return;
+    $('spFindResults').classList.remove('show');
+    s.anchor = new Date(ev.s); s.view = 'day';
+    await loadCal(false);
+    const body = $('spBody');
+    if (!ev.allDay) body.scrollTop = Math.max(0, (ev.s.getHours() + ev.s.getMinutes() / 60 - HOUR_FROM - 1)) * (60 / SLOT_MIN) * slotPx;
+    const hit = s.events.find(e => e.id === ev.id);
+    if (hit) showDetail(hit);
   }
   function step(n) {
     s.anchor = s.view === 'month' ? new Date(s.anchor.getFullYear(), s.anchor.getMonth() + n, 1) : addD(s.anchor, (s.view === 'day' ? 1 : 7) * n);
@@ -479,7 +552,7 @@
   // localStorage so it sticks across reloads (Lee, 2026-11-28). Each person
   // gets a color; Alexis's matches her Google Calendar teal.
   const PALETTE = ['#009bff', '#f08a4b', '#d9a93b', '#7986cb', '#e67c73', '#b264d6', '#5fae4e'];
-  const WHO_KEY = 'spCalendars';
+  const WHO_KEY = 'spCalendars', SEEN_KEY = 'spCalendarsSeen';
   let staffCache = null;
   async function setupWho() {
     if (window.crmNavReady) await window.crmNavReady;
@@ -491,11 +564,19 @@
     s.people = [...(me ? [{ ...me, name: 'My calendar' }] : []), ...rest]
       // Alexis = aquamarine (goes with the gym-consult neon pink), Alfred =
       // purple (Lee, 2026-11-28 / 11-30).
-      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ec8f0', mix: .55 } : /alfred/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#7986cb' } : { ...p, color: PALETTE[i % PALETTE.length] });
+      .map((p, i) => /alexis/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#3ec8f0', mix: .55 } : /alfred/i.test(`${p.name} ${p.email || ''}`) ? { ...p, color: '#7986cb' } : /^gym sessions$/i.test(p.name || '') ? { ...p, color: '#ff4fa3', mix: .4 } : { ...p, color: PALETTE[i % PALETTE.length] });
     if (!s.people.length) s.people = [{ id: window.crmMe?.id || '', name: 'My calendar', kind: 'user', color: PALETTE[0] }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem(WHO_KEY) || 'null'); } catch {}
     let whos = (Array.isArray(saved) ? saved : []).filter(id => s.people.some(p => p.id === id));
     if (!whos.length) whos = [s.people[0].id];
+    // A calendar that starts on (Gym Sessions) is switched on the first time
+    // this device sees it; after that it's whatever was ticked.
+    let seen = []; try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch {}
+    const fresh = s.people.filter(p => p.defaultOn && !seen.includes(p.id));
+    if (fresh.length) {
+      whos = s.people.map(p => p.id).filter(id => whos.includes(id) || fresh.some(f => f.id === id));
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map(f => f.id)])); localStorage.setItem(WHO_KEY, JSON.stringify(whos)); } catch {}
+    }
     if (s.forceWho && s.people.some(p => p.id === s.forceWho) && !whos.includes(s.forceWho)) whos = [...whos, s.forceWho];
     s.whos = whos;
     s.bookOn = s.forceWho && whos.includes(s.forceWho) ? s.forceWho : whos[0];
@@ -688,8 +769,12 @@
     const allDayHtml = (c) => s.events.filter(e => e.allDay && e.s < addD(c.d, 1) && e.e > c.d && onCol(e, c)).map(e => `<div class="cal-allday" data-ev="${s.events.indexOf(e)}" style="cursor:pointer">${esc(e.title)}</div>`).join('');
     const head = `<div class="cal-head" style="grid-template-columns:${cols}"><div></div>` + colsList.map(c => {
       if (c.who) { const pp = person(c.who); return `<div class="cal-whohead" title="${esc(pp.name)}"><i style="background:${pp.color}"></i>${esc(pp.name)}${allDayHtml(c)}</div>`; }
+      if (s.view === 'day') return `<div class="cal-dayhead">${allDayHtml(c)}</div>`;
       return `<div class="cal-dayhead${sameDay(c.d, today) ? ' today' : ''}">${c.d.toLocaleDateString([], { weekday: 'short' })}<b>${c.d.getDate()}</b>${allDayHtml(c)}</div>`;
     }).join('') + '</div>';
+    // Day view: the date row already says "Tuesday, December 8", so the
+    // sticky head only shows when there are all-day events.
+    const headOut = s.view === 'day' && !/cal-allday/.test(head) ? '' : head;
     let grid = `<div class="cal-grid" style="grid-template-columns:${cols}"><div>`;
     for (let h = HOUR_FROM; h < HOUR_TO; h++) grid += `<div class="cal-time">${h === HOUR_FROM ? '' : new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>`;
     grid += '</div>';
@@ -733,7 +818,7 @@
       if (sameDay(d, today) && today > dayFrom && today < dayTo) grid += `<div class="cal-now" style="top:${topCss(today - dayFrom)}"></div>`;
       grid += '</div>';
     }
-    body.innerHTML = head + grid + '</div>';
+    body.innerHTML = headOut + grid + '</div>';
     // Opening on a range that holds today lands on the current time (an hour
     // of context above it) instead of 8am; other weeks/days still open at 8am.
     if (scrollToMorning) {
@@ -772,7 +857,7 @@
     box.classList.add('show');
   }
   const fmtWhen = (a, b) => `${a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtT(a)}${b ? ' – ' + fmtT(b) : ''}`;
-  const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : e.title;
+  const evTitle = (e) => e.booking ? (`${e.booking.first} ${e.booking.last}`.trim() || e.booking.email || 'Booking') : String(e.title || '').replace(/^GYM 90 MINUTE TRAINING BLOCK\s*[—–-]\s*/i, '') || e.title;
   // Google's own event color when one is set (border = gym pink / online green for CRM bookings).
   const mixHex = (hex, t) => { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return hex; const base = [17, 19, 24]; const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, k) => Math.round(base[k] + (v - base[k]) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
   // Pink edge = gym consults only (gym bookings, or a Google event called

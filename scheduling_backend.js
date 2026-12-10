@@ -2108,7 +2108,16 @@ export async function handleSchedulingRequest(req, res, url) {
   // view + manual events only; bookings always go on a CRM user.
   const EXTRA_CALS_FILE = "crm_staff_calendars_extra.json";
   const STAFF_DOMAIN = /@pacificrimathletics\.com$/i;
-  function extraCalendars() { const l = readJson(EXTRA_CALS_FILE, null); return Array.isArray(l) ? l : [{ email: "alfred@pacificrimathletics.com", name: "Alfred Muros" }]; }
+  // Gym Sessions (Lee, 2026-12-09): the chat-app books students' gym sessions
+  // on the "* GYM 90 MINUTE TRAINING BLOCK" group calendar (chat-app Admin >
+  // Appointments gymCalendarId), not on a person's calendar, so it's always
+  // listed here and starts switched on (defaultOn).
+  const GYM_SESSIONS_CAL = { email: "pacificrimathletics.com_uue4u6hu0ht9ngvh4d5mtob588@group.calendar.google.com", name: "Gym Sessions", defaultOn: true };
+  function extraCalendars() {
+    const l = readJson(EXTRA_CALS_FILE, null);
+    const list = Array.isArray(l) ? l.filter(c => c.email !== GYM_SESSIONS_CAL.email) : [{ email: "alfred@pacificrimathletics.com", name: "Alfred Muros" }];
+    return [...list, GYM_SESSIONS_CAL];
+  }
   function extraCalendarPerson(email) {
     const e = String(email || "").toLowerCase().replace(/^cal:/, "");
     const x = extraCalendars().find(c => c.email.toLowerCase() === e);
@@ -2127,7 +2136,7 @@ export async function handleSchedulingRequest(req, res, url) {
   if (p === "/api/scheduling/admin/staff-calendars" && req.method === "GET") {
     const users = readJson(USERS_FILE, []).filter(u => !u.archived && (u.calendarEmail || u.email) && !/bridge/i.test(u.id));
     const people = users.map(u => ({ id: u.id, name: `${u.first || ""} ${u.last || ""}`.trim() || u.email, email: u.calendarEmail || u.email, kind: "user" }))
-      .concat(extraCalendars().map(c => ({ id: "cal:" + c.email, name: c.name || c.email, email: c.email, kind: "extra" })));
+      .concat(extraCalendars().map(c => ({ id: "cal:" + c.email, name: c.name || c.email, email: c.email, kind: "extra", ...(c.defaultOn ? { defaultOn: true } : {}) })));
     return sendJson(res, 200, { people, meId: me.id });
   }
   if (p === "/api/scheduling/admin/staff-calendars" && req.method === "POST") {
@@ -2140,14 +2149,14 @@ export async function handleSchedulingRequest(req, res, url) {
       const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(e)}/events?${q}`, { headers: { Authorization: `Bearer ${accessToken}` } });
       if (!r.ok) return sendJson(res, 400, { error: "That calendar isn't shared with the PRA calendar account" });
     } catch (err) { return sendJson(res, 502, { error: err.message }); }
-    const list = extraCalendars().filter(c => c.email.toLowerCase() !== e);
+    const list = extraCalendars().filter(c => c.email.toLowerCase() !== e && c.email !== GYM_SESSIONS_CAL.email);
     list.push({ email: e, name: String(name || "").trim().slice(0, 60) || e });
     writeJson(EXTRA_CALS_FILE, list);
     return sendJson(res, 200, { ok: true, id: "cal:" + e });
   }
   if (p === "/api/scheduling/admin/staff-calendars" && req.method === "DELETE") {
     const e = String(url.searchParams.get("email") || "").toLowerCase().replace(/^cal:/, "");
-    writeJson(EXTRA_CALS_FILE, extraCalendars().filter(c => c.email.toLowerCase() !== e));
+    writeJson(EXTRA_CALS_FILE, extraCalendars().filter(c => c.email.toLowerCase() !== e && c.email !== GYM_SESSIONS_CAL.email));
     return sendJson(res, 200, { ok: true });
   }
   // A plain event on a staff calendar (no lead, no notifications). Tagged
@@ -2214,6 +2223,10 @@ export async function handleSchedulingRequest(req, res, url) {
     try {
       const accessToken = await getCalendarAccessToken();
       const q = new URLSearchParams({ timeMin: new Date(timeMin).toISOString(), timeMax: new Date(timeMax).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "500" });
+      // ?q= = the calendar's search bar: Google's own free-text match on the
+      // title, description, location and guests (names, emails, phones).
+      const qText = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+      if (qText) q.set("q", qText);
       const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${q}`, { headers: { Authorization: `Bearer ${accessToken}` } });
       const d = await r.json();
       if (r.ok) {
@@ -2227,6 +2240,7 @@ export async function handleSchedulingRequest(req, res, url) {
         attachBookingsToEvents(events, who.id, calendarId);
         return sendJson(res, 200, { calendarId, mode: "events", events });
       }
+      if (qText) return sendJson(res, 200, { calendarId, mode: "busy", events: [] });
       const busy = await fetchFreeBusy(new Date(timeMin).toISOString(), new Date(timeMax).toISOString(), calendarId);
       return sendJson(res, 200, { calendarId, mode: "busy", events: busy.map((b, i) => ({ id: "busy" + i, title: "Busy", allDay: false, start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })) });
     } catch (e) {
