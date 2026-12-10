@@ -549,11 +549,23 @@
     function fitComposeBody() {
       const ta = cq('#composeBody');
       if (!ta) return;
-      ta.style.height = 'auto';
+      // Measured on an off-screen copy: collapsing the real box to 'auto'
+      // on every key made the page and the cursor jump on phones (Lee,
+      // 2026-12-10: pressing space hid where he was typing).
       const cs = getComputedStyle(ta);
+      let m = document.getElementById('composeBodyMeasure');
+      if (!m) { m = document.createElement('textarea'); m.id = 'composeBodyMeasure'; m.setAttribute('aria-hidden', 'true'); m.tabIndex = -1; m.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;height:0;min-height:0;max-height:none;overflow:hidden;'; document.body.appendChild(m); }
+      for (const k of ['boxSizing', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingBottom', 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth', 'borderTopWidth', 'borderBottomWidth', 'whiteSpace', 'wordBreak', 'overflowWrap', 'tabSize']) m.style[k] = cs[k];
+      m.style.width = ta.getBoundingClientRect().width + 'px';
+      m.value = ta.value;
       const oneLine = (parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
       // Never shorter than one full line (Android's WebView can under-report scrollHeight).
-      ta.style.height = Math.max(ta.scrollHeight + 2, oneLine) + 'px';
+      const h = Math.max(m.scrollHeight + 2, oneLine) + 'px';
+      if (ta.style.height !== h) {
+        const st = ta.scrollTop;
+        ta.style.height = h;
+        ta.scrollTop = st;
+      }
       updateSmsCounter();
     }
     // SMS tab character counter (toolbar, right of Summary). Plain GSM text
