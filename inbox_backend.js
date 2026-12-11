@@ -31,6 +31,7 @@ import * as mdb from "./messages_db.js";
 import { MESSAGES_PG } from "./messages_db.js";
 import { sendEmail, reconstructEmailBody } from "./email_backend.js";
 import { sendSms } from "./sms_backend.js";
+import { fitSms } from "./sms_fit.js";
 import { CONVERSATION_META_FILE, getConvoMeta, getConvoMetaMap, setConvoMeta } from "./conversation_meta.js";
 import {
   getContactMessages, getSourceMessages, appendContactMessage, updateContactMessagesByIds, deleteContactMessageFile,
@@ -107,8 +108,16 @@ async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sen
   }
   if (channel === "sms") {
     if (!contact.phone) return { ok: false, status: 400, reason: "This contact has no phone number" };
-    const result = await sendSms({ to: contact.phone, body, contactId: contact.id, sourceType: "inbox", sourceId: sender.id, mediaUrl });
-    return result.ok ? { ok: true } : { ok: false, status: 502, reason: result.reason || "Send failed" };
+    // A picture message (MMS) takes 1,600 chars with emoji, so it goes as typed.
+    // A plain text gets look-alike characters made plain and, if it is still
+    // over 10 segments, goes as several texts in order (sms_fit.js).
+    const parts = mediaUrl ? [body] : fitSms(body);
+    for (let i = 0; i < parts.length; i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500)); // keep them arriving in order
+      const result = await sendSms({ to: contact.phone, body: parts[i], contactId: contact.id, sourceType: "inbox", sourceId: sender.id, mediaUrl: i ? undefined : mediaUrl });
+      if (!result.ok) return { ok: false, status: 502, reason: result.reason || "Send failed" };
+    }
+    return { ok: true };
   }
   return { ok: false, status: 400, reason: "channel must be 'email' or 'sms'" };
 }
