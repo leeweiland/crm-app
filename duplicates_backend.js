@@ -8,6 +8,7 @@ import { CONVERSATION_META_FILE } from "./conversation_meta.js";
 import { PAGE_VISITS_FILE, claimVisitorHistory } from "./tracking_backend.js";
 import { recomputeConversationSummary, removeConversationSummary } from "./message_index.js";
 import { syncContactFields, getContactByIdFast, getContactsByIdsFast } from "./sqlite_inbox.js";
+import { listEnrollments, saveEnrollments } from "./automation_enrollments_db.js";
 
 export const POSSIBLE_DUPLICATES_FILE = "crm_possible_duplicates.json";
 
@@ -181,6 +182,11 @@ export function runScheduledDuplicateScan() {
 // message/call/task CONTENT -- only which contact they're attributed to --
 // so nothing about the underlying history is lost, just consolidated onto
 // one contact.
+const MERGE_CONTACT_ID_FILES = [
+  "crm_flow_runs.json", "crm_bookings.json", "crm_workflow_enrollments.json",
+  "crm_challenge_orders.json", "crm_challenge_leads.json",
+  ...["crm_hca", "crm_bsp", "crm_ss"].flatMap(p => [`${p}_orders.json`, `${p}_leads.json`]),
+];
 export function mergeContacts(keepId, mergeId) {
   const keepExists = getContactById(keepId);
   const merge = getContactById(mergeId);
@@ -189,6 +195,16 @@ export function mergeContacts(keepId, mergeId) {
   const keep = updateContactByField("id", keepId, (keep) => {
     if (!keep.email && merge.email) keep.email = merge.email;
     if (!keep.phone && merge.phone) keep.phone = merge.phone;
+    // The losing record's email/phone stay findable as alts (inbound mail,
+    // checkouts and forms from either address land on the kept contact).
+    const low = (x) => String(x || "").trim().toLowerCase();
+    const digits = (x) => String(x || "").replace(/\D/g, "").slice(-10);
+    for (const e of [merge.email, ...(merge.altEmails || [])]) {
+      if (e && low(e) !== low(keep.email) && !(keep.altEmails || []).some(a => low(a) === low(e))) keep.altEmails = [...(keep.altEmails || []), low(e)];
+    }
+    for (const ph of [merge.phone, ...(merge.altPhones || [])]) {
+      if (digits(ph) && digits(ph) !== digits(keep.phone) && !(keep.altPhones || []).some(a => digits(a) === digits(ph))) keep.altPhones = [...(keep.altPhones || []), ph];
+    }
     keep.customFields = { ...merge.customFields, ...keep.customFields };
     keep.tags = [...new Set([...(keep.tags || []), ...(merge.tags || [])])];
     keep.listIds = [...new Set([...(keep.listIds || []), ...(merge.listIds || [])])];
@@ -210,6 +226,18 @@ export function mergeContacts(keepId, mergeId) {
   updateAllJsonArrayRecordsByField(CALLS_FILE, "contactId", mergeId, c => { c.contactId = keepId; return c; });
   updateAllJsonArrayRecordsByField(TASKS_FILE, "contactId", mergeId, t => { t.contactId = keepId; return t; });
   updateAllJsonArrayRecordsByField(PAGE_VISITS_FILE, "contactId", mergeId, v => { v.contactId = keepId; return v; });
+  // Running flows, workflow/automation enrollments, bookings and funnel
+  // orders follow the contact too -- otherwise a merged buyer's next
+  // protocol email step finds no contact and their order drops off the
+  // Low Ticket tab.
+  for (const file of MERGE_CONTACT_ID_FILES) {
+    try { updateAllJsonArrayRecordsByField(file, "contactId", mergeId, r => { r.contactId = keepId; return r; }); }
+    catch (e) { console.error(`[merge] ${file}:`, e.message); }
+  }
+  try {
+    const moved = listEnrollments({ contactId: mergeId }).map(e => ({ ...e, contactId: keepId }));
+    if (moved.length) saveEnrollments(moved);
+  } catch (e) { console.error("[merge] automation enrollments:", e.message); }
 
   // Keep whichever conversation meta (pin/star/done/archived) already
   // exists for the surviving contact; the losing one's meta row (if any)

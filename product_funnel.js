@@ -23,7 +23,7 @@ import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { findContactMatchDb, createContact, updateContactById, getContactById } from "./contacts_db.js";
+import { findBuyerContact, withAltEmail, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
@@ -216,12 +216,12 @@ export function createProductFunnel(cfg) {
 
   // ── Contact ──
   function attachToContact(order) {
-    let contact = findContactMatchDb(order.email, order.phone || "");
+    let contact = findBuyerContact(order.email, order.phone || "");
     const line = `${order.test ? "TEST order (no payment) " : "Paid "}$${money(order.total)} ${order.paidAt.slice(0, 10)}${order.bumps.length ? ` + ${order.bumps.join(", ")}` : ""} (order ${order.id.slice(0, 8)})`;
     if (contact) {
       const prev = String(contact.customFields?.[cfg.field] || "");
       const val = prev.includes(order.id.slice(0, 8)) ? prev : (prev ? `${prev}; ${line}` : line);
-      syncContact(updateContactById(contact.id, c => ({ ...c, first: c.first || order.first, last: c.last || order.last, phone: c.phone || order.phone || "", customFields: { ...(c.customFields || {}), [cfg.field]: val }, updatedAt: new Date().toISOString() })));
+      syncContact(updateContactById(contact.id, c => ({ ...withAltEmail(c, order.email), first: c.first || order.first, last: c.last || order.last, phone: c.phone || order.phone || "", customFields: { ...(c.customFields || {}), [cfg.field]: val }, updatedAt: new Date().toISOString() })));
       return contact.id;
     }
     contact = {
@@ -238,10 +238,11 @@ export function createProductFunnel(cfg) {
     return contact.id;
   }
   function attachLeadContact(lead) {
-    const existing = findContactMatchDb(lead.email, "");
+    const existing = findBuyerContact(lead.email, lead.phone || "");
     if (existing) {
       // Fill only what the contact is missing, so texts can reach them and names don't mix up.
-      if ((lead.phone && !existing.phone) || (lead.last && !existing.last)) syncContact(updateContactById(existing.id, c => ({ ...c, phone: c.phone || lead.phone || "", last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
+      // A phone match with a new email keeps that email as an alt email.
+      if ((lead.phone && !existing.phone) || (lead.last && !existing.last) || withAltEmail(existing, lead.email) !== existing) syncContact(updateContactById(existing.id, c => ({ ...withAltEmail(c, lead.email), phone: c.phone || lead.phone || "", last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
       return existing.id;
     }
     const contact = {

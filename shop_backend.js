@@ -20,7 +20,7 @@
 import { randomBytes } from "crypto";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { findContactMatchDb, createContact, updateContactById } from "./contacts_db.js";
+import { findBuyerContact, withAltEmail, createContact, updateContactById } from "./contacts_db.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { logMessage } from "./message_log.js";
@@ -54,10 +54,10 @@ function syncContact(updated) {
   try { syncContactFields(updated.id, updated); } catch (e) { console.error(TAG, "contact sqlite sync failed:", e.message); }
 }
 function matchOrCreateContact({ email, first, last, phone }, note) {
-  const existing = findContactMatchDb(email, "");
+  const existing = findBuyerContact(email, phone || "");
   if (existing) {
-    if ((phone && !existing.phone) || (last && !existing.last) || (first && !existing.first)) {
-      syncContact(updateContactById(existing.id, c => ({ ...c, first: c.first || first || "", phone: c.phone || phone || "", last: c.last || last || "", updatedAt: new Date().toISOString() })));
+    if ((phone && !existing.phone) || (last && !existing.last) || (first && !existing.first) || withAltEmail(existing, email) !== existing) {
+      syncContact(updateContactById(existing.id, c => ({ ...withAltEmail(c, email), first: c.first || first || "", phone: c.phone || phone || "", last: c.last || last || "", updatedAt: new Date().toISOString() })));
     }
     return existing.id;
   }

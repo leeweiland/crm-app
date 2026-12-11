@@ -456,6 +456,25 @@ export function findContactMatchDb(email, phone) {
   }
   return null;
 }
+// Checkout/shop buyer lookup: the contact with this email first, else the
+// one with this phone (10+ digits). Email first so a family member with
+// their own email isn't folded into the parent who shares the phone; the
+// phone fallback stops a second email from making a duplicate (Jeremy Tio,
+// 2026-12-08: bought with a new address, same phone -> second contact).
+export function findBuyerContact(email, phone) {
+  const byEmail = String(email || "").trim() ? findContactMatchDb(email, "") : null;
+  if (byEmail) return byEmail;
+  return lastTen(phone).length === 10 ? findContactMatchDb("", phone) : null;
+}
+// Updater piece: the contact with `email` added to altEmails when it's not
+// already its main or an alt email (a buyer matched by phone), so inbound
+// mail and later lookups from that address land on the same contact.
+export function withAltEmail(c, email) {
+  const e = lower(String(email || "").trim());
+  if (!e || lower(c.email) === e || (c.altEmails || []).some(a => lower(a) === e)) return c;
+  if (!c.email) return { ...c, email: e };
+  return { ...c, altEmails: [...(c.altEmails || []), e] };
+}
 // True when ANY contact matching this email or phone (same identity rule
 // as findContactMatchDb, not just the oldest match) has the given status.
 // The booking page's blacklist check (Lee, 2026-12-08): a blacklisted
