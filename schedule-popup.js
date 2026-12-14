@@ -34,12 +34,15 @@
   .sp-bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
   .sp-title { flex: 1; min-width: 0; font-weight: 700; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sp-sub { display: block; font-size: .72rem; color: var(--pra-dim); font-weight: 500; }
-  .sp-overlay .cal-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px 10px; border-bottom: 1px solid var(--pra-border); flex-wrap: wrap; }
+  /* Two rows (Lee, 2026-12-14): every option on one row, then the date centered between its arrows. */
+  .sp-overlay .cal-bar { display: flex; flex-direction: column; gap: 6px; padding: 6px 14px 6px; border-bottom: 1px solid var(--pra-border); }
+  .sp-overlay .cal-row1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sp-overlay:not(.sp-page) .cal-row1 { flex-wrap: wrap; }
   .sp-overlay .cal-bar select { width: auto; max-width: 230px; font-size: .78rem; padding: 6px 8px; }
   .sp-overlay .cal-nav { display: flex; gap: 4px; }
   .sp-overlay .cal-btn { background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: var(--pra-white); border-radius: 8px; padding: 5px 10px; font: 700 .8rem var(--font-primary); cursor: pointer; min-width: 32px; }
   .sp-overlay .cal-btn:hover { border-color: var(--pra-blue); }
-  .sp-overlay .cal-label { font-weight: 700; font-size: .95rem; flex: 1; min-width: 140px; }
+  .sp-overlay .cal-label { font-weight: 700; font-size: .95rem; min-width: 0; text-align: center; }
   .sp-overlay .cal-views { display: flex; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 9px; padding: 2px; }
   .sp-overlay .cal-view { background: none; border: 0; color: var(--pra-dim); font: 700 .78rem var(--font-primary); padding: 5px 12px; border-radius: 7px; cursor: pointer; }
   .sp-overlay .cal-view.on { background: var(--pra-blue); color: #fff; }
@@ -126,16 +129,19 @@
     .sp-bar { padding: 10px 10px 4px; gap: 8px; }
     .sp-title { font-size: .95rem; }
     .sp-close { width: 28px; height: 28px; font-size: .95rem; }
-    .sp-overlay .cal-bar { gap: 6px; padding: 6px 10px 8px; }
+    .sp-overlay .cal-bar { gap: 6px; padding: 6px 10px 6px; }
+    .sp-overlay .cal-row1 { gap: 6px; }
     .sp-overlay .cal-bar select { max-width: 32%; font-size: .72rem; padding: 5px 6px; }
     .sp-who { max-width: 32%; } .sp-who-btn { max-width: 100%; font-size: .72rem !important; }
-    .sp-overlay .cal-label { order: 9; flex-basis: 100%; font-size: .85rem; }
+    .sp-overlay .cal-label { font-size: .9rem; }
     .sp-overlay .cal-mday { min-height: 64px; }
     .sp-overlay .cal-mev { display: none; }
   }
   /* Search on the right of the date row (Lee, 2026-12-09): the magnifier
      opens a box that finds bookings / sessions by name, email or phone. */
-  .sp-overlay .cal-daterow { flex: 1; min-width: 140px; display: flex; align-items: center; gap: 8px; }
+  .sp-overlay .cal-daterow { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .sp-overlay .cal-arrow { flex: none; border: 0; background: none; font-size: 1.3rem; line-height: 1; padding: 2px 10px; color: var(--pra-white); }
+  .sp-overlay .cal-arrow:hover { color: var(--pra-blue); }
   .sp-overlay .cal-daterow .cal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sp-find { position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto; }
   .sp-find-btn { display: flex; align-items: center; justify-content: center; padding: 5px 8px !important; }
@@ -146,7 +152,8 @@
   .sp-find .sp-results { left: auto; right: 0; width: 380px; max-width: calc(100vw - 24px); max-height: 420px; }
   .sp-find .sp-res-sec { padding: 6px 12px 4px; font-size: .64rem; font-weight: 700; color: var(--pra-dim); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--pra-border); }
   .sp-find .sp-res i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-  @media (max-width: 700px) { .sp-overlay .cal-daterow { order: 9; flex-basis: 100%; } .sp-overlay .cal-daterow .cal-label { flex: 1; order: 0; flex-basis: auto; } .sp-find.open input { width: min(220px, 52vw); } }
+  /* Phones: an open search takes the options row's room. */
+  @media (max-width: 700px) { .sp-overlay .cal-row1:has(.sp-find.open) > :not(.sp-find) { display: none; } .sp-find.open { flex: 1; } .sp-find.open input { flex: 1; width: auto; min-width: 0; } }
   /* Page mode (calendar.html): the same calendar, not a popup, with a lead
      search in the top bar. */
   .sp-overlay.sp-page { position: relative; inset: auto; z-index: auto; background: none; display: flex; height: 100%; }
@@ -187,8 +194,6 @@
     .sp-overlay .cal-time { font-size: .6rem; padding-right: 5px; white-space: nowrap; }
     .sp-overlay .cal-ev { left: 1px; right: 2px; padding: 3px 5px; }
     .sp-overlay .cal-body { scrollbar-width: none; }
-    /* No back/forward arrows on phones -- swipe left/right changes the day (Lee, 2026-12-14). */
-    .sp-overlay .cal-nav { display: none; }
     .sp-overlay .cal-body::-webkit-scrollbar { display: none; }
   }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
@@ -223,23 +228,24 @@
       <button type="button" class="sp-close" id="spClose" title="Close">&times;</button>
     </div>
     <div class="cal-bar">
+      <div class="cal-row1">
       <div class="sp-who" id="spWhoWrap"><button type="button" class="cal-btn sp-who-btn" id="spWhoBtn" title="Which calendars to show">My calendar &#9662;</button><div class="sp-who-menu" id="spWhoMenu"></div></div>
       <select class="pra-select" id="spCal" title="Which booking calendar"></select>
       <select class="pra-select" id="spDur">
         <option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option>
       </select>
-      <div class="cal-nav">
-        <button type="button" class="cal-btn" id="spPrev" title="Back">&#8249;</button>
-        <button type="button" class="cal-btn" id="spNext" title="Forward">&#8250;</button>
-      </div>
-      <div class="cal-daterow"><span class="cal-label" id="spLabel"></span>
-      <div class="sp-find" id="spFind">
+      <div class="cal-views">
+        <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
+        <div class="sp-find" id="spFind">
         <input class="pra-input" id="spFindInput" placeholder="Search name, email, phone…" autocomplete="off"/>
         <button type="button" class="cal-btn sp-find-btn" id="spFindBtn" title="Search bookings and sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         <div class="sp-results" id="spFindResults"></div>
-      </div></div>
-      <div class="cal-views">
-        <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
+      </div>
+      </div>
+      <div class="cal-daterow">
+        <button type="button" class="cal-btn cal-arrow" id="spPrev" title="Back">&#8249;</button>
+        <span class="cal-label" id="spLabel" title="Back to today"></span>
+        <button type="button" class="cal-btn cal-arrow" id="spNext" title="Forward">&#8250;</button>
       </div>
     </div>
     <div class="cal-body" id="spBody"></div>
