@@ -179,6 +179,13 @@
     .sp-overlay .cal-ev .tm2, .sp-overlay .cal-ev.one .tm { display: none; }
     .sp-overlay .cal-ev-acts { top: auto; bottom: 3px; right: 3px; }
     .sp-overlay .cal-ev-in.has-acts { padding-right: 0; }
+    /* More room for events on phones (Lee, 2026-12-14, vs Google Calendar):
+       slim time column, chips run to the column edges, no scrollbar. */
+    .sp-overlay { --sp-gutter: 40px; }
+    .sp-overlay .cal-time { font-size: .6rem; padding-right: 5px; white-space: nowrap; }
+    .sp-overlay .cal-ev { left: 1px; right: 2px; padding: 3px 5px; }
+    .sp-overlay .cal-body { scrollbar-width: none; }
+    .sp-overlay .cal-body::-webkit-scrollbar { display: none; }
   }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
   .sp-search input { width: 100%; padding: 8px 34px 8px 12px; font-size: .86rem; }
@@ -766,7 +773,7 @@
     const perPerson = false;
     const colsList = perPerson ? s.whos.map(w => ({ d: a, who: w })) : days.map(d => ({ d, who: null }));
     const onCol = (e, c) => !c.who || e.owner === c.who || (e.also || []).includes(c.who);
-    const cols = `56px repeat(${colsList.length}, minmax(0, 1fr))`;
+    const cols = `var(--sp-gutter, 56px) repeat(${colsList.length}, minmax(0, 1fr))`;
     const slotsPerDay = (HOUR_TO - HOUR_FROM) * 60 / SLOT_MIN;
     const allDayHtml = (c) => s.events.filter(e => e.allDay && e.s < addD(c.d, 1) && e.e > c.d && onCol(e, c)).map(e => `<div class="cal-allday" data-ev="${s.events.indexOf(e)}" style="cursor:pointer">${esc(e.title)}</div>`).join('');
     const head = `<div class="cal-head" style="grid-template-columns:${cols}"><div></div>` + colsList.map(c => {

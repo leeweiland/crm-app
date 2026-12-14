@@ -15,6 +15,12 @@
   #calHost { flex: 1; min-height: 0; }
   @media (max-width: 900px) { .cal-page-head .pra-h1 { font-size: 1.4rem; margin-bottom: 8px !important; } }
   html.pra-app .cal-page-head .pra-h1 { display: none; }
+  /* Phones: the calendar runs edge to edge, no card frame (Lee, 2026-12-14). */
+  @media (max-width: 900px) {
+    .app-main { padding-left: 0 !important; padding-right: 0 !important; padding-bottom: 0 !important; }
+    .cal-page-head { padding: 0 12px; }
+    #calHost .sp-sheet { border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
+  }
   /* Chat panel from an event's Email / SMS (same as Logs). */
   .lg-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
   .lg-overlay.show { display: flex; }
