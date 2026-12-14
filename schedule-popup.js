@@ -187,10 +187,8 @@
     .sp-overlay .cal-time { font-size: .6rem; padding-right: 5px; white-space: nowrap; }
     .sp-overlay .cal-ev { left: 1px; right: 2px; padding: 3px 5px; }
     .sp-overlay .cal-body { scrollbar-width: none; }
-    /* Page mode: scrolling down slides the picker bar away, scrolling up
-       brings it back (Lee, 2026-12-14). */
-    .sp-page .cal-bar { max-height: 240px; transition: max-height .2s ease, padding .2s ease, opacity .15s ease; }
-    .sp-page .sp-sheet.bar-hidden .cal-bar { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; overflow: hidden; border-bottom-width: 0; }
+    /* No back/forward arrows on phones -- swipe left/right changes the day (Lee, 2026-12-14). */
+    .sp-overlay .cal-nav { display: none; }
     .sp-overlay .cal-body::-webkit-scrollbar { display: none; }
   }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
@@ -640,21 +638,6 @@
     s.view = window.innerWidth < 700 ? 'day' : 'week';
     s.anchor = new Date();
     loadCal(true);
-    // Phones: scroll down hides the picker bar, scroll up shows it again.
-    const body = $('spBody'), sheet = body.closest('.sp-sheet');
-    // Only a finger/wheel scroll counts -- the calendar's own jump to "now"
-    // on load or a day change must not hide the bar. A tap resets it.
-    let lastY = 0, userScroll = false;
-    for (const ev of ['touchstart', 'wheel']) body.addEventListener(ev, () => { userScroll = true; }, { passive: true });
-    sheet.addEventListener('click', () => { userScroll = false; }, true);
-    body.addEventListener('scroll', () => {
-      if (window.innerWidth >= 700) { sheet.classList.remove('bar-hidden'); return; }
-      const y = body.scrollTop;
-      if (!userScroll) { lastY = y; return; }
-      if (y > lastY + 6 && y > 30) sheet.classList.add('bar-hidden');
-      else if (y < lastY - 6 || y <= 0) sheet.classList.remove('bar-hidden');
-      if (Math.abs(y - lastY) > 6 || y <= 0) lastY = y;
-    }, { passive: true });
   }
   let searchTimer = null, searchSeq = 0, results = [], resIdx = -1;
   function wireSearch() {
