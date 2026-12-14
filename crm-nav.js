@@ -125,14 +125,9 @@ window.crmNavReady = (async function () {
   // Calendar (the Logs scheduler on its own page) goes with Logs access.
   const canSee = (href) => !allowedHrefs || allowedHrefs.has(href) || (href === "/calendar.html" && allowedHrefs.has("/logs.html"));
   let visibleItems = NAV_ITEMS.filter(item => canSee(item.href));
-  // PRA Inbox Android app (see crmAppMode below): the menu holds only the
-  // Inbox (plus Log out), and any other page bounces back to it. Contact
-  // detail pages stay reachable from a thread's "Open Full Page".
-  if (window.crmAppMode) {
-    // Logs too (Lee, 2026-11-27), if this user's role may see it.
-    visibleItems = [{ href: "/inbox.html", label: "Inbox" }, ...(canSee("/logs.html") ? [{ href: "/logs.html", label: "Logs" }, { href: "/calendar.html", label: "Calendar" }] : [])];
-    if (!["/inbox.html", "/logs.html", "/calendar.html", "/contact-detail.html", "/summary-image.html"].includes(location.pathname)) { location.href = "/inbox.html"; return; }
-  }
+  // PRA Inbox Android app: the same menu as the CRM in a browser (every page
+  // this user's role may see) -- Lee, 2026-12-14. It used to hold only
+  // Inbox / Logs / Calendar and bounce every other page back to the Inbox.
   // A logo replaces the text wordmark entirely rather than sitting next to
   // it -- matches how the booking page's branding works (logo present hides
   // the brand-name line there too).
