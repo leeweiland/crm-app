@@ -228,6 +228,16 @@ createServer(async (req, res) => {
   res.on("finish", () => _inFlightRequests.delete(reqId));
   res.on("close", () => _inFlightRequests.delete(reqId));
 
+  // PRA Inbox Android app (com.pacificrimathletics.inbox): CRM page links
+  // (*.html) open in the app instead of the browser (Lee, 2026-12-14).
+  // Play app signing key + the upload key (direct APKs).
+  if (url.pathname === "/.well-known/assetlinks.json") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" });
+    res.end(JSON.stringify([{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.pacificrimathletics.inbox",
+      sha256_cert_fingerprints: ["20:A5:00:22:50:A6:E2:B1:11:AC:F2:E2:06:7D:72:72:9E:C9:BD:15:2C:16:6E:73:D3:A3:5F:59:84:B5:55:21", "BA:47:A6:EA:08:84:27:DF:80:D7:18:FE:80:D9:AF:5B:D8:07:80:85:DB:78:64:3D:3B:C0:C5:33:55:9C:EB:F2"] } }]));
+    return;
+  }
+
   // Feature modules each own their own /api/* route group and return true
   // once they've handled a request — server.js is just the dispatch chain
   // plus the static-file fallback below. Adding a feature (Phase 2+) means
