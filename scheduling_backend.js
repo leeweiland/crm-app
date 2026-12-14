@@ -2387,9 +2387,13 @@ export async function handleSchedulingRequest(req, res, url) {
     const users = readJson(USERS_FILE, []);
     const hostOf = (b) => {
       const et = eventTypes.find(e => e.id === b.eventTypeId);
-      const email = String(b.calendarId || (et ? resolveCalendarForEventType(et)?.email : "") || "").toLowerCase();
+      // Public bookings store calendarId "primary" -- use the calendar's own email then.
+      const raw = String(b.calendarId || "");
+      const email = (raw.includes("@") ? raw : String((et ? resolveCalendarForEventType(et)?.email : "") || "")).toLowerCase();
       const u = email && users.find(x => String(x.calendarEmail || x.email || "").toLowerCase() === email || String(x.email || "").toLowerCase() === email);
-      return u ? (u.first || "").trim() || null : null;
+      if (u && (u.first || "").trim()) return u.first.trim();
+      const named = String(et?.name || "").match(/\((\w+) Calendar\)/i); // "3 GYM BOOKING (Lee Calendar)"
+      return named ? named[1] : null;
     };
     const withEventType = bookings.map(b => ({ ...b, host: hostOf(b), eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
     return sendJson(res, 200, { bookings: withEventType });
