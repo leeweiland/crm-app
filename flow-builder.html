@@ -1968,7 +1968,7 @@ function openStepConfigModal(step, isNew) {
       <div class="field-row">
         <div class="field"><label class="pra-label">Type</label><div class="token-input-wrap">${tokenEditorHtml(c.programType || '', { placeholder: 'ONLINE or GYM', attrs: 'id="cfgProgramType"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
         <div class="field"><label class="pra-label">Status</label><select class="pra-select" id="cfgAucStatus">${statusOptions}</select>
-          <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;text-transform:none;font-weight:400;letter-spacing:0;font-size:.78rem;margin-top:6px"><input type="checkbox" id="cfgAucStatusForward" ${c.statusOnlyForward ? 'checked' : ''}/> Only move status forward (never back down the status order)</label>
+          <div style="font-size:.78rem;opacity:.7;margin-top:6px">Status only moves forward in the status order, never back down.</div>
         </div>
       </div>
       <div class="pra-label" style="margin:12px 0 6px">Additional contact methods (optional)</div>
@@ -2153,7 +2153,6 @@ function openStepConfigModal(step, isNew) {
       step.config.phone = getTokenEditorValue(document.getElementById('cfgPhone')).trim();
       step.config.programType = getTokenEditorValue(document.getElementById('cfgProgramType')).trim();
       step.config.statusId = document.getElementById('cfgAucStatus').value;
-      step.config.statusOnlyForward = document.getElementById('cfgAucStatusForward').checked;
       step.config.altEmail = getTokenEditorValue(document.getElementById('cfgAltEmail')).trim();
       step.config.altPhone = getTokenEditorValue(document.getElementById('cfgAltPhone')).trim();
       const customFields = {};

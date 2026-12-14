@@ -709,9 +709,11 @@ async function advanceFlowRun(run, flow) {
           if (resolved) workingContact[field] = (field === "email" || field === "programType") ? resolved.toLowerCase() : resolved;
         }
       }
-      // statusOnlyForward: e.g. an "application started" flow must never knock
-      // an already BOOKED/ENROLLED contact back down to APPLICATION.
-      if (cfg.statusId) { if (cfg.statusOnlyForward) applyAdvancingStatus(workingContact, cfg.statusId); else workingContact.status = cfg.statusId; }
+      // Statuses are a hierarchy (Settings order): a flow only ever moves a
+      // contact UP it, never back down -- a LOW TICKET buyer who opts in again
+      // through "1 GYM LEAD" stays LOW TICKET instead of dropping to POTENTIAL
+      // (Logan Mitchell, 2026-12-14). Only a person changes a status backward.
+      if (cfg.statusId) applyAdvancingStatus(workingContact, cfg.statusId);
       // A flow that moves someone to BLACKLIST gets the same opt-outs,
       // hidden conversation, and Blacklist-sheet row a manual status change
       // does -- applyStatusOptOut's own contract is "any path", but this one
