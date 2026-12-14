@@ -236,7 +236,8 @@
       </select>
       <div class="cal-views">
         <button type="button" class="cal-view" data-view="day">Day</button><button type="button" class="cal-view" data-view="week">Week</button><button type="button" class="cal-view" data-view="month">Month</button>
-        <div class="sp-find" id="spFind">
+      </div>
+      <div class="sp-find" id="spFind">
         <input class="pra-input" id="spFindInput" placeholder="Search name, email, phone…" autocomplete="off"/>
         <button type="button" class="cal-btn sp-find-btn" id="spFindBtn" title="Search bookings and sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         <div class="sp-results" id="spFindResults"></div>
