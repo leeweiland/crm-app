@@ -1043,7 +1043,7 @@
       const b = state.upcomingBooking;
       if (!b) return '';
       const when = new Date(b.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-      return `<a href="#" id="chatBookingLink" class="chat-booking-link"><span class="cbl-name">${escapeHtml(b.eventType?.name || 'Booked call')}</span><span class="cbl-sep"> — </span><span class="cbl-when">${when}</span></a>`;
+      return `<a href="#" id="chatBookingLink" class="chat-booking-link"><span class="cbl-name">${escapeHtml(b.host || b.eventType?.name || 'Booked call')}</span><span class="cbl-sep"> — </span><span class="cbl-when">${when}</span></a>`;
     }
     function renderBookingPanel() {
       const list = cq('#bookingPanelList');

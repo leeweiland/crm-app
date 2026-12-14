@@ -2382,7 +2382,16 @@ export async function handleSchedulingRequest(req, res, url) {
     let bookings = readJson(BOOKINGS_FILE, []).sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
     if (filterContactId) bookings = bookings.filter(b => b.contactId === filterContactId);
     const eventTypes = getEventTypes();
-    const withEventType = bookings.map(b => ({ ...b, eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
+    // host = first name of whoever's calendar the call is on ("Lee", "Alexis"),
+    // so the chat header can say that instead of the calendar's long name.
+    const users = readJson(USERS_FILE, []);
+    const hostOf = (b) => {
+      const et = eventTypes.find(e => e.id === b.eventTypeId);
+      const email = String(b.calendarId || (et ? resolveCalendarForEventType(et)?.email : "") || "").toLowerCase();
+      const u = email && users.find(x => String(x.calendarEmail || x.email || "").toLowerCase() === email || String(x.email || "").toLowerCase() === email);
+      return u ? (u.first || "").trim() || null : null;
+    };
+    const withEventType = bookings.map(b => ({ ...b, host: hostOf(b), eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
     return sendJson(res, 200, { bookings: withEventType });
   }
   const adminCancelMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/cancel$/);
