@@ -101,7 +101,7 @@ export function appLoginUrl() { return `${appBase()}/chat-app/login.html?next=/c
 // working (checked against PayPal on page load, at most every 6 hours).
 const HC_TEMPLATE_FILE = "hc_protocol_template.json";
 function hcPublicBase() { return String(process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "https://crm-app-production-eb8f.up.railway.app").replace(/\/+$/, ""); }
-export function hcAccessUrl(order) { return `${hcPublicBase()}${BASE}/access/${order.access}`; }
+export function hcAccessUrl(order) { return `https://www.pacificrimathletics.com${BASE}-access?t=${order.access}`; } // the members page is on Framer (2026-12-15)
 
 // The PRA app's template is the master copy (Lee, 2026-11-26: "any changes on
 // the app protocol should change the crm hosted one, not vice versa"). Fetched
@@ -623,6 +623,9 @@ function attachLeadContact(lead) {
 }
 
 // ── Pages ─────────────────────────────────────────────────────────────
+const FRAMER = "https://www.pacificrimathletics.com";
+function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
+function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
 function page(res, file, vars = {}) {
   const p = join(PAGES_DIR, file);
   if (!existsSync(p)) { res.writeHead(404); res.end("Not found"); return true; }
@@ -646,15 +649,13 @@ export async function handleChallengeRequest(req, res, url) {
   if (!p.startsWith(BASE) && !p.startsWith("/api/hc/") && !p.startsWith("/api/products")) return false;
 
   try {
-    if (req.method === "GET" && p === BASE) return page(res, "sales.html", priceVars());
-    if (req.method === "GET" && p === `${BASE}/checkout`) {
-      let clientId = "";
-      try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
-      return page(res, "checkout.html", { ...priceVars(), PAYPAL_CLIENT_ID: clientId });
-    }
+    // Sales, checkout and welcome live on Framer (Lee, 2026-12-15: the CRM
+    // copies were unused and are deleted); old links forward there.
+    if (req.method === "GET" && p === BASE) return toFramer(res, BASE, url.search);
+    if (req.method === "GET" && p === `${BASE}/checkout`) return toFramer(res, `${BASE}-checkout`, url.search);
     // ── No-login members page (see the "No-login members page" block) ──
     // "Get my link": a buyer who lost the email asks for it again.
-    if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", {});
+    if (req.method === "GET" && p === `${BASE}/access`) return toFramer(res, `${BASE}-access`, url.search);
     if (req.method === "POST" && p === "/api/hc/get-link") {
       const body = await readJsonBody(req).catch(() => ({}));
       const email = String(body.email || "").trim().toLowerCase();
@@ -681,9 +682,7 @@ export async function handleChallengeRequest(req, res, url) {
     }
     const access = p.match(/^\/handstand-challenge\/access\/([a-f0-9]{32})$/);
     if (req.method === "GET" && access) {
-      const order = await memberOrder(access[1]);
-      if (!order) { res.writeHead(302, { Location: `${BASE}/access?missing=1`, "Cache-Control": "no-store" }); res.end(); return true; }
-      return page(res, "access.html", { FIRST: escapeHtml(order.first || ""), TOKEN: order.access });
+      return toFramer(res, `${BASE}-access`, `?t=${access[1]}`);
     }
     const protocolApi = p.match(/^\/api\/hc\/protocol\/([a-f0-9]{32})$/);
     if (req.method === "GET" && protocolApi) {
@@ -835,16 +834,7 @@ export async function handleChallengeRequest(req, res, url) {
     }
 
     const welcome = p.match(/^\/handstand-challenge\/welcome\/([a-f0-9]{32})$/);
-    if (req.method === "GET" && welcome) {
-      const order = await memberOrder(welcome[1]);
-      if (!order) { res.writeHead(302, { Location: BASE }); res.end(); return true; }
-      // Lee's welcome video, once it's filmed: set "welcomeVideo" (an mp4
-      // URL) in challenge/content.json. Until then the page skips it.
-      let wv = "";
-      try { wv = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).welcomeVideo || ""; } catch { /* no video yet */ }
-      const WELCOME_VIDEO_HTML = wv ? `<p class="sub">Watch this short video from Lee before you start. It covers what the next 21 days get you, and where most people get stuck after the wall.</p><video class="media" src="${escapeHtml(wv)}" controls playsinline preload="metadata"></video>` : "";
-      return page(res, "welcome.html", { WELCOME_VIDEO_HTML, FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email) });
-    }
+    if (req.method === "GET" && welcome) return toFramer(res, `${BASE}-welcome`, `?t=${welcome[1]}`);
     // Members page data (legacy JSON): all 21 days open from purchase (Lee,
     // 2026-11-26); bump tracks only for bumps they bought.
     const content = p.match(/^\/api\/hc\/content\/([a-f0-9]{32})$/);
@@ -942,7 +932,7 @@ export async function handleChallengeRequest(req, res, url) {
       const ppId = String(body.orderID || "");
       const order = readOrders().find(o => o.paypalOrderId === ppId);
       if (!order) return sendJson(res, 404, { error: "Order not found." });
-      if (order.status === "paid") return sendJson(res, 200, { redirect: `${BASE}/welcome/${order.access}`, token: order.access, total: order.total, orderId: order.id });
+      if (order.status === "paid") return sendJson(res, 200, { redirect: framerWelcome(order.access), token: order.access, total: order.total, orderId: order.id });
       let cap;
       try { cap = await paypal("POST", `/v2/checkout/orders/${encodeURIComponent(ppId)}/capture`, {}, `hc-capture-${order.id}`); }
       catch (e) {
@@ -967,7 +957,7 @@ export async function handleChallengeRequest(req, res, url) {
       // PayPal emails its own receipt, and the automation's Day 1 email (with
       // the login) is the welcome.
       finalizePaidOrder(paid).catch(e => console.error("[challenge] post-capture failed:", e.message));
-      return sendJson(res, 200, { redirect: `${BASE}/welcome/${paid.access}`, token: paid.access, total: paid.total, orderId: paid.id });
+      return sendJson(res, 200, { redirect: framerWelcome(paid.access), token: paid.access, total: paid.total, orderId: paid.id });
     }
   } catch (e) {
     console.error("[challenge] error:", e.message, e.paypal ? JSON.stringify(e.paypal).slice(0, 400) : "");
@@ -1001,7 +991,7 @@ export async function runChallengeDailyEmails() {
       if (lateBy > 20 * 3600000) { fresh.emailsSent = { ...(fresh.emailsSent || {}), [dayNum]: "skipped" }; saveOrder(fresh); continue; }
       const d = c.days.find(x => x.day === dayNum);
       if (!d?.subject || !d.emailLines) continue;
-      const link = `${base}${BASE}/access/${o.access}`;
+      const link = hcAccessUrl(o);
       const lines = d.emailLines.map(l => escapeHtml(l)
         .replace("[TODAY LINK]", `<a href="${link}"><b>Open Day ${dayNum}</b></a>`)
         .replace("[BOOK CALL LINK]", `<a href="${book}">book your free Body Mastery Call</a>`)
@@ -1236,7 +1226,7 @@ export async function runUnfinishedCheckouts() {
         ls.push({ token, first: c.first || "", email: c.email, attr: { ...withLeadAttr(c.email, {}), src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
         writeJson(CHALLENGE_LEADS_FILE, ls.slice(-20000));
       }
-      const checkoutUrl = `${hcPublicBase()}${BASE}/checkout?lt=${token}`;
+      const checkoutUrl = `https://www.pacificrimathletics.com${BASE}-checkout?lt=${token}`;
       try {
         syncContact(updateContactById(contactId, ct => ({ ...ct, customFields: { ...(ct.customFields || {}), hcCheckoutUrl: checkoutUrl }, updatedAt: new Date().toISOString() })));
       } catch (e) { console.error("[challenge] unfinished checkout link save failed:", e.message); }
@@ -1309,8 +1299,8 @@ function productOverview() {
     sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: [...BUMPS, BUNDLE], funnel,
     pages: [
       { label: "Sales page", url: `${base}${BASE}` },
-      { label: "Checkout", url: `${base}${BASE}/checkout` },
-      { label: "Welcome page (after paying)", url: `${base}${BASE}/welcome/<order>` },
+      { label: "Checkout (Framer)", url: `https://www.pacificrimathletics.com${BASE}-checkout` },
+      { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
     ],
     payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
     app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl(), adminUrl: `${appBase()}/chat-app/admin-panel.html` },

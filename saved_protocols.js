@@ -2,7 +2,7 @@
 // templates that have a "Public page link" (settings.publicSlug) set in the
 // app's Programs Editor -- e.g. the 10 Move Quiz, Week 1 Homework.
 //
-//   GET /p/<slug>                     the page (challenge/saved_protocol.html)
+//   GET /p/<slug>                     302 to the Framer page (www.pacificrimathletics.com/p?s=<slug>)
 //   GET /api/saved-protocol/<slug>    what the page renders (JSON)
 //   GET|HEAD /p/<slug>/media/<fileId> a Drive clip/image, ONLY if that
 //                                     template's steps reference it
@@ -29,7 +29,6 @@ import { syncContactFields } from "./sqlite_inbox.js";
 import { withTrackJs } from "./page_tracking.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PAGE_FILE = join(__dirname, "challenge", "saved_protocol.html");
 const SAVED_FILE = "saved_protocol_templates.json";
 const TTL_MS = 60000;
 const MISS_TTL_MS = 60000;
@@ -383,12 +382,9 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const slug = safeSlug(pageM[1]);
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) return notFoundPage(res);
-    if (!existsSync(PAGE_FILE)) { res.writeHead(500); res.end("Page missing"); return true; }
-    if (req.method === "GET") recordView(req, res, slug);
-    const title = (t.settings && t.settings.displayTitle) || t.name || "Pacific Rim Athletics";
-    const html = readFileSync(PAGE_FILE, "utf8").split("{{TITLE}}").join(escapeHtml(title)).split("{{SLUG}}").join(slug);
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(req.method === "HEAD" ? undefined : withTrackJs(html));
+    // The page is on Framer now (Lee, 2026-12-15: no web pages on the CRM).
+    res.writeHead(302, { Location: `https://www.pacificrimathletics.com/p?s=${encodeURIComponent(slug)}`, "Cache-Control": "no-store" });
+    res.end();
     return true;
   }
 

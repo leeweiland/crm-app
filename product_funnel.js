@@ -148,7 +148,7 @@ export function funnelForOrder(orderId) { return FUNNELS.find(f => f.hasOrder(or
  *  sku, name, shortName, price, anchor, bumps[], bundle|null
  *  base        public path, e.g. "/strength-protocol"
  *  api         api prefix, e.g. "/api/bsp"
- *  pagesDir    folder of sales/checkout/welcome/test-purchase/access html
+ *  pagesDir    folder of the test-purchase/access/getlink html (sales, checkout and welcome are on Framer)
  *  filePrefix  data file prefix, e.g. "crm_bsp" -> crm_bsp_orders.json
  *  field       contact custom field for the order line, e.g. "strengthProtocol"
  *  checkoutField / accessField   contact custom fields behind the merge tokens
@@ -174,7 +174,7 @@ export function createProductFunnel(cfg) {
   const TEMPLATE_FILE = `${cfg.filePrefix}_protocol_template.json`;
   const TAG = `[${cfg.sku}]`;
   const appLoginUrl = () => `${appBase()}/chat-app/login.html?next=${encodeURIComponent(`/chat-app/training-protocol.html${cfg.appTemplateId ? `?program=${cfg.appTemplateId}` : ""}`)}`;
-  const accessUrl = order => `${publicBase()}${BASE}/access/${order.access}`;
+  const accessUrl = order => `https://www.pacificrimathletics.com${BASE}-access?t=${order.access}`; // members page on Framer (2026-12-15)
 
   function settings() {
     const st = readJson(SETTINGS_FILE, {});
@@ -645,7 +645,7 @@ export function createProductFunnel(cfg) {
           ls.push({ token, first: c.first || "", email: c.email, attr: { ...withLeadAttr(c.email, {}), src: "unfinished-checkout" }, at: new Date().toISOString(), contactId, recovery: true });
           writeJson(LEADS_FILE, ls.slice(-20000));
         }
-        const checkoutUrl = `${publicBase()}${BASE}/checkout?lt=${token}`;
+        const checkoutUrl = `https://www.pacificrimathletics.com${BASE}-checkout?lt=${token}`;
         setContactFields(contactId, { [cfg.checkoutField]: checkoutUrl });
         try {
           logMessage({ channel: "purchase", direction: "inbound", contactId, sourceType: "checkout_unfinished", sourceId: c.id,
@@ -715,8 +715,8 @@ export function createProductFunnel(cfg) {
       programName: cfg.appTemplateName, contactField: cfg.field, checkoutToken: cfg.tokens.checkout, accessToken: cfg.tokens.access,
       pages: [
         { label: "Sales page", url: `${base}${BASE}` },
-        { label: "Checkout", url: `${base}${BASE}/checkout` },
-        { label: "Welcome page (after paying)", url: `${base}${BASE}/welcome/<order>` },
+        { label: "Checkout (Framer)", url: `https://www.pacificrimathletics.com${BASE}-checkout` },
+        { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
         { label: "Admin test purchase", url: `${base}${BASE}/test-purchase` },
       ],
       payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
@@ -744,6 +744,9 @@ export function createProductFunnel(cfg) {
   }
 
   // ── Pages + routes ──
+  const FRAMER = "https://www.pacificrimathletics.com";
+  function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
+  function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
   function page(res, file, vars = {}) {
     const p = join(PAGES_DIR, file);
     if (!existsSync(p)) { res.writeHead(404); res.end("Not found"); return true; }
@@ -804,12 +807,11 @@ export function createProductFunnel(cfg) {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     if (!p.startsWith(BASE) && !p.startsWith(`${API}/`)) return false;
     try {
-      if (req.method === "GET" && p === BASE) {
-        if (cfg.salesUrl) { res.writeHead(302, { Location: cfg.salesUrl + (url.search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
-        return page(res, "sales.html", priceVars());
-      }
+      // Sales, checkout and welcome live on Framer (Lee, 2026-12-15: the CRM
+      // copies were unused and are deleted); old links forward there.
+      if (req.method === "GET" && p === BASE) return toFramer(res, BASE, url.search);
       // "Get my link": a buyer who lost the email asks for it again (same as the Handstand funnel).
-      if (req.method === "GET" && p === `${BASE}/access`) return page(res, "getlink.html", priceVars());
+      if (req.method === "GET" && p === `${BASE}/access`) return toFramer(res, `${BASE}-access`, url.search);
       if (req.method === "POST" && p === `${API}/get-link`) {
         const body = await readJsonBody(req).catch(() => ({}));
         const email = String(body.email || "").trim().toLowerCase();
@@ -821,11 +823,7 @@ export function createProductFunnel(cfg) {
         // Same answer either way, so the form can't be used to test who bought.
         return sendJson(res, 200, { ok: true });
       }
-      if (req.method === "GET" && p === `${BASE}/checkout`) {
-        let clientId = "";
-        try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
-        return page(res, "checkout.html", { ...priceVars(), PAYPAL_CLIENT_ID: clientId });
-      }
+      if (req.method === "GET" && p === `${BASE}/checkout`) return toFramer(res, `${BASE}-checkout`, url.search);
       if (req.method === "GET" && p === `${API}/page-vars`) {
         const kind = url.searchParams.get("page") || "";
         if (kind === "checkout") { let clientId = ""; try { clientId = paypalAccount().clientId; } catch {} return sendJson(res, 200, { vars: { ...priceVars(), PAYPAL_CLIENT_ID: clientId } }); }
@@ -838,11 +836,7 @@ export function createProductFunnel(cfg) {
         return sendJson(res, 200, { vars: priceVars() });
       }
       const access = p.match(reAccess);
-      if (req.method === "GET" && access) {
-        const order = await memberOrder(access[1]);
-        if (!order) { res.writeHead(302, { Location: `${BASE}/access?missing=1`, "Cache-Control": "no-store" }); res.end(); return true; }
-        return page(res, "access.html", { ...priceVars(), FIRST: escapeHtml(order.first || ""), TOKEN: order.access });
-      }
+      if (req.method === "GET" && access) return toFramer(res, `${BASE}-access`, `?t=${access[1]}`);
       const protocolApi = p.match(reProtocol);
       if (req.method === "GET" && protocolApi) {
         const order = await memberOrder(protocolApi[1]);
@@ -869,11 +863,7 @@ export function createProductFunnel(cfg) {
         return true;
       }
       const welcome = p.match(reWelcome);
-      if (req.method === "GET" && welcome) {
-        const order = await memberOrder(welcome[1]);
-        if (!order) { res.writeHead(302, { Location: BASE }); res.end(); return true; }
-        return page(res, "welcome.html", { ...priceVars(), FIRST: escapeHtml(order.first || ""), ACCESS_URL: `${BASE}/access/${order.access}`, APP_URL: escapeHtml(order.appLoginUrl || appLoginUrl()), TOTAL: money(order.total), ORDER_ID: order.id, EMAIL: escapeHtml(order.email), TOKEN: order.access });
-      }
+      if (req.method === "GET" && welcome) return toFramer(res, `${BASE}-welcome`, `?t=${welcome[1]}`);
 
       // Admin TEST purchase: the same post-capture path, no PayPal.
       if (p === `${BASE}/test-purchase` || p === `${API}/test-purchase` || p === `${API}/test-orders`) {
@@ -908,7 +898,7 @@ export function createProductFunnel(cfg) {
             orderId: o.id, contactId: o.contactId || null, contactUrl: o.contactId ? `/contact-detail.html?id=${encodeURIComponent(o.contactId)}` : null,
             appEmail: o.appEmail || o.email, bridge: o.appBridge?.status || "pending", bridgeError: o.appBridge?.lastError || null,
             accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
-            password: o.appPassword || null, passwordNote: o.appPasswordNote || null, accessUrl: accessUrl(o), welcomeUrl: `${BASE}/welcome/${o.access}`,
+            password: o.appPassword || null, passwordNote: o.appPasswordNote || null, accessUrl: accessUrl(o), welcomeUrl: framerWelcome(o.access),
             appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null, fallbackEmail: o.loginEmailFallback || null,
           });
         }
@@ -960,7 +950,7 @@ export function createProductFunnel(cfg) {
         const ppId = String(body.orderID || "");
         const order = readOrders().find(o => o.paypalOrderId === ppId);
         if (!order) return sendJson(res, 404, { error: "Order not found." });
-        if (order.status === "paid") return sendJson(res, 200, { redirect: `${BASE}/welcome/${order.access}`, token: order.access, total: order.total, orderId: order.id });
+        if (order.status === "paid") return sendJson(res, 200, { redirect: framerWelcome(order.access), token: order.access, total: order.total, orderId: order.id });
         let cap;
         try { cap = await paypal("POST", `/v2/checkout/orders/${encodeURIComponent(ppId)}/capture`, {}, `${cfg.sku}-capture-${order.id}`); }
         catch (e) {
@@ -980,7 +970,7 @@ export function createProductFunnel(cfg) {
           last: order.last || payer.name?.surname || "", first: order.first || payer.name?.given_name || "",
         };
         finalizePaidOrder(paid).catch(e => console.error(TAG, "post-capture failed:", e.message));
-        return sendJson(res, 200, { redirect: `${BASE}/welcome/${paid.access}`, token: paid.access, total: paid.total, orderId: paid.id });
+        return sendJson(res, 200, { redirect: framerWelcome(paid.access), token: paid.access, total: paid.total, orderId: paid.id });
       }
     } catch (e) {
       console.error(TAG, "error:", e.message, e.paypal ? JSON.stringify(e.paypal).slice(0, 400) : "");
