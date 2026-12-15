@@ -30,6 +30,7 @@ import { handleTrackingRequest } from "./tracking_backend.js";
 import { handleFormsRequest } from "./forms_backend.js";
 import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_backend.js";
 import { handleSavedProtocolsRequest } from "./saved_protocols.js";
+import { handleShortsFeedRequest } from "./shorts_feed.js";
 import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
 import { handleDocusignRequest } from "./docusign_backend.js";
 import { handleSignetRequest } from "./signet_backend.js";
@@ -312,6 +313,7 @@ createServer(async (req, res) => {
   if (await handleDocusignRequest(req, res, url)) return;
   if (await handleSignetRequest(req, res, url)) return;
   if (await handleSavedProtocolsRequest(req, res, url)) return;
+  if (await handleShortsFeedRequest(req, res, url)) return;
   if (await handleChallengeRequest(req, res, url)) return;
   if (await handleFormsRequest(req, res, url)) return;
   if (await handleSchedulingRequest(req, res, url)) return;
