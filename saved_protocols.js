@@ -2,7 +2,7 @@
 // templates that have a "Public page link" (settings.publicSlug) set in the
 // app's Programs Editor -- e.g. the 10 Move Quiz, Week 1 Homework.
 //
-//   GET /p/<slug>                     302 to the Framer page (www.pacificrimathletics.com/p?s=<slug>)
+//   GET /p/<slug>                     302 to the Framer page (www.pacificrimathletics.com/online-enrolled?s=<slug>)
 //   GET /api/saved-protocol/<slug>    what the page renders (JSON)
 //   GET|HEAD /p/<slug>/media/<fileId> a Drive clip/image, ONLY if that
 //                                     template's steps reference it
@@ -383,7 +383,7 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) return notFoundPage(res);
     // The page is on Framer now (Lee, 2026-12-15: no web pages on the CRM).
-    res.writeHead(302, { Location: `https://www.pacificrimathletics.com/p?s=${encodeURIComponent(slug)}`, "Cache-Control": "no-store" });
+    res.writeHead(302, { Location: `https://www.pacificrimathletics.com/online-enrolled?s=${encodeURIComponent(slug)}`, "Cache-Control": "no-store" });
     res.end();
     return true;
   }
