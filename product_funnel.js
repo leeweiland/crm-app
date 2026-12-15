@@ -511,6 +511,7 @@ export function createProductFunnel(cfg) {
     });
     const bumps = (order.bumps || []).filter(sku => t.bumps?.[sku]).map(sku => {
       const b = t.bumps[sku];
+      for (const m of b.moves || []) for (const k of ["image", "handstandImage", "driveFileId"]) if (m[k]) files.add(m[k]);
       return { sku, title: b.title || sku, intro: b.intro || "", moves: (b.moves || []).map(m => ({ move: m.move, how: m.how, why: m.why, ...(m.clip ? { src: media(m.clip) } : {}) })) };
     });
     if (filesOnly) return files;
@@ -777,6 +778,7 @@ export function createProductFunnel(cfg) {
   const tok = "([a-f0-9]{32})";
   const reAccess = new RegExp(`^${BASE}/access/${tok}$`), reWelcome = new RegExp(`^${BASE}/welcome/${tok}$`);
   const reMedia = new RegExp(`^${BASE}/media/${tok}/([A-Za-z0-9_-]{10,100})$`);
+  const reProgram = new RegExp(`^${API}/program/${tok}$`);
   const reProtocol = new RegExp(`^${API}/protocol/${tok}$`), reSeen = new RegExp(`^${API}/seen/${tok}$`), reLead = new RegExp(`^${API}/lead/${tok}$`);
 
   // "Get my link": at most one email per address per 2 minutes, 10 asks per IP an hour.
@@ -854,6 +856,27 @@ export function createProductFunnel(cfg) {
         const view = buildMemberProtocol(order, t);
         noteProtocolOpen(order, saveOrder, view.suggestedDay);
         return sendJson(res, 200, view);
+      }
+      // The app's own program view (program-view.js renders it on Framer, with
+      // its timer and app buttons): the app template is the one copy (Lee,
+      // 2026-12-15). Media is streamed through this funnel's /media route.
+      const programApi = p.match(reProgram);
+      if (req.method === "GET" && programApi) {
+        const order = await memberOrder(programApi[1]);
+        if (!order) return sendJson(res, 404, { error: "Not found" });
+        const key = process.env.PRA_APP_BRIDGE_KEY;
+        if (!key) return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
+        try {
+          const q = new URLSearchParams({ sku: cfg.appTemplateSku, startedAt: order.paidAt || "", bumps: (order.bumps || []).join(",") });
+          const r = await fetch(`${appBase()}/api/bridge/program-view?${q}`, { headers: { "x-pra-app-key": key }, signal: AbortSignal.timeout(8000) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data = await r.json();
+          noteProtocolOpen(order, saveOrder, null);
+          return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `https://crm-app-production-eb8f.up.railway.app${BASE}/media/${order.access}/`, app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email } });
+        } catch (e) {
+          console.error(TAG, "program-view fetch failed:", e.message);
+          return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
+        }
       }
       const seenApi = p.match(reSeen);
       if (req.method === "POST" && seenApi) {

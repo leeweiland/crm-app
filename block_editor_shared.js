@@ -182,13 +182,15 @@ export const DEFAULT_BSP_CHECKOUT_URL = "https://www.pacificrimathletics.com/str
 // %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
 export const DEFAULT_HCA_ACCESS_URL = "https://www.pacificrimathletics.com/handstand-anchorage-access";
 export const DEFAULT_HCA_CHECKOUT_URL = "https://www.pacificrimathletics.com/handstand-anchorage-checkout";
-// %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Anchorage Super Session (super_session.js).
-export const DEFAULT_SS_ACCESS_URL = "https://www.pacificrimathletics.com/super-session-access";
-export const DEFAULT_SS_CHECKOUT_URL = "https://www.pacificrimathletics.com/super-session-checkout";
+// %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Anchorage Master Session (super_session.js; was the Super Session).
+export const DEFAULT_SS_ACCESS_URL = "https://www.pacificrimathletics.com/gym-master-session-access";
+export const DEFAULT_SS_CHECKOUT_URL = "https://www.pacificrimathletics.com/gym-master-session-checkout";
 // Checkout links saved on contacts before 2026-12-15 point at the CRM's old
 // checkout copy (deleted; it only redirects now): send the Framer page directly.
-function framerAccess(u) { return String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?t=$2"); }
-function framerCheckout(u) { return String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout"); }
+// The Super Session pages were renamed /gym-master-session-* on 2026-12-15.
+const ssRenamed = u => u.replace(/^https:\/\/www\.pacificrimathletics\.com\/super-session-/, "https://www.pacificrimathletics.com/gym-master-session-");
+function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?t=$2")); }
+function framerCheckout(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout")); }
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Super Session Test Purchase</title>
+<title>Master Session Test Purchase</title>
 <style>
   :root { --ink:#1d2330; --muted:#6b7280; --line:#e3e7ee; --blue:#009bff; --bg:#f6f8fb; --warn:#b45309; --ok:#047857; --bad:#b91c1c; }
   * { box-sizing:border-box; }
@@ -36,8 +36,8 @@
 </head>
 <body>
 <main>
-  <h1>Anchorage Super Session: test purchase</h1>
-  <p class="sub">Admin only. Creates a $0 order marked TEST and runs the exact post-payment path: contact, PRA app account, list and the Super Session emails/texts (the Handstand Protocol too, if that bump is ticked). No PayPal, no pixels, no revenue.</p>
+  <h1>Anchorage Master Session: test purchase</h1>
+  <p class="sub">Admin only. Creates a $0 order marked TEST and runs the exact post-payment path: contact, PRA app account, list and the Master Session emails/texts (the Handstand Protocol too, if that bump is ticked). No PayPal, no pixels, no revenue.</p>
 
   <form class="card" id="f">
     <div class="row">
@@ -97,7 +97,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
     row(dl, 'App account', d.bridge === 'ok' ? (d.accountCreated ? 'Created' : 'Already existed') : ('Not yet: ' + (d.bridgeError || d.bridge) + ' (retries every 15 min)'));
     if (d.password) { const s = document.createElement('span'); s.className = 'pw'; s.textContent = d.password; row(dl, 'Password (newly set)', s); }
     else row(dl, 'Password', d.passwordNote || 'Not set by this test');
-    row(dl, 'Enrolled', d.enrolledVia === 'flow' ? 'Flow ran: list + Super Session automation' : d.enrolledVia === 'fallback_email' ? 'Fallback login email (flow or automation missing/inactive)' : 'Waiting on the app account');
+    row(dl, 'Enrolled', d.enrolledVia === 'flow' ? 'Flow ran: list + Master Session automation' : d.enrolledVia === 'fallback_email' ? 'Fallback login email (flow or automation missing/inactive)' : 'Waiting on the app account');
     if (d.fallbackEmail) row(dl, 'Fallback email', d.fallbackEmail === 'opted_out' ? 'Sent (contact is opted out of email)' : 'Sent');
     row(dl, 'App login', link(d.appLoginUrl, d.appLoginUrl));
     row(dl, 'Contact', d.contactUrl ? link(d.contactUrl, 'Open in the CRM') : 'No contact');
