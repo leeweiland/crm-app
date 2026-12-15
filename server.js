@@ -228,6 +228,19 @@ createServer(async (req, res) => {
   res.on("finish", () => _inFlightRequests.delete(reqId));
   res.on("close", () => _inFlightRequests.delete(reqId));
 
+  // Every public page lives on Framer (Lee, 2026-12-15: "no web pages on
+  // crm"); they call these CRM APIs from pacificrimathletics.com.
+  if (/^\/api\/(hc|bsp|hca|ss|saved-protocol|scheduling)\//.test(url.pathname)) {
+    const origin = String(req.headers.origin || "");
+    if (/^https:\/\/([a-z0-9-]+\.)*(pacificrimathletics\.com|framer\.app|framer\.website|framercanvas\.com|framer\.com)$/.test(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    }
+  }
+
   // PRA Inbox Android app (com.pacificrimathletics.inbox): CRM page links
   // (*.html) open in the app instead of the browser (Lee, 2026-12-14).
   // Play app signing key + the upload key (direct APKs).

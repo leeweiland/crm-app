@@ -397,6 +397,8 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const slug = safeSlug(apiM[1]);
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) return sendJson(res, 404, { error: "Not found" });
+    // The page itself is on Framer now: its first data load counts as the view.
+    if (url.searchParams.get("view") === "1") recordView(req, res, slug);
     return sendJson(res, 200, buildView(slug, t));
   }
 

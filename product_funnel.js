@@ -826,6 +826,17 @@ export function createProductFunnel(cfg) {
         try { clientId = paypalAccount().clientId; } catch { /* page shows a friendly error */ }
         return page(res, "checkout.html", { ...priceVars(), PAYPAL_CLIENT_ID: clientId });
       }
+      if (req.method === "GET" && p === `${API}/page-vars`) {
+        const kind = url.searchParams.get("page") || "";
+        if (kind === "checkout") { let clientId = ""; try { clientId = paypalAccount().clientId; } catch {} return sendJson(res, 200, { vars: { ...priceVars(), PAYPAL_CLIENT_ID: clientId } }); }
+        if (kind === "access") {
+          const tok = String(url.searchParams.get("t") || "");
+          const order = /^[a-f0-9]{32}$/.test(tok) ? await memberOrder(tok) : null;
+          if (!order) return sendJson(res, 200, { missing: true, vars: priceVars() });
+          return sendJson(res, 200, { vars: { ...priceVars(), FIRST: escapeHtml(order.first || ""), TOKEN: order.access } });
+        }
+        return sendJson(res, 200, { vars: priceVars() });
+      }
       const access = p.match(reAccess);
       if (req.method === "GET" && access) {
         const order = await memberOrder(access[1]);

@@ -666,6 +666,19 @@ export async function handleChallengeRequest(req, res, url) {
       // Same answer either way, so the form can't be used to test who bought.
       return sendJson(res, 200, { ok: true });
     }
+    // What the Framer-hosted pages fill in (prices, PayPal client id, the
+    // buyer's first name). The pages themselves live on Framer.
+    if (req.method === "GET" && p === "/api/hc/page-vars") {
+      const kind = url.searchParams.get("page") || "";
+      if (kind === "checkout") { let clientId = ""; try { clientId = paypalAccount().clientId; } catch {} return sendJson(res, 200, { vars: { ...priceVars(), PAYPAL_CLIENT_ID: clientId } }); }
+      if (kind === "access") {
+        const tok = String(url.searchParams.get("t") || "");
+        const order = /^[a-f0-9]{32}$/.test(tok) ? await memberOrder(tok) : null;
+        if (!order) return sendJson(res, 200, { missing: true, vars: {} });
+        return sendJson(res, 200, { vars: { FIRST: escapeHtml(order.first || ""), TOKEN: order.access } });
+      }
+      return sendJson(res, 200, { vars: {} });
+    }
     const access = p.match(/^\/handstand-challenge\/access\/([a-f0-9]{32})$/);
     if (req.method === "GET" && access) {
       const order = await memberOrder(access[1]);
