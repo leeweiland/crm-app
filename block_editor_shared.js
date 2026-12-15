@@ -175,16 +175,19 @@ export const DEFAULT_APP_LOGIN_URL = "https://app-production-3c6a1.up.railway.ap
 // (customFields.hcAccessUrl, set by challenge_backend.js). Without one it
 // falls back to the "Get my link" page, which emails the link to a buyer.
 export const DEFAULT_HC_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-challenge/access";
-export const DEFAULT_HC_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-challenge/checkout";
+export const DEFAULT_HC_CHECKOUT_URL = "https://www.pacificrimathletics.com/handstand-challenge-checkout";
 // %BSP_ACCESS_URL% / %BSP_CHECKOUT_URL%: the same two links for the Bodyweight Strength Protocol (strength_protocol.js).
 export const DEFAULT_BSP_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol";
-export const DEFAULT_BSP_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/strength-protocol/checkout";
+export const DEFAULT_BSP_CHECKOUT_URL = "https://www.pacificrimathletics.com/strength-protocol-checkout";
 // %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
 export const DEFAULT_HCA_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/access";
-export const DEFAULT_HCA_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/handstand-anchorage/checkout";
+export const DEFAULT_HCA_CHECKOUT_URL = "https://www.pacificrimathletics.com/handstand-anchorage-checkout";
 // %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Anchorage Super Session (super_session.js).
 export const DEFAULT_SS_ACCESS_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/access";
-export const DEFAULT_SS_CHECKOUT_URL = "https://crm-app-production-eb8f.up.railway.app/super-session/checkout";
+export const DEFAULT_SS_CHECKOUT_URL = "https://www.pacificrimathletics.com/super-session-checkout";
+// Checkout links saved on contacts before 2026-12-15 point at the CRM's old
+// checkout copy (deleted; it only redirects now): send the Framer page directly.
+function framerCheckout(u) { return String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout"); }
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -211,13 +214,13 @@ export function applyMergeTags(html, contact) {
     .replace(/%APP_LOGIN_URL%/gi, cf.appLoginUrl || DEFAULT_APP_LOGIN_URL)
     .replace(/%HC_ACCESS_URL%/gi, escTok(cf.hcAccessUrl || DEFAULT_HC_ACCESS_URL))
     // Unfinished Handstand Protocol checkout: pre-filled checkout link.
-    .replace(/%HC_CHECKOUT_URL%/gi, escTok(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL))
+    .replace(/%HC_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL)))
     .replace(/%BSP_ACCESS_URL%/gi, escTok(cf.bspAccessUrl || DEFAULT_BSP_ACCESS_URL))
-    .replace(/%BSP_CHECKOUT_URL%/gi, escTok(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL))
+    .replace(/%BSP_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL)))
     .replace(/%HCA_ACCESS_URL%/gi, escTok(cf.hcaAccessUrl || DEFAULT_HCA_ACCESS_URL))
-    .replace(/%HCA_CHECKOUT_URL%/gi, escTok(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL))
+    .replace(/%HCA_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL)))
     .replace(/%SS_ACCESS_URL%/gi, escTok(cf.ssAccessUrl || DEFAULT_SS_ACCESS_URL))
-    .replace(/%SS_CHECKOUT_URL%/gi, escTok(cf.ssCheckoutUrl || DEFAULT_SS_CHECKOUT_URL))
+    .replace(/%SS_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.ssCheckoutUrl || DEFAULT_SS_CHECKOUT_URL)))
     // PRA Shop (shop_backend.js): their unfinished checkout, and the first
     // item in their cart / last order.
     .replace(/%SHOP_CHECKOUT_URL%/gi, escTok(cf.shopCheckoutUrl || "https://www.pacificrimathletics.com/shop"))
