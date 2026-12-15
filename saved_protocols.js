@@ -26,6 +26,7 @@ import { clientIp } from "./tracking_backend.js";
 import { getContactById, updateContactById, findContactMatchDb } from "./contacts_db.js";
 import { getContactMessages } from "./message_index.js";
 import { syncContactFields } from "./sqlite_inbox.js";
+import { withTrackJs } from "./page_tracking.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = join(__dirname, "challenge", "saved_protocol.html");
@@ -387,7 +388,7 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const title = (t.settings && t.settings.displayTitle) || t.name || "Pacific Rim Athletics";
     const html = readFileSync(PAGE_FILE, "utf8").split("{{TITLE}}").join(escapeHtml(title)).split("{{SLUG}}").join(slug);
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(req.method === "HEAD" ? undefined : html);
+    res.end(req.method === "HEAD" ? undefined : withTrackJs(html));
     return true;
   }
 

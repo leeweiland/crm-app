@@ -27,6 +27,7 @@ import { findBuyerContact, withAltEmail, createContact, updateContactById, getCo
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
+import { withTrackJs, noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
@@ -528,7 +529,7 @@ export function createProductFunnel(cfg) {
       email: o.email, first: o.first, last: o.last, paidAt: o.paidAt || null, refundedAt: o.refundedAt || null,
       refundedBy: o.refundedBy || null, refundVia: o.refundVia || null, contactId: o.contactId || null,
       app: o.appBridge?.status || null, appUserId: o.appUserId || null, enrolledVia: o.protocolVia || null,
-      paypal: !!o.captureId,
+      paypal: !!o.captureId, ...openStats(o),
     };
   }
   function logPurchaseActivity(order, kind) {
@@ -749,7 +750,7 @@ export function createProductFunnel(cfg) {
     let html = readFileSync(p, "utf8");
     for (const [k, v] of Object.entries(vars)) html = html.split(`{{${k}}}`).join(String(v));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(html);
+    res.end(withTrackJs(html));
     return true;
   }
   function priceVars() {
@@ -771,7 +772,7 @@ export function createProductFunnel(cfg) {
   const tok = "([a-f0-9]{32})";
   const reAccess = new RegExp(`^${BASE}/access/${tok}$`), reWelcome = new RegExp(`^${BASE}/welcome/${tok}$`);
   const reMedia = new RegExp(`^${BASE}/media/${tok}/([A-Za-z0-9_-]{10,100})$`);
-  const reProtocol = new RegExp(`^${API}/protocol/${tok}$`), reLead = new RegExp(`^${API}/lead/${tok}$`);
+  const reProtocol = new RegExp(`^${API}/protocol/${tok}$`), reSeen = new RegExp(`^${API}/seen/${tok}$`), reLead = new RegExp(`^${API}/lead/${tok}$`);
 
   // "Get my link": at most one email per address per 2 minutes, 10 asks per IP an hour.
   const _getLinkByEmail = new Map(), _getLinkByIp = new Map();
@@ -837,7 +838,16 @@ export function createProductFunnel(cfg) {
         if (!order) return sendJson(res, 404, { error: "Not found" });
         const t = await readTemplate();
         if (!t) return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
-        return sendJson(res, 200, buildMemberProtocol(order, t));
+        const view = buildMemberProtocol(order, t);
+        noteProtocolOpen(order, saveOrder, view.suggestedDay);
+        return sendJson(res, 200, view);
+      }
+      const seenApi = p.match(reSeen);
+      if (req.method === "POST" && seenApi) {
+        const day = await readBeaconDay(req);
+        const order = readOrders().find(o => o.access === seenApi[1] && o.status === "paid");
+        if (order) noteProtocolDay(order, saveOrder, day);
+        res.writeHead(204); res.end(); return true;
       }
       const media = p.match(reMedia);
       if ((req.method === "GET" || req.method === "HEAD") && media) {

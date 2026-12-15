@@ -178,6 +178,9 @@ function render() {
   document.addEventListener('play', e => { document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); }, true);
 }
 
+// Which days this buyer opens (sterile, first-party; Lee 2026-12-15).
+function seenDay(n) { try { navigator.sendBeacon('{{API}}/seen/{{TOKEN}}', JSON.stringify({ day: n })); } catch {} }
+document.addEventListener('toggle', e => { const d = e.target; if (!d.open || !d.matches || !d.matches('details.d')) return; const m = (d.querySelector('.n') || {}).textContent?.match(/DAY (\d+)/); if (m) seenDay(+m[1]); }, true);
 fetch('{{API}}/protocol/{{TOKEN}}', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { D = j; render(); })
   .catch(() => { $('#today').innerHTML = '<p class="load">Could not load your 6 moves. Please refresh in a minute.</p>'; });
 </script>

@@ -253,7 +253,7 @@ function backupEmailHtml(p) {
 }
 function productHtml(p) {
   const s = p.stats;
-  const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th></tr></thead><tbody>
+  const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th><th>Opened</th></tr></thead><tbody>
     ${p.orders.map(o => `<tr>
       <td>${fmt(o.paidAt)}</td>
       <td>${o.contactId ? `<a href="/contact-detail.html?id=${o.contactId}" target="_blank" rel="noopener">${esc(((o.first || '') + ' ' + (o.last || '')).trim() || o.email)}</a>` : esc(o.first || '')}<div class="muted">${esc(o.email)}</div></td>
@@ -261,6 +261,7 @@ function productHtml(p) {
       <td>${o.bumps.map(b => esc(b.name)).join('<br>') || '<span class="muted">none</span>'}</td>
       <td>${o.status === 'refunded' ? `<span class="pill pill-bad">Refunded</span><div class="muted" style="margin-top:4px">${fmt(o.refundedAt)}${o.refundedBy ? ' · ' + esc(o.refundedBy) : ''}</div>` : '<span class="pill pill-on">Paid</span>'}${o.enrolledVia === 'fallback_email' ? '<div class="muted" style="margin-top:4px">backup login email</div>' : ''}</td>
       <td>${o.app === 'ok' ? '<span class="pill pill-on">ready</span>' : o.app ? `<span class="pill pill-warn">${esc(o.app)}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${o.lastOpenedAt ? `${fmt(o.lastOpenedAt)}<div class="muted">${o.opens} open${o.opens === 1 ? '' : 's'}${o.daysOpened?.length ? ' · days ' + o.daysOpened.join(', ') : ''}</div>` : '<span class="muted">not yet</span>'}</td>
     </tr>`).join('')}</tbody></table></div>` : '<div class="none">No orders yet.</div>';
   const unfinished = p.unfinished.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Started</th><th>Person</th><th>Cart</th><th>Followed up</th><th>Bought later</th></tr></thead><tbody>
     ${p.unfinished.map(u => `<tr><td>${fmt(u.at)}</td><td>${esc(u.first || '')}<div class="muted">${esc(u.email)}</div></td><td>$${u.total}</td><td>${u.followedUp ? fmt(u.followedUp) : '<span class="muted">—</span>'}</td><td>${u.boughtLater ? '<span class="pill pill-on">yes</span>' : '<span class="muted">—</span>'}</td></tr>`).join('')}

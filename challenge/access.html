@@ -150,7 +150,7 @@ function render() {
   // All days open: today is the calendar day since purchase (server suggestedDay).
   const today = open.find(d => d.day === D.suggestedDay) || open[open.length - 1];
   if (today) {
-    $('#headline').textContent = `Day ${today.day}: ${today.title}`;
+    $('#headline').textContent = `Day ${today.day}: ${today.title}`; seenDay(today.day);
     $('#today').innerHTML = `<div class="card">${today.steps.map(stepHtml).join('')}</div>`;
   } else { $('#today').innerHTML = ''; }
   if (D.start.length) {
@@ -180,6 +180,9 @@ function render() {
   document.addEventListener('play', e => { document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); }, true);
 }
 
+// Which days this buyer opens (sterile, first-party; Lee 2026-12-15).
+function seenDay(n) { try { navigator.sendBeacon('/api/hc/seen/{{TOKEN}}', JSON.stringify({ day: n })); } catch {} }
+document.addEventListener('toggle', e => { const d = e.target; if (!d.open || !d.matches || !d.matches('details.d')) return; const m = (d.querySelector('.n') || {}).textContent?.match(/DAY (\d+)/); if (m) seenDay(+m[1]); }, true);
 fetch('/api/hc/protocol/{{TOKEN}}', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { D = j; render(); })
   .catch(() => { $('#today').innerHTML = '<p class="load">Could not load your protocol. Please refresh in a minute.</p>'; });
 </script>
