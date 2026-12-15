@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're in | Powerbatics Handstand Protocol: Anchorage</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','544348442610187');fbq('track','PageView');
+// once per order, even if the page is reloaded
+try { const k = 'hca_purchase_{{ORDER_ID}}'; if (!localStorage.getItem(k)) { fbq('track','Purchase',{value:{{TOTAL}},currency:'USD',content_name:'Powerbatics Handstand Protocol: Anchorage'},{eventID:'{{ORDER_ID}}'}); localStorage.setItem(k,'1'); } } catch { fbq('track','Purchase',{value:{{TOTAL}},currency:'USD'},{eventID:'{{ORDER_ID}}'}); }
+</script>
+</head>
+<body class="hc">
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span></header>
+<div class="wrap">
+  <section class="hero">
+    <div class="label">ORDER CONFIRMED</div>
+    <h1>You're in, {{FIRST}}. <em>Day 1</em> is waiting for you.</h1>
+    {{WELCOME_VIDEO_HTML}}
+    <div class="card" style="text-align:left;margin-top:18px">
+      <div class="label">HOW TO START</div>
+      <p style="margin:0 0 12px">Your challenge lives on your private page. We also emailed the link to <b>{{EMAIL}}</b>, so you can open it on any device.</p>
+      <a class="cta" href="{{ACCESS_URL}}" style="font-size:17px;padding:14px 22px">Open Day 1</a>
+    </div>
+    <div class="card" id="book" style="text-align:left">
+      <div class="label">YOUR BONUS: FREE BODY MASTERY SESSION</div>
+      <p style="margin:0 0 12px">Come in to our Anchorage training facility. We place you in all 6 Elements, give you a spotted first try at the skill you want most, and build your 12-month gameplan. Pick a time below.</p>
+      <a class="cta" href="{{GYM_BOOK_URL}}?src=handstand-anchorage" style="font-size:17px;padding:14px 22px">Book My Free Body Mastery Session</a>
+    </div>
+  </section>
+</div>
+<footer class="hc-foot">Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+</body>
+</html>

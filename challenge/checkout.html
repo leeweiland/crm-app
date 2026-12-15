@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Form | Powerbatics Handstand Protocol</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Jost:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/challenge/hc.css">
+<script>
+// Embedded in the Framer order-form page: Framer owns the pixel + redirect; this frame reports height and the paid result.
+const EMBED = window.self !== window.top;
+try { const q = new URLSearchParams(location.search); const keep = JSON.parse(localStorage.getItem('hc_attr') || '{}'); for (const k of ['fbclid','gclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbc_id','h_ad_id']) if (q.get(k)) keep[k] = q.get(k); localStorage.setItem('hc_attr', JSON.stringify(keep)); } catch {}
+if (!EMBED) {
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1601839203196528');fbq('track','PageView');fbq('track','InitiateCheckout',{value:{{PRICE}},currency:'USD'});
+}
+</script>
+<style>
+.of { max-width: 720px; font-size: 17px; margin: 0 auto; padding: 18px 16px 30px; }
+.of h1 { font-size: clamp(24px, 5vw, 36px); text-transform: uppercase; text-align: center; margin: 6px 0 8px; }
+.of .sub { text-align: center; color: #d9d9e0; margin: 0 0 16px; font-size: 19px; }
+.mock { display: block; width: 100%; max-width: 520px; margin: 0 auto 18px; border-radius: 14px; }
+.line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.line s { color: var(--muted); margin-right: 6px; }
+.bump .bump-head { font-size: 17.5px; line-height: 1.4; }
+.bump p { margin: 6px 0 0 30px; }
+.seal { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 14px 0 0; color: #d9d9e0; font-size: 16px; }
+.seal img { width: 64px; height: 64px; }
+.reviews .card p { margin: 0; }
+.tcard { display: flex; gap: 16px; align-items: center; }
+.tcard img { width: 96px; height: 128px; object-fit: cover; border-radius: 10px; flex: none; border: 1px solid var(--line); }
+.tcard .stars { color: #d4ff00; font-size: 19px; letter-spacing: 3px; margin-bottom: 6px; line-height: 1; }
+@media (max-width: 420px) { .tcard img { width: 80px; height: 107px; } }
+.embed .hc-top, .embed .hc-foot { display: none; }
+</style>
+</head>
+<body class="hc">
+<script>if (EMBED) document.body.classList.add('embed');</script>
+<header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span><span class="hc-secure">Secure checkout</span></header>
+<main class="of">
+  <h1>Your Powerbatics Handstand Protocol</h1>
+  <p class="sub">One 5–10 minute drill a day. All 21 days unlock the minute you order.</p>
+  <img class="mock" src="/challenge/mockup.jpg" alt="The Powerbatics Handstand Protocol on phone and tablet" onerror="this.remove()">
+
+  <div class="card">
+    <div class="label">YOUR DETAILS</div>
+    <label class="fld"><span>First name</span><input id="first" autocomplete="given-name" required></label>
+    <label class="fld"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email" required></label>
+  </div>
+
+  <div class="card">
+    <div class="label">YOUR ORDER</div>
+    <div class="line"><span>Powerbatics Handstand Protocol</span><span><s>${{ANCHOR}}.00</s> {{REG_STRIKE}}<b>${{PRICE}}</b></span></div>
+    {{SALE_TAG}}
+    <div class="line"><span>Free bonuses: Day 1 Test + Daily Film Check</span><span>FREE</span></div>
+  </div>
+
+  <label class="bump" data-sku="wrist">
+    <div class="bump-head"><input type="checkbox" value="wrist"><span><span class="yes">Yes!</span> Add <b>Bulletproof Wrists</b> for {{BUMP_WRIST_STRIKE}}${{BUMP_WRIST_PRICE}}: Wrist Rocks and Drops, one extra minute a day that builds the wrist tendons your longer holds depend on. Wrists are the first thing that complains when adults start putting weight on their hands.</span></div>
+  </label>
+  <label class="bump" data-sku="shoulder">
+    <div class="bump-head"><input type="checkbox" value="shoulder"><span><span class="yes">Yes!</span> Add <b>Open Shoulders</b> for {{BUMP_SHOULDER_STRIKE}}${{BUMP_SHOULDER_PRICE}}: the Bridge Weight Shift Toward Wall, one extra minute a day and the fastest way to open tight shoulders so your arms get by your ears. Students like Isaac came back from a shoulder dislocation to strong straddle handstands by building their shoulders first.</span></div>
+  </label>
+  <label class="bump" data-sku="hips">
+    <div class="bump-head"><input type="checkbox" value="hips"><span><span class="yes">Yes!</span> Add <b>Open Hips</b> for {{BUMP_HIPS_STRIKE}}${{BUMP_HIPS_PRICE}}: Gargoyle to Hamstring, one extra minute a day that builds strength at the bottom of your squat and the end of your hamstring range, so your straddle and press stop getting stuck.</span></div>
+  </label>
+  <label class="bump" data-sku="bundle">
+    <div class="bump-head"><input type="checkbox" value="bundle"><span><span class="yes">Best deal!</span> Get <b>all 3 add-ons</b> for ${{BUNDLE_PRICE}} instead of ${{BUNDLE_ANCHOR}} and save ${{BUNDLE_SAVE}}: Bulletproof Wrists, Open Shoulders and Open Hips.</span></div>
+  </label>
+
+  <div class="card">
+    <div class="pay-total"><span>Total today</span><span id="total">${{PRICE}}.00</span></div>
+    <div id="sum-bumps"></div>
+    <div id="err" class="err" hidden></div>
+    <div id="pay-methods">
+      <div id="pay-express" hidden><div id="xp-apple"></div><div id="xp-google"></div><div class="pay-or"><span>or pay with card</span></div></div>
+      <div id="pay-card" hidden>
+        <div id="cf-number" class="cf"></div>
+        <div class="cf-row"><div id="cf-expiry" class="cf"></div><div id="cf-cvv" class="cf"></div></div>
+        <button id="cf-pay" class="cf-pay" type="button">Pay now</button>
+        <div class="pay-or"><span>or</span></div>
+      </div>
+      <div id="paypal-buttons"></div>
+    </div>
+    <p class="fine center">Pay with Apple Pay, Google Pay, any debit/credit card or PayPal. 256-bit secure checkout.</p>
+    <div class="seal"><img src="/challenge/guarantee.png" alt="" onerror="this.remove()"><span><b>30-day money-back guarantee.</b> Email us within 30 days for a full refund.</span></div>
+  </div>
+
+  <section class="reviews">
+    <div class="label" style="text-align:center;margin-top:18px">FROM OUR STUDENTS</div>
+    <div class="card tcard"><img src="/challenge/t_patrick.jpg" alt="Patrick in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Patrick</b>, attorney, 60+: shoulder problems and two torn Achilles tendons. Now: effortless free handstands.</p></div></div>
+    <div class="card tcard"><img src="/challenge/t_vennie.jpg" alt="Vennie in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Vennie</b>, attorney: 5 hip surgeries, knee surgeries and a spine fusion. Went from an L-stand to a handstand.</p></div></div>
+    <div class="card tcard"><img src="/challenge/t_darren.jpg" alt="Darren in a handstand"><div><div class="stars" aria-label="5 out of 5 stars">★★★★★</div><p><b>Darren</b>, basketball coach, 50: former pro, tight and stiff. Went from a frog stand to a handstand with slow, controlled strength.</p></div></div>
+    <p class="fine center">5,000+ students in 20+ countries.</p>
+  </section>
+</main>
+<footer class="hc-foot">&copy; Pacific Rim Athletics &middot; Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></footer>
+
+<script>
+const PRICE = {{PRICE}};
+const BUMPS = {{BUMPS_JSON}};
+const BUNDLE = {{BUNDLE_JSON}};
+const $ = s => document.querySelector(s);
+function selected() { return [...document.querySelectorAll('.bump input:checked')].map(i => i.value); }
+function render() {
+  const sel = selected();
+  let total = PRICE, rows = '';
+  if (sel.includes(BUNDLE.sku)) { total += BUNDLE.price; rows += `<div class="line fine"><span>+ ${BUNDLE.name}</span><span>$${BUNDLE.price}</span></div>`; }
+  else for (const b of BUMPS) if (sel.includes(b.sku)) { total += b.price; rows += `<div class="line fine"><span>+ ${b.name}</span><span>$${b.price}</span></div>`; }
+  $('#sum-bumps').innerHTML = rows;
+  $('#total').textContent = '$' + total.toFixed(2);
+  const pb = document.getElementById('cf-pay'); if (pb) pb.textContent = 'Pay $' + total.toFixed(2);
+  document.querySelectorAll('.bump').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
+}
+// The bundle replaces the three single add-ons: ticking it clears them, and
+// ticking a single one clears the bundle, so nobody pays twice.
+document.querySelectorAll('.bump input').forEach(i => i.addEventListener('change', () => {
+  if (i.checked) document.querySelectorAll('.bump input').forEach(o => { if (o !== i && (i.value === BUNDLE.sku || o.value === BUNDLE.sku)) o.checked = false; });
+  render();
+}));
+render();
+if (EMBED && window.ResizeObserver) new ResizeObserver(() => parent.postMessage({ type: 'hc-height', h: document.documentElement.scrollHeight }, '*')).observe(document.body);
+// Step 1 (sales-page order box) passes a lead token; pre-fill name + email from it.
+try { const lt = new URLSearchParams(location.search).get('lt'); if (/^[a-f0-9]{32}$/.test(lt || '')) fetch('/api/hc/lead/' + lt).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; if (!$('#first').value) $('#first').value = j.first || ''; if (!$('#email').value) $('#email').value = j.email || ''; try { const a = JSON.parse(localStorage.getItem('hc_attr') || '{}'); localStorage.setItem('hc_attr', JSON.stringify({ ...(j.attr || {}), ...a })); } catch {} }); } catch {}
+function attr() { try { return JSON.parse(localStorage.getItem('hc_attr') || '{}'); } catch { return {}; } }
+function showErr(m) { const e = $('#err'); e.textContent = m; e.hidden = !m; }
+function valid() {
+  const first = $('#first').value.trim(), email = $('#email').value.trim();
+  if (!first) { showErr('Please enter your first name.'); $('#first').focus(); return false; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr('Please enter a valid email.'); $('#email').focus(); return false; }
+  showErr(''); return true;
+}
+</script>
+<script src="https://www.paypal.com/sdk/js?client-id={{PAYPAL_CLIENT_ID}}&currency=USD&intent=capture&components=buttons,card-fields,applepay,googlepay&enable-funding=card&disable-funding=paylater,venmo" data-page-type="checkout"></script>
+<script src="/challenge/pay.js"></script>
+<script>
+function currentTotal() {
+  const sel = selected();
+  let t = PRICE;
+  if (sel.includes(BUNDLE.sku)) t += BUNDLE.price; else for (const b of BUMPS) if (sel.includes(b.sku)) t += b.price;
+  return t;
+}
+PRAPay.mount({
+  api: '/api/hc',
+  valid,
+  payload: () => ({ first: $('#first').value.trim(), email: $('#email').value.trim(), bumps: selected(), attr: attr() }),
+  total: currentTotal,
+  showErr,
+  onPaid: (j) => {
+    if (EMBED) { parent.postMessage({ type: 'hc-paid', token: j.token, total: j.total, orderId: j.orderId, redirect: j.redirect }, '*'); return; }
+    location.href = j.redirect;
+  },
+});
+</script>
+</body>
+</html>
