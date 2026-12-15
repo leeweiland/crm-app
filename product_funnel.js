@@ -714,9 +714,11 @@ export function createProductFunnel(cfg) {
       sku: PRODUCT.sku, name: PRODUCT.name, price: PRODUCT.price, anchor: PRODUCT.anchor, bumps: [...BUMPS, ...(BUNDLE ? [BUNDLE] : [])], funnel,
       programName: cfg.appTemplateName, contactField: cfg.field, checkoutToken: cfg.tokens.checkout, accessToken: cfg.tokens.access,
       pages: [
-        { label: "Sales page", url: `${base}${BASE}` },
+        { label: "Sales page (Framer)", url: `https://www.pacificrimathletics.com${BASE}` },
         { label: "Checkout (Framer)", url: `https://www.pacificrimathletics.com${BASE}-checkout` },
         { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
+        { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?t=<order>` },
+        { label: "Get my link (Framer, no link)", url: `https://www.pacificrimathletics.com${BASE}-access` },
         { label: "Admin test purchase", url: `${base}${BASE}/test-purchase` },
       ],
       payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
@@ -827,6 +829,12 @@ export function createProductFunnel(cfg) {
       if (req.method === "GET" && p === `${API}/page-vars`) {
         const kind = url.searchParams.get("page") || "";
         if (kind === "checkout") { let clientId = ""; try { clientId = paypalAccount().clientId; } catch {} return sendJson(res, 200, { vars: { ...priceVars(), PAYPAL_CLIENT_ID: clientId } }); }
+        // Framer editor preview only: the newest TEST order, so the members page shows a protocol in the canvas.
+        if (kind === "preview") {
+          if (!/framercanvas\.com|framer\.com$/i.test(String(req.headers.origin || ""))) return sendJson(res, 403, { error: "Not allowed" });
+          const o = readOrders().filter(x => x.test && x.status === "paid" && x.access).pop();
+          return sendJson(res, 200, { token: o ? o.access : "" });
+        }
         if (kind === "access") {
           const tok = String(url.searchParams.get("t") || "");
           const order = /^[a-f0-9]{32}$/.test(tok) ? await memberOrder(tok) : null;
