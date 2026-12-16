@@ -147,6 +147,20 @@
     if (paypal.Googlepay) {
       (async () => {
         await loadScript('https://pay.google.com/gp/p/js/pay.js');
+        // Inside the Framer page this runs in a srcdoc frame, whose
+        // location.origin is "null", so PayPal sends no merchantOrigin and its
+        // Google Pay config call fails (400). Fill in the real site's host.
+        if (location.origin === 'null' && !window.__praGpFetch) {
+          const host = ((location.ancestorOrigins && location.ancestorOrigins[0]) || document.referrer || '').split('//')[1];
+          const of = window.fetch;
+          window.__praGpFetch = true;
+          if (host) window.fetch = function (u, opt) {
+            if (/GetGooglePayConfig/.test(String(u)) && opt && typeof opt.body === 'string') {
+              try { const b = JSON.parse(opt.body); b.variables = b.variables || {}; if (!b.variables.merchantOrigin) b.variables.merchantOrigin = host.split('/')[0]; opt = Object.assign({}, opt, { body: JSON.stringify(b) }); } catch (e) {}
+            }
+            return of.call(this, u, opt);
+          };
+        }
         const googlepay = paypal.Googlepay();
         const cfg = await googlepay.config();
         if (!cfg.isEligible) return;
