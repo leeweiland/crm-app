@@ -512,6 +512,7 @@ export function createProductFunnel(cfg) {
     const bumps = (order.bumps || []).filter(sku => t.bumps?.[sku]).map(sku => {
       const b = t.bumps[sku];
       for (const m of b.moves || []) for (const k of ["image", "handstandImage", "driveFileId"]) if (m[k]) files.add(m[k]);
+      if (b.levels && b.levels.driveFileId) files.add(b.levels.driveFileId); // the Jump Start add-ons' Level 10 video
       return { sku, title: b.title || sku, intro: b.intro || "", moves: (b.moves || []).map(m => ({ move: m.move, how: m.how, why: m.why, ...(m.clip ? { src: media(m.clip) } : {}) })) };
     });
     if (filesOnly) return files;
