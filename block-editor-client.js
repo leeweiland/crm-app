@@ -1359,6 +1359,8 @@ window.BlockEditor = (function () {
       { value: '%HCA_CHECKOUT_URL%', label: 'Handstand Protocol: Anchorage checkout link (unfinished checkout)' },
       { value: '%SS_ACCESS_URL%', label: 'Master Session: Home Self-Test page link (no login)' },
       { value: '%SS_CHECKOUT_URL%', label: 'Master Session checkout link (unfinished checkout)' },
+      { value: '%JS_ACCESS_URL%', label: 'Body Mastery Jump Start link (no login)' },
+      { value: '%JS_CHECKOUT_URL%', label: 'Body Mastery Jump Start checkout link (unfinished checkout)' },
       { value: '__appLinks__', label: 'App links (Apple | Android)', joiner: ' | ', links: [
         { href: 'https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403', text: 'Apple' },
         { href: 'https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app', text: 'Android' },
