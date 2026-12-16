@@ -23,7 +23,8 @@ export const JUMP_START = createProductFunnel({
     { sku: "jsk_spine_hips", name: "Spine & Hips Rebuild", price: 47, anchor: 79 },
   ],
   bundle: { sku: "jsk_bundle", name: "All 3 Rebuilds Bundle", price: 67, anchor: 111, includes: ["jsk_knees", "jsk_wrist_shoulder", "jsk_spine_hips"] },
-  base: "/online-jump-start", // public Framer path (renamed 2026-12-15); CRM routes live under it too
+  base: "/online-foundation", // public Framer path (renamed /online-foundation 2026-12-16); CRM routes live under it too
+  oldBases: ["/online-jump-start"],
   api: "/api/jsk",
   pagesDir: "jump-start",
   filePrefix: "crm_jsk",
@@ -33,8 +34,8 @@ export const JUMP_START = createProductFunnel({
   tokens: { checkout: "%JS_CHECKOUT_URL%", access: "%JS_ACCESS_URL%" },
   appTemplateName: "Powerbatics Foundation Body Mastery Jump Start",
   appTemplateSku: "jsk6",
-  bookUrl: "https://www.pacificrimathletics.com/online-fast-track-call?src=jump-start",
-  salesUrl: "https://www.pacificrimathletics.com/online-jump-start",
+  bookUrl: "https://www.pacificrimathletics.com/online-foundation-fast-track-call?src=jump-start",
+  salesUrl: "https://www.pacificrimathletics.com/online-foundation",
   backupSubject: "You're in: your Body Mastery Jump Start",
   backupHtml: `<p>Hey %FIRSTNAME%,</p>
 <p>You're in. Day 1 of your Body Mastery Jump Start is open right now.{{ADDONS}}</p>

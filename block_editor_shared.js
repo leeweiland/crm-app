@@ -186,14 +186,14 @@ export const DEFAULT_HCA_CHECKOUT_URL = "https://www.pacificrimathletics.com/han
 export const DEFAULT_SS_ACCESS_URL = "https://www.pacificrimathletics.com/gym-master-session-access";
 export const DEFAULT_SS_CHECKOUT_URL = "https://www.pacificrimathletics.com/gym-master-session-checkout";
 // %JS_ACCESS_URL% / %JS_CHECKOUT_URL%: the same two links for the Body Mastery Jump Start (jump_start.js).
-export const DEFAULT_JS_ACCESS_URL = "https://www.pacificrimathletics.com/online-jump-start-access";
-export const DEFAULT_JS_CHECKOUT_URL = "https://www.pacificrimathletics.com/online-jump-start-checkout";
+export const DEFAULT_JS_ACCESS_URL = "https://www.pacificrimathletics.com/online-foundation-access";
+export const DEFAULT_JS_CHECKOUT_URL = "https://www.pacificrimathletics.com/online-foundation-checkout";
 // Checkout links saved on contacts before 2026-12-15 point at the CRM's old
 // checkout copy (deleted; it only redirects now): send the Framer page directly.
 // The Super Session pages were renamed /gym-master-session-* on 2026-12-15.
-const ssRenamed = u => u.replace(/^https:\/\/www\.pacificrimathletics\.com\/super-session-/, "https://www.pacificrimathletics.com/gym-master-session-").replace(/^https:\/\/www\.pacificrimathletics\.com\/jump-start-/, "https://www.pacificrimathletics.com/online-jump-start-");
-function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-jump-start|jump-start)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?t=$2")); }
-function framerCheckout(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-jump-start|jump-start)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout")); }
+const ssRenamed = u => u.replace(/^https:\/\/www\.pacificrimathletics\.com\/super-session-/, "https://www.pacificrimathletics.com/gym-master-session-").replace(/^https:\/\/www\.pacificrimathletics\.com\/(online-)?jump-start-/, "https://www.pacificrimathletics.com/online-foundation-");
+function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?t=$2")); }
+function framerCheckout(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout")); }
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }

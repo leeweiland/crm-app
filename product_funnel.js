@@ -810,6 +810,8 @@ export function createProductFunnel(cfg) {
 
   async function handle(req, res, url) {
     const p = url.pathname.replace(/\/+$/, "") || "/";
+    // Renamed funnels: links under an old base keep working (301 to the same path under BASE).
+    for (const ob of cfg.oldBases || []) if (p === ob || p.startsWith(`${ob}/`)) { res.writeHead(301, { Location: BASE + p.slice(ob.length) + url.search }); res.end(); return true; }
     if (!p.startsWith(BASE) && !p.startsWith(`${API}/`)) return false;
     try {
       // Sales, checkout and welcome live on Framer (Lee, 2026-12-15: the CRM
