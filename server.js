@@ -232,7 +232,7 @@ createServer(async (req, res) => {
 
   // Every public page lives on Framer (Lee, 2026-12-15: "no web pages on
   // crm"); they call these CRM APIs from pacificrimathletics.com.
-  if (/^\/api\/(hc|bsp|hca|ss|saved-protocol|scheduling)\//.test(url.pathname)) {
+  if (/^\/api\/(hc|bsp|hca|ss|jsk|saved-protocol|scheduling)\//.test(url.pathname)) {
     const origin = String(req.headers.origin || "");
     if (/^https:\/\/([a-z0-9-]+\.)*(pacificrimathletics\.com|framer\.app|framer\.website|framercanvas\.com|framer\.com)$/.test(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
