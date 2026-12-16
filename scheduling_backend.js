@@ -2395,7 +2395,10 @@ export async function handleSchedulingRequest(req, res, url) {
       const named = String(et?.name || "").match(/\((\w+) Calendar\)/i); // "3 GYM BOOKING (Lee Calendar)"
       return named ? named[1] : null;
     };
-    const withEventType = bookings.map(b => ({ ...b, host: hostOf(b), eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
+    // Application panel (2026-12-15): bookings saved with answers only by question id / in notes
+    // (formAnswers {}) showed "No application" -- fill them the same way flows read them.
+    const withApp = (b) => (b.formAnswers && Object.keys(b.formAnswers).length) ? b : { ...b, ...(applicationFromBooking(b, eventTypes.find(e => e.id === b.eventTypeId)) || {}) };
+    const withEventType = bookings.map(withApp).map(b => ({ ...b, host: hostOf(b), eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
     return sendJson(res, 200, { bookings: withEventType });
   }
   const adminCancelMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/cancel$/);
