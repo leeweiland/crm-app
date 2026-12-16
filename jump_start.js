@@ -33,7 +33,7 @@ export const JUMP_START = createProductFunnel({
   tokens: { checkout: "%JS_CHECKOUT_URL%", access: "%JS_ACCESS_URL%" },
   appTemplateName: "Powerbatics Foundation Body Mastery Jump Start",
   appTemplateSku: "jsk6",
-  bookUrl: "https://www.pacificrimathletics.com/online-jump-start-welcome?src=jump-start",
+  bookUrl: "https://www.pacificrimathletics.com/online-fast-track-call?src=jump-start",
   salesUrl: "https://www.pacificrimathletics.com/online-jump-start",
   backupSubject: "You're in: your Body Mastery Jump Start",
   backupHtml: `<p>Hey %FIRSTNAME%,</p>

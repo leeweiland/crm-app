@@ -38,7 +38,7 @@ export const SUPER_SESSION = createProductFunnel({
   tokens: { checkout: "%SS_CHECKOUT_URL%", access: "%SS_ACCESS_URL%" },
   appTemplateName: "Anchorage Master Session",
   appTemplateSku: "bmss-gym",
-  bookUrl: `${GYM_BOOK_URL}?src=master-session`,
+  bookUrl: "https://www.pacificrimathletics.com/gym-master-session-booking?src=master-session",
   // The sales page lives on Framer; the CRM base URL redirects there.
   salesUrl: "https://www.pacificrimathletics.com/gym-master-session",
   pageVars: () => ({ GYM_BOOK_URL }),
