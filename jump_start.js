@@ -23,7 +23,7 @@ export const JUMP_START = createProductFunnel({
     { sku: "jsk_spine_hips", name: "Spine & Hips Rebuild", price: 47, anchor: 79 },
   ],
   bundle: { sku: "jsk_bundle", name: "All 3 Rebuilds Bundle", price: 67, anchor: 111, includes: ["jsk_knees", "jsk_wrist_shoulder", "jsk_spine_hips"] },
-  base: "/jump-start",
+  base: "/online-jump-start", // public Framer path (renamed 2026-12-15); CRM routes live under it too
   api: "/api/jsk",
   pagesDir: "jump-start",
   filePrefix: "crm_jsk",
