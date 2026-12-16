@@ -300,10 +300,23 @@
     }
     return t;
   }
+  // Rows seen in the table since the view (level + URL, which carries Meta's
+  // filters) last changed. With nothing selected the totals add up exactly
+  // these rows, like Meta's own "Results from N campaigns" -- not every
+  // campaign the CRM knows, which counted ads hidden by a filter.
+  let seen = { key: "", ids: new Set() };
+  function noteSeen(level, rows) {
+    const k = `${level}|${location.search}`;
+    if (seen.key !== k) seen = { key: k, ids: new Set() };
+    for (const r of rows) if (r.id) seen.ids.add(r.id);
+  }
   function totalsFor(level) {
     if (!data) return null;
     const sel = A.selection();
-    if (!sel.campaigns.length && !sel.adsets.length) return data.totals;
+    if (!sel.campaigns.length && !sel.adsets.length) {
+      if (!seen.ids.size) return data.totals;
+      return sum([...seen.ids].map(id => data[level]?.[id] || ZERO));
+    }
     const pick = Object.entries(data[level] || {}).filter(([id]) => {
       if (level === "campaign") return !sel.campaigns.length || sel.campaigns.includes(id);
       if (level === "adset") return sel.adsets.length ? sel.adsets.includes(id) : sel.campaigns.includes(data.parents?.adset?.[id]);
@@ -391,6 +404,7 @@
     if (now && (!range || now.start !== range.start || now.end !== range.end)) range = now;
     ensureData(false); // no-op unless the range or attribution model changed
     const level = A.level(rows);
+    noteSeen(level, rows);
     const fresh = data && dataKey === `${PLATFORM}|${range?.start}|${range?.end}|${settings.model}`;
     // Every block's right edge sits 10px inside the Name column's right edge (the
     // 10px keeps Meta's column-resize handle grabbable), measured against the
@@ -430,7 +444,7 @@
     if (foot) {
       const fb = block(foot, "foot");
       align(fb, foot);
-      const fkey = `${ver}|${location.search}`;
+      const fkey = `${ver}|${location.search}|${seen.ids.size}`;
       if (fb.dataset.key !== fkey) {
         fb.dataset.key = fkey;
         const t = fresh ? totalsFor(level) : null;
