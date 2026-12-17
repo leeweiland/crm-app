@@ -456,6 +456,29 @@ export function findContactMatchDb(email, phone) {
   }
   return null;
 }
+// Every contact sharing this email or phone (same identity rule as
+// findContactMatchDb), oldest first. For callers that know the person's name
+// and must pick THEIR contact over a parent/spouse on the same email/phone
+// (level-up certificates, Lee 2026-12-17: Kev Polk landed on Sabrie Polk).
+export function findContactCandidatesDb(email, phone) {
+  assertLoaded();
+  const normEmail = String(email || "").trim().toLowerCase();
+  const normPhone = lastTen(phone);
+  if (!normEmail && !normPhone) return [];
+  if (!_remote) return _cache.filter(x => matchesIdentity(x, normEmail, normPhone)).map(clone);
+  const out = [];
+  for (const o of _overlay.values()) if (o.c && matchesIdentity(o.c, normEmail, normPhone)) out.push(applyPending(clone(o.c)));
+  const keys = [...(normEmail ? [`e:${normEmail}`] : []), ...(normPhone ? [`p:${normPhone}`] : [])];
+  const rows = _remote(
+    `SELECT * FROM contacts WHERE contact_identity_keys(email, phone, extra) && $1::text[] ORDER BY created_at NULLS LAST, id LIMIT 50`, [keys]
+  );
+  for (const r of rows) {
+    if (_overlay.has(r.id)) continue;
+    const c = rowToContact(r);
+    if (matchesIdentity(c, normEmail, normPhone)) out.push(applyPending(c));
+  }
+  return out;
+}
 // Checkout/shop buyer lookup: the contact with this email first, else the
 // one with this phone (10+ digits). Email first so a family member with
 // their own email isn't folded into the parent who shares the phone; the

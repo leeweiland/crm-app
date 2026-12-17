@@ -2,7 +2,7 @@ import { randomUUID, randomBytes } from "crypto";
 import { notifyAppStatus } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { matchesSegment, findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
-import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb } from "./contacts_db.js";
+import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb, findContactCandidatesDb } from "./contacts_db.js";
 import { AUTOMATIONS_FILE, enrollContact, checkAutomationGoal, dripClock, dripAllowedSoFar } from "./automations_backend.js";
 import { WORKFLOWS_FILE, WF_ENROLLMENTS_FILE, enrollContactInWorkflow, checkConversionGoal } from "./workflows_backend.js";
 import { completeActiveEnrollments } from "./automation_enrollments_db.js";
@@ -464,6 +464,9 @@ function resolveBlockTokens(block, ctx) {
 }
 
 function resolveTemplate(str, { contact, payload, timestamp }) {
+  // A level-up for a student matched to someone else's contact (a kid on the
+  // parent's): {{contact.first}} greets the student, not the parent.
+  if (payload?.contactFirst && contact) contact = { ...contact, first: payload.contactFirst };
   // [^{}]+ (not [\w.]+) -- a raw webhook field name is often a human label
   // like "First Name" or "Work Email", spaces and all. The old \w-only
   // pattern silently failed to match those at all, leaving the literal
@@ -1406,10 +1409,24 @@ export async function handleFlowsRequest(req, res, url) {
     const want = process.env.PRA_APP_BRIDGE_KEY || "", got = String(req.headers["x-pra-app-key"] || "");
     if (!want || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return sendJson(res, 401, { error: "Bad key" });
     const ev = await readJsonBody(req);
-    let match = null; try { match = findContactMatchDb(String(ev.email || "").trim().toLowerCase(), String(ev.phone || "")); } catch (e) { console.error("[level-up] contact match", e.message); }
+    // The student's OWN contact, not the oldest one sharing their email/phone
+    // (Lee 2026-12-17: Brad got "Congrats Polly", Kev Polk matched Sabrie Polk,
+    // Julian Maroldt matched Scott Ellyson). Name match first, then the email
+    // match, then the phone match. A kid with no contact of their own lands on
+    // the parent's (right phone/email) but is greeted by their own name.
+    const nm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+    const sf = nm(ev.first), sl = nm(ev.last);
+    const firstOk = c => { const f = nm(c.first); return !!f && !!sf && (f === sf || f.startsWith(sf) || sf.startsWith(f)); };
+    let match = null;
+    try {
+      const email = String(ev.email || "").trim().toLowerCase(), phone = String(ev.phone || "");
+      const byEmail = email ? findContactCandidatesDb(email, "") : [], byPhone = findContactCandidatesDb("", phone);
+      const all = [...byEmail, ...byPhone.filter(c => !byEmail.some(x => x.id === c.id))];
+      match = all.find(c => firstOk(c) && (!sl || nm(c.last) === sl)) || all.find(firstOk) || byEmail[0] || byPhone[0] || null;
+    } catch (e) { console.error("[level-up] contact match", e.message); }
     const contactId = match?.id || null;
     if (!contactId) { console.log("[level-up] no CRM contact for", ev.first, ev.last, ev.email || "", ev.phone || ""); return sendJson(res, 200, { ok: true, matched: false }); }
-    const payload = { ...ev, eventId: ev.id, first_name: ev.first, last_name: ev.last };
+    const payload = { ...ev, eventId: ev.id, first_name: ev.first, last_name: ev.last, ...(firstOk(match) ? {} : { contactFirst: String(ev.first || "").trim() }) };
     const started = fireFlowTrigger("level_up", { contactId, payload });
     console.log(`[level-up] ${ev.first} ${ev.last} ${ev.label} -> contact ${contactId}, ${started} flow(s)`);
     return sendJson(res, 200, { ok: true, matched: true, contactId, started });
