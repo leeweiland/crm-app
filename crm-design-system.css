@@ -1415,6 +1415,11 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
   .chat-panel-header a.chat-panel-name { grid-area: name; justify-self: start; max-width: 100%; min-width: 0; }
   .chat-panel-header .chat-panel-name-row .cph-cal-btn { grid-area: cal; min-width: 32px; margin: 0 !important; }
   .chat-panel-header .chat-panel-name-row .cph-enroll-btn { grid-area: enroll; margin: 0 !important; font-weight: 800; }
+  /* Typing (compose-focused): one slim row -- badge, then name -- so the
+     badge never spills out of the 56px header over the thread (Lee, 2026-12-17). */
+  .chat-panel.compose-focused .chat-panel-header { overflow: hidden; align-items: center; }
+  .chat-panel.compose-focused .chat-panel-header .chat-panel-name-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "badge name"; row-gap: 0; }
+  .chat-panel.compose-focused .chat-panel-header a.chat-panel-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 900px) {
   .chat-panel-header .cph-timezoom .chat-zoom-link { display: flex; margin: 5px 0 0 -10px; }
