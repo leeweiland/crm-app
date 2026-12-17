@@ -13,7 +13,7 @@ export async function handleUploadsRequest(req, res, url) {
 
   // Public: serving the uploaded file itself needs no session (it's
   // embedded in emails opened by recipients, not just the CRM UI).
-  const fileMatch = p.match(/^\/uploads\/([a-zA-Z0-9_-]+\.[a-z]+)$/);
+  const fileMatch = p.match(/^\/uploads\/([a-zA-Z0-9_-]+\.[a-z0-9]+)$/); // [a-z0-9]: ".mp3" voice notes 404d on [a-z]+
   if (fileMatch && req.method === "GET") {
     const filePath = join(UPLOADS_DIR, fileMatch[1]);
     if (!existsSync(filePath)) { res.writeHead(404); res.end("Not found"); return true; }
