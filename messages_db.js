@@ -119,6 +119,22 @@ export function getContactMessages(contactId) {
   if (!contactId) return [];
   return q(`SELECT ${SELECT_COLS} FROM messages WHERE contact_id = $1 ORDER BY seq`, [contactId]).map(rowToMessage);
 }
+// Newest sidebar-channel message's preview for each contact, one query for a
+// whole sidebar page (Inbox search lazily fixes previews per row). Walks
+// messages_contact_seq backward and stops at the first match -- ~50ms cold
+// for 40 contacts, vs pulling every full message row per contact, which
+// froze the main thread ~40s on a fresh search (2026-12-16).
+export function latestPreviewsByContact(contactIds, channels) {
+  if (!contactIds?.length) return new Map();
+  const rows = q(
+    `SELECT c.id AS contact_id, m.body_preview, m.subject
+       FROM unnest($1::text[]) AS c(id)
+       CROSS JOIN LATERAL (SELECT body_preview, subject FROM messages
+                            WHERE contact_id = c.id AND channel = ANY($2) ORDER BY seq DESC LIMIT 1) m`,
+    [contactIds, channels]
+  );
+  return new Map(rows.map(r => [r.contact_id, r.body_preview || r.subject || ""]));
+}
 export function getMessageById(id) {
   if (!id) return null;
   return rowToMessage(q(`SELECT ${SELECT_COLS} FROM messages WHERE id = $1`, [id])[0]);

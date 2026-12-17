@@ -23,7 +23,7 @@ import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "fs";
 import { join } from "path";
 import { DATA_DIR, readJson } from "./auth_backend.js";
-import { MESSAGES_PG, getContactMessages as getContactMessagesPg } from "./messages_db.js";
+import { MESSAGES_PG, getContactMessages as getContactMessagesPg, latestPreviewsByContact } from "./messages_db.js";
 import { getAllContacts, getContactById, getContactsByIds, getContactsMapByIds } from "./contacts_db.js";
 
 // Declared locally rather than imported from scheduling_backend.js, which
@@ -734,9 +734,10 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // Lazy preview-text fix, scoped to just this page (at most safeLimit
   // rows, never the whole table) -- see computeLastPreview's comment.
   const fixes = [];
-  for (const r of rows) {
-    if (r.preview_fixed || !r.contact_id) continue;
-    const correctPreview = computeLastPreview(r.contact_id);
+  const toFix = rows.filter(r => !r.preview_fixed && r.contact_id);
+  const pgPreviews = MESSAGES_PG && toFix.length ? latestPreviewsByContact(toFix.map(r => r.contact_id), [...SIDEBAR_CHANNELS]) : null;
+  for (const r of toFix) {
+    const correctPreview = pgPreviews ? (pgPreviews.has(r.contact_id) ? pgPreviews.get(r.contact_id) : null) : computeLastPreview(r.contact_id);
     if (correctPreview === null) continue;
     r.last_preview = correctPreview;
     fixes.push({ contactId: r.contact_id, preview: correctPreview });
