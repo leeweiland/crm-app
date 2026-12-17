@@ -2930,6 +2930,14 @@
             const tile = e.target.closest('#composeAttachTile');
             if (tile) { pickAttachment(tile); return; }
           });
+          // Tapping a search box (Videos / GIF / Saved / Links) on a phone
+          // opens the keyboard panel full screen, so the results aren't
+          // squeezed above the phone keyboard (Lee, 2026-12-17). It stays
+          // full until the chevron or closing the panel.
+          mkPanel.addEventListener('focusin', (e) => {
+            if (!e.target.matches?.('.mk-search') || !isPhone() || mkFull || !cq('#composeBar.mk-dock')) return;
+            mkFull = true; mkFullAuto = false; applyMkFull();
+          });
           const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
           cq('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
           cq('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
