@@ -1392,6 +1392,9 @@
     // panel blows it up to the whole screen; the Saved editor opens that way
     // on phones (mkFullAuto) and shrinks back when it closes.
     let mkFull = false, mkFullAuto = false;
+    // Expanded by tapping a search box: shrinks back when the phone keyboard
+    // goes down (Lee, 2026-12-17). Only the chevron makes it stay full.
+    let mkSearchFull = null;     // { base: viewport height before the keyboard, kbSeen }
     let mkSavedEdit = null;      // { id (null = new), name, body } while the Saved editor is open
     const MK_CHEVRON_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const MK_PENCIL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.7"/></svg>';
@@ -1401,10 +1404,37 @@
     const MK_TABS_HTML = '<div class="mk-tabs"><button type="button" class="mk-tab" data-mk="video" title="Videos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M10 9.2v5.6l4.8-2.8L10 9.2z" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="emoji" title="Emoji"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 14.2c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="9.8" r="1.2" fill="currentColor"/><circle cx="15" cy="9.8" r="1.2" fill="currentColor"/></svg></button><button type="button" class="mk-tab" data-mk="gif" title="GIFs">GIF</button><button type="button" class="mk-tab" data-mk="saved" title="Saved responses"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button type="button" class="mk-tab" data-mk="attach" title="Attach a picture"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="mk-tab" data-mk="link" title="Student pages (quizzes, homework, intake)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>';
     const MK_CLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     function mkRecentEmojis() { try { return JSON.parse(localStorage.getItem('crm-emoji-recent') || '[]'); } catch { return []; } }
+    // Emoji search (Lee, 2026-12-17): keywords live in /emoji-keywords.js
+    // (generated from emojilib + unicode-emoji-json), loaded on first search.
+    let mkEmojiKwLoading = null;
+    function loadEmojiKeywords() {
+      if (window.CRM_EMOJI_KEYWORDS) return Promise.resolve();
+      return mkEmojiKwLoading || (mkEmojiKwLoading = new Promise((resolve) => {
+        const sc = document.createElement('script');
+        sc.src = '/emoji-keywords.js';
+        sc.onload = resolve;
+        sc.onerror = () => { mkEmojiKwLoading = null; resolve(); };
+        document.head.appendChild(sc);
+      }));
+    }
     function renderEmojiGrid(tabsArg, gridArg) {
       const tabsEl = tabsArg || cq('#composeEmojiTabs');
       const gridEl = gridArg || cq('#composeEmojiGrid');
       if (!tabsEl || !gridEl) return;
+      const qq = (tabsEl.parentElement?.querySelector('.mk-emoji-search')?.value || '').trim().toLowerCase();
+      tabsEl.style.display = qq ? 'none' : '';
+      if (qq) {
+        const kw = window.CRM_EMOJI_KEYWORDS;
+        if (!kw) {
+          gridEl.innerHTML = '<div class="mk-empty">Loading…</div>';
+          loadEmojiKeywords().then(() => { if (window.CRM_EMOJI_KEYWORDS && gridEl.isConnected) renderEmojiGrid(tabsArg, gridArg); });
+          return;
+        }
+        const words = qq.split(/\s+/);
+        const hits = Object.keys(kw).filter(e => { const ws = kw[e].split(' '); return words.every(w => ws.some(k => k.startsWith(w))); });
+        gridEl.innerHTML = hits.length ? hits.map(e => `<span class="mk-emoji">${e}</span>`).join('') : '<div class="mk-empty">No emoji match</div>';
+        return;
+      }
       const recents = mkRecentEmojis();
       const cats = (recents.length ? [['Recent', MK_CLOCK_SVG, recents]] : [])
         .concat(Object.entries(EMOJI_CATEGORIES).map(([n, list]) => [n, list[0], list]));
@@ -1445,6 +1475,17 @@
     // after the search keyboard closes.
     const mkRefit = () => {
       if (!cq('#composeBar.mk-dock')) return;
+      if (mkSearchFull) {
+        const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        if (h < mkSearchFull.base - 120) mkSearchFull.kbSeen = true;
+        else if (mkSearchFull.kbSeen && h >= mkSearchFull.base - 60) {
+          mkSearchFull = null;
+          if (document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur();
+          mkFull = false; mkFullAuto = false;
+          applyMkFull();
+          return;
+        }
+      }
       container.style.setProperty('--mk-h', mkHeight() + 'px');
       const vv = window.visualViewport;
       container.style.setProperty('--mk-fh', Math.round(vv ? vv.height : window.innerHeight) + 'px');
@@ -1475,6 +1516,7 @@
     }
     function openSavedForm(t) {
       mkSavedEdit = { id: t?.id || null, name: t?.name || '', body: t?.body || '' };
+      if (mkSearchFull) { mkSearchFull = null; mkFullAuto = true; } // the editor keeps it full until Save / Cancel
       if (!mkFull && isPhone()) { mkFull = true; mkFullAuto = true; }
       applyMkFull();
       syncSavedForm(true);
@@ -1524,7 +1566,7 @@
       const panel = cq('#composeMkPanel');
       const bar = cq('#composeBar');
       panel?.classList.remove('open', 'mk-react', 'mk-full', 'mk-saved-editing');
-      mkFull = false; mkFullAuto = false; mkSavedEdit = null;
+      mkFull = false; mkFullAuto = false; mkSavedEdit = null; mkSearchFull = null;
       emojiPickMode = 'insert';
       mkWhich = null;
       if (bar?.classList.contains('mk-dock')) {
@@ -1824,6 +1866,7 @@
           <div class="emb-mk" id="embMk">
             <div class="emb-mk-body">
               <div class="mk-sec" data-sec="emoji">
+                <input class="pra-input mk-search mk-emoji-search" id="embEmojiSearch" placeholder="Search emoji"/>
                 <div class="emoji-tabs" id="embEmojiTabs"></div>
                 <div class="mk-scroll"><div class="emoji-grid" id="embEmojiGrid"></div></div>
               </div>
@@ -2044,6 +2087,7 @@
         if (tile) { embPickPicture(tile); return; }
       });
       const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
+      mk.querySelector('#embEmojiSearch').addEventListener('input', debounce(() => renderEmojiGrid(mk.querySelector('#embEmojiTabs'), mk.querySelector('#embEmojiGrid')), 120));
       mk.querySelector('#embGifSearch').addEventListener('input', debounce((v) => loadGifs(v, mk.querySelector('#embGifGrid')), 350));
       mk.querySelector('#embVideoSearch').addEventListener('input', debounce((v) => loadMkVideos(v, mk.querySelector('#embVideoList')), 350));
       mk.querySelector('#embSavedSearch').addEventListener('input', debounce((v) => loadSaved(v, mk.querySelector('#embSavedList')), 200));
@@ -2600,6 +2644,7 @@
                   <div class="task-panel mk-panel" id="composeMkPanel" data-tab="emoji">
                     <button type="button" class="mk-expand" id="composeMkExpand" title="Full screen">${MK_CHEVRON_SVG}</button>
                     <div class="mk-sec" data-sec="emoji">
+                      <input class="pra-input mk-search mk-emoji-search" id="composeEmojiSearch" placeholder="Search emoji"/>
                       <div class="emoji-tabs" id="composeEmojiTabs"></div>
                       <div class="mk-scroll"><div class="emoji-grid" id="composeEmojiGrid"></div></div>
                     </div>
@@ -2905,7 +2950,7 @@
             if (gif) { sendGifPicked(gif.dataset.full); return; }
             const vid = e.target.closest('.mk-video');
             if (vid) { useVideo(mkVideoItems[Number(vid.dataset.i)]); return; }
-            if (e.target.closest('#composeMkExpand')) { e.stopPropagation(); mkFull = !mkFull; mkFullAuto = false; applyMkFull(); return; }
+            if (e.target.closest('#composeMkExpand')) { e.stopPropagation(); mkFull = !mkFull; mkFullAuto = false; mkSearchFull = null; applyMkFull(); return; }
             const edit = e.target.closest('.mk-saved-edit');
             if (edit) { e.stopPropagation(); const t = mkSavedItems[Number(edit.dataset.edit)]; if (t) openSavedForm(t); return; }
             const del = e.target.closest('.mk-saved-del');
@@ -2930,15 +2975,18 @@
             const tile = e.target.closest('#composeAttachTile');
             if (tile) { pickAttachment(tile); return; }
           });
-          // Tapping a search box (Videos / GIF / Saved / Links) on a phone
-          // opens the keyboard panel full screen, so the results aren't
-          // squeezed above the phone keyboard (Lee, 2026-12-17). It stays
-          // full until the chevron or closing the panel.
+          // Tapping a search box (Emoji / Videos / GIF / Saved / Links) on a
+          // phone opens the keyboard panel full screen, so the results aren't
+          // squeezed above the phone keyboard (Lee, 2026-12-17). It shrinks
+          // back when the phone keyboard goes down (mkRefit); a chevron
+          // expand stays until the chevron is tapped again.
           mkPanel.addEventListener('focusin', (e) => {
             if (!e.target.matches?.('.mk-search') || !isPhone() || mkFull || !cq('#composeBar.mk-dock')) return;
+            mkSearchFull = { base: window.visualViewport ? window.visualViewport.height : window.innerHeight, kbSeen: false };
             mkFull = true; mkFullAuto = false; applyMkFull();
           });
           const debounce = (fn, ms) => { let t; return (e) => { clearTimeout(t); t = setTimeout(() => fn(e.target.value.trim()), ms); }; };
+          cq('#composeEmojiSearch')?.addEventListener('input', debounce(() => renderEmojiGrid(), 120));
           cq('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
           cq('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
           cq('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
