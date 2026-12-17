@@ -71,21 +71,31 @@ export async function upsertPayments(rows) {
   if (!rows.length) return 0;
   await ensureFinancialsSchema();
   const client = await pool().connect();
+  const fresh = []; // rows this call inserted (not refreshed) -- each new payment pushes once
   try {
     await client.query("BEGIN");
     for (const r of rows) {
-      await client.query(
+      const res = await client.query(
         `INSERT INTO payments (id, provider, account, txn_id, occurred_at, amount, amount_usd, fee, currency, kind, status, payer_email, payer_name, description, raw)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
          ON CONFLICT (id) DO UPDATE SET occurred_at = EXCLUDED.occurred_at, amount = EXCLUDED.amount,
            amount_usd = coalesce(EXCLUDED.amount_usd, payments.amount_usd), fee = EXCLUDED.fee, currency = EXCLUDED.currency,
            kind = EXCLUDED.kind, status = EXCLUDED.status, payer_email = EXCLUDED.payer_email, payer_name = EXCLUDED.payer_name,
-           description = EXCLUDED.description, raw = EXCLUDED.raw, updated_at = now()`,
+           description = EXCLUDED.description, raw = EXCLUDED.raw, updated_at = now()
+         RETURNING (xmax = 0) AS inserted`,
         [r.id, r.provider, r.account || null, r.txnId, r.occurredAt, r.amount, r.amountUsd ?? null, r.fee ?? null, r.currency,
           r.kind, r.status || null, r.payerEmail || null, r.payerName || null, r.description || null, r.raw ? JSON.stringify(r.raw) : null]
       );
+      if (res.rows[0]?.inserted) fresh.push(r);
     }
     await client.query("COMMIT");
+    // Push every NEW money-in payment to staff phones (Lee, 2026-12-17): PayPal
+    // webhook/IPN/sync, Wise, Kurv, bank -- high ticket, low ticket, anything.
+    // Webhook, IPN and sync share one row id, so a payment only pushes once.
+    // Older than 12h = a backfill or first sync of a source: never buzz for those.
+    const notify = fresh.filter(r => r.kind === "payment" && Number(r.amount) > 0 && !/^[DV]$/.test(String(r.status || "")) &&
+      Date.now() - new Date(r.occurredAt).getTime() < 12 * 3600_000);
+    if (notify.length) import("./crm_push.js").then(m => m.pushNewPayments(notify)).catch(e => console.error("[financials] payment push failed:", e.message));
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;

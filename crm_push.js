@@ -83,6 +83,78 @@ export async function pushToUser(userId, payload) {
   }
 }
 
+// New payments (financials_db.upsertPayments) -> every device registered by
+// an admin/superuser. Up to 5 go out one by one; a bigger batch is one summary.
+// Never throws.
+const money = (n, cur) => {
+  const v = Math.abs(Number(n) || 0);
+  const s = v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return !cur || cur === "USD" ? "$" + s : `${s} ${cur}`;
+};
+const PROVIDER = { paypal: "PayPal", wise: "Wise", kurv: "Kurv", bank: "Bank", swipesimple: "SwipeSimple" };
+// Every device registered by an admin/superuser (Lee, Alexis). Never throws.
+export async function pushToStaff(payloads) {
+  try {
+    if (!payloads?.length || !serviceAccount()) return;
+    const staff = new Set(readJson("crm_users.json", []).filter(u => !u.archived && (u.role === "admin" || u.role === "superuser")).map(u => u.id));
+    const targets = getTokens().filter(t => staff.has(t.userId));
+    if (!targets.length) return;
+    const dead = [];
+    for (const payload of payloads) {
+      await Promise.all(targets.map(async t => {
+        const res = await sendOne(t.token, payload).catch(e => ({ ok: false, error: e.message }));
+        if (!res.ok) { console.error("[crm_push] staff push failed for user", t.userId, res.error); if (res.dead) dead.push(t.token); }
+      }));
+    }
+    if (dead.length) writeJson(TOKENS_FILE, getTokens().filter(t => !dead.includes(t.token)));
+  } catch (e) {
+    console.error("[crm_push] pushToStaff failed:", e.message);
+  }
+}
+// A low-ticket checkout payment -> its order (by PayPal capture or order id):
+// buyer name, add-ons and contact. The order is marked paid by the capture
+// call, which usually lands just before PayPal's own notice; one 6s retry
+// covers the other order.
+const LOW_TICKET_ORDER_FILES = ["crm_challenge_orders.json", "crm_jsk_orders.json", "crm_hca_orders.json", "crm_bsp_orders.json", "crm_ss_orders.json"];
+function findOrder(r) {
+  const orderId = r.raw?.orderId || null;
+  for (const f of LOW_TICKET_ORDER_FILES) {
+    const o = readJson(f, []).findLast?.(o => (o.captureId && o.captureId === r.txnId) || (orderId && o.paypalOrderId === orderId));
+    if (o) return o;
+  }
+  return null;
+}
+async function describePayment(r) {
+  let o = r.provider === "paypal" ? findOrder(r) : null;
+  if (!o && r.provider === "paypal" && /Protocol|Foundation|Jump Start|Master Session|Strength|Powerbatics/i.test(r.description || "")) {
+    await new Promise(ok => setTimeout(ok, 6000));
+    o = findOrder(r);
+  }
+  const name = r.payerName || (o ? [o.first, o.last].filter(Boolean).join(" ") : "");
+  const addOns = (o?.lines || []).map(l => l.name).filter(Boolean);
+  const what = [r.description, addOns.length ? "+ " + addOns.join(", ") : ""].filter(Boolean).join(" ");
+  return { name, what, contactId: o?.contactId || "" };
+}
+export async function pushNewPayments(rows) {
+  try {
+    if (!rows?.length || !serviceAccount()) return;
+    if (rows.length <= 5) rows = await Promise.all(rows.map(async r => ({ ...r, _d: await describePayment(r).catch(() => ({ name: r.payerName || "", what: r.description || "", contactId: "" })) })));
+    const payloads = rows.length <= 5
+      ? rows.map(r => {
+          const usd = r.currency !== "USD" && r.amountUsd != null ? ` (${money(r.amountUsd)})` : "";
+          return {
+            title: `${money(r.amount, r.currency)}${usd} payment${r._d.name ? " from " + r._d.name : ""}`,
+            body: [r._d.what, PROVIDER[r.provider] || r.provider].filter(Boolean).join(" · ").slice(0, 180),
+            data: { contactId: String(r._d.contactId || ""), paymentId: String(r.id) },
+          };
+        })
+      : [{ title: `${rows.length} new payments`, body: `${money(rows.reduce((s, r) => s + Number(r.amountUsd ?? r.amount ?? 0), 0))} total`, data: { contactId: "" } }];
+    await pushToStaff(payloads);
+  } catch (e) {
+    console.error("[crm_push] pushNewPayments failed:", e.message);
+  }
+}
+
 // Fire-and-forget from processTwilioInboundMessage. Never throws.
 export async function pushInboundSms({ contact, from, body }) {
   try {

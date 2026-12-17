@@ -107,6 +107,23 @@ export async function handleSignetRequest(req, res, url) {
         if (!c) return sendJson(res, 404, { error: "Unknown contact" });
         return sendJson(res, 200, { prefill: prefillFor(url.searchParams.get("templateId") || "online", c, {}) });
       }
+      // SigNet calls this the moment the client's signature completes an agreement:
+      // record it on the contact and push to staff phones (Lee, 2026-12-17).
+      if (p === "/api/signet-ext/completed" && req.method === "POST") {
+        const b = await readJsonBody(req);
+        const all = readJson(FILE, []);
+        const rec = all.find(e => e.segnetId === b.id);
+        const contactId = rec?.contactId || b.crmContactId || null;
+        const already = rec?.status === "completed";
+        if (rec && !already) { rec.status = "completed"; rec.statusAt = nowIso(); writeJson(FILE, all); }
+        const what = rec?.templateName || b.templateName || "Agreement";
+        if (!already) {
+          if (contactId) note({ channel: "activity", direction: "inbound", contactId, sourceType: "signet", sourceId: b.id, subject: `SigNet signed: ${what}`, body: "All parties signed", bodyPreview: what, status: "received" });
+          const who = String(b.client?.name || "").trim() || (contactId ? fullName(getContactById(contactId) || {}) : "") || "A client";
+          import("./crm_push.js").then(m => m.pushToStaff([{ title: `SigNet signed: ${who}`, body: `${what}${b.staffName ? ` · sent by ${b.staffName}` : ""}`, data: { contactId: String(contactId || "") } }])).catch(e => console.error("[signet] push failed", e.message));
+        }
+        return sendJson(res, 200, { ok: true });
+      }
     } catch (e) { console.error("[signet-ext]", p, e.message); return sendJson(res, 500, { error: e.message }); }
     return sendJson(res, 404, { error: "Not found" });
   }
