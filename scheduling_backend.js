@@ -924,7 +924,10 @@ async function computeAvailableSlots(eventType, opts = {}) {
   while (cursor <= searchEnd) {
     const override = avail.dateOverrides?.[cursor];
     const dow = String(new Date(cursor + "T12:00:00Z").getUTCDay());
-    const rule = override?.closed ? null : (override?.hours || avail.weekly[dow]);
+    // Blocked days (Lee, 2026-12-17): date ranges set per calendar in the
+    // event editor -- no openings at all on those days (holidays, trips).
+    const blockedDay = (avail.blockedRanges || []).some(r => r && r.from && cursor >= r.from && cursor <= (r.to || r.from));
+    const rule = blockedDay || override?.closed ? null : (override?.hours || avail.weekly[dow]);
     const daySlots = [];
     for (const block of dayBlocks(rule)) {
       const dayStart = localTimeToUTC(cursor, block.start, avail.timezone).getTime();

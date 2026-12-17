@@ -218,6 +218,16 @@
               <label class="pra-label">Weekly hours</label>
               <div id="calWeekEditor"></div>
             </div>
+            <div class="field" style="margin-bottom:8px">
+              <label class="pra-label">Blocked days</label>
+              <div id="calBlockedList"></div>
+              <div class="cal-inline-row" style="align-items:flex-end;margin-top:6px">
+                <div class="field" style="margin-bottom:0"><label class="pra-label" style="font-size:.65rem">From</label><input class="pra-input" type="date" id="calBlockFrom"/></div>
+                <div class="field" style="margin-bottom:0"><label class="pra-label" style="font-size:.65rem">To</label><input class="pra-input" type="date" id="calBlockTo"/></div>
+                <button class="pra-btn" type="button" id="calBlockAdd" style="flex:0 0 auto;padding:8px 12px">Block</button>
+              </div>
+              <div class="pra-muted" style="font-size:.7rem;line-height:1.4;margin-top:6px">No one can book this calendar on these days.</div>
+            </div>
             <div class="cal-inline-row">
               <div class="field"><label class="pra-label">Interval (min)</label><input class="pra-input" type="number" min="5" step="5" id="calSlotInterval"/></div>
               <div class="field"><label class="pra-label">Min notice (hrs)</label><input class="pra-input" type="number" min="0" step="0.5" id="calMinNotice"/></div>
@@ -1365,7 +1375,31 @@ function renderCalendarSettings() {
   document.getElementById('calRollingLabel').textContent = a.rollingMode === 'slots' ? 'Number of slots' : 'Days ahead';
   document.getElementById('calConflictResolution').value = a.conflictResolution || 'doubleBook';
   WeekHoursEditor.mount(document.getElementById('calWeekEditor'), a.weekly, () => saveDebounced(), DAY_LABELS_SHORT);
+  renderBlockedDays();
 }
+// Blocked days: date ranges with no openings (availability.blockedRanges).
+function fmtBlockDay(d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+function renderBlockedDays() {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = (draft.availability.blockedRanges || []).filter(r => (r.to || r.from) >= today);
+  const el = document.getElementById('calBlockedList');
+  el.innerHTML = list.length ? list.map((r, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:4px;border:1px solid var(--pra-border);border-radius:6px;background:var(--pra-panel-2);font-size:.8rem"><span>${fmtBlockDay(r.from)}${r.to && r.to !== r.from ? ' – ' + fmtBlockDay(r.to) : ''}</span><button type="button" class="pra-btn pra-btn-ghost" data-i="${i}" style="padding:2px 8px" title="Unblock">×</button></div>`).join('') : '<div class="pra-muted" style="font-size:.75rem">None</div>';
+  el.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
+    const r = list[Number(b.dataset.i)];
+    draft.availability.blockedRanges = (draft.availability.blockedRanges || []).filter(x => x !== r);
+    renderBlockedDays(); saveDebounced(); setTimeout(() => loadPreviewSlots().then(renderCalendar).catch(() => {}), 1500);
+  });
+}
+document.getElementById('calBlockAdd').addEventListener('click', () => {
+  const from = document.getElementById('calBlockFrom').value;
+  let to = document.getElementById('calBlockTo').value || from;
+  if (!from) return;
+  if (to < from) to = from;
+  const today = new Date().toISOString().slice(0, 10);
+  draft.availability.blockedRanges = [...(draft.availability.blockedRanges || []).filter(r => (r.to || r.from) >= today), { from, to }].sort((a, b) => a.from.localeCompare(b.from));
+  document.getElementById('calBlockFrom').value = ''; document.getElementById('calBlockTo').value = '';
+  renderBlockedDays(); saveDebounced(); setTimeout(() => loadPreviewSlots().then(renderCalendar).catch(() => {}), 1500);
+});
 document.getElementById('calMinNotice').addEventListener('input', () => {
   // Stored in minutes, shown in hours ("6 hours out", "12 hours out").
   draft.availability.minNoticeMinutes = Math.round((Number(document.getElementById('calMinNotice').value) || 0) * 60);
