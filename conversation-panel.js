@@ -1388,6 +1388,13 @@
     let mkLastTab = 'emoji';
     let mkEmojiCat = null;
     let mkGifQuery = '', mkVideoQuery = null, mkSavedQuery = '';
+    // Full-screen keyboard (Lee, 2026-12-17): the chevron at the top of the
+    // panel blows it up to the whole screen; the Saved editor opens that way
+    // on phones (mkFullAuto) and shrinks back when it closes.
+    let mkFull = false, mkFullAuto = false;
+    let mkSavedEdit = null;      // { id (null = new), name, body } while the Saved editor is open
+    const MK_CHEVRON_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const MK_PENCIL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.7"/></svg>';
     const MK_KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M6.2 9.6h.01M9.4 9.6h.01M12.6 9.6h.01M15.8 9.6h.01M18 9.6h.01M6.2 12.4h.01M9.4 12.4h.01M12.6 12.4h.01M15.8 12.4h.01M18 12.4h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 15.4h7.6" stroke="#009bff" stroke-width="1.7" stroke-linecap="round"/></svg>';
     const MK_STICKER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.48" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'; // paperclip (Lee, 2026-11-30)
     // The keyboard's tab row -- shared by the reply box and the Email Builder.
@@ -1436,9 +1443,48 @@
     }
     // Re-fit whenever the visible height changes, so the panel grows back
     // after the search keyboard closes.
-    const mkRefit = () => { if (cq('#composeBar.mk-dock')) container.style.setProperty('--mk-h', mkHeight() + 'px'); };
+    const mkRefit = () => {
+      if (!cq('#composeBar.mk-dock')) return;
+      container.style.setProperty('--mk-h', mkHeight() + 'px');
+      const vv = window.visualViewport;
+      container.style.setProperty('--mk-fh', Math.round(vv ? vv.height : window.innerHeight) + 'px');
+      container.style.setProperty('--mk-ft', Math.round(vv ? vv.offsetTop : 0) + 'px');
+    };
     window.addEventListener('resize', mkRefit);
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', mkRefit);
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', mkRefit); window.visualViewport.addEventListener('scroll', mkRefit); }
+    function applyMkFull() {
+      const panel = cq('#composeMkPanel');
+      if (!panel) return;
+      panel.classList.toggle('mk-full', mkFull && !panel.classList.contains('mk-react'));
+      const b = cq('#composeMkExpand');
+      if (b) b.title = mkFull ? 'Shrink' : 'Full screen';
+      mkRefit();
+    }
+    // Saved editor: new or edit, fills the panel (list + search hidden).
+    function syncSavedForm(focus) {
+      const panel = cq('#composeMkPanel');
+      if (!panel) return;
+      panel.classList.toggle('mk-saved-editing', !!mkSavedEdit);
+      if (!mkSavedEdit) return;
+      const nameEl = cq('#composeSavedName'), bodyEl = cq('#composeSavedBody');
+      if (nameEl && nameEl.value !== mkSavedEdit.name) nameEl.value = mkSavedEdit.name;
+      if (bodyEl && bodyEl.value !== mkSavedEdit.body) bodyEl.value = mkSavedEdit.body;
+      const head = cq('#composeSavedFormHead');
+      if (head) head.textContent = mkSavedEdit.id ? 'Edit saved response' : 'New saved response';
+      if (focus) (mkSavedEdit.id ? bodyEl : nameEl)?.focus();
+    }
+    function openSavedForm(t) {
+      mkSavedEdit = { id: t?.id || null, name: t?.name || '', body: t?.body || '' };
+      if (!mkFull && isPhone()) { mkFull = true; mkFullAuto = true; }
+      applyMkFull();
+      syncSavedForm(true);
+    }
+    function closeSavedForm() {
+      mkSavedEdit = null;
+      if (mkFullAuto) { mkFull = false; mkFullAuto = false; }
+      applyMkFull();
+      syncSavedForm();
+    }
     function openComposeMk(tab, { react = false } = {}) {
       const panel = cq('#composeMkPanel');
       const bar = cq('#composeBar');
@@ -1471,11 +1517,14 @@
       if (tab === 'video') { const si = cq('#composeVideoSearch'); if (si && !si.value && mkVideoQuery) si.value = mkVideoQuery; loadMkVideos(si ? si.value.trim() : ''); }
       if (tab === 'saved') { const si = cq('#composeSavedSearch'); if (si && !si.value && mkSavedQuery) si.value = mkSavedQuery; loadSaved(si ? si.value.trim() : ''); }
       if (tab === 'link') renderStudentLinks(cq('#composeLinkList'), cq('#composeLinkSearch')?.value);
+      applyMkFull();
+      syncSavedForm();
     }
     function closeComposeMk(focusBody) {
       const panel = cq('#composeMkPanel');
       const bar = cq('#composeBar');
-      panel?.classList.remove('open', 'mk-react');
+      panel?.classList.remove('open', 'mk-react', 'mk-full', 'mk-saved-editing');
+      mkFull = false; mkFullAuto = false; mkSavedEdit = null;
       emojiPickMode = 'insert';
       mkWhich = null;
       if (bar?.classList.contains('mk-dock')) {
@@ -1614,6 +1663,7 @@
       if (!listArg) mkSavedItems = items;
       list.innerHTML = items.map((t, i) => `<div class="mk-saved" data-i="${i}">
           <div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(t.name)}</div><div class="mk-saved-text">${escapeHtml(t.body)}</div></div>
+          <button type="button" class="mk-saved-edit" data-edit="${i}" title="Edit">${MK_PENCIL_SVG}</button>
           <button type="button" class="mk-saved-del" data-del="${i}" title="Delete">✕</button>
         </div>`).join('') || `<div class="mk-empty">${q ? 'No saved responses match' : 'No saved responses yet -- add one below'}</div>`;
     }
@@ -1640,10 +1690,12 @@
       const bodyEl = cq('#composeSavedBody');
       const name = nameEl?.value.trim(), body = bodyEl?.value.trim();
       if (!name || !body) { showToast('Give it a name and the message text', true); return; }
-      const r = await fetch('/api/sms-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, body }) }).catch(() => null);
+      const id = mkSavedEdit?.id;
+      const r = await fetch(id ? '/api/sms-templates/' + encodeURIComponent(id) : '/api/sms-templates', { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, body }) }).catch(() => null);
       if (!r || !r.ok) { showToast('Could not save', true); return; }
       nameEl.value = ''; bodyEl.value = '';
-      cq('#composeSavedForm').style.display = 'none';
+      closeSavedForm();
+      showToast(id ? 'Saved response updated' : 'Saved response added');
       loadSaved(cq('#composeSavedSearch')?.value.trim() || '');
     }
 
@@ -2546,6 +2598,7 @@
                 <div class="chat-panel-task-btn compose-mk-wrap">
                   <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeMkBtn" title="Videos, GIFs, emoji and more">${MK_STICKER_SVG}</button>
                   <div class="task-panel mk-panel" id="composeMkPanel" data-tab="emoji">
+                    <button type="button" class="mk-expand" id="composeMkExpand" title="Full screen">${MK_CHEVRON_SVG}</button>
                     <div class="mk-sec" data-sec="emoji">
                       <div class="emoji-tabs" id="composeEmojiTabs"></div>
                       <div class="mk-scroll"><div class="emoji-grid" id="composeEmojiGrid"></div></div>
@@ -2563,10 +2616,14 @@
                       <input class="pra-input mk-search" id="composeSavedSearch" placeholder="Search saved responses"/>
                       <div class="mk-scroll" id="composeSavedList"></div>
                       <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm mk-saved-new" id="composeSavedNewBtn">+ New saved response</button>
-                      <div class="mk-saved-form" id="composeSavedForm" style="display:none">
+                      <div class="mk-saved-form" id="composeSavedForm">
+                        <div class="mk-saved-form-head" id="composeSavedFormHead">New saved response</div>
                         <input class="pra-input" id="composeSavedName" placeholder="Name (e.g. Booking link)"/>
                         <textarea class="pra-input" id="composeSavedBody" rows="3" placeholder="Message text -- {first_name} fills in their first name"></textarea>
-                        <button type="button" class="pra-btn pra-btn-sm" id="composeSavedAddBtn">Save</button>
+                        <div class="mk-saved-form-btns">
+                          <button type="button" class="pra-btn pra-btn-sm" id="composeSavedAddBtn">Save</button>
+                          <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="composeSavedCancelBtn">Cancel</button>
+                        </div>
                       </div>
                     </div>
                     <div class="mk-sec" data-sec="link">
@@ -2848,6 +2905,9 @@
             if (gif) { sendGifPicked(gif.dataset.full); return; }
             const vid = e.target.closest('.mk-video');
             if (vid) { useVideo(mkVideoItems[Number(vid.dataset.i)]); return; }
+            if (e.target.closest('#composeMkExpand')) { e.stopPropagation(); mkFull = !mkFull; mkFullAuto = false; applyMkFull(); return; }
+            const edit = e.target.closest('.mk-saved-edit');
+            if (edit) { e.stopPropagation(); const t = mkSavedItems[Number(edit.dataset.edit)]; if (t) openSavedForm(t); return; }
             const del = e.target.closest('.mk-saved-del');
             if (del) {
               e.stopPropagation();
@@ -2864,8 +2924,9 @@
             }
             const saved = e.target.closest('.mk-saved');
             if (saved) { useSaved(mkSavedItems[Number(saved.dataset.i)]); return; }
-            if (e.target.closest('#composeSavedNewBtn')) { const f = cq('#composeSavedForm'); f.style.display = f.style.display === 'none' ? '' : 'none'; return; }
+            if (e.target.closest('#composeSavedNewBtn')) { openSavedForm(null); return; }
             if (e.target.closest('#composeSavedAddBtn')) { addSaved(); return; }
+            if (e.target.closest('#composeSavedCancelBtn')) { closeSavedForm(); return; }
             const tile = e.target.closest('#composeAttachTile');
             if (tile) { pickAttachment(tile); return; }
           });
@@ -2873,6 +2934,9 @@
           cq('#composeGifSearch')?.addEventListener('input', debounce(loadGifs, 350));
           cq('#composeVideoSearch')?.addEventListener('input', debounce(loadMkVideos, 350));
           cq('#composeSavedSearch')?.addEventListener('input', debounce(loadSaved, 200));
+          // Keep the Saved editor's text across re-renders (a new message rebuilds the bar).
+          cq('#composeSavedName')?.addEventListener('input', (e) => { if (mkSavedEdit) mkSavedEdit.name = e.target.value; });
+          cq('#composeSavedBody')?.addEventListener('input', (e) => { if (mkSavedEdit) mkSavedEdit.body = e.target.value; });
           cq('#composeLinkSearch')?.addEventListener('input', (e) => renderStudentLinks(cq('#composeLinkList'), e.target.value));
         }
         // A re-render (new message, etc.) rebuilds the reply bar -- bring

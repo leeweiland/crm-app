@@ -963,10 +963,28 @@ body { margin: 0; }
 .mk-saved-text { font-size: .74rem; color: var(--pra-dim); white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .mk-saved-del { flex-shrink: 0; background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: .85rem; padding: 2px 4px; }
 .mk-saved-del:hover { color: #ff5c5c; }
+.mk-saved-edit { flex-shrink: 0; background: none; border: none; color: var(--pra-dim); cursor: pointer; padding: 2px 4px; display: flex; align-items: center; }
+.mk-saved-edit:hover { color: var(--pra-blue); }
 .mk-saved-new { flex-shrink: 0; align-self: flex-start; margin-top: 6px; }
-.mk-saved-form { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.mk-saved-form textarea { resize: vertical; min-height: 54px; font-family: inherit; }
-.mk-saved-form .pra-btn { align-self: flex-start; }
+/* Saved editor (Lee, 2026-12-17): new/edit takes the whole Saved section --
+   search, list and "+ New" hide, the message box fills what's left. */
+.mk-saved-form { display: none; flex-direction: column; gap: 8px; }
+#composeMkPanel.mk-saved-editing .mk-sec[data-sec="saved"] > .mk-search,
+#composeMkPanel.mk-saved-editing #composeSavedList,
+#composeMkPanel.mk-saved-editing .mk-saved-new { display: none; }
+#composeMkPanel.mk-saved-editing .mk-saved-form { display: flex; flex: 1 1 auto; min-height: 0; }
+.mk-saved-form-head { flex-shrink: 0; font-weight: 700; font-size: .82rem; }
+.mk-saved-form input { flex-shrink: 0; }
+.mk-saved-form textarea { flex: 1 1 auto; min-height: 120px; resize: none; font-family: inherit; line-height: 1.45; }
+.mk-saved-form-btns { flex-shrink: 0; display: flex; gap: 8px; }
+/* Chevron at the top: whole keyboard full screen (phone) / big popup (desktop). */
+.mk-expand { flex-shrink: 0; align-self: center; width: 64px; height: 22px; margin: -6px 0 4px; padding: 0; border: 0; background: none; color: var(--pra-dim); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mk-expand:hover { color: #fff; }
+.mk-expand svg { transition: transform .2s; }
+#composeMkPanel.mk-full .mk-expand svg { transform: rotate(180deg); }
+#composeMkPanel.mk-react .mk-expand { display: none; }
+#composeMkPanel.open.mk-full { left: max(3vw, calc(50vw - 560px)) !important; top: 4vh !important; width: min(1120px, 94vw); max-width: none; height: 92vh; max-height: none; z-index: 1200; }
+#composeBar.mk-dock #composeMkPanel.open.mk-full { top: var(--mk-ft, 0px) !important; bottom: auto; height: var(--mk-fh, 100vh); border-width: 0; padding-top: calc(10px + env(safe-area-inset-top)); z-index: 1200; }
 .mk-attach { display: flex; gap: 14px; justify-content: center; align-items: center; flex: 1; }
 .mk-attach-btn { width: 140px; height: 112px; border-radius: 14px; border: 1px solid var(--pra-border); background: rgba(255,255,255,.04); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-primary, inherit); font-weight: 700; font-size: .78rem; cursor: pointer; transition: border-color .15s; }
 .mk-attach-btn:hover { border-color: var(--pra-blue); }
@@ -1484,7 +1502,7 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .emb-mk .emoji-grid span { font-size: 1.6rem; padding: 5px 0; }
 .emb-mk .gif-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; }
 .emb-mk .gif-grid img { height: 112px; object-fit: cover; background: #15151a; }
-.emb-saved-list .mk-saved-del { display: none; }
+.emb-saved-list .mk-saved-del, .emb-saved-list .mk-saved-edit { display: none; }
 /* Link / Button popup with the Student pages list (student-pages.js). */
 .emb-pop { position: fixed; z-index: 5; box-sizing: border-box; overflow-y: auto; background: var(--pra-panel); border: 1px solid #3a3a46; border-radius: 12px; padding: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; }
 .emb-pop-title { font-weight: 700; font-size: .95rem; margin-bottom: 2px; }
