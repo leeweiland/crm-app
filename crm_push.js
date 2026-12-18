@@ -133,7 +133,16 @@ async function describePayment(r) {
   const name = r.payerName || (o ? [o.first, o.last].filter(Boolean).join(" ") : "");
   const addOns = (o?.lines || []).map(l => l.name).filter(Boolean);
   const what = [r.description, addOns.length ? "+ " + addOns.join(", ") : ""].filter(Boolean).join(" ");
-  return { name, what, contactId: o?.contactId || "" };
+  // Most orders/payments carry no contact id: find the contact by the
+  // buyer's email/phone so a tap opens their chat, not the Inbox list.
+  let contactId = o?.contactId || "";
+  if (!contactId) {
+    try {
+      const { findContactMatchDb } = await import("./contacts_db.js");
+      contactId = findContactMatchDb(o?.email || r.payerEmail, o?.phone)?.id || (r.payerEmail && o?.email && o.email !== r.payerEmail ? findContactMatchDb(r.payerEmail)?.id : "") || "";
+    } catch { contactId = ""; }
+  }
+  return { name, what, contactId };
 }
 export async function pushNewPayments(rows) {
   try {

@@ -609,8 +609,10 @@ if (window.crmAppMode) (function () {
     P.addListener("pushNotificationReceived", n => { window.showToast?.(`${n.title || "New text"}: ${n.body || ""}`); });
     // Tapped a notification: open that contact's thread.
     P.addListener("pushNotificationActionPerformed", a => {
-      const id = a?.notification?.data?.contactId;
-      openContactKeepingCall(id);
+      const d = a?.notification?.data || {};
+      // A payment with no contact found opens Financials, not the Inbox list.
+      if (!d.contactId && d.paymentId && !window.CallPopup?.isInCall?.()) { location.href = "/financials.html"; return; }
+      openContactKeepingCall(d.contactId);
     });
     // Refresh the token every launch (FCM can rotate it), unless switched off.
     // First launch turns notifications on by default (asks permission once).
