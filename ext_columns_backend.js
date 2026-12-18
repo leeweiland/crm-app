@@ -212,7 +212,7 @@ function creditKey(touches, contact, atMs, model) {
   return clickIdKey(contact);
 }
 
-const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "gymBookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads", "leadPeople"];
+const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "gymBookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads", "leadPeople", "allSales", "allSalesRevenue"];
 const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } });
 const adKeyFromAttr = (a = {}) => {
   const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
@@ -233,6 +233,8 @@ function lowTicketConversions(startMs, endMs) {
     const add = o.status === "paid"
       ? { buyers: 1, frontRevenue: Number(o.total) || 0, bumpBuyers: (o.bumps?.length || o.bundle) ? 1 : 0 }
       : { refunds: 1 };
+    // Products page: Sales = every sale, refunded later or not (Lee, 2026-12-18); buyers = after refunds (SAR).
+    add.allSales = 1; add.allSalesRevenue = Number(o.total) || 0;
     out.push({ contactId: o.contactId || `order:${o.id}`, atMs, add, list: "buyers", forceKey, person: o });
   }
   // Order-form opt-ins (step 1: name + email), one per person in range.

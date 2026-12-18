@@ -1,5 +1,7 @@
 // Ad numbers per product for the Products page (Lee, 2026-12-18): ad spend,
-// leads, $/lead, sales, $/sale, bookings, $/booking, revenue, ROAS.
+// leads, $/lead, sales, $/sale, bookings, $/booking, revenue, ROAS, then SAR
+// (sales after refunds), $/SAR, SAR ROAS. Sales + revenue count every sale,
+// refunded later or not.
 //
 // Same numbers as the black columns in Ads Manager: the extColumns report
 // (ext_columns_backend.js), run in the report worker's own process and reused
@@ -31,15 +33,16 @@ const RANGES = {
 };
 
 export function rollUp(report) {
-  const out = Object.fromEntries(CAMPAIGN_RULES.map(([sku]) => [sku, { spend: 0, leads: 0, sales: 0, bookings: 0, revenue: 0, campaigns: [] }]));
+  const out = Object.fromEntries(CAMPAIGN_RULES.map(([sku]) => [sku, { spend: 0, leads: 0, sales: 0, bookings: 0, revenue: 0, sar: 0, sarRevenue: 0, campaigns: [] }]));
   const names = report.names?.campaign || {};
   for (const [id, v] of Object.entries(report.campaign || {})) {
     const s = out[skuForCampaign(names[id])];
     if (!s) continue;
-    s.spend += v.spend; s.leads += v.leadPeople; s.sales += v.buyers; s.bookings += v.calls; s.revenue += v.frontRevenue;
+    s.spend += v.spend; s.leads += v.leadPeople; s.sales += v.allSales; s.bookings += v.calls; s.revenue += v.allSalesRevenue;
+    s.sar += v.buyers; s.sarRevenue += v.frontRevenue;
     s.campaigns.push(names[id]);
   }
-  for (const s of Object.values(out)) { s.spend = Math.round(s.spend * 100) / 100; s.revenue = Math.round(s.revenue * 100) / 100; }
+  for (const s of Object.values(out)) { s.spend = Math.round(s.spend * 100) / 100; s.revenue = Math.round(s.revenue * 100) / 100; s.sarRevenue = Math.round(s.sarRevenue * 100) / 100; }
   return out;
 }
 

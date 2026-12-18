@@ -16,7 +16,7 @@
      name pinned on the left, one column per number, sort / drag / resize,
      and a chevron under each row that opens its setup. */
   .pv-scroll { margin-top: 18px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--pra-border); border-radius: 12px; background: var(--pra-panel); -webkit-overflow-scrolling: touch; }
-  #prodTable { min-width: 1060px; border-collapse: separate; border-spacing: 0; }
+  #prodTable { min-width: 1360px; border-collapse: separate; border-spacing: 0; }
   #prodTable > thead > tr > th { white-space: nowrap; user-select: none; text-align: right; background: var(--pra-panel); }
   #prodTable > thead > tr > th.sortable { cursor: pointer; }
   #prodTable > thead > tr > th.sortable:hover, #prodTable > thead > tr > th.sorted { color: var(--pra-white); }
@@ -279,6 +279,8 @@ const COLS = [
   ['spend', 'Ad spend', s => s.spend, v => usd(v)], ['leads', 'Leads', s => s.leads, int], ['cpl', '$ / Lead', s => per(s, s.leads), v => usd(v, true)],
   ['sales', 'Sales', s => s.sales, int], ['cps', '$ / Sale', s => per(s, s.sales), v => usd(v, true)], ['bookings', 'Bookings', s => s.bookings, int],
   ['cpb', '$ / Booking', s => per(s, s.bookings), v => usd(v, true)], ['revenue', 'Revenue', s => s.revenue, v => usd(v)], ['roas', 'ROAS', s => (s.spend ? s.revenue / s.spend : null), v => v.toFixed(2) + 'x'],
+  // SAR = sales after refunds (Sales and Revenue count every sale, refunded later or not).
+  ['sar', 'SAR', s => s.sar, int], ['cpsar', '$ / SAR', s => per(s, s.sar), v => usd(v, true)], ['sarroas', 'SAR ROAS', s => (s.spend ? s.sarRevenue / s.spend : null), v => v.toFixed(2) + 'x'],
 ];
 function productHtml(p) {
   const s = p.stats;
@@ -366,7 +368,7 @@ function drawHead() {
   table.tHead.innerHTML = `<tr><th class="${cls('name')} frozen-col-1" data-col-key="name">Product${arrow('name')}</th>${colOrder().map(([k, l]) => `<th class="${cls(k)}" data-col-key="${k}"><span class="c-grip" title="Drag to reorder">&#8942;&#8942;</span>${l}${arrow(k)}</th>`).join('')}</tr>`;
   table.querySelectorAll('thead th').forEach(th => {
     const k = th.dataset.colKey, grip = th.querySelector('.c-grip');
-    th.title = k === 'name' ? 'Sort by name' : 'Click to sort, again to flip, a third time for your own order';
+    th.title = k === 'name' ? 'Sort by name' : (/sar/.test(k) ? 'Sales after refunds. ' : '') + 'Click to sort, again to flip, a third time for your own order';
     th.onclick = e => {
       if (e.target.closest('.c-grip')) return;
       const first = k === 'name' ? 1 : -1;
