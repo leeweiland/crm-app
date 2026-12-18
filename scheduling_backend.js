@@ -867,7 +867,9 @@ function validateQuestionAnswers(questions, answers) {
 }
 // A renamed event type keeps answering on its old links (previousSlugs) --
 // Framer embeds, form calendar steps, and manage/cancel links in emails
-// already sent all hold the slug they were created with.
+// already sent all hold the slug they were created with. The Bookings page
+// lists them with a Remove button, so no link works without being seen there
+// (Lee, 2026-12-18).
 export function eventTypeHasSlug(e, slug) {
   return !!slug && (e.slug === slug || (e.previousSlugs || []).includes(slug));
 }
@@ -1014,13 +1016,13 @@ function upsertContactFromBooking({ name, email, phone, statusId, questions, ans
   // Same mapping rule as forms_backend.js's upsertContactFromSubmission --
   // a question explicitly mapped (mapToCustomFieldId, set in the Design
   // panel's Questions section) lands in that real custom field definition;
-  // an unmapped one falls back to a key auto-slugged from its label.
+  // an unmapped one falls back to its code, then a key auto-slugged from its label.
   const customFields = {};
   for (const q of questions || []) {
     if (CORE_QUESTION_TYPES.includes(q.type)) continue; // first/last/email/phone go to the core properties above, not customFields
     const val = (answers || {})[q.id];
     if (val === undefined || val === null || val === "") continue;
-    customFields[q.mapToCustomFieldId || slugQuestion(q)] = val;
+    customFields[q.mapToCustomFieldId || q.code || slugQuestion(q)] = val; // q.code: a question copied from a form saves to the form's own field
   }
 
   let contact;
@@ -2049,6 +2051,7 @@ export async function handleSchedulingRequest(req, res, url) {
       if ("name" in body && !("title" in body) && !et.title && String(body.name) !== String(nameBefore)) et.title = nameBefore;
       if ("slug" in body && body.slug) et.slug = uniqueSlug(String(body.slug).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), eventTypes, et.id);
       if (et.slug !== slugBefore) et.previousSlugs = [...new Set([...(et.previousSlugs || []), slugBefore])].filter(x => x && x !== et.slug);
+      if (body.removeOldSlug) et.previousSlugs = (et.previousSlugs || []).filter(x => x !== String(body.removeOldSlug));
       et.updatedAt = new Date().toISOString();
       writeJson(EVENT_TYPES_FILE, eventTypes);
       return sendJson(res, 200, { ok: true, eventType: et });

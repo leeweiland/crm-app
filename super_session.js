@@ -18,7 +18,7 @@
 import { createProductFunnel } from "./product_funnel.js";
 import { GYM_HANDSTAND_PROTOCOL } from "./gym_protocol.js";
 
-const GYM_BOOK_URL = "https://crm-app-production-eb8f.up.railway.app/book/gym-booking-application";
+const GYM_BOOK_URL = "https://www.pacificrimathletics.com/gym-master-session-booking"; // Framer page with the "3 GYM BOOKING & APPLICATION" calendar on it
 
 export const SUPER_SESSION = createProductFunnel({
   sku: "bmss-gym",

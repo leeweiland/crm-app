@@ -13,7 +13,7 @@
 import { createProductFunnel } from "./product_funnel.js";
 import { BLACK_FRIDAY, PRODUCT as HC, BUMPS as HC_BUMPS, BUNDLE as HC_BUNDLE } from "./challenge_backend.js";
 
-const GYM_BOOK_URL = "https://crm-app-production-eb8f.up.railway.app/book/gym-session";
+const GYM_BOOK_URL = "https://www.pacificrimathletics.com/gym-scheduler"; // Framer page with the "3 GYM BOOKING (Lee Calendar)" calendar on it
 const bumpsOf = list => list.map(b => ({ sku: b.sku, name: b.name, price: b.price, anchor: b.anchor, regular: b.regular }));
 
 export const GYM_HANDSTAND_PROTOCOL = createProductFunnel({

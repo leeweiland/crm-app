@@ -27,7 +27,7 @@ import { findBuyerContact, withAltEmail, createContact, updateContactById, getCo
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
-import { withTrackJs, noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
+import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
@@ -161,7 +161,9 @@ export function funnelForOrder(orderId) { return FUNNELS.find(f => f.hasOrder(or
  *  includesNote   the Products-tab line that describes onPaid/onRefunded
  */
 export function createProductFunnel(cfg) {
-  const PRODUCT = { sku: cfg.sku, name: cfg.name, price: cfg.price, anchor: cfg.anchor };
+  // The name can be changed on the Products page (saved in the settings file);
+  // nothing looks a product up by name, only by sku.
+  const PRODUCT = { sku: cfg.sku, get name() { return readJson(SETTINGS_FILE, {}).productName || cfg.name; }, price: cfg.price, anchor: cfg.anchor };
   const BUMPS = cfg.bumps || [];
   const BUNDLE = cfg.bundle || null;
   const BASE = cfg.base, API = cfg.api;
@@ -193,6 +195,7 @@ export function createProductFunnel(cfg) {
     for (const k of ["maxAttempts", "enrollAnywayAfter"]) if (k in body) cur[k] = Math.max(1, Math.min(500, Number(body[k]) || 1));
     if ("backupEmailSubject" in body) cur.backupEmailSubject = String(body.backupEmailSubject || "").slice(0, 200) || null;
     if ("backupEmailHtml" in body) cur.backupEmailHtml = String(body.backupEmailHtml || "").slice(0, 20000) || null;
+    if ("productName" in body) cur.productName = String(body.productName || "").trim().slice(0, 120) || null;
     writeJson(SETTINGS_FILE, cur);
     return settings();
   }
@@ -721,7 +724,6 @@ export function createProductFunnel(cfg) {
         { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
         { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?t=<order>` },
         { label: "Get my link (Framer, no link)", url: `https://www.pacificrimathletics.com${BASE}-access` },
-        { label: "Admin test purchase", url: `${base}${BASE}/test-purchase` },
       ],
       payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
       app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl(), adminUrl: `${appBase()}/chat-app/admin-panel.html` },
@@ -751,15 +753,6 @@ export function createProductFunnel(cfg) {
   const FRAMER = "https://www.pacificrimathletics.com";
   function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
   function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
-  function page(res, file, vars = {}) {
-    const p = join(PAGES_DIR, file);
-    if (!existsSync(p)) { res.writeHead(404); res.end("Not found"); return true; }
-    let html = readFileSync(p, "utf8");
-    for (const [k, v] of Object.entries(vars)) html = html.split(`{{${k}}}`).join(String(v));
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(withTrackJs(html));
-    return true;
-  }
   function priceVars() {
     const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE || {}), BOOK_URL: cfg.bookUrl, BASE, API };
     if (BUNDLE) Object.assign(v, { BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price });
@@ -900,13 +893,9 @@ export function createProductFunnel(cfg) {
       if (req.method === "GET" && welcome) return toFramer(res, `${BASE}-welcome`, `?t=${welcome[1]}`);
 
       // Admin TEST purchase: the same post-capture path, no PayPal.
-      if (p === `${BASE}/test-purchase` || p === `${API}/test-purchase` || p === `${API}/test-orders`) {
+      if (p === `${API}/test-purchase` || p === `${API}/test-orders`) {
         const me = getSessionUser(req);
-        if (!isAdmin(me)) {
-          if (p.startsWith("/api/")) return sendJson(res, 403, { error: "Admins only" });
-          res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Admins only. Log in to the CRM as an admin first."); return true;
-        }
-        if (req.method === "GET" && p === `${BASE}/test-purchase`) return page(res, "test-purchase.html", priceVars());
+        if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
         if (req.method === "GET" && p === `${API}/test-orders`) {
           return sendJson(res, 200, { orders: readOrders().filter(o => o.status === "paid").slice(-25).reverse().map(o => ({
             id: o.id, test: !!o.test, first: o.first, email: o.email, total: o.total, bumps: o.bumps, paidAt: o.paidAt,
@@ -1016,7 +1005,7 @@ export function createProductFunnel(cfg) {
   }
 
   const funnel = {
-    sku: PRODUCT.sku, name: PRODUCT.name, cfg,
+    sku: PRODUCT.sku, get name() { return PRODUCT.name; }, cfg,
     handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded,
     hasOrder: id => readOrders().some(o => o.id === id),
     ordersFor: ({ contactId, email, appUserId }) => readOrders().filter(o => ["paid", "refunded"].includes(o.status)

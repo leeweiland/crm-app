@@ -17,6 +17,7 @@
 // BUYERS + enrolls them in the "Handstand Protocol 21 Days" automation, whose
 // Day 1 email is the welcome. The old members page and Day 2-21 emails are
 // retired (pages redirect to the app login; LEGACY_DAILY_EMAILS below).
+import { productAdStats } from "./product_ad_stats.js";
 import { randomUUID, createHash, randomInt } from "crypto";
 import { request as httpsRequest } from "https";
 import { readFileSync, existsSync } from "fs";
@@ -27,7 +28,7 @@ import { findBuyerContact, withAltEmail, createContact, updateContactById, getCo
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
-import { withTrackJs, noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
+import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { sendEmail } from "./email_backend.js";
@@ -324,7 +325,8 @@ export function makeAppPassword() {
 // $97 -> $27 -> $17. Turn it off to go back to the regular prices.
 export const BLACK_FRIDAY = false;
 const sale = (bf, regular) => (BLACK_FRIDAY ? bf : regular);
-export const PRODUCT = { sku: "hc21", name: "Powerbatics Handstand Protocol", price: sale(17, 27), regular: 27, anchor: 97 };
+// The name can be changed on the Products page (saved in the settings file).
+export const PRODUCT = { sku: "hc21", get name() { return readJson(HC_SETTINGS_FILE, {}).productName || "Powerbatics Handstand Protocol"; }, price: sale(17, 27), regular: 27, anchor: 97 };
 export const BUMPS = [
   { sku: "wrist", name: "Bulletproof Wrists", price: sale(27, 37), regular: 37, anchor: 37 },
   { sku: "shoulder", name: "Open Shoulders", price: sale(37, 47), regular: 47, anchor: 47 },
@@ -626,15 +628,6 @@ function attachLeadContact(lead) {
 const FRAMER = "https://www.pacificrimathletics.com";
 function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
 function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
-function page(res, file, vars = {}) {
-  const p = join(PAGES_DIR, file);
-  if (!existsSync(p)) { res.writeHead(404); res.end("Not found"); return true; }
-  let html = readFileSync(p, "utf8");
-  for (const [k, v] of Object.entries(vars)) html = html.split(`{{${k}}}`).join(String(v));
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(withTrackJs(html));
-  return true;
-}
 function priceVars() {
   const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE), BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price };
   for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; v[`BUMP_${b.sku.toUpperCase()}_STRIKE`] = !BLACK_FRIDAY && b.regular > b.price ? `<s>$${b.regular}</s> ` : ""; }
@@ -751,20 +744,26 @@ export async function handleChallengeRequest(req, res, url) {
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       return sendJson(res, 200, { products: [productOverview(), ...registeredFunnels().map(f => f.overview())] });
     }
+    if (p === "/api/products/ad-stats" && req.method === "GET") {
+      if (!isAdmin(getSessionUser(req))) return sendJson(res, 403, { error: "Admins only" });
+      try { return sendJson(res, 200, await productAdStats(url.searchParams.get("range"))); }
+      catch (e) { return sendJson(res, 503, { error: e.message }); }
+    }
     if (p === "/api/products/settings" && req.method === "POST") {
       const me = getSessionUser(req);
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       const body = await readJsonBody(req).catch(() => ({}));
       const other = body.sku && body.sku !== PRODUCT.sku ? funnelForSku(String(body.sku)) : null;
       if (body.sku && body.sku !== PRODUCT.sku && !other) return sendJson(res, 404, { error: "Unknown product" });
-      if (other) return sendJson(res, 200, { ok: true, settings: other.saveSettings(body) });
+      if (other) return sendJson(res, 200, { ok: true, settings: other.saveSettings(body), name: other.name });
       const cur = readJson(HC_SETTINGS_FILE, {});
       for (const k of ["appRetriesEnabled", "backupEmailEnabled"]) if (k in body) cur[k] = !!body[k];
       for (const k of ["maxAttempts", "enrollAnywayAfter"]) if (k in body) cur[k] = Math.max(1, Math.min(500, Number(body[k]) || 1));
       if ("backupEmailSubject" in body) cur.backupEmailSubject = String(body.backupEmailSubject || "").slice(0, 200) || null;
       if ("backupEmailHtml" in body) cur.backupEmailHtml = String(body.backupEmailHtml || "").slice(0, 20000) || null;
+      if ("productName" in body) cur.productName = String(body.productName || "").trim().slice(0, 120) || null;
       writeJson(HC_SETTINGS_FILE, cur);
-      return sendJson(res, 200, { ok: true, settings: hcSettings() });
+      return sendJson(res, 200, { ok: true, name: PRODUCT.name, settings: hcSettings() });
     }
     if (p === "/api/products/list" && req.method === "GET") {
       if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
@@ -800,13 +799,9 @@ export async function handleChallengeRequest(req, res, url) {
       return sendJson(res, r.ok ? 200 : 400, r);
     }
 
-    if (p === `${BASE}/test-purchase` || p === "/api/hc/test-purchase" || p === "/api/hc/test-orders") {
+    if (p === "/api/hc/test-purchase" || p === "/api/hc/test-orders") {
       const me = getSessionUser(req);
-      if (!isAdmin(me)) {
-        if (p.startsWith("/api/")) return sendJson(res, 403, { error: "Admins only" });
-        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Admins only. Log in to the CRM as an admin first."); return true;
-      }
-      if (req.method === "GET" && p === `${BASE}/test-purchase`) return page(res, "test-purchase.html", { BUMPS_JSON: JSON.stringify(BUMPS) });
+      if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       if (req.method === "GET" && p === "/api/hc/test-orders") {
         return sendJson(res, 200, { orders: readOrders().filter(o => o.status === "paid").slice(-25).reverse().map(o => ({
           id: o.id, test: !!o.test, first: o.first, email: o.email, total: o.total, bumps: o.bumps, paidAt: o.paidAt,

@@ -1,0 +1,52 @@
+// Ad numbers per product for the Products page (Lee, 2026-12-18): ad spend,
+// leads, $/lead, sales, $/sale, bookings, $/booking, revenue, ROAS.
+//
+// Same numbers as the black columns in Ads Manager: the extColumns report
+// (ext_columns_backend.js), run in the report worker's own process and reused
+// for 35 minutes, so opening the page never slows the CRM down and Meta is
+// only asked when someone looks. A campaign belongs to a product by its name.
+import { runReportJob } from "./report_worker_client.js";
+
+const FIRST_SALE_DAY = "2026-11-16"; // the first protocol went on sale
+// First match wins: "PROTOCOL HANDSTAND GYM" is the Anchorage protocol, not the online one.
+const CAMPAIGN_RULES = [
+  ["bmss-gym", /MASTER SESSION/i],
+  ["jsk6", /FOUNDATION|JUMP START|BODY MASTERY/i],
+  ["bsp21", /BODYWEIGHT STRENGTH|STRENGTH PROTOCOL/i],
+  ["hc21-gym", /(?=.*HANDSTAND)(?=.*(GYM|ANCHORAGE))/i],
+  ["hc21", /HANDSTAND/i],
+];
+export const skuForCampaign = (name) => (CAMPAIGN_RULES.find(([, rx]) => rx.test(String(name || ""))) || [])[0] || null;
+
+const anchorageDay = (daysAgo = 0) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Anchorage", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return new Date(Date.parse(today + "T00:00:00Z") - daysAgo * 86400000).toISOString().slice(0, 10);
+};
+const RANGES = {
+  today: () => [anchorageDay(0), anchorageDay(0)],
+  yesterday: () => [anchorageDay(1), anchorageDay(1)],
+  "7d": () => [anchorageDay(6), anchorageDay(0)],
+  "30d": () => [anchorageDay(29), anchorageDay(0)],
+  all: () => [FIRST_SALE_DAY, anchorageDay(0)],
+};
+
+export function rollUp(report) {
+  const out = Object.fromEntries(CAMPAIGN_RULES.map(([sku]) => [sku, { spend: 0, leads: 0, sales: 0, bookings: 0, revenue: 0, campaigns: [] }]));
+  const names = report.names?.campaign || {};
+  for (const [id, v] of Object.entries(report.campaign || {})) {
+    const s = out[skuForCampaign(names[id])];
+    if (!s) continue;
+    s.spend += v.spend; s.leads += v.checkoutLeads; s.sales += v.buyers; s.bookings += v.calls; s.revenue += v.frontRevenue;
+    s.campaigns.push(names[id]);
+  }
+  for (const s of Object.values(out)) { s.spend = Math.round(s.spend * 100) / 100; s.revenue = Math.round(s.revenue * 100) / 100; }
+  return out;
+}
+
+export async function productAdStats(range) {
+  const key = RANGES[range] ? range : "all";
+  const [start, end] = RANGES[key]();
+  const report = await runReportJob("extColumns", { platform: "meta", model: "first", start, end });
+  if (report.spendError) throw new Error(`Meta: ${report.spendError}`);
+  return { range: key, start, end, products: rollUp(report) };
+}

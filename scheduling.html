@@ -492,7 +492,7 @@ function renderEventTypesTable() {
       <td>${escapeHtml(et.location?.type || '')}</td>
       <td>${et.active ? 'Yes' : 'No'}</td>
       <td><div class="toggle-switch ${et.inScheduler !== false ? 'on' : ''}" data-live="${et.id}" title="Show in the Calendar page / app booking dropdowns (the public link keeps working either way)"></div></td>
-      <td><div class="link-row"><code>/book/${escapeHtml(et.slug)}</code><a class="pra-link" href="/book/${escapeHtml(et.slug)}" target="_blank">Open</a></div></td>
+      <td><div class="link-row"><code>/book/${escapeHtml(et.slug)}</code><a class="pra-link" href="/book/${escapeHtml(et.slug)}" target="_blank">Open</a></div>${(et.previousSlugs || []).map(s => `<div class="link-row" style="margin-top:6px;opacity:.75"><code>/book/${escapeHtml(s)}</code><span class="pra-muted" style="font-size:.74rem">old link, still works</span><a class="pra-link" href="#" data-oldslug="${escapeHtml(s)}" data-oldslug-id="${et.id}">Remove</a></div>`).join('')}</td>
       <td style="white-space:nowrap">
         <a class="pra-btn pra-btn-outline pra-btn-sm" href="/scheduling-editor.html?id=${et.id}">Design</a>
         <a class="pra-btn pra-btn-ghost pra-btn-sm" href="/book/${escapeHtml(et.slug)}" target="_blank">View</a>
@@ -511,6 +511,14 @@ function renderEventTypesTable() {
     if (!r || !r.ok) { sw.classList.toggle('on', !next); return window.showToast?.('Could not save', true); }
     if (et) et.inScheduler = next;
     window.showToast?.(next ? 'Live in booking dropdowns' : 'Hidden from booking dropdowns');
+  });
+  // An old link of a renamed calendar: listed so nothing works unseen, removable here.
+  document.querySelectorAll('[data-oldslug]').forEach(a => a.onclick = async (e) => {
+    e.preventDefault();
+    if (!confirm(`Turn off /book/${a.dataset.oldslug}? Any page or message still using it stops working.`)) return;
+    const r = await fetch('/api/scheduling/admin/event-types/' + a.dataset.oldslugId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ removeOldSlug: a.dataset.oldslug }) }).catch(() => null);
+    if (!r || !r.ok) return window.showToast?.('Could not remove', true);
+    loadEventTypes();
   });
   document.querySelectorAll('[data-dup]').forEach(btn => btn.onclick = async () => {
     const r = await fetch(`/api/scheduling/admin/event-types/${btn.dataset.dup}/duplicate`, { method: 'POST' });
