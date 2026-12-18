@@ -36,7 +36,7 @@ export function rollUp(report) {
   for (const [id, v] of Object.entries(report.campaign || {})) {
     const s = out[skuForCampaign(names[id])];
     if (!s) continue;
-    s.spend += v.spend; s.leads += v.checkoutLeads; s.sales += v.buyers; s.bookings += v.calls; s.revenue += v.frontRevenue;
+    s.spend += v.spend; s.leads += v.leadPeople; s.sales += v.buyers; s.bookings += v.calls; s.revenue += v.frontRevenue;
     s.campaigns.push(names[id]);
   }
   for (const s of Object.values(out)) { s.spend = Math.round(s.spend * 100) / 100; s.revenue = Math.round(s.revenue * 100) / 100; }

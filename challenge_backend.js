@@ -799,6 +799,18 @@ export async function handleChallengeRequest(req, res, url) {
       return sendJson(res, 200, { products: [brief(productOverview()), ...registeredFunnels().map(f => brief(f.overview()))],
         statusNames: Object.fromEntries((readJson("crm_statuses.json", []) || []).map(st => [st.id, st.name || st.label || st.id])) });
     }
+    // A program's title changed in the PRA app (Low Ticket tab): same name here
+    // (Lee, 2026-12-18). Body { sku, name }.
+    if (p === "/api/hc/bridge/product-name" && req.method === "POST") {
+      const key = process.env.PRA_APP_BRIDGE_KEY;
+      if (!key || req.headers["x-pra-app-key"] !== key) return sendJson(res, 401, { error: "Bad key" });
+      const body = await readJsonBody(req).catch(() => ({}));
+      const name = String(body.name || "").trim().slice(0, 120);
+      if (!name) return sendJson(res, 400, { error: "Name required" });
+      if (body.sku === PRODUCT.sku) writeJson(HC_SETTINGS_FILE, { ...readJson(HC_SETTINGS_FILE, {}), productName: name });
+      else { const f = funnelForSku(String(body.sku || "")); if (!f) return sendJson(res, 404, { error: "Unknown product" }); f.saveSettings({ productName: name }); }
+      return sendJson(res, 200, { ok: true, name });
+    }
     // The PRA app (Admin Panel long-press -> Refund, and its purchase list)
     // calls these with the shared bridge key.
     if (p === "/api/hc/bridge/orders" || p === "/api/hc/bridge/refund") {
@@ -1340,7 +1352,7 @@ function productOverview() {
       paid: count(o => o.status === "paid" && !o.test), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
       revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
       unfinishedFired: Object.keys(unfinished.fired || {}).length,
-      started: count(o => ["created", "capture_problem"].includes(o.status) && !o.test),
+      started: new Set(orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test && o.email && !buyers.some(b => b.email === o.email)).map(o => o.email)).size, // people who never paid, not attempts
     },
     orders: orders.filter(o => ["paid", "refunded"].includes(o.status) && !o.test).slice(-100).reverse().map(publicOrder),
     unfinished: orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test).slice(-50).reverse()

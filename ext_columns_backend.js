@@ -212,7 +212,7 @@ function creditKey(touches, contact, atMs, model) {
   return clickIdKey(contact);
 }
 
-const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "gymBookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads"];
+const METRICS = ["leads", "emailsOnline", "emailsGym", "bookings", "gymBookings", "applications", "calls", "enrollments", "revenue", "cash", "customers", "buyers", "frontRevenue", "bumpBuyers", "refunds", "checkoutLeads", "leadPeople"];
 const blank = () => ({ spend: 0, impressions: 0, clicks: 0, linkClicks: 0, ...Object.fromEntries(METRICS.map(m => [m, 0])), c: { leads: [], calls: [], enrollments: [], cash: [], buyers: [], checkoutLeads: [] } });
 const adKeyFromAttr = (a = {}) => {
   const adId = String(a.h_ad_id || a.ad_id || "").replace(/\D/g, "");
@@ -247,6 +247,20 @@ function lowTicketConversions(startMs, endMs) {
     seen.add(who);
     out.push({ contactId: l.contactId || `lead:${l.token}`, atMs, add: { checkoutLeads: 1 }, list: "checkoutLeads", forceKey: adKeyFromAttr(l.attr), person: l });
   }
+  // leadPeople (Products page): per product, everyone who left an email OR went
+  // straight to checkout. The opt-in step didn't exist at first, so many early
+  // Handstand buyers aren't in the lead files.
+  LOW_TICKET_LEAD_FILES.forEach((f, i) => {
+    const people = new Map();
+    for (const r of [...readJson(f, []).filter(l => !l.recovery), ...readJson(LOW_TICKET_ORDER_FILES[i], []).filter(o => !o.test)]) {
+      const who = String(r.email || "").toLowerCase(), atMs = new Date(r.at || r.createdAt || r.paidAt).getTime();
+      if (!who || !(atMs >= startMs && atMs <= endMs)) continue;
+      const key = adKeyFromAttr(r.attr), had = people.get(who);
+      if (!had) people.set(who, { contactId: r.contactId || `lead:${r.token || r.id}`, atMs, add: { leadPeople: 1 }, forceKey: key, person: r });
+      else { had.forceKey ||= key; if (r.contactId && /^lead:/.test(had.contactId)) had.contactId = r.contactId; }
+    }
+    out.push(...people.values());
+  });
   return out;
 }
 
@@ -339,7 +353,7 @@ export async function reportExtColumns(params = {}) {
     else { if (!ads.has(adId)) ads.set(adId, blank()); targets.push(ads.get(adId)); }
     for (const t of targets) {
       for (const [m, n] of Object.entries(x.add)) t[m] += n;
-      if (!t.c[x.list].includes(x.contactId)) t.c[x.list].push(x.contactId);
+      if (x.list && !t.c[x.list].includes(x.contactId)) t.c[x.list].push(x.contactId);
     }
     people[x.contactId] ||= { n: [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || contact.phone || "(no name)", e: contact.email || "", p: contact.programType || "" };
   }

@@ -741,7 +741,7 @@ export function createProductFunnel(cfg) {
         paid: count(o => o.status === "paid" && !o.test && !o.included), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
         revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
         unfinishedFired: Object.keys(unfinished.fired || {}).length,
-        started: count(o => ["created", "capture_problem"].includes(o.status) && !o.test),
+        started: new Set(orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test && o.email && !buyers.some(b => b.email === o.email)).map(o => o.email)).size, // people who never paid, not attempts
       },
       orders: orders.filter(o => ["paid", "refunded"].includes(o.status) && !o.test).slice(-100).reverse().map(publicOrder),
       unfinished: orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test).slice(-50).reverse()

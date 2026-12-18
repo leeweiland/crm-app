@@ -12,36 +12,40 @@
      refunded (each flow as a numbered vertical timeline), what runs in the
      product's own code, settings, orders and unfinished checkouts. */
   .app-main { max-width: none; }
-  .pv-list { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
-
-  /* Product row (accordion) */
-  details.prod { border: 1px solid var(--pra-border); border-radius: 14px; background: rgba(255,255,255,.02); overflow: hidden; }
-  details.prod[open] { border-color: rgba(0,155,255,.45); }
-  details.prod > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto auto auto 22px; gap: 26px; align-items: center; padding: 16px 20px; }
-  details.prod > summary::-webkit-details-marker { display: none; }
-  .p-name { font-weight: 700; font-size: 1.02rem; }
-  .p-name { display: flex; align-items: center; gap: 8px; }
-  .p-rename { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit; opacity: .5; cursor: pointer; display: grid; place-items: center; }
-  .p-rename:hover, .p-rename:focus-visible { opacity: 1; background: rgba(255,255,255,.08); }
-  .p-rename svg { width: 15px; height: 15px; }
-  .p-name input { flex: 1; min-width: 0; max-width: 560px; font: inherit; color: inherit; background: #0b0b0e; border: 1px solid var(--pra-blue); border-radius: 8px; padding: 5px 9px; }
-  .p-sub { font-size: .74rem; opacity: .6; margin-top: 3px; }
-  .p-metric { text-align: right; }
-  .p-metric b { display: block; font-size: 1rem; }
-  .p-metric span { font-size: .66rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; }
-  /* Ad numbers: a second line in the row, and cards at the top of the Overview */
-  .p-ads { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px 16px; border-top: 1px solid var(--pra-border); padding-top: 13px; margin-top: -8px; }
-  .p-ads .p-metric { text-align: left; } .p-ads .ov-label { grid-column: 1 / -1; margin: 0 0 -2px; }
-  .p-ads.loading b, .ad-cards.loading b { opacity: .3; }
-  .ad-cards { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .ad-cards .fstep b { font-size: 1.2rem; }
+  /* The list is a spreadsheet like the other tabs (Lee, 2026-12-18): product
+     name pinned on the left, one column per number, sort / drag / resize,
+     and a chevron under each row that opens its setup. */
+  .pv-scroll { margin-top: 18px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--pra-border); border-radius: 12px; background: var(--pra-panel); -webkit-overflow-scrolling: touch; }
+  #prodTable { min-width: 1060px; border-collapse: separate; border-spacing: 0; }
+  #prodTable > thead > tr > th { white-space: nowrap; user-select: none; text-align: right; background: var(--pra-panel); }
+  #prodTable > thead > tr > th.sortable { cursor: pointer; }
+  #prodTable > thead > tr > th.sortable:hover, #prodTable > thead > tr > th.sorted { color: var(--pra-white); }
+  #prodTable .sort-arrow { font-size: .7rem; margin-left: 3px; }
+  #prodTable > tbody > tr.p-row > td { text-align: right; border-bottom: 0; padding: 14px 12px 4px; font-variant-numeric: tabular-nums; }
+  #prodTable > thead > tr > th.frozen-col-1, #prodTable > tbody > tr.p-row > td.frozen-col-1 { text-align: left; position: sticky; left: 0; z-index: 1; background: var(--pra-panel); min-width: 250px; }
+  #prodTable > tbody > tr.p-row:hover > td { background: var(--pra-panel); }
+  #prodTable.loading > tbody > tr.p-row > td:not(.frozen-col-1) { opacity: .3; }
+  .p-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .p-name > b { color: #009bff; font-weight: 700; cursor: text; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; }
+  .p-name input { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 16px; color: inherit; background: #0b0b0e; border: 1px solid var(--pra-blue); border-radius: 8px; padding: 4px 8px; }
+  .p-grip, .c-grip { cursor: grab; opacity: .4; font-size: .74rem; touch-action: none; user-select: none; flex: none; }
+  .p-grip { padding: 6px 4px; margin: -6px 0 -6px -4px; } .c-grip { margin-right: 5px; }
+  .p-grip:hover, .c-grip:hover { opacity: .9; }
+  tbody.dragging, th.dragging { opacity: .4; }
+  #prodTable > tbody > tr.p-under > td { width: auto !important; min-width: 0 !important; max-width: none !important; padding: 0; white-space: normal; overflow: visible; background: none; }
+  .p-open { position: sticky; left: 0; width: var(--pv-w, 100%); height: 26px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 4px; }
+  .p-open:hover { background: rgba(0,155,255,.08); } .p-open:hover .chev { opacity: 1; color: #009bff; }
+  .p-open[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .prod-body { position: sticky; left: 0; width: var(--pv-w, 100%); box-sizing: border-box; border-top: 1px solid var(--pra-border); padding: 6px 20px 20px; }
+  .prod-body[hidden] { display: none; }
+  .all-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .all-cards .fstep b { font-size: 1.2rem; }
+  .ads-err { font-size: .78rem; color: #f5a524; margin-top: 10px; }
   .ov-label { font-size: .64rem; text-transform: uppercase; letter-spacing: .07em; opacity: .55; margin: 0 0 8px; }
   .pv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
   .pv-range { width: auto !important; min-width: 150px; }
-  @media (max-width: 1250px) { .ad-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   .chev { width: 18px; height: 18px; transition: transform .18s; opacity: .7; }
   details[open] > summary .chev { transform: rotate(180deg); }
-  .prod-body { border-top: 1px solid var(--pra-border); padding: 6px 20px 20px; }
 
   /* Section accordions inside a product */
   details.sec { border-bottom: 1px solid var(--pra-border); }
@@ -140,13 +144,9 @@
   .none { font-size: .8rem; opacity: .55; padding: 4px 0 8px; }
 
   @media (max-width: 820px) {
-    details.prod > summary { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 14px 16px; }
-    details.prod > summary .p-head { flex: 1 1 calc(100% - 40px); order: 1; }
-    details.prod > summary .chev { order: 2; }
-    details.prod > summary .p-metric { order: 3; text-align: left; }
-    details.prod > summary .p-ads { order: 4; flex: 1 1 100%; margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ad-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ad-cards .fstep { padding: 11px; }
+    #prodTable > thead > tr > th.frozen-col-1, #prodTable > tbody > tr.p-row > td.frozen-col-1 { width: 44vw !important; min-width: 44vw !important; max-width: 44vw !important; white-space: normal; }
+    .p-name > b { white-space: normal; line-height: 1.25; }
+    .all-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .prod-body { padding: 4px 14px 16px; }
     .sec-title { font-size: .86rem; }
     .flow { padding: 12px 12px 4px; }
@@ -162,13 +162,14 @@
     <div class="app-sidebar" id="appSidebar"></div>
     <div class="app-main">
       <div class="pv-head"><div><div class="pra-h1">Products</div>
-      <div class="pra-muted" style="font-size:.82rem;margin-top:4px">What you sell, and everything that runs for each product. Open a product to see it.</div></div>
+      <div class="pra-muted" style="font-size:.82rem;margin-top:4px">What you sell, and everything that runs for each product. Numbers are from ads. Open the arrow under a product to see its setup.</div></div>
       <select class="pra-input pv-range" id="adRange" aria-label="Dates for the ad numbers"><option value="today">Ads: Today</option><option value="yesterday">Ads: Yesterday</option><option value="7d">Ads: Last 7 days</option><option value="30d">Ads: Last 30 days</option><option value="all">Ads: All time</option></select></div>
-      <div class="pv-list" id="productsRoot"><div class="pra-muted">Loading…</div></div>
+      <div id="productsRoot" style="margin-top:18px"><div class="pra-muted">Loading…</div></div>
     </div>
   </div>
 </div>
 <script src="/crm-nav.js"></script>
+<script src="/column-resize.js"></script>
 <script>
 function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
 const fmt = iso => iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
@@ -272,28 +273,13 @@ function backupEmailHtml(p) {
 }
 // Ad numbers (Lee, 2026-12-18): same attribution as the Ads Manager columns.
 const usd = (n, cents) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
-function adMetrics(s) {
-  const has = !!s, per = n => has && n ? usd(s.spend / n, true) : '–', num = v => has ? v : '–';
-  return [['Ad spend', has ? usd(s.spend) : '–'], ['Leads', num(s?.leads)], ['$ / Lead', per(s?.leads)], ['Sales', num(s?.sales)], ['$ / Sale', per(s?.sales)],
-    ['Bookings', num(s?.bookings)], ['$ / Booking', per(s?.bookings)], ['Revenue', has ? usd(s.revenue) : '–'], ['ROAS', has && s.spend ? (s.revenue / s.spend).toFixed(2) + 'x' : '–']];
-}
-let adAsk = 0;
-async function loadAds(root, range) {
-  const ask = ++adAsk, boxes = [...root.querySelectorAll('.p-ads, .ad-cards')];
-  boxes.forEach(b => b.classList.add('loading'));
-  let data = null, err = '';
-  try {
-    const r = await fetch('/api/products/ad-stats?range=' + encodeURIComponent(range));
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) data = j.products; else err = j.error || 'Could not load the ad numbers.';
-  } catch { err = 'Could not load the ad numbers.'; }
-  if (ask !== adAsk) return; // a newer date range was picked meanwhile
-  root.querySelectorAll('details.prod').forEach(el => {
-    const s = data && data[el.dataset.p], vals = adMetrics(s || null);
-    const tip = err || (s && s.campaigns.length ? 'Campaigns: ' + s.campaigns.join(', ') : 'No campaign for this product in these dates');
-    el.querySelectorAll('.p-ads, .ad-cards').forEach(box => { box.classList.remove('loading'); box.title = tip; box.querySelectorAll('b').forEach((b, i) => { b.textContent = vals[i][1]; }); });
-  });
-}
+// [key, header, value for sorting, text in the cell]
+const dash = '–', per = (s, n) => (n ? s.spend / n : null), int = v => String(v);
+const COLS = [
+  ['spend', 'Ad spend', s => s.spend, v => usd(v)], ['leads', 'Leads', s => s.leads, int], ['cpl', '$ / Lead', s => per(s, s.leads), v => usd(v, true)],
+  ['sales', 'Sales', s => s.sales, int], ['cps', '$ / Sale', s => per(s, s.sales), v => usd(v, true)], ['bookings', 'Bookings', s => s.bookings, int],
+  ['cpb', '$ / Booking', s => per(s, s.bookings), v => usd(v, true)], ['revenue', 'Revenue', s => s.revenue, v => usd(v)], ['roas', 'ROAS', s => (s.spend ? s.revenue / s.spend : null), v => v.toFixed(2) + 'x'],
+];
 function productHtml(p) {
   const s = p.stats;
   const orders = p.orders.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid</th><th>Buyer</th><th>Total</th><th>Add-ons</th><th>Status</th><th>App</th><th>Opened</th></tr></thead><tbody>
@@ -313,26 +299,15 @@ function productHtml(p) {
   const buyActive = buyFlows.filter(f => f.active).length;
   const buyMeta = (buyFlows.length ? `<span class="pill ${buyActive ? 'pill-on' : 'pill-off'}">${buyActive} active</span><span>${buyFlows.reduce((n, f) => n + f.steps.length, 0)} steps</span>` : '<span class="pill pill-bad">no flow</span>');
   const buyBody = (buyFlows.length ? buyFlows.map(f => flowHtml(f, 'A payment for this product goes through')).join('') : '<div class="none">No flow yet, so buyers only get the backup login email.</div>') + backupEmailHtml(p);
-  return `<details class="prod" data-p="${esc(p.sku)}">
-    <summary>
-      <div class="p-head"><div class="p-name"><span>${esc(p.name)}</span><button type="button" class="p-rename" title="Rename" aria-label="Rename product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div><div class="p-sub">$${p.price} &middot; ${p.bumps.length} add-ons &middot; ${esc(p.payments.provider)} ${esc(p.payments.mode.toLowerCase())}</div></div>
-      <div class="p-metric"><b>${s.paid}</b><span>Paid</span></div>
-      <div class="p-metric"><b>$${s.revenue}</b><span>Revenue</span></div>
-      <div class="p-metric hide-sm"><b>${s.refunded}</b><span>Refunded</span></div>
-      <div class="p-metric hide-sm"><b>${s.started}</b><span>Not paid</span></div>
-      ${CHEV}
-      <div class="p-ads loading"><div class="ov-label">From ads</div>${adMetrics(null).map(([l, v]) => `<div class="p-metric"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-    </summary>
-    <div class="prod-body">
-      ${sec('overview', 'Overview', `<span>${p.funnel[1].n} bought &middot; ${p.funnel[4].n} enrolled</span>`, 'From checkout all the way to enrolled. Applied, booked and enrolled are buyers whose CRM status is there now.', `<div class="ov-label">From ads</div><div class="ad-cards loading">${adMetrics(null).map(([l, v]) => `<div class="fstep"><b>${v}</b><div class="fl">${l}</div></div>`).join('')}</div><div class="ov-label">All buyers</div>` + funnelHtml(p.funnel), true)}
+  return `<div class="prod-body" data-p="${esc(p.sku)}" hidden>
+      ${sec('overview', 'Overview', `<span>${p.funnel[1].n} bought &middot; ${p.funnel[4].n} enrolled</span>`, 'From checkout all the way to enrolled. Applied, booked and enrolled are buyers whose CRM status is there now.', `<div class="ov-label">All buyers, from ads or not</div><div class="all-cards">${[[s.paid, 'Paid'], ['$' + s.revenue, 'Revenue'], [s.refunded, 'Refunded'], [s.started, 'Never paid']].map(([v, l]) => `<div class="fstep"><b>${v}</b><div class="fl">${l}</div></div>`).join('')}</div>` + funnelHtml(p.funnel), true)}
       ${sec('purchase', 'Purchase', `<span class="pill ${p.payments.mode === 'LIVE' ? 'pill-on' : 'pill-warn'}">${esc(p.payments.provider)} ${esc(p.payments.mode)}</span>`, 'What happens the moment a payment goes through, before any flow runs.', purchaseHtml(p))}
       ${sec('buy', 'When someone buys', buyMeta, 'These flows start once the payment is in and their Student App account is set up. Edit the steps in Flows. The backup login email is below them.', buyBody)}
       ${flowSection('unfinished', "When a checkout isn't finished", p.flows.unfinished, 'Checkout started, not paid after 1 hour', 'Checked every 15 minutes. Starts 1 hour after someone begins checkout without paying, at most once per email per week. Their checkout link, already filled in, is ' + (p.checkoutToken || '%HC_CHECKOUT_URL%') + '.', 'No flow yet, so unfinished checkouts get no follow-up.')}
       ${flowSection('refund', 'When an order is refunded', p.flows.refunded, 'An order is refunded', "Refund from the contact's Purchases button, or long-press them in the Student App's Users & Roles. The full amount is refunded in PayPal, it's logged in their conversation, and their Student App access is turned off. Refunds made directly in PayPal are picked up once a day.", 'No flow yet, so a refunded buyer stays on the list and keeps getting emails.')}
       ${sec('orders', 'Orders', `<span>${p.orders.length}</span>`, '', orders)}
       ${sec('unfinished-list', 'Checkouts started but not paid', `<span>${p.unfinished.length}</span>`, '', unfinished)}
-    </div>
-  </details>`;
+    </div>`;
 }
 // Settings forms (Purchase > retries, When someone buys > backup email).
 function wireSettings(root, p) {
@@ -368,21 +343,79 @@ function wireSettings(root, p) {
     };
   });
 }
-// Pencil next to the name: Enter or clicking away saves, Esc cancels.
-function wireRename(root, p) {
-  const box = root.querySelector('.p-name'), label = box.querySelector('span'), btn = box.querySelector('.p-rename');
-  const stop = e => { e.preventDefault(); e.stopPropagation(); };
-  btn.onclick = e => {
-    stop(e);
+// The spreadsheet: one <tbody> per product (its row, then the chevron + setup).
+let products = [], table = null, adRows = null;
+const prefs = () => (window.crmMe && window.crmMe.preferences) || {};
+let view = { sort: null, dir: -1, rows: [], cols: [] };
+function saveView() {
+  if (window.crmMe) window.crmMe.preferences = { ...prefs(), productsView: view };
+  fetch('/api/auth/me/preferences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productsView: view }) });
+}
+const colOrder = () => [...view.cols.map(k => COLS.find(c => c[0] === k)).filter(Boolean), ...COLS.filter(c => !view.cols.includes(c[0]))];
+const valueOf = (p, key) => { const st = adRows && adRows[p.sku]; return st ? COLS.find(c => c[0] === key)[2](st) : null; };
+function ordered() {
+  const at = p => { const i = view.rows.indexOf(p.sku); return i < 0 ? 1e3 + products.indexOf(p) : i; };
+  const list = [...products].sort((a, b) => at(a) - at(b));
+  if (view.sort === 'name') list.sort((a, b) => view.dir * a.name.localeCompare(b.name));
+  else if (view.sort) list.sort((a, b) => { const x = valueOf(a, view.sort), y = valueOf(b, view.sort); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : view.dir * (x - y); });
+  return list;
+}
+function drawHead() {
+  const arrow = k => view.sort === k ? `<span class="sort-arrow">${view.dir === 1 ? '▲' : '▼'}</span>` : '';
+  const cls = k => 'sortable' + (view.sort === k ? ' sorted' : '');
+  table.tHead.innerHTML = `<tr><th class="${cls('name')} frozen-col-1" data-col-key="name">Product${arrow('name')}</th>${colOrder().map(([k, l]) => `<th class="${cls(k)}" data-col-key="${k}"><span class="c-grip" title="Drag to reorder">&#8942;&#8942;</span>${l}${arrow(k)}</th>`).join('')}</tr>`;
+  table.querySelectorAll('thead th').forEach(th => {
+    const k = th.dataset.colKey, grip = th.querySelector('.c-grip');
+    th.title = k === 'name' ? 'Sort by name' : 'Click to sort, again to flip, a third time for your own order';
+    th.onclick = e => {
+      if (e.target.closest('.c-grip')) return;
+      const first = k === 'name' ? 1 : -1;
+      if (view.sort !== k) { view.sort = k; view.dir = first; } else if (view.dir === first) view.dir = -first; else view.sort = null;
+      saveView(); drawHead(); drawOrder();
+    };
+    if (grip) drag(grip, th, 'x', () => [...table.tHead.rows[0].cells].slice(1), () => { view.cols = [...table.tHead.rows[0].cells].slice(1).map(c => c.dataset.colKey); saveView(); drawHead(); drawCells(); });
+  });
+  window.wireColumnResize('#prodTable > thead > tr', 'productsCols');
+}
+function drawCells() {
+  table.querySelectorAll('tbody[data-p]').forEach(tb => {
+    const p = products.find(x => x.sku === tb.dataset.p), row = tb.rows[0], st = adRows && adRows[p.sku];
+    while (row.cells.length > 1) row.lastElementChild.remove();
+    colOrder().forEach(([k, , , text]) => { const v = valueOf(p, k), td = row.insertCell(); td.textContent = v == null ? dash : text(v); });
+    row.title = st && st.campaigns.length ? 'Campaigns: ' + st.campaigns.join(', ') : '';
+  });
+}
+const drawOrder = () => ordered().forEach(p => table.appendChild(table.querySelector(`tbody[data-p="${CSS.escape(p.sku)}"]`)));
+// Drag a row (y) or a column header (x) by its dots, mouse or finger.
+function drag(grip, el, axis, all, done) {
+  grip.onpointerdown = e => {
+    e.preventDefault(); e.stopPropagation();
+    el.classList.add('dragging'); let moved = false;
+    const move = ev => {
+      const at = axis === 'y' ? ev.clientY : ev.clientX, list = all(), others = list.filter(x => x !== el);
+      const next = others.find(x => { const r = x.getBoundingClientRect(); return at < (axis === 'y' ? r.top + r.height / 2 : r.left + r.width / 2); });
+      if (next ? list[list.indexOf(el) + 1] === next : list[list.length - 1] === el) return;
+      moved = true;
+      if (next) next.before(el); else others[others.length - 1].after(el);
+    };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); el.classList.remove('dragging'); if (moved) done(); };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  };
+}
+// Double-click (or double-tap) the name: Enter or clicking away saves, Esc cancels.
+function wireRename(box, p) {
+  const label = box.querySelector('b');
+  let last = 0;
+  label.onclick = () => { const now = Date.now(); if (now - last < 450) { last = 0; edit(); } else last = now; };
+  function edit() {
     const input = document.createElement('input');
     input.value = p.name; input.maxLength = 120; input.setAttribute('aria-label', 'Product name');
-    label.hidden = btn.hidden = true; btn.style.display = 'none';
-    box.prepend(input); input.focus(); input.select();
+    label.hidden = true; box.append(input); input.focus(); input.select();
     let finished = false;
     const finish = async save => {
       if (finished) return; finished = true;
       const next = input.value.trim(), old = p.name;
-      input.remove(); label.hidden = btn.hidden = false; btn.style.display = '';
+      input.remove(); label.hidden = false;
       if (!save || !next || next === old) return;
       label.textContent = next;
       try {
@@ -392,21 +425,24 @@ function wireRename(root, p) {
         p.name = j.name || next; label.textContent = p.name;
       } catch (err) { label.textContent = old; alert(err.message); }
     };
-    input.onclick = stop;
-    input.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') finish(false); };
-    input.onkeyup = ev => { ev.stopPropagation(); if (ev.key === ' ') ev.preventDefault(); };
+    input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') finish(false); };
     input.onblur = () => finish(true);
-  };
+  }
 }
-// Open/closed state remembered on this device.
-function rememberOpen(root) {
-  let st = {};
-  try { st = JSON.parse(localStorage.getItem('productsOpen') || '{}'); } catch {}
-  root.querySelectorAll('details[data-p], details[data-k]').forEach(d => {
-    const key = d.dataset.p ? 'p:' + d.dataset.p : 'k:' + d.closest('details[data-p]')?.dataset.p + ':' + d.dataset.k;
-    if (key in st) d.open = st[key];
-    d.addEventListener('toggle', () => { st[key] = d.open; try { localStorage.setItem('productsOpen', JSON.stringify(st)); } catch {} });
-  });
+let adAsk = 0;
+async function loadAds(range) {
+  const ask = ++adAsk, err = document.getElementById('adsErr');
+  table.classList.add('loading');
+  let data = null, msg = '';
+  try {
+    const r = await fetch('/api/products/ad-stats?range=' + encodeURIComponent(range));
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) data = j.products; else msg = j.error || 'Could not load the ad numbers.';
+  } catch { msg = 'Could not load the ad numbers.'; }
+  if (ask !== adAsk) return; // a newer date range was picked meanwhile
+  table.classList.remove('loading');
+  adRows = data; err.textContent = msg; err.hidden = !msg;
+  drawCells(); drawOrder();
 }
 (async () => {
   await window.crmNavReady;
@@ -414,17 +450,41 @@ function rememberOpen(root) {
   try {
     const r = await fetch('/api/products');
     if (!r.ok) { root.innerHTML = `<div class="pra-muted">${r.status === 403 ? 'Admins only.' : 'Could not load products.'}</div>`; return; }
-    const { products } = await r.json();
-    root.innerHTML = products.map(productHtml).join('') || '<div class="pra-muted">No products yet.</div>';
-    if (products.length === 1) root.querySelector('details.prod').open = true;
-    root.querySelectorAll('details.prod').forEach((el, i) => { wireSettings(el, products[i]); wireRename(el, products[i]); });
-    rememberOpen(root);
+    products = (await r.json()).products;
+    if (!products.length) { root.innerHTML = '<div class="pra-muted">No products yet.</div>'; return; }
+    const v = prefs().productsView || {};
+    view = { sort: v.sort === 'name' || COLS.some(c => c[0] === v.sort) ? v.sort : null, dir: v.dir === 1 ? 1 : -1, rows: Array.isArray(v.rows) ? v.rows : [], cols: Array.isArray(v.cols) ? v.cols : [] };
+    root.innerHTML = `<div class="pv-scroll"><table class="data-table" id="prodTable"><thead></thead>${products.map(p => `<tbody data-p="${esc(p.sku)}">
+      <tr class="p-row"><td class="frozen-col-1"><div class="p-name"><span class="p-grip" title="Drag to reorder">&#8942;&#8942;</span><b title="Double-click to rename">${esc(p.name)}</b></div></td></tr>
+      <tr class="p-under"><td colspan="${COLS.length + 1}"><button type="button" class="p-open" aria-expanded="false" aria-label="Show setup">${CHEV}</button>${productHtml(p)}</td></tr></tbody>`).join('')}</table></div><div class="ads-err" id="adsErr" hidden></div>`;
+    table = document.getElementById('prodTable');
+    const scroller = table.parentElement;
+    const fit = () => scroller.style.setProperty('--pv-w', scroller.clientWidth + 'px');
+    new ResizeObserver(fit).observe(scroller); fit();
+    // Open/closed state remembered on this device.
+    let open = {};
+    try { open = JSON.parse(localStorage.getItem('productsOpen') || '{}'); } catch {}
+    const keep = (k, on) => { open[k] = on; try { localStorage.setItem('productsOpen', JSON.stringify(open)); } catch {} };
+    products.forEach(p => {
+      const tb = table.querySelector(`tbody[data-p="${CSS.escape(p.sku)}"]`), body = tb.querySelector('.prod-body'), btn = tb.querySelector('.p-open');
+      const show = on => { body.hidden = !on; btn.setAttribute('aria-expanded', on); btn.setAttribute('aria-label', on ? 'Hide setup' : 'Show setup'); };
+      show(!!open['row:' + p.sku]);
+      btn.onclick = () => { const on = body.hidden; show(on); keep('row:' + p.sku, on); };
+      body.querySelectorAll('details[data-k]').forEach(d => {
+        const k = 'k:' + p.sku + ':' + d.dataset.k;
+        if (k in open) d.open = open[k];
+        d.addEventListener('toggle', () => keep(k, d.open));
+      });
+      wireSettings(body, p); wireRename(tb.querySelector('.p-name'), p);
+      drag(tb.querySelector('.p-grip'), tb, 'y', () => [...table.tBodies], () => { view.rows = [...table.tBodies].map(x => x.dataset.p); view.sort = null; saveView(); drawHead(); });
+    });
+    drawCells(); drawHead(); drawOrder();
     const sel = document.getElementById('adRange');
     try { sel.value = localStorage.getItem('productsAdRange') || 'all'; } catch {}
     if (!sel.value) sel.value = 'all';
-    sel.onchange = () => { try { localStorage.setItem('productsAdRange', sel.value); } catch {} loadAds(root, sel.value); };
-    loadAds(root, sel.value);
-  } catch { root.innerHTML = '<div class="pra-muted">Could not load products.</div>'; }
+    sel.onchange = () => { try { localStorage.setItem('productsAdRange', sel.value); } catch {} loadAds(sel.value); };
+    loadAds(sel.value);
+  } catch (e) { console.error(e); root.innerHTML = '<div class="pra-muted">Could not load products.</div>'; }
 })();
 </script>
 </body>
