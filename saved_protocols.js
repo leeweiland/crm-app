@@ -35,6 +35,7 @@ const MISS_TTL_MS = 60000;
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/; // same rule as the app's PUBLIC_SLUG_RE
 
 function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
+const CRM_PUBLIC = "https://crm-app-production-eb8f.up.railway.app";
 const escapeHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ── Template: app bridge, 60s cache, saved copy fallback ──────────────
@@ -396,6 +397,27 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     // The page itself is on Framer now: its first data load counts as the view.
     if (url.searchParams.get("view") === "1") recordView(req, res, slug);
     return sendJson(res, 200, buildView(slug, t));
+  }
+
+  // The app's own program view, drawn on Framer by the app's program-view.js
+  // (Lee, 2026-12-18). App buttons go through /get/ so the taps stay logged.
+  const progM = p.match(/^\/api\/saved-protocol\/([^/]+)\/program$/);
+  if (progM && req.method === "GET") {
+    const slug = safeSlug(progM[1]);
+    const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
+    if (!t) return sendJson(res, 404, { error: "Not found" });
+    if (url.searchParams.get("view") === "1") recordView(req, res, slug);
+    try {
+      const r = await fetch(`${appBase()}/api/bridge/program-view?slug=${encodeURIComponent(slug)}`, { headers: { "x-pra-app-key": process.env.PRA_APP_BRIDGE_KEY || "" }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      const ab = data.program?.settings?.appButtons;
+      if (ab) for (const [k, kind] of [["iosUrl", "ios"], ["androidUrl", "android"]]) if (ab[k]) ab[k] = `${CRM_PUBLIC}/p/${slug}/get/${kind}`;
+      return sendJson(res, 200, { ...data, mediaBase: `${CRM_PUBLIC}/p/${slug}/media/` });
+    } catch (e) {
+      console.error(`[saved-protocols] ${slug}: program-view fetch failed:`, e.message);
+      return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
+    }
   }
 
   const mediaM = p.match(/^\/p\/([^/]+)\/media\/([A-Za-z0-9_-]{10,100})$/);

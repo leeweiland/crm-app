@@ -227,6 +227,8 @@ function buildMemberProtocol(order, t, filesOnly = false) {
     const b = t.bumps[sku];
     return { sku, title: b.title || sku, intro: b.intro || "", moves: (b.moves || []).map(m => ({ move: m.move, how: m.how, why: m.why, ...(m.clip ? { src: media(m.clip) } : {}) })) };
   });
+  // The app's program view also shows these (same list as product_funnel.js).
+  for (const sku of order.bumps || []) { const b = t.bumps?.[sku]; if (!b) continue; for (const m of b.moves || []) for (const k of ["image", "handstandImage", "driveFileId"]) if (m[k]) files.add(m[k]); if (b.levels && b.levels.driveFileId) files.add(b.levels.driveFileId); }
   if (filesOnly) return files;
   // With every day open, "today" is still the calendar day since purchase.
   const suggestedDay = Math.max(1, Math.min(days.length || 21, 1 + Math.floor((Date.now() - paidAt) / 86400000)));
@@ -692,6 +694,25 @@ export async function handleChallengeRequest(req, res, url) {
       const view = buildMemberProtocol(order, t);
       noteProtocolOpen(order, saveOrder, view.suggestedDay);
       return sendJson(res, 200, view);
+    }
+    // The app's own program view, drawn on Framer by the app's program-view.js
+    // (Lee, 2026-12-18: the page is a direct reflection of the student app).
+    const programApi = p.match(/^\/api\/hc\/program\/([a-f0-9]{32})$/);
+    if (req.method === "GET" && programApi) {
+      const order = await memberOrder(programApi[1]);
+      if (!order) return sendJson(res, 404, { error: "Not found" });
+      try {
+        const q = new URLSearchParams({ sku: PRODUCT.sku, startedAt: order.paidAt || "", bumps: (order.bumps || []).join(",") });
+        const r = await fetch(`${appBase()}/api/bridge/program-view?${q}`, { headers: { "x-pra-app-key": process.env.PRA_APP_BRIDGE_KEY || "" }, signal: AbortSignal.timeout(8000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        const day = 1 + Math.floor((Date.now() - (Date.parse(order.paidAt) || Date.now())) / 86400000);
+        noteProtocolOpen(order, saveOrder, Math.max(1, Math.min(data.program?.totalDays || 21, day)));
+        return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `${hcPublicBase()}${BASE}/media/${order.access}/`, app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email } });
+      } catch (e) {
+        console.error("[challenge] program-view fetch failed:", e.message);
+        return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
+      }
     }
     const seenApi = p.match(/^\/api\/hc\/seen\/([a-f0-9]{32})$/);
     if (req.method === "POST" && seenApi) {
