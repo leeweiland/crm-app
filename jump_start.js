@@ -3,7 +3,7 @@
 // funnel. 6 days, 1 new move a day (Frog Stand, Planche Lean, L Hip Lift,
 // Seated Stalder Hold, Crab Stand, Low Bridge), 5 x 60s holds, then Test Day
 // (all 7 moves + the Foundation Kata). Bonuses: Foundation Kata, Leg Iron
-// Cross, Body Mastery Call. $27 (was $297). Bumps: Knee & Ankle Rebuild $27,
+// Cross, Body Mastery Call. $27 (was $247). Bumps: Knee & Ankle Rebuild $27,
 // Wrist & Shoulder $37, Spine & Hips $47, all 3 for $67.
 //
 // The members page is the PRA app template "Powerbatics Foundation Body
@@ -16,7 +16,7 @@ import { createProductFunnel } from "./product_funnel.js";
 export const JUMP_START = createProductFunnel({
   sku: "jsk6",
   name: "Powerbatics Foundation Body Mastery Jump Start",
-  price: 27, anchor: 297,
+  price: 27, anchor: 247,
   bumps: [
     { sku: "jsk_knees", name: "Knee & Ankle Rebuild", price: 27, anchor: 47 },
     { sku: "jsk_wrist_shoulder", name: "Wrist & Shoulder Rebuild", price: 37, anchor: 67 },
