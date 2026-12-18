@@ -12,11 +12,7 @@
 // Flows "1 GYM MASTER SESSION / UNFINISHED CHECKOUT / REFUND" (product_* triggers
 // pinned to bmss-gym) do the visible work.
 // Copy: ~/.claude/skills/cao-intake/bid/gym_copy/master_session/.
-//
-// Old Super Session orders may carry ss_hc (a linked $0 Handstand Protocol:
-// Anchorage order); onRefunded still refunds that linked order.
 import { createProductFunnel } from "./product_funnel.js";
-import { GYM_HANDSTAND_PROTOCOL } from "./gym_protocol.js";
 
 const GYM_BOOK_URL = "https://www.pacificrimathletics.com/gym-master-session-booking"; // Framer page with the "3 GYM BOOKING & APPLICATION" calendar on it
 
@@ -42,10 +38,6 @@ export const SUPER_SESSION = createProductFunnel({
   // The sales page lives on Framer; the CRM base URL redirects there.
   salesUrl: "https://www.pacificrimathletics.com/gym-master-session",
   pageVars: () => ({ GYM_BOOK_URL }),
-  onRefunded: async order => {
-    const linked = GYM_HANDSTAND_PROTOCOL.ordersFor({ email: order.email }).find(o => o.includedWith === order.id && o.status === "paid");
-    if (linked) await GYM_HANDSTAND_PROTOCOL.refundOrder(linked.id, order.refundedBy || "Super Session refund", "included");
-  },
   backupSubject: "You're in: pick your Master Session time",
   backupHtml: `<p>Hey %FIRSTNAME%,</p>
 <p>You're in. Your Anchorage Master Session is paid for.{{ADDONS}}</p>

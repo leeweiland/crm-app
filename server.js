@@ -35,8 +35,6 @@ import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
 import { handleDocusignRequest } from "./docusign_backend.js";
 import { handleSignetRequest } from "./signet_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
-import "./strength_protocol.js"; // registers the Bodyweight Strength Protocol funnel
-import "./gym_protocol.js"; // registers the Handstand Protocol: Anchorage funnel (hc21-gym)
 import "./super_session.js"; // registers the Anchorage Master Session funnel (bmss-gym; was the Super Session)
 import "./jump_start.js"; // registers the Body Mastery Jump Start funnel (jsk6)
 import { handleSchedulingRequest } from "./scheduling_backend.js";
@@ -230,9 +228,13 @@ createServer(async (req, res) => {
   res.on("finish", () => _inFlightRequests.delete(reqId));
   res.on("close", () => _inFlightRequests.delete(reqId));
 
+  // Products deleted 2026-12-18 (Lee): their old CRM links go to the live product.
+  const gone = url.pathname.match(/^\/(strength-protocol|handstand-anchorage)(\/|$)/);
+  if (gone) { res.writeHead(302, { Location: "https://www.pacificrimathletics.com/" + (gone[1] === "strength-protocol" ? "online-foundation" : "handstand-challenge") }); res.end(); return; }
+
   // Every public page lives on Framer (Lee, 2026-12-15: "no web pages on
   // crm"); they call these CRM APIs from pacificrimathletics.com.
-  if (/^\/api\/(hc|bsp|hca|ss|jsk|saved-protocol|scheduling)\//.test(url.pathname)) {
+  if (/^\/api\/(hc|ss|jsk|saved-protocol|scheduling)\//.test(url.pathname)) {
     const origin = String(req.headers.origin || "");
     if (/^https:\/\/([a-z0-9-]+\.)*(pacificrimathletics\.com|framer\.app|framer\.website|framercanvas\.com|framer\.com)$/.test(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);

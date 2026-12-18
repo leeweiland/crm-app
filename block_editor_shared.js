@@ -176,12 +176,6 @@ export const DEFAULT_APP_LOGIN_URL = "https://app-production-3c6a1.up.railway.ap
 // falls back to the "Get my link" page, which emails the link to a buyer.
 export const DEFAULT_HC_ACCESS_URL = "https://www.pacificrimathletics.com/handstand-challenge-access";
 export const DEFAULT_HC_CHECKOUT_URL = "https://www.pacificrimathletics.com/handstand-challenge-checkout";
-// %BSP_ACCESS_URL% / %BSP_CHECKOUT_URL%: the same two links for the Bodyweight Strength Protocol (strength_protocol.js).
-export const DEFAULT_BSP_ACCESS_URL = "https://www.pacificrimathletics.com/strength-protocol-access";
-export const DEFAULT_BSP_CHECKOUT_URL = "https://www.pacificrimathletics.com/strength-protocol-checkout";
-// %HCA_ACCESS_URL% / %HCA_CHECKOUT_URL%: the same two links for the Handstand Protocol: Anchorage (gym_protocol.js).
-export const DEFAULT_HCA_ACCESS_URL = "https://www.pacificrimathletics.com/handstand-anchorage-access";
-export const DEFAULT_HCA_CHECKOUT_URL = "https://www.pacificrimathletics.com/handstand-anchorage-checkout";
 // %SS_ACCESS_URL% / %SS_CHECKOUT_URL%: the same two links for the Anchorage Master Session (super_session.js; was the Super Session).
 export const DEFAULT_SS_ACCESS_URL = "https://www.pacificrimathletics.com/gym-master-session-access";
 export const DEFAULT_SS_CHECKOUT_URL = "https://www.pacificrimathletics.com/gym-master-session-checkout";
@@ -221,10 +215,11 @@ export function applyMergeTags(html, contact) {
     .replace(/%HC_ACCESS_URL%/gi, escTok(framerAccess(cf.hcAccessUrl || DEFAULT_HC_ACCESS_URL)))
     // Unfinished Handstand Protocol checkout: pre-filled checkout link.
     .replace(/%HC_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL)))
-    .replace(/%BSP_ACCESS_URL%/gi, escTok(framerAccess(cf.bspAccessUrl || DEFAULT_BSP_ACCESS_URL)))
-    .replace(/%BSP_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.bspCheckoutUrl || DEFAULT_BSP_CHECKOUT_URL)))
-    .replace(/%HCA_ACCESS_URL%/gi, escTok(framerAccess(cf.hcaAccessUrl || DEFAULT_HCA_ACCESS_URL)))
-    .replace(/%HCA_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.hcaCheckoutUrl || DEFAULT_HCA_CHECKOUT_URL)))
+    // Deleted products (2026-12-18): old stored emails still carry these, so they open the live pages.
+    .replace(/%BSP_ACCESS_URL%/gi, DEFAULT_JS_ACCESS_URL)
+    .replace(/%BSP_CHECKOUT_URL%/gi, DEFAULT_JS_CHECKOUT_URL)
+    .replace(/%HCA_ACCESS_URL%/gi, DEFAULT_HC_ACCESS_URL)
+    .replace(/%HCA_CHECKOUT_URL%/gi, DEFAULT_HC_CHECKOUT_URL)
     .replace(/%SS_ACCESS_URL%/gi, escTok(framerAccess(cf.ssAccessUrl || DEFAULT_SS_ACCESS_URL)))
     .replace(/%SS_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.ssCheckoutUrl || DEFAULT_SS_CHECKOUT_URL)))
     .replace(/%JS_ACCESS_URL%/gi, escTok(framerAccess(cf.jsAccessUrl || DEFAULT_JS_ACCESS_URL)))
