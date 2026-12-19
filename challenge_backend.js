@@ -27,6 +27,7 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } 
 import { findBuyerContact, withAltEmail, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
+import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
 import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
@@ -583,6 +584,7 @@ async function setupAppAccount(orderId) {
 // call + enrollment (the capture doesn't wait on it, the test page does).
 function finalizePaidOrder(paid) {
   try { paid.contactId = attachToContact(paid); } catch (e) { console.error("[challenge] contact attach failed:", e.message); }
+  if (!paid.test) resetOptOutsForOptIn(paid.contactId, paid); // bought = opted back in
   logPurchaseActivity(paid, "purchase");
   // Before the bridge/enrollment, so the Day 1 email's %HC_ACCESS_URL% resolves.
   if (setContactHcAccess(paid)) paid.hcAccessUrlSet = true;
@@ -898,6 +900,7 @@ export async function handleChallengeRequest(req, res, url) {
       const phone = await normalizePhoneForRequest(req, String(body.phone || "").trim().slice(0, 30)).catch(() => String(body.phone || "").trim().slice(0, 30));
       const lead = { token: accessToken(), first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr, at: new Date().toISOString() };
       try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] lead contact failed:", e.message); }
+      resetOptOutsForOptIn(lead.contactId, lead); // filled in the order box = opted back in
       const leads = readJson(CHALLENGE_LEADS_FILE, []);
       leads.push(lead);
       writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));

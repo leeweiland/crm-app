@@ -13,6 +13,7 @@ import { acConfigured, fetchAcListsForPicker, fetchAcAutomationsForPicker, fetch
 import { claimByIdentity, getAdCaptureByIdentity } from "./tracking_backend.js";
 import { normalizePhoneForCapture } from "./phone_util.js";
 import { applyStatusOptOut } from "./compliance_backend.js";
+import { clearOptOutsOnOptIn } from "./optin_on_engagement.js";
 import { fetchChannelFeed, addVideoToPlaylist } from "./youtube_backend.js";
 import { addPeopleToAudience, endWindowAndTrim, normPhone } from "./facebook_backend.js";
 import { getBookingById, cancelBookingById, applicationFromBooking, findApplicationOnFile, attachApplicationToBooking, applicationLinkFor, applicationText } from "./scheduling_backend.js";
@@ -661,6 +662,7 @@ async function advanceFlowRun(run, flow) {
       // this just patches it -- same "add/update" behavior either way.
       const cfg = step.config || {};
       let workingContact = contact;
+      let optedIn = null; // what an opt-in form (webhook trigger, not a hand-off from another flow) gave us
       if (!workingContact) {
         const resolvedEmail = cfg.email ? resolveTemplate(cfg.email, ctx).toLowerCase() : "";
         const resolvedPhone = cfg.phone ? resolveTemplate(cfg.phone, ctx) : "";
@@ -676,6 +678,7 @@ async function advanceFlowRun(run, flow) {
           createContact(workingContact);
         }
         run.contactId = workingContact.id;
+        if (flow.trigger?.type === "webhook") optedIn = { email: resolvedEmail, phone: resolvedPhone };
         // Claims whatever vid a client-side submit beacon already reported
         // for this email/phone (see tracking_backend.js's TRACK_SNIPPET +
         // /api/track/identify) -- this webhook's own payload never carries
@@ -722,6 +725,7 @@ async function advanceFlowRun(run, flow) {
       // does -- applyStatusOptOut's own contract is "any path", but this one
       // wrote the status directly and skipped it.
       if (workingContact.status !== prevStatus) applyStatusOptOut(workingContact);
+      if (optedIn) clearOptOutsOnOptIn(workingContact, optedIn);
       // Extra emails/phones beyond the primary -- same altEmails/
       // altPhones arrays segments_shared.js's findContactMatch and every
       // inbound-matching function now checks (SMS, Gmail), not a second

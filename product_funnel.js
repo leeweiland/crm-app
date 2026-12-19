@@ -26,6 +26,7 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } 
 import { findBuyerContact, withAltEmail, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
+import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
@@ -375,6 +376,7 @@ export function createProductFunnel(cfg) {
   }
   function finalizePaidOrder(paid) {
     try { paid.contactId = attachToContact(paid); } catch (e) { console.error(TAG, "contact attach failed:", e.message); }
+    if (!paid.test) resetOptOutsForOptIn(paid.contactId, paid); // bought = opted back in
     logPurchaseActivity(paid, "purchase");
     if (setContactFields(paid.contactId, { [cfg.accessField]: accessUrl(paid) })) paid.accessUrlSet = true;
     paid.app = true;
@@ -937,6 +939,7 @@ export function createProductFunnel(cfg) {
         const phone = await normalizePhoneForRequest(req, String(body.phone || "").trim().slice(0, 30)).catch(() => String(body.phone || "").trim().slice(0, 30));
         const lead = { token: accessToken(), first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr: cleanAttr(body.attr), at: new Date().toISOString() };
         try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error(TAG, "lead contact failed:", e.message); }
+        resetOptOutsForOptIn(lead.contactId, lead); // filled in the order box = opted back in
         const leads = readJson(LEADS_FILE, []);
         leads.push(lead);
         writeJson(LEADS_FILE, leads.slice(-20000));
