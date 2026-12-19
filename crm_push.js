@@ -213,7 +213,17 @@ export function cleanEmailReply(text) {
   return t.slice(0, cut).trim();
 }
 
-export async function pushInboundEmail({ contact, from, subject, body, createdAt }) {
+// The person a staff notice (GYM APP / ONLINE BOOKING ...) is about: their own
+// Email / Phone lines in the notice. Never our own addresses (footer, sender).
+export function leadFromStaffNote(text) {
+  const t = String(text || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/g, "&").replace(/&#43;/g, "+").replace(/\s+/g, " ");
+  const email = (t.match(/[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/g) || []).find(e => !/@pacificrimathletics\.com$/i.test(e)) || "";
+  // LEAD notices have no "Phone" label: the number sits before the ad lines.
+  const PH = "(\\+?[\\d(][\\d ().-]{8,17}\\d)";
+  const phone = (t.match(new RegExp("\\bPhone\\s+" + PH)) || t.split(/Meta Ads Click|Google Ads Click/)[0].match(new RegExp(PH)))?.[1] || "";
+  return { email: email.toLowerCase(), phone };
+}
+export async function pushInboundEmail({ contact, from, subject, body, fullBody, createdAt }) {
   try {
     if (createdAt && Date.now() - new Date(createdAt).getTime() > 30 * 60_000) return;
     const targets = getTokens();
@@ -224,6 +234,17 @@ export async function pushInboundEmail({ contact, from, subject, body, createdAt
     const subj = String(subject || "").trim();
     const staffNote = /^(ONLINE|GYM)( STAFF)? (LEAD|APP|APPLICATION|BOOKING)\b/i.test(subj);
     if (/^ONLINE LEAD\b/i.test(subj)) return;
+    // A staff notice is sent from lee@, so its sender's contact is never who it's
+    // about: a tap opened a contact that no longer exists, i.e. the Inbox list
+    // (Lee, 2026-12-18). Tap = the lead's own chat.
+    if (staffNote) {
+      contact = null;
+      try {
+        const lead = leadFromStaffNote(fullBody || body);
+        const { findContactMatchDb } = await import("./contacts_db.js");
+        if (lead.email || lead.phone) contact = findContactMatchDb(lead.email) || findContactMatchDb("", lead.phone);
+      } catch (e) { console.error("[crm_push] staff notice lead lookup failed:", e.message); }
+    }
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || from : from;
     const payload = {
       title: staffNote ? subj : (name || "New email"),

@@ -531,7 +531,7 @@ async function processGmailMessage(user, msg) {
   })).catch(e => console.error("[automations] reply branch failed:", e.message));
   maybeCoverInboundReply(contactId); // no-op unless this lead's owner is Away and an agent covers for them
   // PRA Inbox Android app: push the email to registered devices, like texts.
-  pushInboundEmail({ contact: getContactById(contactId), from: fromHeader, subject, body: plainPreview(body, 400), createdAt });
+  pushInboundEmail({ contact: getContactById(contactId), from: fromHeader, subject, body: plainPreview(body, 400), fullBody: body, createdAt });
 }
 
 // Re-derives truth straight from a Gmail search instead of trusting
