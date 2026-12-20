@@ -473,9 +473,9 @@ window.BlockEditor = (function () {
       ov.id = 'beSavedImages';
       ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
       ov.innerHTML = `
-        <div style="background:#15171c;border:1px solid #2a2e36;border-radius:12px;width:min(980px,94vw);height:min(760px,90vh);display:flex;flex-direction:column;overflow:hidden">
+        <div style="background:#15171c;color:#e8eaed;font-family:var(--font-secondary, Arial, sans-serif);border:1px solid #2a2e36;border-radius:12px;width:min(980px,94vw);height:min(760px,90vh);display:flex;flex-direction:column;overflow:hidden">
           <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #2a2e36">
-            <div style="font-weight:700;font-size:1rem;flex:1">Saved Images &amp; GIFs</div>
+            <div class="pra-h2" style="flex:1;color:#ffffff">Saved Images &amp; GIFs</div>
             <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="all">All</button>
             <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="gif">GIFs</button>
             <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="img">Images</button>
