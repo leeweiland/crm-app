@@ -465,6 +465,53 @@ window.BlockEditor = (function () {
       reader.readAsDataURL(file);
     }
 
+    // Saved Images & GIFs panel: every picture already uploaded to the CRM
+    // (email images + MMS pictures), newest first; click one to use it.
+    function openSavedImages(onPick) {
+      document.getElementById('beSavedImages')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'beSavedImages';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
+      ov.innerHTML = `
+        <div style="background:#15171c;border:1px solid #2a2e36;border-radius:12px;width:min(980px,94vw);height:min(760px,90vh);display:flex;flex-direction:column;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #2a2e36">
+            <div style="font-weight:700;font-size:1rem;flex:1">Saved Images &amp; GIFs</div>
+            <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="all">All</button>
+            <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="gif">GIFs</button>
+            <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-f="img">Images</button>
+            <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" data-close="1">Close</button>
+          </div>
+          <div id="beSavedGrid" style="flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start">
+            <div class="pra-muted" style="grid-column:1/-1">Loading...</div>
+          </div>
+        </div>`;
+      document.body.appendChild(ov);
+      const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+      const onKey = (e) => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', onKey);
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-close]')) close(); });
+      const grid = ov.querySelector('#beSavedGrid');
+      let items = [];
+      const fmt = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+      const show = (f) => {
+        ov.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('pra-btn-primary', b.dataset.f === f));
+        const list = items.filter(it => f === 'all' || (f === 'gif') === /\.gif$/i.test(it.name));
+        grid.innerHTML = list.length ? list.map(it => `
+          <button type="button" data-url="${it.url}" title="${escHtml(it.name)}" style="background:#0d0f13;border:1px solid #2a2e36;border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:stretch">
+            <div style="height:130px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:4px;background:#000"><img src="${it.url}" loading="lazy" style="max-width:100%;max-height:130px;object-fit:contain"/></div>
+            <div class="pra-muted" style="font-size:.68rem;text-align:left">${new Date(it.mtime).toLocaleDateString()} · ${fmt(it.size)}</div>
+          </button>`).join('') : '<div class="pra-muted" style="grid-column:1/-1">Nothing saved yet.</div>';
+      };
+      ov.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => show(b.dataset.f)));
+      grid.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-url]');
+        if (!card) return;
+        close(); onPick(card.dataset.url);
+      });
+      fetch('/api/uploads/images').then(r => r.json()).then(d => { items = d.items || []; show('all'); })
+        .catch(() => { grid.innerHTML = '<div class="pra-muted">Could not load saved images.</div>'; });
+    }
+
     // Drop an image file from the desktop straight onto an image block (in the
     // email canvas) or onto the sidebar's Image preview / Upload Image area --
     // same upload as the button. Only reacts to real files, so dragging blocks
@@ -664,6 +711,7 @@ window.BlockEditor = (function () {
             ${block.src ? `<img src="${block.src}" style="max-width:100%;border-radius:4px;margin-bottom:6px;display:block"/>` : ''}
             <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" id="imgUpload" style="display:none"/>
             <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="imgUploadBtn" style="width:100%">Upload Image (or drop a file here)</button>
+            <button type="button" class="pra-btn pra-btn-ghost pra-btn-sm" id="imgSavedBtn" style="width:100%;margin-top:6px">Saved Images &amp; GIFs</button>
             </div>
             <div class="pra-muted" id="imgUploadStatus" style="font-size:.72rem;margin-top:4px;min-height:1em"></div>
           </div>
@@ -734,6 +782,11 @@ window.BlockEditor = (function () {
         const uploadInput = stylePanel.querySelector('#imgUpload');
         const uploadStatus = stylePanel.querySelector('#imgUploadStatus');
         uploadBtn.addEventListener('click', () => uploadInput.click());
+        stylePanel.querySelector('#imgSavedBtn').addEventListener('click', () => openSavedImages((url) => {
+          block.src = url;
+          uploadStatus.textContent = '';
+          render(); renderStylePanel(); notifyChange(isFooter);
+        }));
         wireImageFileDrop(stylePanel.querySelector('#imgDropArea'), block, isFooter, uploadStatus);
         uploadInput.addEventListener('change', () => {
           uploadImageFile(uploadInput.files[0],

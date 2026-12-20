@@ -1,4 +1,4 @@
-import { writeFileSync, existsSync, mkdirSync, readFileSync } from "fs";
+import { writeFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
 import { randomUUID } from "crypto";
 import { readJsonBody, sendJson, getSessionUser, DATA_DIR } from "./auth_backend.js";
@@ -22,6 +22,20 @@ export async function handleUploadsRequest(req, res, url) {
     res.writeHead(200, { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable" });
     res.end(readFileSync(filePath));
     return true;
+  }
+
+  // Saved images panel in the email editor: every picture/GIF ever uploaded
+  // (email images, MMS pictures), newest first, so one can be reused.
+  if (p === "/api/uploads/images" && req.method === "GET") {
+    if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
+    const IMG = /\.(png|jpe?g|gif|webp|svg)$/i;
+    let items = [];
+    try {
+      items = readdirSync(UPLOADS_DIR).filter(f => IMG.test(f)).map(f => {
+        try { const st = statSync(join(UPLOADS_DIR, f)); return { url: `/uploads/${f}`, name: f, size: st.size, mtime: st.mtimeMs }; } catch { return null; }
+      }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+    } catch {}
+    return sendJson(res, 200, { ok: true, items });
   }
 
   if (p !== "/api/uploads/image" || req.method !== "POST") return false;
