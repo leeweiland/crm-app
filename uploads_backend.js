@@ -36,7 +36,7 @@ export async function handleUploadsRequest(req, res, url) {
   if (!ext) return sendJson(res, 400, { error: "Unsupported image type: " + mimeType });
 
   const buffer = Buffer.from(base64, "base64");
-  if (buffer.length > 8 * 1024 * 1024) return sendJson(res, 400, { error: "Image too large (max 8MB)" });
+  if (buffer.length > 10 * 1024 * 1024) return sendJson(res, 400, { error: "Image too large (max 10MB)" });
 
   if (!existsSync(UPLOADS_DIR)) mkdirSync(UPLOADS_DIR, { recursive: true });
   const filename = `${randomUUID()}.${ext}`;
