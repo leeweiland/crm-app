@@ -38,10 +38,4 @@ export const SUPER_SESSION = createProductFunnel({
   // The sales page lives on Framer; the CRM base URL redirects there.
   salesUrl: "https://www.pacificrimathletics.com/gym-master-session",
   pageVars: () => ({ GYM_BOOK_URL }),
-  backupSubject: "You're in: pick your Master Session time",
-  backupHtml: `<p>Hey %FIRSTNAME%,</p>
-<p>You're in. Your Anchorage Master Session is paid for.{{ADDONS}}</p>
-<p><a href="${GYM_BOOK_URL}?src=master-session" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Pick My Master Session Time</a></p>
-<p>Then take your Home Self-Test before you come in: <a href="%SS_ACCESS_URL%">open my Home Self-Test</a>.</p>
-<p>See you in the Lab,<br>Coach Lee</p>`,
 });

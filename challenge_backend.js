@@ -16,7 +16,7 @@
 // the "Handstand Protocol Purchase" flow adds them to HANDSTAND PROTOCOL
 // BUYERS + enrolls them in the "Handstand Protocol 21 Days" automation, whose
 // Day 1 email is the welcome. The old members page and Day 2-21 emails are
-// retired (pages redirect to the app login; LEGACY_DAILY_EMAILS below).
+// retired (pages redirect to the app login).
 import { productAdStats } from "./product_ad_stats.js";
 import { randomUUID, createHash, randomInt } from "crypto";
 import { request as httpsRequest } from "https";
@@ -32,7 +32,7 @@ import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
-import { sendEmail } from "./email_backend.js";
+import { resendCourseEmail } from "./course_link_email.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
 // Products after this one (product_funnel.js) share the endpoints below.
 import { registeredFunnels, funnelForSku, funnelForOrder } from "./product_funnel.js";
@@ -52,11 +52,6 @@ const BASE = "/handstand-challenge";
 export const PROTOCOL_FLOW_NAME = "Handstand Protocol Purchase";
 export const PROTOCOL_AUTOMATION_NAME = "Handstand Protocol 21 Days";
 const AUTOMATIONS_FILE = "crm_automations.json";
-const FOOTERS_FILE = "crm_footer_templates.json";
-// The old content.json Day 2-21 drip (runChallengeDailyEmails). OFF: the 21-day
-// automation sends the protocol emails now, and both together would double up.
-// Even if switched back on it skips every order that went through the app path.
-const LEGACY_DAILY_EMAILS = false;
 const BRIDGE_TIMEOUT_MS = 10000;
 // Retries ride the existing 15-minute tick: 8 tries (~2h) before the buyer is
 // enrolled anyway (their emails then say the login is being set up), 96 (~24h)
@@ -65,21 +60,12 @@ const BRIDGE_TIMEOUT_MS = 10000;
 const BRIDGE_ENROLL_ANYWAY_AFTER = 8;
 const BRIDGE_MAX_ATTEMPTS = 96;
 const HC_SETTINGS_FILE = "crm_hc_settings.json";
-export const DEFAULT_BACKUP_SUBJECT = "You're in: your Powerbatics Handstand Protocol";
-export const DEFAULT_BACKUP_HTML = `<p>Hey %FIRSTNAME%,</p>
-<p>You're in.{{ADDONS}}</p>
-<p><a href="%HC_ACCESS_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open Day 1</a></p>
-<p>Start with the Day 1 diagnostic. Write your numbers down so Day 21 means something.</p>
-<p>Talk soon,<br>Coach Lee</p>`;
 export function hcSettings() {
   const st = readJson(HC_SETTINGS_FILE, {});
   return {
     appRetriesEnabled: st.appRetriesEnabled !== false,
     maxAttempts: Math.max(1, Math.min(500, Number(st.maxAttempts) || BRIDGE_MAX_ATTEMPTS)),
     enrollAnywayAfter: Math.max(1, Math.min(500, Number(st.enrollAnywayAfter) || BRIDGE_ENROLL_ANYWAY_AFTER)),
-    backupEmailEnabled: st.backupEmailEnabled !== false,
-    backupEmailSubject: st.backupEmailSubject || DEFAULT_BACKUP_SUBJECT,
-    backupEmailHtml: st.backupEmailHtml || DEFAULT_BACKUP_HTML,
   };
 }
 const EXISTING_ACCOUNT_NOTE = "Use the password you already use for the PRA app. Forgot it? Tap \"Forgot password?\" on the login page.";
@@ -298,17 +284,8 @@ function getLinkAllowed(ip, email) {
   return true;
 }
 async function sendAccessLinkEmail(order) {
-  const link = hcAccessUrl(order);
-  const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
-<p>Here's your private link to the Powerbatics Handstand Protocol. No login needed. Bookmark it.</p>
-<p><a href="${link}" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open my protocol</a></p>
-<p>Prefer the PRA app? Log in at <a href="${order.appLoginUrl || appLoginUrl()}">the app</a> with ${escapeHtml(order.appEmail || order.email)}.</p>
-<p>Coach Lee</p>`;
-  await sendEmail({
-    to: order.email, subject: "Your Powerbatics Handstand Protocol link", previewText: "Your private link. No login needed.",
-    blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
-    contactId: order.contactId || null, sourceType: "challenge", sourceId: "hc21-getlink", transactional: true,
-  });
+  setContactHcAccess(order);
+  return resendCourseEmail({ sku: PRODUCT.sku, accessToken: "%HC_ACCESS_URL%", to: order.email, contactId: order.contactId || null });
 }
 
 // Friendly, easy to type on a phone: two short words + 3 digits, nothing that
@@ -491,15 +468,8 @@ function setContactAppLogin(contactId, fields) {
   } catch (e) { console.error("[challenge] contact app-login save failed:", e.message); }
 }
 
-function onlineFooterId() {
-  const all = readJson(FOOTERS_FILE, []);
-  return (all.find(f => /^online coach lee/i.test(String(f.name || ""))) || all.find(f => f.isDefault) || {}).id || null;
-}
-
-// Adds the buyer to the list + 21-day automation through the flow. Falls back
-// to one direct login email when the flow/automation isn't set up (or there's
-// no contact), or when the contact is opted out of email (the automation would
-// skip them, but a buyer still needs their login).
+// Adds the buyer to the list + 21-day automation through the flow. Every email a
+// buyer gets is in that automation; nothing is sent from code (Lee, 2026-12-19).
 function enrollInProtocol(order) {
   if (order.protocolEnrolledAt) return order;
   // Remembered by id once found by name, so renaming the automation doesn't
@@ -526,17 +496,10 @@ function enrollInProtocol(order) {
     try { run = startFlowByName(PROTOCOL_FLOW_NAME, order.contactId, { orderId: order.id, bumps: (order.bumps || []).join(","), test: order.test ? "yes" : "" }); }
     catch (e) { console.error("[challenge] protocol flow failed:", e.message); }
   }
-  let optedOut = false;
-  try { optedOut = !!(order.contactId && getContactById(order.contactId)?.emailOptOut); } catch { /* treat as not opted out */ }
   const fresh = readOrders().find(o => o.id === order.id) || order;
   fresh.protocolEnrolledAt = new Date().toISOString();
-  fresh.protocolVia = run ? "flow" : "fallback_email";
-  if (!run) console.error(`[challenge] ${order.id}: no active "${PROTOCOL_FLOW_NAME}" flow / "${PROTOCOL_AUTOMATION_NAME}" automation, or no contact -- sending the fallback login email`);
-  if ((!run || optedOut) && !hcSettings().backupEmailEnabled) fresh.loginEmailFallback = "off";
-  else if (!run || optedOut) {
-    fresh.loginEmailFallback = optedOut ? "opted_out" : "no_flow";
-    setImmediate(() => sendLoginFallbackEmail(fresh).catch(e => console.error("[challenge] fallback login email failed:", e.message)));
-  }
+  fresh.protocolVia = run ? "flow" : "none";
+  if (!run) console.error(`[challenge] ${order.id}: no active "${PROTOCOL_FLOW_NAME}" flow / "${PROTOCOL_AUTOMATION_NAME}" automation, or no contact -- the buyer got no emails`);
   saveOrder(fresh);
   return fresh;
 }
@@ -780,10 +743,8 @@ export async function handleChallengeRequest(req, res, url) {
       if (body.sku && body.sku !== PRODUCT.sku && !other) return sendJson(res, 404, { error: "Unknown product" });
       if (other) return sendJson(res, 200, { ok: true, settings: other.saveSettings(body), name: other.name });
       const cur = readJson(HC_SETTINGS_FILE, {});
-      for (const k of ["appRetriesEnabled", "backupEmailEnabled"]) if (k in body) cur[k] = !!body[k];
+      for (const k of ["appRetriesEnabled"]) if (k in body) cur[k] = !!body[k];
       for (const k of ["maxAttempts", "enrollAnywayAfter"]) if (k in body) cur[k] = Math.max(1, Math.min(500, Number(body[k]) || 1));
-      if ("backupEmailSubject" in body) cur.backupEmailSubject = String(body.backupEmailSubject || "").slice(0, 200) || null;
-      if ("backupEmailHtml" in body) cur.backupEmailHtml = String(body.backupEmailHtml || "").slice(0, 20000) || null;
       if ("productName" in body) cur.productName = String(body.productName || "").trim().slice(0, 120) || null;
       writeJson(HC_SETTINGS_FILE, cur);
       return sendJson(res, 200, { ok: true, name: PRODUCT.name, settings: hcSettings() });
@@ -864,7 +825,7 @@ export async function handleChallengeRequest(req, res, url) {
           accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
           // Shown once to the admin who ran the test (it's their own test login).
           password: o.appPassword || null, passwordNote: o.appPasswordNote || null,
-          appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null, fallbackEmail: o.loginEmailFallback || null,
+          appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null,
         });
       }
     }
@@ -1004,107 +965,11 @@ export async function handleChallengeRequest(req, res, url) {
   if (p.startsWith(BASE) || p.startsWith("/api/hc/")) { res.writeHead(404); res.end("Not found"); return true; }
   return false;
 }
-// Days 2-21: one short email per day, at the same time of day they bought
-// (Day 1 is in the access email). A 15-minute tick; each order remembers
-// which days went out, so a restart or a missed tick never double-sends --
-// a day that's more than 20 hours late is skipped, not sent in a burst.
-let _dailyRunning = false;
-export async function runChallengeDailyEmails() {
-  if (!LEGACY_DAILY_EMAILS) return; // retired -- the 21-day automation sends these now
-  if (_dailyRunning) return;
-  _dailyRunning = true;
-  try {
-    const c = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8"));
-    const base = process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "";
-    const book = "https://www.pacificrimathletics.com/online?src=handstand-challenge";
-    for (const o of readOrders().filter(o => o.status === "paid" && o.paidAt && !o.app && !o.test)) {
-      const age = Date.now() - Date.parse(o.paidAt);
-      const dayNum = 1 + Math.floor(age / 86400000);
-      if (dayNum < 2 || dayNum > 21) continue;
-      const sent = o.emailsSent || {};
-      if (sent[dayNum]) continue;
-      const lateBy = age - (dayNum - 1) * 86400000;
-      const fresh = readOrders().find(x => x.id === o.id);
-      if (lateBy > 20 * 3600000) { fresh.emailsSent = { ...(fresh.emailsSent || {}), [dayNum]: "skipped" }; saveOrder(fresh); continue; }
-      const d = c.days.find(x => x.day === dayNum);
-      if (!d?.subject || !d.emailLines) continue;
-      const link = hcAccessUrl(o);
-      const lines = d.emailLines.map(l => escapeHtml(l)
-        .replace("[TODAY LINK]", `<a href="${link}"><b>Open Day ${dayNum}</b></a>`)
-        .replace("[BOOK CALL LINK]", `<a href="${book}">book your free Body Mastery Call</a>`)
-        .replace(/^Today&#39;s drill:/, "<b>Today's drill:</b>").replace(/^The cue:/, "<b>The cue:</b>"));
-      if (!d.emailLines.some(l => l.includes("[TODAY LINK]"))) lines.push(`<a href="${link}"><b>Open Day ${dayNum}</b></a>`);
-      const html = `<p>${escapeHtml(o.first || "Hey")},</p>${lines.map(l => `<p>${l}</p>`).join("")}<p>Lee</p>`;
-      // Mark first, then send: a crash mid-send loses one email instead of
-      // risking the same day twice.
-      fresh.emailsSent = { ...(fresh.emailsSent || {}), [dayNum]: new Date().toISOString() };
-      saveOrder(fresh);
-      await sendEmail({ to: o.email, subject: d.subject, previewText: d.title, blocks: [{ id: randomUUID(), type: "text", html }], contactId: o.contactId || null, sourceType: "challenge", sourceId: `hc21-day${dayNum}` })
-        .catch(e => console.error(`[challenge] day ${dayNum} email failed for ${o.id}:`, e.message));
-    }
-  } catch (e) { console.error("[challenge] daily emails:", e.message); }
-  finally { _dailyRunning = false; }
-}
-export function startChallengeDailyEmails() {
-  setInterval(() => { runAppBridgeRetries(); runChallengeDailyEmails(); backfillHcAccessUrls(); runUnfinishedCheckouts(); runRefundSweep(); }, 15 * 60 * 1000).unref?.();
+export function startChallengeTicks() {
+  setInterval(() => { runAppBridgeRetries(); backfillHcAccessUrls(); runUnfinishedCheckouts(); runRefundSweep(); }, 15 * 60 * 1000).unref?.();
   setTimeout(backfillHcAccessUrls, 90 * 1000).unref?.();
 }
 
-// Fast Track call promo (Gavin, lfaBFXwAS3E [9:24]-[12:35]): buyers get an email on
-// Sunday, Monday and Tuesday before the weekly live call, sold on speed ("fast-track
-// your results"), never as a sales call. Off until content.json fastTrack.enabled +
-// zoomUrl are set. Buyers stay on it for their first 5 weeks.
-let _ftRunning = false;
-export async function runFastTrackEmails() {
-  if (_ftRunning) return;
-  _ftRunning = true;
-  try {
-    const ft = JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).fastTrack || {};
-    if (!ft.enabled || !ft.zoomUrl) return;
-    const tz = ft.tz || "America/Chicago";
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", hour12: false, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(p => [p.type, p.value]));
-    const dayKey = { Sun: "sun", Mon: "mon", Tue: "tue" }[parts.weekday];
-    if (!dayKey || Number(parts.hour) < 9) return;
-    const today = `${parts.year}-${parts.month}-${parts.day}`;
-    const subj = { sun: "Your Fast Track call is Tuesday", mon: "Tomorrow: your Fast Track call with Lee", tue: "Today: your Fast Track call with Lee" }[dayKey];
-    for (const o of readOrders().filter(o => o.status === "paid" && !o.test && Date.now() - Date.parse(o.paidAt) < 35 * 86400000)) {
-      if ((o.ftSent || {})[today]) continue;
-      const fresh = readOrders().find(x => x.id === o.id);
-      fresh.ftSent = { ...(fresh.ftSent || {}), [today]: true }; saveOrder(fresh);
-      const html = `<p>${escapeHtml(o.first || "Hey")},</p><p>Every ${escapeHtml(ft.whenLabel || "Tuesday")} I host a live Fast Track call for everyone doing the Powerbatics Handstand Protocol.</p><p>Join me live to fast-track your results on the challenge you just started.</p><p><a href="${ft.zoomUrl}"><b>Join the Fast Track call</b></a></p><p>Lee</p>`;
-      await sendEmail({ to: o.email, subject: subj, previewText: "Fast-track your results", blocks: [{ id: randomUUID(), type: "text", html }], contactId: o.contactId || null, sourceType: "challenge", sourceId: `hc21-ft-${dayKey}` })
-        .catch(e => console.error("[challenge] fast track email failed:", e.message));
-    }
-  } catch (e) { console.error("[challenge] fast track:", e.message); }
-  finally { _ftRunning = false; }
-}
-
-// Only when the automation can't deliver (no active flow/automation, no
-// contact, or the contact is opted out of email): one transactional email with
-// the app login. The password goes in as %APP_PASSWORD% + sendEmail's
-// appPassword, so the CRM's stored copy shows a mask, never the password.
-// (The old "You're in" access email + members-page link is retired: the
-// automation's Day 1 email is the welcome, PayPal sends the receipt.)
-async function sendLoginFallbackEmail(order) {
-  const o = readOrders().find(x => x.id === order.id) || order;
-  const login = o.appLoginUrl || appLoginUrl();
-  const bumps = BUMPS.filter(b => (o.bumps || []).includes(b.sku)).map(b => b.name);
-  const pwLine = o.appPassword ? "%APP_PASSWORD%" : escapeHtml(o.appPasswordNote || PENDING_ACCOUNT_NOTE);
-  // Editable on the Products tab. The contact's own tokens fill in when
-  // sent; these are filled here so they work even before the contact has them.
-  const cfg = hcSettings();
-  const html = String(cfg.backupEmailHtml)
-    .replace(/\{\{ADDONS\}\}/g, bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are in there too.` : "")
-    .replace(/%FIRSTNAME%/gi, escapeHtml(o.first || "there"))
-    .replace(/%APP_LOGIN_URL%/gi, login)
-    .replace(/%APP_EMAIL%/gi, escapeHtml(o.email))
-    .replace(/%APP_PASSWORD%/gi, pwLine);
-  await sendEmail({
-    to: o.email, subject: cfg.backupEmailSubject, previewText: "Day 1 of the Powerbatics Handstand Protocol is open",
-    blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
-    contactId: o.contactId || null, sourceType: "challenge", sourceId: "hc21-login", transactional: true, appPassword: o.appPassword || undefined,
-  });
-}
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
 // ═══════════════════ Back office (Lee, 2026-11-17) ═══════════════════
@@ -1328,7 +1193,6 @@ function productOverview() {
     { label: "Enrolled", n: buyerContacts.filter(ct => ["ENROLLED", "FINISHED"].includes(ct.status)).length, hint: "Buyers now ENROLLED or FINISHED", status: "ENROLLED" },
   ];
   const unfinished = readJson(UNFINISHED_STATE, { fired: {} });
-  const ft = (() => { try { return JSON.parse(readFileSync(join(PAGES_DIR, "content.json"), "utf8")).fastTrack || {}; } catch { return {}; } })();
   let paypalOk = false, paypalLabel = "";
   try { const a = paypalAccount(); paypalOk = true; paypalLabel = a.label || ""; } catch { /* not set up */ }
   const base = hcPublicBase();
@@ -1343,12 +1207,11 @@ function productOverview() {
     ],
     payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
     app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl(), adminUrl: `${appBase()}/chat-app/admin-panel.html` },
-    settings: hcSettings(), defaults: { backupEmailSubject: DEFAULT_BACKUP_SUBJECT, backupEmailHtml: DEFAULT_BACKUP_HTML, maxAttempts: BRIDGE_MAX_ATTEMPTS, enrollAnywayAfter: BRIDGE_ENROLL_ANYWAY_AFTER },
+    settings: hcSettings(), defaults: { maxAttempts: BRIDGE_MAX_ATTEMPTS, enrollAnywayAfter: BRIDGE_ENROLL_ANYWAY_AFTER },
     flows: { purchased: flowsFor("product_purchased"), unfinished: flowsFor("product_checkout_abandoned"), refunded: flowsFor("product_refunded") },
     background: [
       { name: "Purchase", what: "PayPal payment captured -> contact matched/created (custom field handstandChallenge) -> purchase row in the conversation -> PRA app account through the app bridge (login saved on the contact as %APP_EMAIL% / %APP_PASSWORD% / %APP_LOGIN_URL%) -> the Product is purchased flows run.", on: true },
       { name: "Student App account retries", what: `If the PRA Student App can't be reached, retried every 15 minutes (up to ${hcSettings().maxAttempts} tries); after ${hcSettings().enrollAnywayAfter} failed tries the flows run anyway with a 'still being set up' login note.`, on: hcSettings().appRetriesEnabled },
-      { name: "Backup login email", what: "Sent only when no Product is purchased flow ran or the buyer is opted out of email: one email with the app login.", on: hcSettings().backupEmailEnabled },
       { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started (or an email typed into the sales-page order box without clicking the button) over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as %HC_CHECKOUT_URL%, a row in the conversation, then the Checkout is unfinished flows run (once per email per week).`, on: true },
     ],
     stats: {

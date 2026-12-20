@@ -36,10 +36,4 @@ export const JUMP_START = createProductFunnel({
   appTemplateSku: "jsk6",
   bookUrl: "https://www.pacificrimathletics.com/online-foundation-fast-track-call?src=jump-start",
   salesUrl: "https://www.pacificrimathletics.com/online-foundation",
-  backupSubject: "You're in: your Body Mastery Jump Start",
-  backupHtml: `<p>Hey %FIRSTNAME%,</p>
-<p>You're in. Day 1 of your Body Mastery Jump Start is open right now.{{ADDONS}}</p>
-<p><a href="%JS_ACCESS_URL%" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open my Jump Start</a></p>
-<p>1 new move a day. 5 rounds of 60 seconds. Write down every round.</p>
-<p>Talk soon,<br>Coach Lee</p>`,
 });

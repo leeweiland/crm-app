@@ -28,7 +28,7 @@ import { handleFacebookRequest } from "./facebook_backend.js";
 import { handleGoogleAudienceRequest } from "./google_audience_backend.js";
 import { handleTrackingRequest } from "./tracking_backend.js";
 import { handleFormsRequest } from "./forms_backend.js";
-import { handleChallengeRequest, startChallengeDailyEmails } from "./challenge_backend.js";
+import { handleChallengeRequest, startChallengeTicks } from "./challenge_backend.js";
 import { handleSavedProtocolsRequest } from "./saved_protocols.js";
 import { handleShortsFeedRequest } from "./shorts_feed.js";
 import { handleEnrollPayRequest } from "./enroll_pay_backend.js";
@@ -356,7 +356,7 @@ createServer(async (req, res) => {
 // Keeps the ads sheet's sales columns current from CALLS TRACKING (production only -- it writes to the live sheet)
 if (process.env.RAILWAY_ENVIRONMENT) startCallsSyncTimer();
 if (process.env.RAILWAY_ENVIRONMENT) startFinancialsSyncTimer();
-if (process.env.RAILWAY_ENVIRONMENT) startChallengeDailyEmails();
+if (process.env.RAILWAY_ENVIRONMENT) startChallengeTicks();
 if (process.env.RAILWAY_ENVIRONMENT) startProductFunnelTicks();
 if (process.env.RAILWAY_ENVIRONMENT) startShopTicks();
 if (process.env.RAILWAY_ENVIRONMENT) startZoomeTicks();

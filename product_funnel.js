@@ -31,7 +31,7 @@ import { fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
-import { sendEmail } from "./email_backend.js";
+import { resendCourseEmail } from "./course_link_email.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -48,7 +48,6 @@ const WAIT_MS = { minutes: 60000, hours: 3600000, days: 86400000, weeks: 7 * 864
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const EXISTING_ACCOUNT_NOTE = "Use the password you already use for the PRA app. Forgot it? Tap \"Forgot password?\" on the login page.";
 const PENDING_ACCOUNT_NOTE = "Your app login is still being set up. Reply to this email and we'll get you in.";
-const FOOTERS_FILE = "crm_footer_templates.json";
 // Same friendly password style as the Handstand Protocol (two words + 3 digits,
 // nothing that reads two ways). Copied, not imported, to keep challenge_backend.js
 // and this module free of an import cycle.
@@ -70,11 +69,6 @@ function syncContact(updated) {
   if (!updated) return;
   try { syncContactFields(updated.id, updated); } catch (e) { console.error("[product] contact sqlite sync failed:", e.message); }
 }
-function onlineFooterId() {
-  const all = readJson(FOOTERS_FILE, []);
-  return (all.find(f => /^online coach lee/i.test(String(f.name || ""))) || all.find(f => f.isDefault) || {}).id || null;
-}
-
 // ── PayPal (shared token across products) ─────────────────────────────
 function paypalAccount() {
   const acct = getFinancialsSettings().paypal.find(a => PAYPAL_ACCOUNT_MATCH.test(a.label || "")) || null;
@@ -156,7 +150,6 @@ export function funnelForOrder(orderId) { return FUNNELS.find(f => f.hasOrder(or
  *  tokens      { checkout: "%BSP_CHECKOUT_URL%", access: "%BSP_ACCESS_URL%" }
  *  appTemplateName   the Student App program template the bridge enrolls
  *  bookUrl     Body Mastery Call booking link
- *  backupSubject / backupHtml   default backup login email
  *  onPaid(order) / onRefunded(order)   optional: another product included with a bump
  *              (Super Session -> Handstand Protocol: Anchorage), shown on the Products tab via includesNote
  *  includesNote   the Products-tab line that describes onPaid/onRefunded
@@ -185,17 +178,12 @@ export function createProductFunnel(cfg) {
       appRetriesEnabled: st.appRetriesEnabled !== false,
       maxAttempts: Math.max(1, Math.min(500, Number(st.maxAttempts) || BRIDGE_MAX_ATTEMPTS)),
       enrollAnywayAfter: Math.max(1, Math.min(500, Number(st.enrollAnywayAfter) || BRIDGE_ENROLL_ANYWAY_AFTER)),
-      backupEmailEnabled: st.backupEmailEnabled !== false,
-      backupEmailSubject: st.backupEmailSubject || cfg.backupSubject,
-      backupEmailHtml: st.backupEmailHtml || cfg.backupHtml,
     };
   }
   function saveSettings(body) {
     const cur = readJson(SETTINGS_FILE, {});
-    for (const k of ["appRetriesEnabled", "backupEmailEnabled"]) if (k in body) cur[k] = !!body[k];
+    for (const k of ["appRetriesEnabled"]) if (k in body) cur[k] = !!body[k];
     for (const k of ["maxAttempts", "enrollAnywayAfter"]) if (k in body) cur[k] = Math.max(1, Math.min(500, Number(body[k]) || 1));
-    if ("backupEmailSubject" in body) cur.backupEmailSubject = String(body.backupEmailSubject || "").slice(0, 200) || null;
-    if ("backupEmailHtml" in body) cur.backupEmailHtml = String(body.backupEmailHtml || "").slice(0, 20000) || null;
     if ("productName" in body) cur.productName = String(body.productName || "").trim().slice(0, 120) || null;
     writeJson(SETTINGS_FILE, cur);
     return settings();
@@ -307,38 +295,21 @@ export function createProductFunnel(cfg) {
       email: order.email, first: order.first || "", ...extra,
     };
   }
-  // Whether an active purchase flow for this sku enrolls an active email automation.
-  function purchaseFlowsSendEmail() {
-    const autos = readJson("crm_automations.json", []);
-    return readJson("crm_flows.json", []).some(f => f.active && f.trigger?.type === "product_purchased" && f.trigger.config?.productSku === PRODUCT.sku
-      && Object.values(f.steps || {}).some(st => st.type === "enroll_automation" && !st.skipped && autos.find(a => a.id === st.config?.automationId)?.active));
-  }
-  // The flows do the delivery. With no active product_purchased flow for this
-  // sku (or an opted-out contact) the backup login email goes instead.
+  // The flows do the delivery: every email a buyer gets is in the automation they
+  // enroll into; nothing is sent from code (Lee, 2026-12-19).
   function enrollInProtocol(order) {
     if (order.protocolEnrolledAt) return order;
     let run = 0;
     // A copy included with another product's bump skips this product's purchase
-    // flows (that product's own flows talk to the buyer); it gets the login email.
+    // flows (that product's own flows talk to the buyer).
     if (order.contactId && !order.included) {
       try { run = fireFlowTrigger("product_purchased", { contactId: order.contactId, payload: productPayload(order) }); }
       catch (e) { console.error(TAG, "product_purchased flows failed:", e.message); }
     }
-    let optedOut = false;
-    try { optedOut = !!(order.contactId && getContactById(order.contactId)?.emailOptOut); } catch { /* treat as not opted out */ }
-    // The login has to reach the buyer even while the purchase emails are
-    // switched off (Lee approves the copy first): no active email automation
-    // in the purchase flows -> the backup login email goes too.
-    const noEmail = run && !purchaseFlowsSendEmail();
     const fresh = readOrders().find(o => o.id === order.id) || order;
     fresh.protocolEnrolledAt = new Date().toISOString();
-    fresh.protocolVia = run ? "flow" : "fallback_email";
-    if (!run && !order.included) console.error(`${TAG} ${order.id}: no active "Product is purchased: ${PRODUCT.name}" flow, or no contact -- backup login email`);
-    if ((!run || optedOut || noEmail) && !settings().backupEmailEnabled) fresh.loginEmailFallback = "off";
-    else if (!run || optedOut || noEmail) {
-      fresh.loginEmailFallback = optedOut ? "opted_out" : noEmail ? "emails_off" : order.included ? "included" : "no_flow";
-      setImmediate(() => sendLoginFallbackEmail(fresh).catch(e => console.error(TAG, "backup login email failed:", e.message)));
-    }
+    fresh.protocolVia = run ? "flow" : order.included ? "included" : "none";
+    if (!run && !order.included) console.error(`${TAG} ${order.id}: no active "Product is purchased: ${PRODUCT.name}" flow, or no contact -- the buyer got no emails`);
     saveOrder(fresh);
     return fresh;
   }
@@ -411,25 +382,6 @@ export function createProductFunnel(cfg) {
       }
     } finally { _bridgeRetrying = false; }
   }
-  async function sendLoginFallbackEmail(order) {
-    const o = readOrders().find(x => x.id === order.id) || order;
-    const login = o.appLoginUrl || appLoginUrl();
-    const bumps = BUMPS.filter(b => (o.bumps || []).includes(b.sku)).map(b => b.name);
-    const pwLine = o.appPassword ? "%APP_PASSWORD%" : escapeHtml(o.appPasswordNote || PENDING_ACCOUNT_NOTE);
-    const st = settings();
-    const html = String(st.backupEmailHtml)
-      .replace(/\{\{ADDONS\}\}/g, bumps.length ? ` Your add-ons (${escapeHtml(bumps.join(", "))}) are in there too.` : "")
-      .replace(/%FIRSTNAME%/gi, escapeHtml(o.first || "there"))
-      .replace(/%APP_LOGIN_URL%/gi, login)
-      .replace(/%APP_EMAIL%/gi, escapeHtml(o.email))
-      .replace(/%APP_PASSWORD%/gi, pwLine);
-    await sendEmail({
-      to: o.email, subject: st.backupEmailSubject, previewText: `Your ${PRODUCT.name} is open`,
-      blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
-      contactId: o.contactId || null, sourceType: "challenge", sourceId: `${cfg.sku}-login`, transactional: true, appPassword: o.appPassword || undefined,
-    });
-  }
-
   // ── Members page (no login; same program as the app) ──
   function readTemplateFile() {
     try { const t = readJson(TEMPLATE_FILE, null); if (t && Array.isArray(t.steps)) return t; } catch (e) { console.error(TAG, "template read:", e.message); }
@@ -729,12 +681,11 @@ export function createProductFunnel(cfg) {
       ],
       payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
       app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl(), adminUrl: `${appBase()}/chat-app/admin-panel.html` },
-      settings: st, defaults: { backupEmailSubject: cfg.backupSubject, backupEmailHtml: cfg.backupHtml, maxAttempts: BRIDGE_MAX_ATTEMPTS, enrollAnywayAfter: BRIDGE_ENROLL_ANYWAY_AFTER },
+      settings: st, defaults: { maxAttempts: BRIDGE_MAX_ATTEMPTS, enrollAnywayAfter: BRIDGE_ENROLL_ANYWAY_AFTER },
       flows: { purchased: flowsFor("product_purchased"), unfinished: flowsFor("product_checkout_abandoned"), refunded: flowsFor("product_refunded") },
       background: [
         { name: "Purchase", what: `PayPal payment captured -> contact matched/created (custom field ${cfg.field}) -> purchase row in the conversation -> PRA app account through the app bridge (${cfg.appTemplateName}; login saved on the contact as %APP_EMAIL% / %APP_PASSWORD% / %APP_LOGIN_URL%) -> the Product is purchased flows run.`, on: true },
         { name: "Student App account retries", what: `If the PRA Student App can't be reached, retried every 15 minutes (up to ${st.maxAttempts} tries); after ${st.enrollAnywayAfter} failed tries the flows run anyway with a 'still being set up' login note.`, on: st.appRetriesEnabled },
-        { name: "Backup login email", what: "Sent when no Product is purchased flow ran, when those flows enroll no active email automation (the purchase emails are switched off), or when the buyer is opted out of email: one email with the app login.", on: st.backupEmailEnabled },
         { name: "Unfinished checkout check", what: `Every 15 minutes: a checkout started over 1 hour ago (and under 48 hours) with no payment from that email -> contact matched/created, pre-filled checkout link saved as ${cfg.tokens.checkout} -> a row in the conversation -> the Checkout is unfinished flows run (once per email per week).`, on: true },
         { name: "PayPal refund sweep", what: "Once a day: paid orders refunded directly in PayPal are marked refunded, the refund flows run and the Student App access is turned off.", on: true },
         ...(cfg.includesNote ? [{ name: "Included product", what: cfg.includesNote, on: true }] : []),
@@ -790,17 +741,8 @@ export function createProductFunnel(cfg) {
     return true;
   }
   async function sendAccessLinkEmail(order) {
-    const link = accessUrl(order);
-    const html = `<p>Hey ${escapeHtml(order.first || "there")},</p>
-<p>Here's your private link to the ${PRODUCT.name}. No login needed. Bookmark it.</p>
-<p><a href="${link}" style="display:inline-block;background:#009bff;color:#ffffff;padding:13px 28px;border-radius:6px;text-decoration:none;font-weight:bold">Open my protocol</a></p>
-<p>Prefer the PRA app? Log in at <a href="${order.appLoginUrl || appLoginUrl()}">the app</a> with ${escapeHtml(order.appEmail || order.email)}.</p>
-<p>Coach Lee</p>`;
-    await sendEmail({
-      to: order.email, subject: `Your ${PRODUCT.name} link`, previewText: "Your private link. No login needed.",
-      blocks: [{ id: randomUUID(), type: "text", html }], footerTemplateId: onlineFooterId(),
-      contactId: order.contactId || null, sourceType: "challenge", sourceId: `${PRODUCT.sku}-getlink`, transactional: true,
-    });
+    setContactFields(order.contactId, { [cfg.accessField]: accessUrl(order) });
+    return resendCourseEmail({ sku: PRODUCT.sku, accessToken: cfg.tokens.access, to: order.email, contactId: order.contactId || null });
   }
 
   async function handle(req, res, url) {
@@ -924,7 +866,7 @@ export function createProductFunnel(cfg) {
             appEmail: o.appEmail || o.email, bridge: o.appBridge?.status || "pending", bridgeError: o.appBridge?.lastError || null,
             accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
             password: o.appPassword || null, passwordNote: o.appPasswordNote || null, accessUrl: accessUrl(o), welcomeUrl: framerWelcome(o.access),
-            appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null, fallbackEmail: o.loginEmailFallback || null,
+            appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null,
           });
         }
       }
