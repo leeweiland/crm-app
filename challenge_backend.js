@@ -284,6 +284,8 @@ function getLinkAllowed(ip, email) {
   return true;
 }
 async function sendAccessLinkEmail(order) {
+  // Their contact was deleted since they bought: match or make it again, or no email could go out.
+  if (!order.contactId || !getContactById(order.contactId)) { order.contactId = attachToContact(order); saveOrder(order); }
   setContactHcAccess(order);
   fireLinkRequested({ productSku: PRODUCT.sku, contactId: order.contactId, email: order.email });
 }
