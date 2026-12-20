@@ -1591,53 +1591,78 @@ function _pasteLinkify(text) {
   return out + _pasteEsc(text.slice(last));
 }
 function cleanPasteHtml(html, text) {
-  const parts = []; // {t:'text'|'link'|'br', ...}
+  // Paragraphs stay paragraphs (Lee, 2026-12-20: copying one email's text
+  // into another came in as one block of <br> lines, losing the space
+  // between paragraphs, and Enter then made a gap twice as big). A block
+  // element (P/DIV/LI...) or a blank line starts a new <p>; a single <br>
+  // stays a line break inside its paragraph.
+  const parts = []; // {t:'text'|'br'|'pb', ...}
   const BLOCK = /^(P|DIV|LI|H[1-6]|TR|BLOCKQUOTE|PRE|SECTION|ARTICLE|HEADER|FOOTER|UL|OL|TABLE)$/;
-  const br = () => parts.push({ t: 'br' });
-  const endsWithBr = () => parts.length && parts[parts.length - 1].t === 'br';
+  const last = () => parts[parts.length - 1];
+  const atLineStart = () => !parts.length || last().t !== 'text';
   function walk(node, linkHref) {
     if (node.nodeType === 3) {
       let v = node.nodeValue.replace(/\s+/g, ' ');
-      if (!parts.length || endsWithBr()) v = v.replace(/^ /, ''); // no stray space at a line start (markup newlines)
+      if (atLineStart()) v = v.replace(/^ /, ''); // no stray space at a line start (markup newlines)
       if (v) parts.push({ t: 'text', v, href: linkHref });
       return;
     }
     if (node.nodeType !== 1) return;
     const tag = node.tagName;
     if (/^(STYLE|SCRIPT|HEAD|TITLE|META|LINK|O:P)$/.test(tag)) return;
-    if (tag === 'BR') { br(); return; }
+    if (tag === 'BR') { parts.push({ t: 'br' }); return; }
     if (tag === 'IMG') return;
     const href = tag === 'A' ? (_pasteSafeHref(node.getAttribute('href')) || linkHref) : linkHref;
     const isBlock = BLOCK.test(tag);
-    if (isBlock && parts.length && !endsWithBr()) br();
+    if (isBlock) parts.push({ t: 'pb' });
     node.childNodes.forEach(c => walk(c, href));
-    if (isBlock && !endsWithBr()) br();
+    if (isBlock) parts.push({ t: 'pb' });
   }
   if (html) {
     const frag = document.createElement('div');
     frag.innerHTML = html;
     walk(frag, '');
   } else {
-    String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach((line, i) => { if (i) br(); if (line) parts.push({ t: 'text', v: line, href: '' }); });
+    // Plain text: every line is its own paragraph, like typed text here.
+    String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach(line => { parts.push({ t: 'pb' }); if (line) parts.push({ t: 'text', v: line, href: '' }); });
   }
-  // Trim leading/trailing breaks, cap runs at two (= one blank line).
-  while (parts.length && parts[0].t === 'br') parts.shift();
-  while (parts.length && parts[parts.length - 1].t === 'br') parts.pop();
-  let out = '', run = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i];
-    if (p.t === 'br') { run++; if (run <= 2) out += '<br>'; continue; }
-    run = 0;
-    if (p.href) {
-      // merge adjacent text pieces of the same link into one <a>
-      let v = p.v;
-      while (parts[i + 1] && parts[i + 1].t === 'text' && parts[i + 1].href === p.href) v += parts[++i].v;
-      out += `<a href="${_pasteEsc(p.href)}" style="${PASTE_LINK_STYLE}">${_pasteEsc(v)}</a>`;
-    } else {
-      out += _pasteLinkify(p.v);
+  // Group into paragraphs: split on block edges and on 2+ <br> in a row.
+  const paras = [];
+  let cur = [], brRun = 0;
+  const flush = () => {
+    while (cur.length && cur[0].t === 'br') cur.shift();
+    while (cur.length && cur[cur.length - 1].t === 'br') cur.pop();
+    if (cur.some(x => x.t === 'text' && x.v.trim())) paras.push(cur);
+    cur = [];
+  };
+  for (const x of parts) {
+    if (x.t === 'pb') { flush(); brRun = 0; continue; }
+    if (x.t === 'br') { brRun++; if (brRun >= 2) { flush(); continue; } cur.push(x); continue; }
+    if (brRun >= 2) cur = cur.filter(y => y.t !== 'br');
+    brRun = 0;
+    cur.push(x);
+  }
+  flush();
+  const renderPara = (list) => {
+    let out = '';
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.t === 'br') { out += '<br>'; continue; }
+      if (p.href) {
+        // merge adjacent text pieces of the same link into one <a>
+        let v = p.v;
+        while (list[i + 1] && list[i + 1].t === 'text' && list[i + 1].href === p.href) v += list[++i].v;
+        out += `<a href="${_pasteEsc(p.href)}" style="${PASTE_LINK_STYLE}">${_pasteEsc(v)}</a>`;
+      } else {
+        out += _pasteLinkify(p.v);
+      }
     }
-  }
-  return out;
+    return out;
+  };
+  // A few words pasted into a sentence stay inline; more than one paragraph
+  // comes in as <p>s, the same markup the text block's own Enter makes.
+  if (paras.length <= 1) return paras.length ? renderPara(paras[0]) : '';
+  return paras.map(pp => '<p>' + renderPara(pp) + '</p>').join('');
 }
 
 (function () {
