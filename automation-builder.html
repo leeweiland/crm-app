@@ -152,6 +152,7 @@
         <option value="form_submitted">Form is submitted</option>
         <option value="booking_created">Booking is created</option>
         <option value="segment_member">Contact is in a segment (checked once a day)</option>
+        <option value="link_requested">Buyer asks for their link ("Get my link" page)</option>
       </select>
     </div>
     <div class="field" id="triggerTargetField" style="display:none">
@@ -322,7 +323,7 @@ function escapeHtml(s) { const d = document.createElement('div'); d.textContent 
 function uid() { return 'st' + Math.random().toString(36).slice(2, 10); }
 
 const automationId = new URLSearchParams(location.search).get('id');
-let automation = null, stepCounts = {}, stepEmailStats = {}, allLists = [], allTags = [], allStatuses = [], allFooters = [], allAutomations = [], allForms = [], allEventTypes = [], allSegments = [];
+let automation = null, stepCounts = {}, stepEmailStats = {}, allLists = [], allTags = [], allStatuses = [], allFooters = [], allAutomations = [], allForms = [], allEventTypes = [], allProducts = [], allSegments = [];
 let saveTimer, emailStepEditor = null, editingStepId = null, pendingAddPath = null, pendingAddAfter = null;
 // Fetched once at load, not per-step -- a brand new send_email step starts
 // from the org's current email theme (Settings > Email Theme), same as a
@@ -335,6 +336,7 @@ async function loadRefs() {
   ]);
   allLists = (await listsRes.json()).lists;
   fetch('/api/segments').then(r => r.ok ? r.json() : {}).then(d => { allSegments = d.segments || []; if (automation) render(); }).catch(() => {});
+  fetch('/api/products/list').then(r => r.ok ? r.json() : {}).then(d => { allProducts = d.products || []; if (automation) render(); }).catch(() => {});
   allTags = (await tagsRes.json()).tags;
   allStatuses = (await statusesRes.json()).statuses;
   allFooters = (await footersRes.json()).templates;
@@ -615,6 +617,7 @@ function renderCanvasContent() {
       form_submitted: trig.config?.formId ? `Form "${escapeHtml(allForms.find(f => f.id === trig.config.formId)?.name || '—')}" is submitted` : 'Any form is submitted',
       booking_created: trig.config?.eventTypeId ? `Booking for "${escapeHtml(allEventTypes.find(e => e.id === trig.config.eventTypeId)?.name || '—')}" is created` : 'Any booking is created',
       segment_member: `Contact is in segment "${escapeHtml(allSegments.find(sg => sg.id === trig.config?.segmentId)?.name || '—')}" (checked daily at ${escapeHtml(trig.config?.time || '09:00')} Anchorage)`,
+      link_requested: `Buyer asks for their link on the "Get my link" page: ${escapeHtml(allProducts.find(p => p.sku === trig.config?.productSku)?.name || trig.config?.productSku || '—')}`,
     };
     return map[trig.type] || trig.type;
   }
@@ -860,6 +863,7 @@ function openTriggerModal(index) {
   if (trig.type === 'page_visit') document.getElementById('triggerPath').value = trig.config.urlContains || '';
   if (trig.type === 'form_submitted') document.getElementById('triggerTarget').value = trig.config.formId || '';
   if (trig.type === 'booking_created') document.getElementById('triggerTarget').value = trig.config.eventTypeId || '';
+  if (trig.type === 'link_requested') document.getElementById('triggerTarget').value = trig.config.productSku || '';
   if (trig.type === 'segment_member') { document.getElementById('triggerTarget').value = trig.config.segmentId || ''; document.getElementById('triggerTime').value = trig.config.time || '09:00'; }
   document.getElementById('deleteTriggerBtn').style.display = editingTriggerIndex !== null ? 'block' : 'none';
   openModal('triggerModal');
@@ -879,6 +883,9 @@ function updateTriggerTargetField() {
   if (type === 'segment_member') {
     field.style.display = 'block'; label.textContent = 'Segment';
     select.innerHTML = allSegments.map(sg => `<option value="${sg.id}">${escapeHtml(sg.name)}</option>`).join('');
+  } else if (type === 'link_requested') {
+    field.style.display = 'block'; label.textContent = 'Product';
+    select.innerHTML = allProducts.filter(p => p.sku !== 'shop').map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.name)}</option>`).join('');
   } else if (type === 'list_subscribe') {
     field.style.display = 'block'; label.textContent = 'List (any list if left blank)';
     select.innerHTML = '<option value="">Any list</option>' + allLists.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('');
@@ -904,6 +911,7 @@ document.getElementById('saveTriggerBtn').onclick = () => {
     : type === 'page_visit' ? { urlContains: document.getElementById('triggerPath').value.trim() || null }
     : type === 'form_submitted' ? { formId: target || null }
     : type === 'booking_created' ? { eventTypeId: target || null }
+    : type === 'link_requested' ? { productSku: target || null }
     : type === 'segment_member' ? { segmentId: target || null, time: document.getElementById('triggerTime').value || '09:00' } : {};
   if (!automation.triggers) automation.triggers = [];
   if (editingTriggerIndex !== null) automation.triggers[editingTriggerIndex] = { type, config };

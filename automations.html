@@ -126,7 +126,7 @@ function escapeHtml(s) { const d = document.createElement('div'); d.textContent 
 function fmtDate(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
 function openModal(id) { document.getElementById(id).classList.add('show'); }
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-const TRIGGER_LABELS = { list_subscribe: 'Subscribes to list', tag_added: 'Tag added', email_opened: 'Email opened', email_clicked: 'Email link clicked', page_visit: 'Page visited', form_submitted: 'Form submitted', booking_created: 'Booking created' };
+const TRIGGER_LABELS = { list_subscribe: 'Subscribes to list', tag_added: 'Tag added', email_opened: 'Email opened', email_clicked: 'Email link clicked', page_visit: 'Page visited', form_submitted: 'Form submitted', booking_created: 'Booking created', segment_member: 'In a segment', link_requested: 'Asks for their link' };
 // An automation can have several OR'd triggers -- summarize for the list
 // view as "first label + N more" rather than just showing/sorting on one.
 function triggerSummary(a) {

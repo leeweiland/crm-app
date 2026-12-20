@@ -32,7 +32,7 @@ import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { getFinancialsSettings } from "./financials_backend.js";
-import { resendCourseEmail } from "./course_link_email.js";
+import { fireLinkRequested } from "./automations_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
 // Products after this one (product_funnel.js) share the endpoints below.
 import { registeredFunnels, funnelForSku, funnelForOrder } from "./product_funnel.js";
@@ -285,7 +285,7 @@ function getLinkAllowed(ip, email) {
 }
 async function sendAccessLinkEmail(order) {
   setContactHcAccess(order);
-  return resendCourseEmail({ sku: PRODUCT.sku, accessToken: "%HC_ACCESS_URL%", to: order.email, contactId: order.contactId || null });
+  fireLinkRequested({ productSku: PRODUCT.sku, contactId: order.contactId, email: order.email });
 }
 
 // Friendly, easy to type on a phone: two short words + 3 digits, nothing that

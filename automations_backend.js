@@ -60,7 +60,9 @@ function automationSnapshotFields(automation) {
 // has been matched/upserted to a contact -- same shape as form_submitted.
 // "add_to_facebook_audience" degrades gracefully -- see facebook_backend.js
 // -- same "not configured yet" pattern as SES/Twilio.
-export const TRIGGER_TYPES = ["list_subscribe", "tag_added", "email_opened", "email_clicked", "page_visit", "form_submitted", "booking_created", "segment_member"];
+// "link_requested": a buyer typed their email on a low-ticket product's "Get my
+// link" page (Lee, 2026-12-19: the "... GET MY LINK" automations).
+export const TRIGGER_TYPES = ["list_subscribe", "tag_added", "email_opened", "email_clicked", "page_visit", "form_submitted", "booking_created", "segment_member", "link_requested"];
 export const STEP_TYPES = ["send_email", "wait", "add_tag", "remove_tag", "add_to_facebook_audience", "add_to_google_audience", "condition", "jump_to_automation", "end_automation", "goal", "drip"];
 
 function getContact(id) { return getContactById(id); }
@@ -166,7 +168,7 @@ export function checkAutomationGoal(trigger, contactId, statusValue) {
 // thing) -- mirrors ActiveCampaign's multi-trigger automations, where a
 // single fired event only needs to satisfy ONE of the automation's
 // triggers of the matching type, not all of them.
-function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId }) {
+function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId, productSku }) {
   if (trig.type !== type) return false;
   const cfg = trig.config || {};
   if (type === "list_subscribe" && cfg.listId) return cfg.listId === listId;
@@ -174,6 +176,7 @@ function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId }
   if (type === "page_visit" && cfg.urlContains) return String(path || "").includes(cfg.urlContains);
   if (type === "form_submitted" && cfg.formId) return cfg.formId === formId;
   if (type === "booking_created" && cfg.eventTypeId) return cfg.eventTypeId === eventTypeId;
+  if (type === "link_requested") return cfg.productSku === productSku;
   // email_opened / email_clicked: any tracked email counts for v1 -- no
   // per-campaign trigger scoping yet. Also the no-scoping-config fallback
   // for the other types above (any list/tag/form/event type).
@@ -188,6 +191,19 @@ export function fireTrigger(type, { contactId, listId, tagId, path, formId, even
       enrollContact(automation, contactId, { bookingId });
     }
   }
+}
+
+// "Get my link": starts that product's link automation(s). The first email goes to
+// the address they typed, even after an old unsubscribe (they just asked for it).
+// Asking again starts over, so a later step they're waiting on never blocks the link.
+export function fireLinkRequested({ productSku, contactId, email }) {
+  const matching = contactId ? readJson(AUTOMATIONS_FILE, []).filter(a => a.active && (a.triggers || []).some(t => triggerMatches(t, "link_requested", { productSku }))) : [];
+  for (const automation of matching) {
+    completeActiveEnrollments(automation.id, contactId, new Date().toISOString());
+    enrollContact(automation, contactId, { linkRequestedBy: email });
+  }
+  if (!matching.length) console.error(`[automations] link requested for ${productSku}: no contact or no active "Get my link" automation, nothing sent`);
+  return matching.length;
 }
 
 // context.bookingId (only ever set for a booking_created trigger) rides
@@ -237,6 +253,7 @@ export function enrollContact(automation, contactId, context) {
     status: "active", currentStepId: automation.startStepId || null,
     enteredAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     waitUntil: null, history: [], bookingId: context?.bookingId || null,
+    ...(context?.linkRequestedBy ? { linkRequestedBy: context.linkRequestedBy } : {}),
   };
   dbSaveEnrollment(enrollment);
   if (!enrollment.currentStepId) { completeEnrollment(enrollment); return; }
@@ -311,8 +328,10 @@ async function advanceEnrollment(enrollment, automation) {
         // "Send from" a teammate (Lee, 2026-12-06): their name + address
         // (replies go to them). Unset = the account's default sender.
         const fromUser = step.config.fromUserId ? readJson(USERS_FILE, []).find(u => u.id === step.config.fromUserId && !u.archived && u.email) : null;
+        // "Get my link" (fireLinkRequested): only the first email, the link they asked for.
+        const asked = enrollment.linkRequestedBy && !enrollment.history.some(h => h.stepId !== step.id && automation.steps[h.stepId]?.type === "send_email");
         const result = await sendEmail({
-          to: contact.email, subject, previewText, blocks, theme: step.config.theme,
+          to: asked ? enrollment.linkRequestedBy : contact.email, ...(asked ? { transactional: true } : {}), subject, previewText, blocks, theme: step.config.theme,
           ...(fromUser ? { from: `${`${fromUser.first || ""} ${fromUser.last || ""}`.trim() || fromUser.email} <${fromUser.email}>` } : {}),
           footerTemplateId: step.config.footerTemplateId, contactId: contact.id,
           sourceType: "automation_step", sourceId: `${automation.id}:${step.id}`,
