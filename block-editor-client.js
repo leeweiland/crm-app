@@ -1111,7 +1111,26 @@ window.BlockEditor = (function () {
     });
 
     toolbar.querySelectorAll('[data-cmd]').forEach(btn => {
-      btn.addEventListener('click', () => { document.execCommand(btn.dataset.cmd, false, null); syncSelectedText(); });
+      // Keep the email's selection when B/I/U is pressed from the Link URL
+      // or color field: apply any pending link, put the last selection back
+      // into the text, then run the command on it (no re-selecting).
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        const bodyEl = canvas.querySelector(`.be-block-body[data-id="${selectedId}"]`);
+        const sel = window.getSelection();
+        const inBody = bodyEl && sel.rangeCount && bodyEl.contains(sel.getRangeAt(0).commonAncestorContainer);
+        if (!inBody && bodyEl && savedRange && bodyEl.contains(savedRange.commonAncestorContainer)) {
+          if (linkCommitTimer) commitLink('url');
+          const r = savedRange;
+          const startEl = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+          const editable = (startEl && startEl.closest('[contenteditable="true"]')) || bodyEl;
+          editable.focus({ preventScroll: true });
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+        document.execCommand(btn.dataset.cmd, false, null);
+        syncSelectedText();
+      });
     });
     wireHexColorField(toolbar, 'beColor', (v) => { document.execCommand('foreColor', false, v); syncSelectedText(); }, { restoreSelection: true });
     toolbar.querySelector('#beFontSize').addEventListener('change', (e) => {
