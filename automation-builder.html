@@ -98,6 +98,34 @@
   .type-picker button { background: var(--pra-panel-2); border: 1px solid var(--pra-border); color: #fff; border-radius: 8px; padding: 12px; cursor: pointer; font-size: .82rem; text-align: left; }
   .type-picker button:hover { border-color: var(--pra-blue); }
   .goal-card { background: var(--pra-panel-2); border: 1px solid var(--pra-green); border-radius: 10px; padding: 14px 18px; min-width: 320px; max-width: 100%; text-align: center; cursor: pointer; margin-bottom: 4px; }
+  /* Flow / Emails toggle + the Emails view: every email in the automation
+     open at once (like the SMS sequence page), one docked panel for adding
+     blocks and styling the selected one. */
+  .ab-viewtoggle { display: flex; justify-content: center; margin: 4px 0 14px; }
+  .ab-viewtoggle .seg { display: inline-flex; border: 1px solid var(--pra-border); border-radius: 999px; padding: 3px; background: var(--pra-panel-2); }
+  .ab-viewtoggle button { background: none; border: none; color: var(--pra-dim); font: inherit; font-size: .82rem; padding: 6px 18px; border-radius: 999px; cursor: pointer; }
+  .ab-viewtoggle button.on { background: var(--pra-blue); color: #fff; }
+  .ev-layout { display: grid; grid-template-columns: minmax(0, 760px) 290px; gap: 20px; justify-content: center; align-items: start; }
+  .ev-list { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+  .ev-dock { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+  .ev-dock .be-side-panel { position: static; display: flex; }
+  .ev-dock-empty { border: 1px dashed var(--pra-border); border-radius: 10px; padding: 16px; color: var(--pra-dim); font-size: .82rem; }
+  .ev-card { background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 10px; padding: 14px 18px; position: relative; }
+  .ev-card.ev-goal { border-color: var(--pra-green); }
+  .ev-card.ev-active { border-color: var(--pra-blue); }
+  .ev-card .ev-type { font-family: var(--font-secondary); font-size: .66rem; text-transform: uppercase; color: var(--pra-dim); letter-spacing: .06em; display: flex; gap: 10px; align-items: center; }
+  .ev-card .ev-type .ev-stats { margin-left: auto; text-transform: none; letter-spacing: 0; font-family: inherit; font-size: .74rem; }
+  .ev-small { display: flex; align-items: center; gap: 10px; font-size: .88rem; align-self: center; min-width: 320px; }
+  .ev-small input, .ev-small select { width: auto; }
+  .ev-arrow { text-align: center; color: var(--pra-dim); margin: 6px 0; }
+  .ev-branch { border-left: 2px solid var(--pra-border); padding-left: 14px; margin: 4px 0 4px 8px; display: flex; flex-direction: column; }
+  .ev-branch-label { font-family: var(--font-secondary); font-size: .66rem; color: var(--pra-dim); letter-spacing: .06em; margin: 6px 0; }
+  .ev-email .be-shell { grid-template-columns: 1fr; }
+  .ev-email .be-shell > .be-side-panel { display: none; }
+  .ev-field { margin-top: 10px; }
+  .ev-footer-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: .8rem; color: var(--pra-dim); }
+  .ev-footer-row select { width: auto; min-width: 220px; }
+  @media (max-width: 1100px) { .ev-layout { grid-template-columns: minmax(0, 1fr); } .ev-dock { position: fixed; right: 12px; bottom: 12px; top: auto; width: 290px; max-height: 60vh; z-index: 60; } }
 </style>
 </head>
 <body>
@@ -121,6 +149,8 @@
         </div>
       </div>
 
+      <div class="ab-viewtoggle"><div class="seg"><button type="button" data-view="flow">Flow</button><button type="button" data-view="emails">Emails</button></div></div>
+
       <div class="wf-stats" id="statsGrid"></div>
 
       <div class="ab-canvas-wrap" id="canvasWrap">
@@ -133,6 +163,10 @@
           <button type="button" id="zoomInBtn">+</button>
           <button type="button" id="zoomResetBtn" title="Reset view">&#8690;</button>
         </div>
+      </div>
+      <div class="ev-layout" id="emailsView" style="display:none">
+        <div class="ev-list" id="evList"></div>
+        <div class="ev-dock" id="evDock"><div class="ev-dock-empty">Click into an email to add Text, Image or Button blocks, or to style the block you picked.</div></div>
       </div>
     </div>
   </div>
@@ -842,6 +876,7 @@ document.getElementById('allFootersSel').onchange = (e) => {
   if (value === '__mixed') return;
   for (const s of Object.values(automation.steps || {})) if (s.type === 'send_email') s.config.footerTemplateId = value || null;
   render(); saveDebounced();
+  document.querySelectorAll('#evList select[data-f="footer"]').forEach(x => { const st = automation.steps[x.closest('[data-step-id]')?.dataset.stepId]; if (st) x.value = st.config.footerTemplateId || ''; });
 };
 document.getElementById('activeToggle').onclick = async () => {
   automation.active = !automation.active;
@@ -1605,6 +1640,119 @@ document.getElementById('historyBtn').onclick = async () => {
   openModal('historyModal');
 };
 
+// ── Emails view ─────────────────────────────────────────────────────────
+// Every step in chain order, each email open in its own editor (no footer
+// shown, just its footer picker). Edits write straight into the step and
+// autosave, same as the email modal. The one docked panel on the right is
+// the active email's own palette + block style panel, moved there.
+let abView = localStorage.getItem('abView') === 'emails' ? 'emails' : 'flow';
+let evEditors = [];
+let evActive = null;
+function setView(v) {
+  abView = v; localStorage.setItem('abView', v);
+  document.querySelectorAll('.ab-viewtoggle button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  document.getElementById('canvasWrap').style.display = v === 'flow' ? '' : 'none';
+  document.getElementById('emailsView').style.display = v === 'emails' ? '' : 'none';
+  if (v === 'emails') renderEmailsView();
+  else { clearEmailsView(); render(); }
+}
+document.querySelectorAll('.ab-viewtoggle button').forEach(b => b.addEventListener('click', () => { if (b.dataset.view !== abView) setView(b.dataset.view); }));
+function clearEmailsView() {
+  evEditors = []; evActive = null;
+  document.getElementById('evList').innerHTML = '';
+  document.getElementById('evDock').innerHTML = '<div class="ev-dock-empty">Click into an email to add Text, Image or Button blocks, or to style the block you picked.</div>';
+}
+function evActivate(entry) {
+  if (evActive === entry) return;
+  const dock = document.getElementById('evDock');
+  if (evActive) { evActive.card.classList.remove('ev-active'); evActive.shell.appendChild(evActive.panel); }
+  evActive = entry;
+  entry.card.classList.add('ev-active');
+  dock.innerHTML = '';
+  dock.appendChild(entry.panel);
+}
+function evArrow() { const d = document.createElement('div'); d.className = 'ev-arrow'; d.innerHTML = '&darr;'; return d; }
+function evChain(startId, into, seen) {
+  let cur = startId, first = true;
+  while (cur && automation.steps[cur] && !seen.has(cur)) {
+    seen.add(cur);
+    const step = automation.steps[cur];
+    if (!first) into.appendChild(evArrow());
+    first = false;
+    into.appendChild(evStepEl(step));
+    if (step.type === 'send_email' && step.onReplyStepId) {
+      const br = document.createElement('div'); br.className = 'ev-branch';
+      br.innerHTML = '<div class="ev-branch-label">IF THEY REPLY</div>';
+      evChain(step.onReplyStepId, br, seen); into.appendChild(br);
+    }
+    if (step.type === 'condition') {
+      ['yes', 'no'].forEach(k => {
+        const br = document.createElement('div'); br.className = 'ev-branch';
+        br.innerHTML = '<div class="ev-branch-label">' + k.toUpperCase() + '</div>';
+        evChain(step[k + 'StepId'], br, seen); into.appendChild(br);
+      });
+      break;
+    }
+    cur = step.nextStepId || null;
+  }
+}
+function evStepEl(step) {
+  const card = document.createElement('div');
+  if (step.type === 'wait') {
+    card.className = 'ev-card ev-small';
+    card.innerHTML = '<span class="ev-type">Wait</span><input class="pra-input" type="number" min="0" style="width:90px"/><select class="pra-select"><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select><span class="pra-muted" style="font-size:.78rem">' + (stepCounts[step.id] || 0) + ' waiting</span>';
+    const [amt, unit] = card.querySelectorAll('input,select');
+    amt.value = step.config.amount ?? 0; unit.value = step.config.unit || 'days';
+    amt.addEventListener('input', () => { step.config.amount = Number(amt.value) || 0; saveDebounced(); });
+    unit.addEventListener('change', () => { step.config.unit = unit.value; saveDebounced(); });
+    return card;
+  }
+  if (step.type !== 'send_email') {
+    card.className = 'ev-card ev-small' + (step.type === 'goal' ? ' ev-goal' : '');
+    card.innerHTML = '<span class="ev-type">' + (TYPE_LABELS[step.type] || step.type) + '</span><span>' + stepSummary(step) + '</span>';
+    return card;
+  }
+  const n = emailNumbers.get(step.id);
+  const st = stepEmailStats[step.id];
+  card.className = 'ev-card ev-email';
+  card.dataset.stepId = step.id;
+  card.innerHTML = `
+    <div class="ev-type">${n ? 'Email ' + n : 'Reply email'}${st ? `<span class="ev-stats">${st.sent} sent · ${pct(st.opened, st.sent)} open · ${pct(st.clicked, st.sent)} click</span>` : ''}</div>
+    <div class="ev-field"><label class="pra-label">Subject line</label><input class="pra-input" data-f="subject"/></div>
+    <div class="ev-field"><label class="pra-label">Preview text</label><input class="pra-input" data-f="previewText"/></div>
+    <div class="ev-field ev-editor"></div>
+    <div class="ev-footer-row">Footer <select class="pra-select" data-f="footer"></select></div>`;
+  card.querySelectorAll('input[data-f]').forEach(inp => {
+    inp.value = step.config[inp.dataset.f] || '';
+    inp.addEventListener('input', () => { step.config[inp.dataset.f] = inp.value; saveDebounced(); });
+  });
+  const fsel = card.querySelector('select[data-f="footer"]');
+  fsel.innerHTML = `<option value="">${escapeHtml(defaultFooterLabel())}</option>` + allFooters.map(f => `<option value="${f.id}" ${step.config.footerTemplateId === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`).join('');
+  fsel.addEventListener('change', () => { step.config.footerTemplateId = fsel.value || null; saveDebounced(); renderAllFootersSelect(); });
+  const root = card.querySelector('.ev-editor');
+  const ed = BlockEditor.init(root, { blocks: step.config.blocks || [], theme: step.config.theme },
+    (state) => { const j = JSON.stringify([state.blocks, state.theme]); if (j === JSON.stringify([step.config.blocks || [], step.config.theme])) return; step.config.blocks = JSON.parse(JSON.stringify(state.blocks)); step.config.theme = state.theme; saveDebounced(); },
+    () => {}, { aiPreviewSegmentId: pvSegmentId });
+  const entry = { card, editor: ed, shell: root.querySelector('.be-shell'), panel: root.querySelector('.be-side-panel') };
+  evEditors.push(entry);
+  card.addEventListener('mousedown', () => evActivate(entry));
+  card.addEventListener('focusin', () => evActivate(entry));
+  return card;
+}
+function renderEmailsView() {
+  clearEmailsView();
+  emailNumbers = new Map();
+  computeEmailNumbers(automation.startStepId);
+  const list = document.getElementById('evList');
+  evChain(automation.startStepId, list, new Set());
+  if (!list.children.length) list.innerHTML = '<div class="pra-muted" style="text-align:center">No steps yet -- add them in Flow.</div>';
+  if (evEditors[0]) evActivate(evEditors[0]);
+  const hdr = document.querySelector('.mobile-sticky-header');
+  const dock = document.getElementById('evDock');
+  const top = (hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.offsetHeight : 0) + 12;
+  dock.style.top = top + 'px'; dock.style.maxHeight = 'calc(100vh - ' + (top + 12) + 'px)';
+}
+
 (async function init() {
   if (!automationId) { document.getElementById('autoName').value = 'No automation selected'; return; }
   await loadRefs();
@@ -1625,6 +1773,7 @@ document.getElementById('historyBtn').onclick = async () => {
   }
   render();
   centerAt100();
+  setView(abView);
   // Lets a middle-click/Ctrl-click on a send-email step card (see
   // stepCardHtml) open straight into that step's editor in a new tab,
   // instead of just landing on the bare canvas.
