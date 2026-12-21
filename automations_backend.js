@@ -12,6 +12,7 @@ import {
 } from "./automation_enrollments_db.js";
 import { sendEmail, reconstructEmailBody } from "./email_backend.js";
 import { addToCustomAudience } from "./facebook_backend.js";
+import { fireWorkflowTrigger } from "./workflows_backend.js";
 import { addToGoogleCustomerList } from "./google_audience_backend.js";
 import { maybeSnapshotVersion, listVersions, getVersion } from "./versions_shared.js";
 import { getEmailTheme } from "./integrations_backend.js";
@@ -202,6 +203,8 @@ export function fireLinkRequested({ productSku, contactId, email }) {
     completeActiveEnrollments(automation.id, contactId, new Date().toISOString());
     enrollContact(automation, contactId, { linkRequestedBy: email });
   }
+  // The same request starts that product's "Get my link" text sequence too.
+  if (contactId) fireWorkflowTrigger("link_requested", { contactId, productSku });
   if (!matching.length) console.error(`[automations] link requested for ${productSku}: no contact or no active "Get my link" automation, nothing sent`);
   return matching.length;
 }

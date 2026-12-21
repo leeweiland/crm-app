@@ -34,7 +34,7 @@ function resolveTokenBooking(contactId, bookingId) {
 // reason (nothing wires page_visit/Facebook events yet) -- workflows also
 // support direct manual enrollment via POST /api/workflows/:id/enroll,
 // matching how Close lets you drop a lead into a workflow by hand.
-const TRIGGER_TYPES = ["list_subscribe", "tag_added", "email_opened", "email_clicked", "page_visit", "form_submitted", "booking_created"];
+const TRIGGER_TYPES = ["list_subscribe", "tag_added", "email_opened", "email_clicked", "page_visit", "form_submitted", "booking_created", "link_requested"];
 
 // Conversion goals actually wired to a real event source in this v1:
 // incoming_sms (sms_backend.js's inbound webhook), lead_status_change
@@ -186,9 +186,10 @@ export function getWorkflowTriggers(workflow) {
   if (Array.isArray(workflow.triggers)) return workflow.triggers;
   return workflow.trigger ? [workflow.trigger] : [];
 }
-function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId }) {
+function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId, productSku }) {
   if (trig.type !== type) return false;
   const cfg = trig.config || {};
+  if (type === "link_requested") return cfg.productSku === productSku;
   if (type === "list_subscribe" && cfg.listId) return cfg.listId === listId;
   if (type === "tag_added" && cfg.tagId) return cfg.tagId === tagId;
   if (type === "page_visit" && cfg.urlContains) return String(path || "").includes(cfg.urlContains);
@@ -196,11 +197,11 @@ function triggerMatches(trig, type, { listId, tagId, path, formId, eventTypeId }
   if (type === "booking_created" && cfg.eventTypeId) return cfg.eventTypeId === eventTypeId;
   return true;
 }
-export function fireWorkflowTrigger(type, { contactId, listId, tagId, path, formId, eventTypeId, bookingId }) {
+export function fireWorkflowTrigger(type, { contactId, listId, tagId, path, formId, eventTypeId, bookingId, productSku }) {
   if (!TRIGGER_TYPES.includes(type) || !contactId) return;
   const workflows = readJson(WORKFLOWS_FILE, []).filter(w => w.active);
   for (const workflow of workflows) {
-    if (getWorkflowTriggers(workflow).some(t => triggerMatches(t, type, { listId, tagId, path, formId, eventTypeId }))) {
+    if (getWorkflowTriggers(workflow).some(t => triggerMatches(t, type, { listId, tagId, path, formId, eventTypeId, productSku }))) {
       enrollContactInWorkflow(workflow, contactId, { bookingId });
     }
   }

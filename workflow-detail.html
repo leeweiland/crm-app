@@ -173,6 +173,7 @@
         <option value="page_visit">Contact visits a page</option>
         <option value="form_submitted">Form is submitted</option>
         <option value="booking_created">Booking is created</option>
+        <option value="link_requested">Buyer asks for their link ("Get my link" page)</option>
         <option value="segment_member">Contact is in a segment (checked once a day)</option>
       </select>
     </div>
@@ -329,6 +330,7 @@ function renderOverview() {
 // Called from renderCanvas (not a static map) so a specific list/tag/event
 // type shows its real name -- "Contact subscribes to GYM", not just the
 // generic "Contact subscribes to list" regardless of which list is picked.
+const LINK_PRODUCTS = {"jsk6":"Foundation","hc21":"Handstand","bmss-gym":"Master Session"};
 function trigLabel(trig) {
   trig = trig || {};
   const cfg = trig.config || {};
@@ -338,6 +340,7 @@ function trigLabel(trig) {
   if (trig.type === 'form_submitted') return cfg.formId ? `Form "${escapeHtml(allForms.find(f => f.id === cfg.formId)?.name || '—')}" is submitted` : 'Any form is submitted';
   if (trig.type === 'booking_created') return cfg.eventTypeId ? `Booking for "${escapeHtml(allEventTypes.find(e => e.id === cfg.eventTypeId)?.name || '—')}" is created` : 'Any booking is created';
   if (trig.type === 'segment_member') { const sg = allSegments.find(s => s.id === cfg.segmentId); const [h, m] = String(cfg.time || '09:00').split(':').map(Number); return `Contact is in segment "${escapeHtml(sg?.name || '—')}" (checked daily at ${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')}${h < 12 ? 'am' : 'pm'} Anchorage)`; }
+  if (trig.type === 'link_requested') return `Buyer asks for their link on the "Get my link" page: ${escapeHtml(LINK_PRODUCTS[cfg.productSku] || cfg.productSku || '—')}`;
   if (trig.type === 'email_opened') return 'Email is opened';
   if (trig.type === 'email_clicked') return 'Email link is clicked';
   return '';
@@ -830,6 +833,7 @@ function updateTriggerTargetField() {
   else if (type === 'tag_added') { field.style.display = 'block'; document.getElementById('triggerTargetLabel').textContent = 'Tag (any if blank)'; select.innerHTML = '<option value="">Any tag</option>' + allTags.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join(''); }
   else if (type === 'booking_created') { field.style.display = 'block'; document.getElementById('triggerTargetLabel').textContent = 'Event type (any if blank)'; select.innerHTML = '<option value="">Any event type</option>' + allEventTypes.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join(''); }
   else if (type === 'segment_member') { field.style.display = 'block'; document.getElementById('triggerTargetLabel').textContent = 'Segment'; select.innerHTML = allSegments.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${Number(s.limit) > 0 ? ` (limit ${s.limit})` : ''}</option>`).join(''); }
+  else if (type === 'link_requested') { field.style.display = 'block'; document.getElementById('triggerTargetLabel').textContent = 'Product'; select.innerHTML = Object.entries(LINK_PRODUCTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); }
   else if (type === 'form_submitted') { field.style.display = 'block'; document.getElementById('triggerTargetLabel').textContent = 'Form (any if blank)'; select.innerHTML = '<option value="">Any form</option>' + allForms.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join(''); }
   else field.style.display = 'none';
   document.getElementById('triggerPathField').style.display = type === 'page_visit' ? 'block' : 'none';
@@ -850,6 +854,7 @@ function openTriggerModal(index) {
   if (trig.type === 'page_visit') document.getElementById('triggerPath').value = trig.config.urlContains || '';
   if (trig.type === 'booking_created') document.getElementById('triggerTarget').value = trig.config.eventTypeId || '';
   if (trig.type === 'form_submitted') document.getElementById('triggerTarget').value = trig.config.formId || '';
+  if (trig.type === 'link_requested') document.getElementById('triggerTarget').value = trig.config.productSku || '';
   if (trig.type === 'segment_member') { document.getElementById('triggerTarget').value = trig.config.segmentId || ''; document.getElementById('triggerTime').value = trig.config.time || '09:00'; }
   document.getElementById('deleteTriggerBtn').style.display = editingTriggerIndex !== null ? 'block' : 'none';
   openModal('triggerModal');
@@ -866,6 +871,7 @@ document.getElementById('saveTriggerBtn').onclick = () => {
     : type === 'page_visit' ? { urlContains: document.getElementById('triggerPath').value.trim() || null }
     : type === 'booking_created' ? { eventTypeId: target || null }
     : type === 'form_submitted' ? { formId: target || null }
+    : type === 'link_requested' ? { productSku: target || null }
     : type === 'segment_member' ? { segmentId: target || null, time: document.getElementById('triggerTime').value || '09:00' } : {};
   if (!workflow.triggers) workflow.triggers = [];
   if (editingTriggerIndex !== null) workflow.triggers[editingTriggerIndex] = { type, config };
