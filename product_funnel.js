@@ -349,6 +349,15 @@ export function createProductFunnel(cfg) {
     try { paid.contactId = attachToContact(paid); } catch (e) { console.error(TAG, "contact attach failed:", e.message); }
     if (!paid.test) resetOptOutsForOptIn(paid.contactId, paid); // bought = opted back in
     logPurchaseActivity(paid, "purchase");
+    // cfg.noApp (coaching offers, 2026-12-21): nothing to open in the PRA app and no
+    // members page -- the purchase only runs this product's flows.
+    if (cfg.noApp) {
+      paid.appBridge = { status: "skipped" };
+      saveOrder(paid);
+      console.log(`${TAG} ${paid.test ? "TEST " : ""}PAID ${paid.id} $${money(paid.total)} bumps=${paid.bumps.join(",") || "-"} contact=${paid.contactId || "-"} (no app)`);
+      if (typeof cfg.onPaid === "function") setImmediate(() => Promise.resolve().then(() => cfg.onPaid(paid)).catch(e => console.error(TAG, "onPaid failed:", e.message)));
+      return Promise.resolve(enrollInProtocol(paid));
+    }
     if (setContactFields(paid.contactId, { [cfg.accessField]: accessUrl(paid) })) paid.accessUrlSet = true;
     paid.app = true;
     paid.appBridge = { status: "pending", attempts: 0 };
@@ -891,7 +900,15 @@ export function createProductFunnel(cfg) {
       }
       const leadGet = p.match(reLead);
       if (req.method === "GET" && leadGet) {
-        const lead = readJson(LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 8 * 86400000);
+        let lead = readJson(LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 8 * 86400000);
+        // cfg.prefillFrom (coaching offers): a buyer arriving from another product's
+        // checkout (?t=<that order's access token>) or with that product's order-box
+        // token on this device gets their details filled in here too.
+        if (!lead) for (const pre of cfg.prefillFrom || []) {
+          const o = readJson(`${pre}_orders.json`, []).find(x => x.access === leadGet[1] && ["paid", "refunded"].includes(x.status));
+          const l = o || readJson(`${pre}_leads.json`, []).find(x => x.token === leadGet[1] && Date.now() - Date.parse(x.at) < 8 * 86400000);
+          if (l) { lead = { first: l.first || "", last: l.last || "", phone: l.phone || "", email: l.email, attr: l.attr || {} }; break; }
+        }
         if (!lead) return sendJson(res, 404, { error: "Not found" });
         return sendJson(res, 200, { first: lead.first, last: lead.last || "", phone: lead.phone || "", email: lead.email, attr: lead.attr || {} });
       }
