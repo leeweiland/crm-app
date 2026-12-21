@@ -18,7 +18,7 @@ const CUSTOM_FIELDS_FILE = "crm_custom_fields.json";
 const FORM_NAME = "BIG PICTURE INTAKE";
 // Same links the low-ticket program pages' "Get the app" buttons use.
 const IOS_URL = "https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403";
-const ANDROID_URL = "https://groups.google.com/g/pra-app-android";
+const ANDROID_URL = "https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app";
 const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 const fieldId = () => "f" + Array.from({ length: 8 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join("");
 

@@ -117,7 +117,7 @@ function templateFiles(t) {
 const APP_BUTTON_DEFAULTS = {
   enabled: true, heading: "Get the app",
   iosLabel: "iPhone", iosUrl: "https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403",
-  androidLabel: "Android", androidUrl: "https://groups.google.com/g/pra-app-android",
+  androidLabel: "Android", androidUrl: "https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app",
 };
 function buildView(slug, t) {
   const s = t.settings || {};
