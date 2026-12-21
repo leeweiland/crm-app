@@ -206,6 +206,12 @@ function appPasswordDisplay(contact) {
 export function applyMergeTags(html, contact) {
   const cf = contact?.customFields || {};
   return String(html || "")
+    // Plain Framer access links (Lee types real URLs, not %..._ACCESS_URL% tags) get the
+    // buyer's private ?t= token, so the protocol loads and #day-N opens that day's accordion.
+    .replace(/https:\/\/www\.pacificrimathletics\.com\/(online-foundation|handstand-challenge|gym-master-session)-access(?![?\w-])/g, (m, p) => {
+      const own = framerAccess(p === "online-foundation" ? cf.jsAccessUrl : p === "handstand-challenge" ? cf.hcAccessUrl : cf.ssAccessUrl);
+      return /\?t=[a-f0-9]{32}$/.test(own) ? escTok(own) : m;
+    })
     .replace(/%FIRSTNAME%/gi, contact?.first || "")
     .replace(/%LASTNAME%/gi, contact?.last || "")
     .replace(/%EMAIL%/gi, contact?.email || "")
