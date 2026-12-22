@@ -9,6 +9,7 @@ window.PRA_STUDENT_PAGES = [
   { label: 'Week 1 Homework – Level 2', url: 'https://go.pacificrimathletics.com/homework2' },
   { label: 'Week 1 Homework – Level 3', url: 'https://go.pacificrimathletics.com/homework3' },
   { label: 'Big Picture Intake', url: 'https://go.pacificrimathletics.com/intake' },
+  { label: 'PRA App – iPhone + Android', url: 'https://go.pacificrimathletics.com/app' },
   { label: 'PRA App – Apple', url: 'https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403' },
   { label: 'PRA App – Android', url: 'https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app' },
 ];

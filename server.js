@@ -274,6 +274,19 @@ createServer(async (req, res) => {
       "/apple": "https://apps.apple.com/us/app/pacific-rim-athletics-app/id6799860403",
       "/android": "https://play.google.com/store/apps/details?id=com.pacificrimathleticsapp.app",
     };
+    // /app = one link for both phones (Lee, 2026-12-22): iPhone/iPad -> App Store,
+    // Android -> Google Play, a computer gets a page with both buttons.
+    if (url.pathname.toLowerCase().replace(/\/+$/, "") === "/app") {
+      const ua = String(req.headers["user-agent"] || "");
+      const to = /iPhone|iPad|iPod/i.test(ua) ? GO_SHORT["/apple"] : /Android/i.test(ua) ? GO_SHORT["/android"] : "";
+      if (to) { res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pacific Rim Athletics App</title>
+<script>if(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)location.replace(${JSON.stringify(GO_SHORT["/apple"])});</script>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0a0a0d;color:#fff;font-family:system-ui,sans-serif}h1{font-size:22px;margin:0 0 8px}a{display:block;width:260px;padding:14px;border-radius:10px;background:#0a9dff;color:#fff;text-align:center;text-decoration:none;font-weight:700}</style></head>
+<body><h1>Get the Pacific Rim Athletics App</h1><a href="${GO_SHORT["/apple"]}">iPhone / iPad (App Store)</a><a href="${GO_SHORT["/android"]}">Android (Google Play)</a></body></html>`);
+      return;
+    }
     const short = GO_SHORT[url.pathname.toLowerCase().replace(/\/+$/, "")];
     if (short) { res.writeHead(302, { Location: short.startsWith("/") ? short + url.search : short }); res.end(); return; }
     else if (url.pathname === "/" || url.pathname === "/login.html") { res.writeHead(302, { Location: "https://pacificrimathletics.com" }); res.end(); return; }
