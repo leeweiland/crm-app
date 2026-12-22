@@ -17,6 +17,9 @@ const MACHINE_CLICK_MS = 60 * 1000;
 // A person's email click and the page visit it lands on are one click, not two.
 const SAME_CLICK_MS = 5 * 60 * 1000;
 const AD_PLATFORMS = { meta: "Meta ad", google: "Google ad" };
+// A protocol buyer's private page link (/…-access?t=<token>, /…-welcome?t=<token>) carries
+// their 32-hex order token in ?t= -- that is not the TikTok shorthand tag.
+const ACCESS_TOKEN_RE = /^[a-f0-9]{32}$/i;
 
 function sourceFromTag(tag) {
   for (const [re, label] of EL_PREFIX_LABELS) if (re.test(tag)) return `${label}: ${tag.replace(re, "")}`;
@@ -41,7 +44,7 @@ function visitLabel(v, adInfo) {
   }
   for (const [param, label] of Object.entries(SOCIAL_LABELS)) {
     const val = params.get(param);
-    if (val) return sourceFromTag(val).startsWith("Link:") ? `${label}: ${val}` : sourceFromTag(val);
+    if (val && !ACCESS_TOKEN_RE.test(val)) return sourceFromTag(val).startsWith("Link:") ? `${label}: ${val}` : sourceFromTag(val);
   }
   if (params.get("fbclid")) return AD_PLATFORMS.meta;
   if (params.get("gclid") || params.get("gbraid") || params.get("wbraid")) return AD_PLATFORMS.google;
