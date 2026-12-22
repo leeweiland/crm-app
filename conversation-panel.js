@@ -2070,7 +2070,7 @@
         const li = e.target.closest('.mk-link-item');
         if (li) {
           const p = mk.querySelector('#embLinkList')._items?.[Number(li.dataset.li)];
-          if (p) { embMkClose(); embInsert(p.links ? p.links.map(l => `${escapeHtml(l.label)}: <a href="${embAttr(l.url)}">${escapeHtml(l.url)}</a>`).join('<br>') + '<br>' : `<a href="${embAttr(p.url)}">${escapeHtml(p.label)}</a>&nbsp;`); }
+          if (p) { embMkClose(); embInsert(p.links ? p.links.map(l => `${escapeHtml(l.label)}: <a href="${embAttr(l.url)}">${escapeHtml(l.url)}</a>`).join('<br><br>') + '<br>' : `<a href="${embAttr(p.url)}">${escapeHtml(p.label)}</a>&nbsp;`); }
           return;
         }
         const saved = e.target.closest('.mk-saved');
@@ -2964,7 +2964,7 @@
             if (li) {
               const p = cq('#composeLinkList')?._items?.[Number(li.dataset.li)];
               const bodyEl = cq('#composeBody');
-              if (p && bodyEl) { const docked = !!cq('#composeBar.mk-dock'); insertAtCursor(bodyEl, p.links ? p.links.map(l => `${l.label}: ${l.url}`).join('\n') : p.url, docked); closeComposeMk(!docked); }
+              if (p && bodyEl) { const docked = !!cq('#composeBar.mk-dock'); insertAtCursor(bodyEl, p.links ? (/\S$/.test(bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length)) ? '\n\n' : '') + p.links.map(l => `${l.label}: ${l.url}`).join('\n\n') : p.url, docked); closeComposeMk(!docked); }
               return;
             }
             const saved = e.target.closest('.mk-saved');

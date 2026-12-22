@@ -1401,7 +1401,7 @@ window.BlockEditor = (function () {
       const sel = window.getSelection();
       sel.removeAllRanges(); sel.addRange(range);
       // An entry with several links (PRA App – Apple + Android) puts each one in, one per line.
-      document.execCommand('insertHTML', false, p.links ? p.links.map(l => `${escHtml(l.label)}: <a href="${escAttr(l.url)}">${escHtml(l.url)}</a>`).join('<br>') + '<br>' : `<a href="${escAttr(p.url)}">${escHtml(p.label)}</a>&nbsp;`);
+      document.execCommand('insertHTML', false, p.links ? p.links.map(l => `${escHtml(l.label)}: <a href="${escAttr(l.url)}">${escHtml(l.url)}</a>`).join('<br><br>') + '<br>' : `<a href="${escAttr(p.url)}">${escHtml(p.label)}</a>&nbsp;`);
       syncSelectedText();
       syncToolbarFromSelection();
     }
