@@ -238,7 +238,17 @@ function flowNodes(n, out = []) {
   else if (n && typeof n === "object") { if (n.type) out.push(n); Object.values(n).forEach(x => flowNodes(x, out)); }
   return out;
 }
+// Lee (2026-12-21): unsubscribing only ever takes people off the GYM / ONLINE
+// lists (1 ONLINE, 3 ONLINE BOOKED, 2 GYM APPLICATION...) -- never STUDENTS,
+// PROTOCOL, SHOP, MASTER SESSION or any other list, even when the email went to them.
+function onlyGymOnlineLists(ids) {
+  const byId = new Map(readJson("crm_lists.json", []).map(l => [l.id, String(l.name || "")]));
+  return ids.filter(id => { const n = byId.get(id) || ""; return /\b(GYM|ONLINE)\b/i.test(n) && !/STUDENT/i.test(n); });
+}
 function unsubscribeListIds(sourceType, sourceId) {
+  return onlyGymOnlineLists(emailListIds(sourceType, sourceId));
+}
+function emailListIds(sourceType, sourceId) {
   if (sourceType === "campaign") return readJson(CAMPAIGNS_FILE, []).find(c => c.id === sourceId)?.recipients?.listIds || [];
   if (sourceType !== "automation_step") return [];
   const automationId = String(sourceId || "").split(":")[0];
