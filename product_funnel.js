@@ -170,7 +170,7 @@ export function createProductFunnel(cfg) {
   const TEMPLATE_FILE = `${cfg.filePrefix}_protocol_template.json`;
   const TAG = `[${cfg.sku}]`;
   const appLoginUrl = () => `${appBase()}/chat-app/login.html?next=${encodeURIComponent(`/chat-app/training-protocol.html${cfg.appTemplateId ? `?program=${cfg.appTemplateId}` : ""}`)}`;
-  const accessUrl = order => `https://www.pacificrimathletics.com${BASE}-access?t=${order.access}`; // members page on Framer (2026-12-15)
+  const accessUrl = order => `https://www.pacificrimathletics.com${BASE}-access?lt=${order.access}`; // members page on Framer (2026-12-15)
 
   function settings() {
     const st = readJson(SETTINGS_FILE, {});
@@ -684,8 +684,8 @@ export function createProductFunnel(cfg) {
       pages: [
         { label: "Sales page (Framer)", url: `https://www.pacificrimathletics.com${BASE}` },
         { label: "Checkout (Framer)", url: `https://www.pacificrimathletics.com${BASE}-checkout` },
-        { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
-        { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?t=<order>` },
+        { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?lt=<order>` },
+        { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?lt=<order>` },
         { label: "Get my link (Framer, no link)", url: `https://www.pacificrimathletics.com${BASE}-access` },
       ],
       payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
@@ -714,7 +714,7 @@ export function createProductFunnel(cfg) {
   // ── Pages + routes ──
   const FRAMER = "https://www.pacificrimathletics.com";
   function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
-  function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
+  function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?lt=${token}`; }
   function priceVars() {
     const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE || {}), BOOK_URL: cfg.bookUrl, BASE, API };
     if (BUNDLE) Object.assign(v, { BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price });
@@ -789,7 +789,7 @@ export function createProductFunnel(cfg) {
           return sendJson(res, 200, { token: o ? o.access : "" });
         }
         if (kind === "access") {
-          const tok = String(url.searchParams.get("t") || "");
+          const tok = String(url.searchParams.get("lt") || url.searchParams.get("t") || "");
           const order = /^[a-f0-9]{32}$/.test(tok) ? await memberOrder(tok) : null;
           if (!order) return sendJson(res, 200, { missing: true, vars: priceVars() });
           return sendJson(res, 200, { vars: { ...priceVars(), FIRST: escapeHtml(order.first || ""), TOKEN: order.access } });
@@ -902,7 +902,7 @@ export function createProductFunnel(cfg) {
       if (req.method === "GET" && leadGet) {
         let lead = readJson(LEADS_FILE, []).find(l => l.token === leadGet[1] && Date.now() - Date.parse(l.at) < 8 * 86400000);
         // cfg.prefillFrom (coaching offers): a buyer arriving from another product's
-        // checkout (?t=<that order's access token>) or with that product's order-box
+        // checkout (?lt=<that order's access token>) or with that product's order-box
         // token on this device gets their details filled in here too.
         if (!lead) for (const pre of cfg.prefillFrom || []) {
           const o = readJson(`${pre}_orders.json`, []).find(x => x.access === leadGet[1] && ["paid", "refunded"].includes(x.status));

@@ -186,7 +186,7 @@ export const DEFAULT_JS_CHECKOUT_URL = "https://www.pacificrimathletics.com/onli
 // checkout copy (deleted; it only redirects now): send the Framer page directly.
 // The Super Session pages were renamed /gym-master-session-* on 2026-12-15.
 const ssRenamed = u => u.replace(/^https:\/\/www\.pacificrimathletics\.com\/super-session-/, "https://www.pacificrimathletics.com/gym-master-session-").replace(/^https:\/\/www\.pacificrimathletics\.com\/(online-)?jump-start-/, "https://www.pacificrimathletics.com/online-foundation-");
-function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?t=$2")); }
+function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?lt=$2").replace(/-access\?t=([a-f0-9]{32})/, "-access?lt=$1")); } // ?lt= = low-ticket token; t is TikTok (2026-12-22)
 function framerCheckout(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout")); }
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
@@ -207,10 +207,10 @@ export function applyMergeTags(html, contact) {
   const cf = contact?.customFields || {};
   return String(html || "")
     // Plain Framer access links (Lee types real URLs, not %..._ACCESS_URL% tags) get the
-    // buyer's private ?t= token, so the protocol loads and #day-N opens that day's accordion.
+    // buyer's private ?lt= token, so the protocol loads and #day-N opens that day's accordion.
     .replace(/https:\/\/www\.pacificrimathletics\.com\/(online-foundation|handstand-challenge|gym-master-session)-access(?![?\w-])/g, (m, p) => {
       const own = framerAccess(p === "online-foundation" ? cf.jsAccessUrl : p === "handstand-challenge" ? cf.hcAccessUrl : cf.ssAccessUrl);
-      return /\?t=[a-f0-9]{32}$/.test(own) ? escTok(own) : m;
+      return /\?lt=[a-f0-9]{32}$/.test(own) ? escTok(own) : m;
     })
     .replace(/%FIRSTNAME%/gi, contact?.first || "")
     .replace(/%LASTNAME%/gi, contact?.last || "")

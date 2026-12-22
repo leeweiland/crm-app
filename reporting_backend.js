@@ -248,7 +248,7 @@ export function attributionKeyForVisit(v) {
   }
   for (const [param, platform] of Object.entries(SOCIAL_PARAM_PLATFORM)) {
     const val = params.get(param);
-    // ?t=<32-hex> is a protocol buyer's private access/welcome-page token, not a TikTok tag.
+    // ?t=<32-hex> = a low-ticket buyer link sent before 2026-12-22 (now ?lt=), not a TikTok tag.
     if (val && !/^[a-f0-9]{32}$/i.test(val)) return `${platform}:${val}`;
   }
   return null;

@@ -89,7 +89,7 @@ export function appLoginUrl() { return `${appBase()}/chat-app/login.html?next=/c
 // working (checked against PayPal on page load, at most every 6 hours).
 const HC_TEMPLATE_FILE = "hc_protocol_template.json";
 function hcPublicBase() { return String(process.env.HC_PUBLIC_URL || getPublicBaseUrl() || "https://crm-app-production-eb8f.up.railway.app").replace(/\/+$/, ""); }
-export function hcAccessUrl(order) { return `https://www.pacificrimathletics.com${BASE}-access?t=${order.access}`; } // the members page is on Framer (2026-12-15)
+export function hcAccessUrl(order) { return `https://www.pacificrimathletics.com${BASE}-access?lt=${order.access}`; } // the members page is on Framer (2026-12-15)
 
 // The PRA app's template is the master copy (Lee, 2026-11-26: "any changes on
 // the app protocol should change the crm hosted one, not vice versa"). Fetched
@@ -596,7 +596,7 @@ function attachLeadContact(lead) {
 // ── Pages ─────────────────────────────────────────────────────────────
 const FRAMER = "https://www.pacificrimathletics.com";
 function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
-function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?t=${token}`; }
+function framerWelcome(token) { return `${FRAMER}${BASE}-welcome?lt=${token}`; }
 function priceVars() {
   const v = { PRICE: PRODUCT.price, ANCHOR: PRODUCT.anchor, BUMPS_JSON: JSON.stringify(BUMPS), BUNDLE_JSON: JSON.stringify(BUNDLE), BUNDLE_PRICE: BUNDLE.price, BUNDLE_ANCHOR: BUNDLE.anchor, BUNDLE_SAVE: BUNDLE.anchor - BUNDLE.price };
   for (const b of BUMPS) { v[`BUMP_${b.sku.toUpperCase()}_PRICE`] = b.price; v[`BUMP_${b.sku.toUpperCase()}_ANCHOR`] = b.anchor; v[`BUMP_${b.sku.toUpperCase()}_STRIKE`] = !BLACK_FRIDAY && b.regular > b.price ? `<s>$${b.regular}</s> ` : ""; }
@@ -641,7 +641,7 @@ export async function handleChallengeRequest(req, res, url) {
         return sendJson(res, 200, { token: o ? o.access : "" });
       }
       if (kind === "access") {
-        const tok = String(url.searchParams.get("t") || "");
+        const tok = String(url.searchParams.get("lt") || url.searchParams.get("t") || "");
         const order = /^[a-f0-9]{32}$/.test(tok) ? await memberOrder(tok) : null;
         if (!order) return sendJson(res, 200, { missing: true, vars: {} });
         return sendJson(res, 200, { vars: { FIRST: escapeHtml(order.first || ""), TOKEN: order.access } });
@@ -1203,8 +1203,8 @@ function productOverview() {
     pages: [
       { label: "Sales page (Framer)", url: `https://www.pacificrimathletics.com${BASE}` },
       { label: "Checkout (Framer)", url: `https://www.pacificrimathletics.com${BASE}-checkout` },
-      { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?t=<order>` },
-      { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?t=<order>` },
+      { label: "Welcome page (Framer, after paying)", url: `https://www.pacificrimathletics.com${BASE}-welcome?lt=<order>` },
+      { label: "Members page (Framer, buyer's private link)", url: `https://www.pacificrimathletics.com${BASE}-access?lt=<order>` },
       { label: "Get my link (Framer, no link)", url: `https://www.pacificrimathletics.com${BASE}-access` },
     ],
     payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },

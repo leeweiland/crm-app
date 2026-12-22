@@ -282,7 +282,7 @@ export async function handleTrackingRequest(req, res, url) {
       } catch (e) { console.error("[track] thank-you claim:", e.message); }
     }
 
-    // Low-ticket welcome page (?t=<order access token> or /welcome|access/<token>):
+    // Low-ticket welcome page (?lt=<order access token> or /welcome|access/<token>):
     // this browser just paid. Link its visits to the buyer and credit the order to
     // the ad it last clicked, like the online/gym forms do (2026-12-07: 16 of 44
     // handstand orders had no ad, so the black columns showed 15 of 25 sales).
@@ -360,7 +360,7 @@ const metaAdIdOfVisit = (v) => {
 export function creditLowTicketOrderFromVisit(vid, path, search) {
   if (!vid || !/welcome|access/i.test(path + " " + search)) return null;
   let token = null;
-  try { token = new URLSearchParams(search || "").get("t"); } catch {}
+  try { const q = new URLSearchParams(search || ""); token = q.get("lt") || q.get("t"); } catch {} // ?t= = links sent before 2026-12-22
   if (!/^[a-f0-9]{32}$/.test(token || "")) token = (String(path).match(/\/(?:welcome|access)\/([a-f0-9]{32})/) || [])[1] || null;
   if (!token) return null;
   for (const file of LOW_TICKET_ORDER_FILES_ALL) {

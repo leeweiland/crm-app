@@ -17,8 +17,8 @@ const MACHINE_CLICK_MS = 60 * 1000;
 // A person's email click and the page visit it lands on are one click, not two.
 const SAME_CLICK_MS = 5 * 60 * 1000;
 const AD_PLATFORMS = { meta: "Meta ad", google: "Google ad" };
-// A protocol buyer's private page link (/…-access?t=<token>, /…-welcome?t=<token>) carries
-// their 32-hex order token in ?t= -- that is not the TikTok shorthand tag.
+// Low-ticket buyer links use ?lt=<token> since 2026-12-22; links sent before that carry
+// the 32-hex order token in ?t=, which is not the TikTok tag.
 const ACCESS_TOKEN_RE = /^[a-f0-9]{32}$/i;
 
 function sourceFromTag(tag) {
