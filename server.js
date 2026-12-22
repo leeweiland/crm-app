@@ -37,7 +37,7 @@ import { handleSignetRequest } from "./signet_backend.js";
 import { handleProductFunnels, startProductFunnelTicks } from "./product_funnel.js";
 import "./super_session.js"; // registers the Anchorage Master Session funnel (bmss-gym; was the Super Session)
 import "./jump_start.js"; // registers the Body Mastery Jump Start funnel (jsk6)
-import "./coaching_offers.js"; // registers the coaching upsells (oc1/oc1d/tb4/tb4d/tb12/tb12d), not linked yet
+import "./coaching_offers.js"; // registers the coaching upsells (oc1/oc1d/tb/tbd), not linked yet
 import { handleSchedulingRequest } from "./scheduling_backend.js";
 import { handleIntegrationsRequest } from "./integrations_backend.js";
 import { handleUploadsRequest } from "./uploads_backend.js";

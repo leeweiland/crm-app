@@ -7,10 +7,10 @@
 //                                      Private 1:1 Coaching Calls (within 30 days)
 //                                      $497 (was $741).
 //           /online-coaching-discount  the same, $100 off: $247.
-// Upsell 2  /online-training-blocks    4 months $3,800 (was $3,952) or 12 months
-//                                      1:1 Private Coaching & Custom Training
-//                                      Protocol $5,800 (was $11,856).
-//           /online-training-blocks-discount  $500 off: $3,300 / $5,300.
+// Upsell 2  /online-training-blocks          4 months $3,800 (was $3,952), tick to
+//                                             upgrade to 12 months 1:1 Private Coaching &
+//                                             Custom Training Protocol: $5,800 (was $11,856).
+//           /online-training-blocks-discount $500 off: $3,300 / $5,300.
 //
 // Each price is its own product (own sku, orders file and Products-tab row), so
 // the price is fixed on the server. Same checkout as the protocols
@@ -19,7 +19,7 @@
 // fills the buyer's details from the protocol order they just made.
 import { createProductFunnel } from "./product_funnel.js";
 
-const PREFILL = ["crm_challenge", "crm_jsk", "crm_oc1", "crm_oc1d", "crm_tb4", "crm_tb12"];
+const PREFILL = ["crm_challenge", "crm_jsk", "crm_oc1", "crm_oc1d", "crm_tb", "crm_tbd"];
 const BOOK = "https://www.pacificrimathletics.com/online-training-call";
 const common = (o) => ({
   noApp: true,
@@ -47,23 +47,17 @@ export const COACHING = createProductFunnel(common({
   price: 347, anchor: 697, bumps: [CALLS(497)],
   base: "/online-coaching", api: "/api/oc1", filePrefix: "crm_oc1", field: "coaching", tok: "OC1",
 }));
-export const BLOCKS_4_DISCOUNT = createProductFunnel(common({
-  sku: "tb4d", name: "4 Months 1:1 Private Coaching & Custom Training Protocol (Premium Discount)",
-  price: 3300, anchor: 3952,
-  base: "/online-training-blocks-discount", api: "/api/tb4d", filePrefix: "crm_tb4d", field: "blocks4Discount", tok: "TB4D",
+// Upsell 2 is one product: 4 months, with a tick to upgrade to 12 months
+// (+$2,000, so $5,800 total; $5,300 on the discount page). The 12-month buyers
+// are the orders whose bumpSkus include tb_12mo.
+const UPGRADE = { sku: "tb_12mo", name: "Upgrade to 12 Months 1:1 Private Coaching & Custom Training Protocol", price: 2000, anchor: 7904 };
+export const BLOCKS_DISCOUNT = createProductFunnel(common({
+  sku: "tbd", name: "4 Months 1:1 Private Coaching & Custom Training Protocol (Premium Discount)",
+  price: 3300, anchor: 3952, bumps: [UPGRADE],
+  base: "/online-training-blocks-discount", api: "/api/tbd", filePrefix: "crm_tbd", field: "blocksDiscount", tok: "TBD",
 }));
-export const BLOCKS_12_DISCOUNT = createProductFunnel(common({
-  sku: "tb12d", name: "12 Months 1:1 Private Coaching & Custom Training Protocol (Premium Discount)",
-  price: 5300, anchor: 11856,
-  base: "/online-training-blocks-discount-12", api: "/api/tb12d", filePrefix: "crm_tb12d", field: "blocks12Discount", tok: "TB12D",
-}));
-export const BLOCKS_4 = createProductFunnel(common({
-  sku: "tb4", name: "4 Months 1:1 Private Coaching & Custom Training Protocol",
-  price: 3800, anchor: 3952,
-  base: "/online-training-blocks", api: "/api/tb4", filePrefix: "crm_tb4", field: "blocks4", tok: "TB4",
-}));
-export const BLOCKS_12 = createProductFunnel(common({
-  sku: "tb12", name: "12 Months 1:1 Private Coaching & Custom Training Protocol",
-  price: 5800, anchor: 11856,
-  base: "/online-training-blocks-12", api: "/api/tb12", filePrefix: "crm_tb12", field: "blocks12", tok: "TB12",
+export const BLOCKS = createProductFunnel(common({
+  sku: "tb", name: "4 Months 1:1 Private Coaching & Custom Training Protocol",
+  price: 3800, anchor: 3952, bumps: [UPGRADE],
+  base: "/online-training-blocks", api: "/api/tb", filePrefix: "crm_tb", field: "blocks", tok: "TB",
 }));
