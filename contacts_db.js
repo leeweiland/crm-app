@@ -60,6 +60,7 @@ const EXTRA_KEYS = [
   "hyrosIps", "hyrosPhones", "altEmails", "altPhones", "mergedHyrosLeadIds",
   "address", "hyrosOriginLead", "clickIds", "firstClickIds", "visitedPaths",
   "emailSuppressedAt", "emailSuppressedReason", "testContact",
+  "listUnsubscribes", // [{ at, listIds, sourceType, sourceId }] -- every unsubscribe link/button removal (email_backend.js)
   "enrollmentHistory", // [{ kind, programType, program, start, end, enrolledOn, amount, payment, bonusMonths, by, at, source }] -- every term, oldest first (2026-11-23)
 ];
 
