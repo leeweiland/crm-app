@@ -9,6 +9,22 @@
 // call screen (name, timer, mute / keypad / speaker, hang up) that can be
 // minimized to a floating bubble so the rest of the app stays usable.
 window.CallPopup = (function () {
+  // Inside the call shell (below): this page is in an iframe over the page the
+  // call lives on, so its number taps go to that page's CallPopup and the
+  // call stays one call wherever Alexis moves around the CRM.
+  const shellTop = (() => { try { return window.top !== window && window.top.CallPopup && window.top.location.origin === location.origin ? window.top : null; } catch { return null; } })();
+  if (shellTop) {
+    const T = shellTop.CallPopup;
+    return {
+      open(o) {
+        T.open(o);
+        // Taps inside this frame never reach the top page's outside-click handler.
+        const off = (e) => { if (!e.target.closest?.(".call-popup")) { T.closePopup(); document.removeEventListener("mousedown", off, true); document.removeEventListener("touchstart", off, true); } };
+        setTimeout(() => { document.addEventListener("mousedown", off, true); document.addEventListener("touchstart", off, true); }, 0);
+      },
+      expand: T.expand, isInCall: T.isInCall, closePopup: T.closePopup, shellOpen: () => true, go: (u) => { location.href = u; },
+    };
+  }
   // Twilio's own CDN no longer serves the UMD bundle (403 from its bucket on
   // every version tried); jsDelivr mirrors the same npm package and sets
   // window.Twilio the same way. Pinned so a release can't break it silently.
@@ -221,8 +237,9 @@ window.CallPopup = (function () {
   function finish(text) {
     if (st.ended) return;
     st.ended = true;
-    st.endText = st.startedAt ? `${text} · ${fmtClock(Date.now() - st.startedAt)}` : text;
+    st.endText = st.startedAt ? `${text} · ${fmtClock(Date.now() - st.startedAt)}` : (text === "Call ended" && st.everRang ? "No answer" : text);
     clearInterval(clockTimer);
+    stopAnsweredWatch(); stopRingback();
     activeCall = null;
     window.removeEventListener("beforeunload", onBeforeUnload);
     nativeAudio()?.stop().catch(() => {});
@@ -231,12 +248,132 @@ window.CallPopup = (function () {
       screenEl?.remove(); bubbleEl?.remove(); screenEl = null; bubbleEl = null;
       // The thread picks up the new call row from the server's own log.
       document.dispatchEvent(new CustomEvent("crm-call-ended"));
+      try { shellEl?.contentDocument?.dispatchEvent(new CustomEvent("crm-call-ended")); } catch {}
     }, 1800);
+  }
+
+  // ── Ringing vs answered ────────────────────────────────────────────────
+  // The SDK's "accept" fires on early media, while the lead's phone is still
+  // ringing, so the screen used to say answered and count up through silent
+  // ringing (Alexis 2026-12-22, "says answered but no sound"). Twilio now
+  // tells the server the moment the dialed leg really picks up
+  // (calls_backend.js dial-answered); until then the screen says Ringing…
+  // and plays a ring tone.
+  let answeredTimer = null;
+  function markAnswered() {
+    if (st.startedAt || st.ended) return;
+    stopAnsweredWatch(); stopRingback();
+    st.startedAt = Date.now(); applyRoute(); setTimeout(applyRoute, 800); render();
+    clearInterval(clockTimer); clockTimer = setInterval(render, 1000);
+  }
+  function startAnsweredWatch(call) {
+    if (answeredTimer) return;
+    let fails = 0;
+    answeredTimer = setInterval(async () => {
+      const sid = call.parameters?.CallSid;
+      if (!sid || st.ended) return;
+      try {
+        const r = await fetch("/api/calls/answered?sid=" + encodeURIComponent(sid), { cache: "no-store" });
+        const d = await r.json();
+        if (d.answered) markAnswered();
+      } catch { if (++fails >= 5) markAnswered(); } // server unreachable: don't leave it "ringing" forever
+    }, 1000);
+  }
+  function stopAnsweredWatch() { clearInterval(answeredTimer); answeredTimer = null; }
+
+  // US ringback (440+480 Hz, 2s on / 4s off), soft.
+  let ringCtx = null, ringTimer = null;
+  function startRingback() {
+    if (ringCtx || st.startedAt || st.ended) return;
+    try {
+      ringCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const gain = ringCtx.createGain(); gain.gain.value = 0; gain.connect(ringCtx.destination);
+      for (const f of [440, 480]) { const o = ringCtx.createOscillator(); o.frequency.value = f; o.connect(gain); o.start(); }
+      const burst = () => {
+        if (!ringCtx) return;
+        const t = ringCtx.currentTime;
+        gain.gain.setValueAtTime(0.06, t); gain.gain.setValueAtTime(0, t + 2);
+      };
+      burst(); ringTimer = setInterval(burst, 6000);
+    } catch { ringCtx = null; }
+  }
+  function stopRingback() { clearInterval(ringTimer); ringTimer = null; try { ringCtx?.close(); } catch {} ringCtx = null; }
+
+  // ── Call shell: keep the call while moving around the CRM ─────────────
+  // The call lives in this page, so loading another page used to hang it up
+  // (Alexis 2026-12-22: calling from the Calendar popup, then leaving the
+  // Calendar). Lee: calls should work like WhatsApp / FlipSide -- go
+  // anywhere, call stays in a minimized bubble. During a call every
+  // same-origin page change opens in a full-screen frame over this page
+  // instead (its own links then move the frame), with the bubble on top.
+  // After the call the frame's next page change becomes a normal page load
+  // again, so nothing stays framed for longer than it has to.
+  let shellEl = null;
+  const callLive = () => !!activeCall || (!!screenEl && !st.ended);
+  function sameOriginUrl(href) { try { const u = new URL(href, location.href); return u.origin === location.origin ? u : null; } catch { return null; } }
+  function openShell(href) {
+    if (!shellEl) {
+      shellEl = document.createElement("iframe");
+      shellEl.className = "call-shell-frame";
+      shellEl.setAttribute("allow", "microphone; autoplay; clipboard-write");
+      shellEl.addEventListener("load", onShellLoad);
+      document.body.appendChild(shellEl);
+      document.documentElement.classList.add("call-shell-on");
+    }
+    shellEl.src = href;
+    if (!st.minimized && !st.ended) minimize();
+  }
+  function onShellLoad() {
+    let w;
+    try { w = shellEl.contentWindow; document.title = w.document.title || document.title; } catch { return; }
+    // The call is over: the frame's next page change loads the real page.
+    const handoff = (href) => { const u = sameOriginUrl(href); if (!u) return false; location.href = u.href; return true; };
+    if (w.navigation) {
+      w.navigation.addEventListener("navigate", (e) => {
+        if (callLive() || !e.cancelable || e.hashChange || e.formData || e.downloadRequest != null || e.destination.sameDocument || e.navigationType === "reload") return;
+        if (sameOriginUrl(e.destination.url)) { e.preventDefault(); handoff(e.destination.url); }
+      });
+    } else {
+      w.document.addEventListener("click", (e) => {
+        if (callLive()) return;
+        const a = e.target.closest?.("a[href]");
+        if (!a || (a.target && a.target !== "_self") || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        if (sameOriginUrl(a.href) && !a.getAttribute("href").startsWith("#")) { e.preventDefault(); handoff(a.href); }
+      }, true);
+    }
+  }
+  // Intercept page changes on this (top) page while a call is live.
+  if (window.navigation) {
+    window.navigation.addEventListener("navigate", (e) => {
+      if (!callLive() || !e.cancelable || e.hashChange || e.formData || e.downloadRequest != null || e.destination.sameDocument || e.navigationType === "reload") return;
+      const u = sameOriginUrl(e.destination.url);
+      if (!u) return;
+      e.preventDefault();
+      openShell(u.href);
+    });
+  } else {
+    // Browsers without the Navigation API: link taps (the menu, the app's
+    // Inbox / Logs / Calendar switch, contact links).
+    document.addEventListener("click", (e) => {
+      if (!callLive() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest?.("a[href]");
+      if (!a || (a.target && a.target !== "_self") || a.getAttribute("href").startsWith("#")) return;
+      const u = sameOriginUrl(a.href);
+      if (!u) return;
+      e.preventDefault();
+      openShell(u.href);
+    }, true);
+  }
+  // Code that sends the user somewhere (push taps, "open thread") goes
+  // through here so it lands in the shell while it's open.
+  function go(href) {
+    if (shellEl || callLive()) { const u = sameOriginUrl(href); if (u) { openShell(u.href); return; } }
+    location.href = href;
   }
 
   async function callFromCrm({ contactId, phone, name, speaker }) {
     if (activeCall) { expand(); return; }
-    Object.assign(st, { name: name || "", phone, speaker: !!speaker, muted: false, startedAt: 0, minimized: false, ended: false, statusText: "Connecting…", endText: "" });
+    Object.assign(st, { name: name || "", phone, speaker: !!speaker, muted: false, startedAt: 0, minimized: false, ended: false, everRang: false, statusText: "Connecting…", endText: "" });
     screenEl?.remove(); bubbleEl?.remove(); screenEl = null; bubbleEl = null;
     buildScreen(); render();
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -262,10 +399,19 @@ window.CallPopup = (function () {
       }
       const call = await device.connect({ params: { To: phone, ContactId: contactId || "", FromUserId: c.myIdentity || "" } });
       activeCall = call;
-      call.on("ringing", () => { st.statusText = "Ringing…"; applyRoute(); render(); });
+      call.on("ringing", (hasEarlyMedia) => {
+        st.statusText = "Ringing…"; st.everRang = true; applyRoute(); render();
+        startAnsweredWatch(call);
+        // Carrier ringback comes through the call itself when there's early
+        // media; without it the line is silent, so play our own.
+        if (!hasEarlyMedia) startRingback();
+      });
+      // Media is up, but on answerOnBridge calls that's still the ringing
+      // stage -- the timer starts on Twilio's "answered" (markAnswered). Ring
+      // tone here too: Alexis heard nothing on early-media calls either.
       call.on("accept", () => {
-        st.startedAt = Date.now(); applyRoute(); setTimeout(applyRoute, 800); render();
-        clearInterval(clockTimer); clockTimer = setInterval(render, 1000);
+        applyRoute(); setTimeout(applyRoute, 800);
+        if (!st.startedAt) { st.statusText = "Ringing…"; st.everRang = true; startAnsweredWatch(call); startRingback(); render(); }
       });
       call.on("disconnect", () => finish("Call ended"));
       call.on("cancel", () => finish("Call ended"));
@@ -278,5 +424,5 @@ window.CallPopup = (function () {
     }
   }
 
-  return { open, expand, isInCall: () => !!activeCall };
+  return { open, expand, closePopup, go, isInCall: () => callLive(), shellOpen: () => !!shellEl };
 })();

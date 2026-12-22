@@ -140,6 +140,29 @@ setInterval(() => {
   }
 }, 5000).unref();
 
+// Main-thread stall detector (2026-12-22, Alexis: the app froze ~35s while
+// she searched the Inbox). The watchdog above can't see a stall caused by a
+// request that blocks the thread and then finishes -- by the time it runs
+// again the culprit is gone. This notices the thread was blocked (a 250ms
+// timer that fired late) and, a second later, names every request that had
+// already started when the block began: requests that arrive DURING a block
+// aren't even read until it ends, so the culprit is in that list.
+const _recentDone = [];
+let _loopLast = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const lag = now - _loopLast - 250;
+  const stallStart = _loopLast;
+  _loopLast = now;
+  if (lag < 2000) return;
+  setTimeout(() => {
+    const fmt = (r, still) => `#${r.id} ${r.method} ${String(r.url).slice(0, 120)} (${still ? "still running" : ((r.endedAt - r.startedAt) / 1000).toFixed(1) + "s"})`;
+    const done = _recentDone.filter(r => r.startedAt <= stallStart && r.endedAt >= stallStart).map(r => fmt(r, false));
+    const running = [..._inFlightRequests].filter(([, r]) => r.startedAt <= stallStart && r.url !== "/api/inbox/events").map(([id, r]) => fmt({ id, ...r }, true));
+    console.error(`[loop-stall] main thread blocked ${(lag / 1000).toFixed(1)}s; requests started before it: ${[...done, ...running].join(" | ") || "none (timer/background work)"}`);
+  }, 1000);
+}, 250).unref();
+
 // Warms what a fresh container otherwise pays for on the FIRST real
 // request instead of at boot: crm_contacts.json (~190MB -- readJson's own
 // mtime-cache means this is a genuine no-op on every later call, but the
@@ -226,8 +249,15 @@ createServer(async (req, res) => {
   // before that point every time, so `railway logs` shows the last request
   // that started right before a freeze, even when nothing else can log.
   console.log(`[req-start] #${reqId} ${req.method} ${req.url}`);
-  res.on("finish", () => _inFlightRequests.delete(reqId));
-  res.on("close", () => _inFlightRequests.delete(reqId));
+  const _done = () => {
+    const info = _inFlightRequests.get(reqId);
+    if (!info) return;
+    _inFlightRequests.delete(reqId);
+    _recentDone.push({ id: reqId, ...info, endedAt: Date.now() });
+    if (_recentDone.length > 200) _recentDone.splice(0, _recentDone.length - 200);
+  };
+  res.on("finish", _done);
+  res.on("close", _done);
 
   // Products deleted 2026-12-18 (Lee): their old CRM links go to the live product.
   const gone = url.pathname.match(/^\/(strength-protocol|handstand-anchorage)(\/|$)/);

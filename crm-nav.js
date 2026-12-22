@@ -1,11 +1,16 @@
 // Open a contact's Inbox thread. During a live CRM call (call-popup.js) a page
 // load would hang the call up, so on the Inbox page it opens in place instead.
+// Elsewhere during a call it opens in call-popup.js's call shell (the call
+// keeps going in the bubble wherever you go).
 function openContactKeepingCall(id) {
-  if (window.CallPopup?.isInCall?.() && location.pathname === "/inbox.html" && window.openInboxContact) {
+  const target = id ? "/inbox.html?contact=" + encodeURIComponent(id) : "/inbox.html";
+  const CP = window.CallPopup, inFrame = window.top !== window;
+  if (CP?.isInCall?.() && location.pathname === "/inbox.html" && window.openInboxContact && (inFrame || !CP.shellOpen?.())) {
     window.openInboxContact(id);
     return;
   }
-  location.href = id ? "/inbox.html?contact=" + encodeURIComponent(id) : "/inbox.html";
+  if (!inFrame && CP?.go) { CP.go(target); return; }
+  location.href = target;
 }
 // PRA Inbox Android app = a Capacitor shell around /inbox.html whose
 // WebView user agent carries "PRAInboxApp" (capacitor.config.json's
@@ -604,6 +609,9 @@ if (window.crmAppMode) (function () {
     document.body.appendChild(bell);
     const P = plugin();
     if (!P) return;
+    // A page inside the call shell's frame (call-popup.js): the page under it
+    // already listens; a second set would handle every tap twice.
+    if (window.top !== window) return;
     P.addListener("registration", async t => {
       const ok = await saveToken(t.value);
       if (window._praInboxAnnounce) { window._praInboxAnnounce = false; window.showToast?.(ok ? "Text notifications on" : "Could not turn on notifications", !ok); }

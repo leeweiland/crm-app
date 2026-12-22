@@ -62,6 +62,10 @@ export function createSyncQuery(connectionString) {
       while ((msg = receiveMessageOnPort(port1))) {
         const m = msg.message;
         if (m.id !== id) continue; // late answer to a query that already timed out
+        // Every ms here blocks this whole thread (the main thread serves every
+        // page), so name the slow ones.
+        const took = Date.now() - (deadline - QUERY_TIMEOUT_MS);
+        if (took > 1500) console.warn(`[pg-sync-slow] ${took}ms ${String(sql).replace(/\s+/g, " ").slice(0, 200)}`);
         if (!m.ok) throw new Error(m.error);
         return m.rows;
       }

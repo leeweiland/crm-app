@@ -39,6 +39,7 @@ function voiceConfigured() {
   const t = getTwilioSettings();
   return !!(t.accountSid && t.authToken && t.apiKeySid && t.apiKeySecret && t.twimlAppSid);
 }
+const answeredCalls = new Map(); // browser-leg CallSid -> ms the dialed leg was answered
 function getTwilioClient() {
   const t = getTwilioSettings();
   return twilio(t.accountSid, t.authToken);
@@ -283,7 +284,28 @@ export async function handleCallsRequest(req, res, url) {
     const base = getPublicBaseUrl();
     const action = `${base}/api/webhooks/twilio/call-ended?mode=crm&record=1&contactId=${encodeURIComponent(contactId)}&fromUserId=${encodeURIComponent(fromUserId)}`;
     const recordingStatusCallback = `${base}/api/webhooks/twilio/call-recording`;
-    return twimlResponse(res, `<Dial callerId="${xmlEscape(t.fromNumber)}" answerOnBridge="true" record="record-from-answer" recordingStatusCallback="${xmlEscape(recordingStatusCallback)}" recordingStatusCallbackEvent="completed" action="${xmlEscape(action)}"><Number>${xmlEscape(to)}</Number></Dial>`);
+    // statusCallback "answered" on the <Number>: the moment the lead (or their
+    // voicemail) really picks up. The Voice SDK's own "accept" fires on early
+    // media while it's still ringing (Alexis 2026-12-22: the call screen said
+    // answered and counted up through 27s of silent ringing).
+    const answeredCb = `${base}/api/webhooks/twilio/dial-answered`;
+    return twimlResponse(res, `<Dial callerId="${xmlEscape(t.fromNumber)}" answerOnBridge="true" record="record-from-answer" recordingStatusCallback="${xmlEscape(recordingStatusCallback)}" recordingStatusCallbackEvent="completed" action="${xmlEscape(action)}"><Number statusCallbackEvent="answered" statusCallback="${xmlEscape(answeredCb)}" statusCallbackMethod="POST">${xmlEscape(to)}</Number></Dial>`);
+  }
+
+  // The dialed leg was answered -- remembered (in memory, an hour) under the
+  // browser leg's CallSid, which is what call-popup.js knows and asks about.
+  if (p === "/api/webhooks/twilio/dial-answered" && req.method === "POST") {
+    const form = await readFormBody(req);
+    if (form.ParentCallSid) {
+      answeredCalls.set(form.ParentCallSid, Date.now());
+      for (const [sid, at] of answeredCalls) if (Date.now() - at > 3600e3) answeredCalls.delete(sid);
+    }
+    res.writeHead(204); res.end(); return true;
+  }
+  if (p === "/api/calls/answered" && req.method === "GET") {
+    if (!getSessionUser(req)) return sendJson(res, 401, { error: "Not logged in" });
+    const at = answeredCalls.get(url.searchParams.get("sid") || "");
+    return sendJson(res, 200, { answered: !!at, at: at || null });
   }
 
   // Fires once the <Dial> to the contact (either mode) finishes, however it
