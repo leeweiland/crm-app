@@ -11,7 +11,7 @@
   window.__praStickyHeads = true;
   const css = document.createElement('style');
   css.textContent = `
-  .psh-float { position: fixed; z-index: 60; overflow: hidden; pointer-events: auto; display: none; box-shadow: 0 6px 12px -6px rgba(0,0,0,.6); }
+  .psh-float { position: fixed; margin: 0; border: 0; z-index: 60; overflow: hidden; pointer-events: auto; display: none; box-shadow: 0 6px 12px -6px rgba(0,0,0,.6); }
   .psh-float table { margin: 0 !important; table-layout: fixed; border-collapse: collapse; }
   .psh-float th { box-sizing: border-box; }
   .psh-float .col-resize-handle, .psh-float [class*="resize"] { display: none !important; }`;
@@ -35,14 +35,16 @@
   // Where the copy pins: the top of the box the table scrolls in, or under any page chrome pinned at the top.
   function pinTop(t) {
     for (let n = t.parentElement; n && n !== document.body; n = n.parentElement) {
-      if (isScroller(n, 'y')) { const r = n.getBoundingClientRect(); return { top: r.top + n.clientTop, bottom: r.bottom }; }
+      // On the box's own top edge (over its border, which the copy draws itself): just inside it,
+      // a sliver of rows showed above the copy at 150% screen scaling (Lee, 2026-12-22).
+      if (isScroller(n, 'y')) { const r = n.getBoundingClientRect(), s = getComputedStyle(n); return { top: r.top, bottom: r.bottom, edge: n.clientTop ? `${n.clientTop}px solid ${s.borderTopColor}` : '', rl: s.borderTopLeftRadius, rr: s.borderTopRightRadius }; }
     }
     let top = 0;
     document.querySelectorAll('.mobile-sticky-header, .lg-sticky').forEach(h => {
       const s = getComputedStyle(h); if (s.position !== 'sticky' && s.position !== 'fixed') return;
       const r = h.getBoundingClientRect(); if (r.height && r.top <= 1 && r.bottom > top && !h.contains(t)) top = r.bottom;
     });
-    return { top, bottom: window.innerHeight };
+    return { top, bottom: window.innerHeight, edge: '' };
   }
   // Sideways clip: the box that scrolls the table left/right.
   function clipOf(t) {
@@ -110,7 +112,7 @@
       const f = floatFor(t);
       if (f.html !== head.innerHTML || f.w !== t.offsetWidth) build(t, f);
       const clip = clipOf(t);
-      Object.assign(f.box.style, { display: 'block', top: pin.top + 'px', left: clip.l + 'px', width: Math.max(0, clip.r - clip.l) + 'px', height: hr.height + 'px' });
+      Object.assign(f.box.style, { display: 'block', top: pin.top + 'px', left: clip.l + 'px', width: Math.max(0, clip.r - clip.l) + 'px', height: hr.height + 'px', borderTop: pin.edge, boxSizing: 'content-box', borderTopLeftRadius: pin.rl || '', borderTopRightRadius: pin.rr || '' });
       f.inner.style.left = (tr.left - clip.l) + 'px';
       // A frozen column sits where its real header sits; its unfrozen spot is the widths before it.
       for (const [c, th, before] of f.frozen) { const home = before.reduce((x, h) => x + h.getBoundingClientRect().width, 0); c.style.background = f.box.style.background; c.style.transform = `translateX(${th.getBoundingClientRect().left - tr.left - home}px)`; }
