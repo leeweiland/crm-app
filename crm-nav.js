@@ -44,6 +44,11 @@ if (!document.getElementById('pra-refund-banner-js')) {
   const s = document.createElement('script'); s.id = 'pra-refund-banner-js'; s.src = '/refund-banner.js?v=2';
   (document.head || document.documentElement).appendChild(s);
 }
+// Every table's header row (sort bar) stays on screen while its rows scroll.
+if (!document.getElementById('pra-sticky-heads-js')) {
+  const s = document.createElement('script'); s.id = 'pra-sticky-heads-js'; s.src = '/sticky-heads.js?v=1';
+  (document.head || document.documentElement).appendChild(s);
+}
 // Status history panel (clock button next to a contact's status dropdown).
 if (!document.getElementById('pra-status-history-js')) {
   const s = document.createElement('script'); s.id = 'pra-status-history-js'; s.src = '/status-history.js?v=1';
