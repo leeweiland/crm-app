@@ -14,7 +14,7 @@ window.BlockEditor = (function () {
   }
   const studentPages = () => window.PRA_STUDENT_PAGES || [];
   const escAttr = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const studentPagesDatalist = () => `<datalist id="beStudentPagesList">${studentPages().map(p => `<option value="${escAttr(p.url)}" label="${escAttr(p.label)}"></option>`).join('')}</datalist>`;
+  const studentPagesDatalist = () => `<datalist id="beStudentPagesList">${studentPages().filter(p => !p.links).map(p => `<option value="${escAttr(p.url)}" label="${escAttr(p.label)}"></option>`).join('')}</datalist>`;
 
   // Mirrors block_editor_shared.js's DEFAULT_THEME by hand (this file can't
   // import that server module) -- keeps a theme-less email rendering
@@ -1396,11 +1396,12 @@ window.BlockEditor = (function () {
         alert('Click into a text block first (select the words to link, or put the cursor where the link goes).');
         return;
       }
-      if (!range.collapsed) { linkUrlInput.value = p.url; commitLink('url'); return; }
+      if (!range.collapsed && !p.links) { linkUrlInput.value = p.url; commitLink('url'); return; }
       bodyEl.focus();
       const sel = window.getSelection();
       sel.removeAllRanges(); sel.addRange(range);
-      document.execCommand('insertHTML', false, `<a href="${escAttr(p.url)}">${escHtml(p.label)}</a>&nbsp;`);
+      // An entry with several links (PRA App – Apple + Android) puts each one in, one per line.
+      document.execCommand('insertHTML', false, p.links ? p.links.map(l => `${escHtml(l.label)}: <a href="${escAttr(l.url)}">${escHtml(l.url)}</a>`).join('<br>') + '<br>' : `<a href="${escAttr(p.url)}">${escHtml(p.label)}</a>&nbsp;`);
       syncSelectedText();
       syncToolbarFromSelection();
     }
