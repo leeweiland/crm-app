@@ -11,6 +11,9 @@ import { logMessage } from "./message_log.js";
 // matching would false-positive on something like "please don't stop
 // texting me".
 export function isStopKeyword(text, keywords) {
+  // Lee (2026-12-23): "STOP" in all caps anywhere in the text opts them out
+  // too -- Bruce's "STOP. PLEASE, NO MORE TEXTS..." didn't, and kept getting texts.
+  if (/\bSTOP\b/.test(String(text || ""))) return true;
   const cleaned = String(text || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
   if (!cleaned) return false;
   return keywords.some(k => cleaned === String(k).trim().toUpperCase().replace(/[^A-Z]/g, ""));
