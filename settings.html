@@ -180,6 +180,7 @@
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="stopKeywordsEnabled"/> Auto-detect SMS stop keywords</label>
           <div class="pra-muted optout-desc">When a reply's ENTIRE text is one of these words (not just mentioned in a sentence), SMS is opted out for that contact. Their pipeline status (ENROLLED, BOOKED, etc.) is never touched by this — someone can still very much be an active student and just want texts to stop. A stop keyword only ever opts out SMS — it never affects email.</div>
           <div class="field"><label class="pra-label">Keywords (comma-separated)</label><input class="pra-input" id="stopKeywordsList" placeholder="stop, stopall, unsubscribe, cancel, end, quit"/></div>
+          <div class="field"><label class="pra-label">Anywhere in the text (comma-separated, capitals as typed)</label><input class="pra-input" id="stopContainsList" placeholder="STOP"/><div class="pra-muted" style="font-size:.78rem;margin-top:4px">Opts out SMS when one of these words appears anywhere in a reply, with the same capitals. STOP catches "STOP. PLEASE, NO MORE TEXTS" but not "don't stop".</div></div>
         </div>
 
         <div class="pra-panel optout-card" id="optoutBlacklist">
@@ -1023,6 +1024,7 @@ async function loadComplianceSettings() {
   const c = await r.json();
   document.getElementById('stopKeywordsEnabled').checked = !!c.stopKeywordsEnabled;
   document.getElementById('stopKeywordsList').value = (c.stopKeywords || []).join(', ');
+  document.getElementById('stopContainsList').value = (c.stopContainsKeywords || []).join(', ');
   document.getElementById('blacklistAutoOptOut').checked = !!c.blacklistAutoOptOut;
   document.getElementById('triggerKeywordsEnabled').checked = !!c.triggerKeywordsEnabled;
   document.getElementById('triggerKeywordsList').value = (c.triggerKeywords || []).join(', ');
@@ -1038,7 +1040,7 @@ async function loadComplianceSettings() {
 // another card, and each card shows its own Saved/error line.
 const splitKeywords = id => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
 const OPTOUT_CARDS = {
-  optoutStop: () => ({ stopKeywordsEnabled: document.getElementById('stopKeywordsEnabled').checked, stopKeywords: splitKeywords('stopKeywordsList') }),
+  optoutStop: () => ({ stopKeywordsEnabled: document.getElementById('stopKeywordsEnabled').checked, stopKeywords: splitKeywords('stopKeywordsList'), stopContainsKeywords: splitKeywords('stopContainsList') }),
   optoutBlacklist: () => ({ blacklistAutoOptOut: document.getElementById('blacklistAutoOptOut').checked }),
   optoutSheet: () => ({ blacklistSheetUrl: document.getElementById('blacklistSheetUrl').value.trim() }),
   optoutTriggers: () => ({ triggerKeywordsEnabled: document.getElementById('triggerKeywordsEnabled').checked, triggerKeywords: splitKeywords('triggerKeywordsList') }),

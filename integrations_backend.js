@@ -189,6 +189,8 @@ export function getComplianceSettings() {
   return {
     stopKeywordsEnabled: c.stopKeywordsEnabled !== false,
     stopKeywords: Array.isArray(c.stopKeywords) && c.stopKeywords.length ? c.stopKeywords : DEFAULT_STOP_KEYWORDS,
+    // Opt out wherever one of these appears in the text, capitals as typed.
+    stopContainsKeywords: Array.isArray(c.stopContainsKeywords) ? c.stopContainsKeywords : [],
     blacklistAutoOptOut: c.blacklistAutoOptOut !== false,
     triggerKeywordsEnabled,
     triggerKeywords,
@@ -362,6 +364,7 @@ export async function handleIntegrationsRequest(req, res, url) {
     if ("stopKeywordsEnabled" in body) all.compliance.stopKeywordsEnabled = !!body.stopKeywordsEnabled;
     if ("blacklistAutoOptOut" in body) all.compliance.blacklistAutoOptOut = !!body.blacklistAutoOptOut;
     if (Array.isArray(body.stopKeywords)) all.compliance.stopKeywords = body.stopKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
+    if (Array.isArray(body.stopContainsKeywords)) all.compliance.stopContainsKeywords = body.stopContainsKeywords.map(k => String(k).trim()).filter(Boolean);
     if ("triggerKeywordsEnabled" in body) all.compliance.triggerKeywordsEnabled = !!body.triggerKeywordsEnabled;
     if (Array.isArray(body.triggerKeywords)) all.compliance.triggerKeywords = body.triggerKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
     // Same flag read from both Settings -> Opt Out and the Reporting page's

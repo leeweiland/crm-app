@@ -10,10 +10,12 @@ import { logMessage } from "./message_log.js";
 // word (case/punctuation-insensitive) to trigger opt-out -- substring
 // matching would false-positive on something like "please don't stop
 // texting me".
-export function isStopKeyword(text, keywords) {
-  // Lee (2026-12-23): "STOP" in all caps anywhere in the text opts them out
-  // too -- Bruce's "STOP. PLEASE, NO MORE TEXTS..." didn't, and kept getting texts.
-  if (/\bSTOP\b/.test(String(text || ""))) return true;
+// containsKeywords (Settings > Opt Out > "Anywhere in the text"): a word
+// that opts out wherever it appears, capitals matched exactly, as a whole
+// word -- "STOP" catches "STOP. PLEASE, NO MORE TEXTS" but not "don't stop".
+export function isStopKeyword(text, keywords, containsKeywords = []) {
+  const raw = String(text || "");
+  if (containsKeywords.some(k => { const w = String(k).trim(); return w && new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(raw); })) return true;
   const cleaned = String(text || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
   if (!cleaned) return false;
   return keywords.some(k => cleaned === String(k).trim().toUpperCase().replace(/[^A-Z]/g, ""));
@@ -65,7 +67,7 @@ export function recheckStopStatus(contactId) {
   const latestInbound = getContactMessages(contactId)
     .filter(m => m.channel === "sms" && m.direction === "inbound")
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
-  if (!latestInbound || !isStopKeyword(latestInbound.body || latestInbound.bodyPreview, settings.stopKeywords)) return false;
+  if (!latestInbound || !isStopKeyword(latestInbound.body || latestInbound.bodyPreview, settings.stopKeywords, settings.stopContainsKeywords)) return false;
 
   const contact = getContactById(contactId);
   if (!contact || contact.smsOptOut) return false;
@@ -293,7 +295,7 @@ export function checkAutoTriggers(contactId) {
     return;
   }
 
-  const isStopTrigger = !!(settings.stopKeywordsEnabled && isStopKeyword(body, settings.stopKeywords));
+  const isStopTrigger = !!(settings.stopKeywordsEnabled && isStopKeyword(body, settings.stopKeywords, settings.stopContainsKeywords));
   if (!isStopTrigger && contact.status !== BLACKLIST_STATUS_LABEL) {
     const meta = getConvoMeta(contactId);
     if (meta?.hidden) setConvoMeta(contactId, { hidden: false });
