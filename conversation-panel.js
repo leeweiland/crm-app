@@ -2458,7 +2458,8 @@
       // attention. This also used to be a blocking network round trip here,
       // adding real latency to every send for a side effect that's gone now.
       if (state.contactId !== contactId) return; // superseded by a later switchContact
-      const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + contactId), fetchClickItems(contactId)]);
+      const clickItems = state.threadItems.filter(i => i.itemType === 'click');
+      const threadRes = await fetch('/api/inbox/contact/' + contactId);
       state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
       if (state.contactId !== contactId) return;
       render();
@@ -3094,7 +3095,8 @@
         const what = kind === 'crm' ? 'FlipSide' : 'Zoom';
         showToast(failed.length ? `${what} ${sent.length ? 'sent by ' + sent.join(' + ') + '; ' : ''}not sent: ${failed.join(', ')}` : `${what} link sent by ${sent.join(' + ')}`, !!failed.length);
         if (!sent.length || state.contactId !== cid) return;
-        const [threadRes, clickItems] = await Promise.all([fetch('/api/inbox/contact/' + cid), fetchClickItems(cid)]);
+        const clickItems = state.threadItems.filter(i => i.itemType === 'click');
+        const threadRes = await fetch('/api/inbox/contact/' + cid);
         state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
         if (state.contactId !== cid) return;
         render();
@@ -3325,12 +3327,14 @@
       const ctrl = loadCtrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 25000);
       const opt = { signal: ctrl.signal };
-      let threadRes, matchRes, clickItems, bookingsRes, threadData;
+      let threadRes, matchRes, bookingsRes, threadData;
+      // Ad/page clicks can take 20s+ (2026-12-23, right after a restart):
+      // never hold the thread for them -- they're merged in when they land.
+      const clicksLater = fetchClickItems(contactId);
       try {
-        [threadRes, matchRes, clickItems, bookingsRes] = await Promise.all([
+        [threadRes, matchRes, bookingsRes] = await Promise.all([
           fetch('/api/inbox/contact/' + contactId + '?lite=1', opt),
           fetch('/api/ai-agents/matches?contactId=' + encodeURIComponent(contactId) + '&status=' + encodeURIComponent(contact?.status || '') + '&programType=' + encodeURIComponent(contact?.programType || ''), opt).catch(() => ({ ok: false })),
-          fetchClickItems(contactId),
           fetch('/api/scheduling/admin/bookings?contactId=' + encodeURIComponent(contactId), opt).catch(() => ({ ok: false })),
         ]);
         if (!threadRes.ok) throw new Error('HTTP ' + threadRes.status);
@@ -3354,7 +3358,12 @@
       // in flight (inbox: clicking a different row before the first one
       // finished loading).
       if (state.contactId !== contactId) return;
-      state.threadItems = [...threadData.items, ...clickItems];
+      state.threadItems = [...threadData.items];
+      clicksLater.then(ci => {
+        if (!ci.length || state.contactId !== contactId || state.threadItems.some(i => i.itemType === 'click')) return;
+        state.threadItems = [...state.threadItems, ...ci];
+        render();
+      });
       state.aiAssistAvailable = matchRes.ok ? await matchRes.json().then(d => d.match).catch(() => false) : false;
       // The public booking calendar's own confirmed, still-upcoming booking
       // -- a separate system from the ad-hoc /api/meetings above (chatScheduleBtn),
