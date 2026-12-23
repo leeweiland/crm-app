@@ -412,6 +412,7 @@ export function syncAllFinancials() {
     }
     const sales = await loadSalesRecords().catch(e => { console.error("[financials] CALLS TRACKING read failed:", e.message); return []; });
     out.matched = await fdb.matchUnmatchedPayments(sales);
+    out.chatLogged = await fdb.logPaymentsToChat().catch(e => { console.error("[financials] chat log failed:", e.message); return 0; });
     return out;
   })().finally(() => { _syncing = null; });
   return _syncing;
@@ -581,6 +582,7 @@ function syncSoon(key, fn, ms = 4000) {
 async function matchAfterInstant() {
   const sales = await loadSalesRecords().catch(() => []);
   await fdb.matchUnmatchedPayments(sales).catch(e => console.error("[financials] match failed:", e.message));
+  await fdb.logPaymentsToChat().catch(e => console.error("[financials] chat log failed:", e.message));
 }
 
 // ── PayPal ──

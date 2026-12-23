@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS payment_sources (
   last_sync_at   timestamptz,
   last_error     text,
   last_count     integer
-);`;
+);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS chat_logged_at timestamptz;`;
 
 let _schema = null;
 export function ensureFinancialsSchema() {
@@ -236,6 +237,45 @@ export async function matchUnmatchedPayments(salesRecords = [], { dryRun = false
     await q(`UPDATE payments SET contact_id = $2, match_method = $3, updated_at = now() WHERE id = $1 AND contact_id IS NULL`, [pid, id, method]);
   }
   return found.size;
+}
+
+// Every money-in payment matched to a contact shows in their chat panel
+// (Lee, 2026-12-23: Jonathan Hanson's $1,034 PayPal split payment pushed to
+// his phone but never showed in the chat). Payments the CRM already logged
+// itself (low-ticket checkouts "Purchased:", Enroll popup "Paid:") are
+// skipped: same contact, same amount, within 2 days. Last 45 days only.
+export async function logPaymentsToChat() {
+  const rows = await q(`SELECT id, provider, occurred_at, amount::float AS amount, currency, description, payer_name, contact_id
+    FROM payments WHERE contact_id IS NOT NULL AND chat_logged_at IS NULL AND kind = 'payment' AND amount > 0 AND NOT excluded
+      AND occurred_at > now() - interval '45 days' AND coalesce(status, '') !~ '^[DV]$' ORDER BY occurred_at LIMIT 300`);
+  if (!rows.length) return 0;
+  const { logMessage } = await import("./message_log.js");
+  const label = { paypal: "PayPal", wise: "Wise", kurv: "Kurv", stripe: "Stripe", bank: "Bank" };
+  const money = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  let logged = 0;
+  for (const p of rows) {
+    const at = new Date(p.occurred_at).getTime();
+    const near = await q(`SELECT subject, body_preview FROM messages WHERE contact_id = $1 AND channel = 'purchase'
+      AND created_at::timestamptz BETWEEN $2 AND $3`, [p.contact_id, new Date(at - 2 * DAY_MS).toISOString(), new Date(at + 2 * DAY_MS).toISOString()]).catch(() => []);
+    const amounts = near.flatMap(m => [...`${m.subject || ""} ${m.body_preview || ""}`.matchAll(/\$\s?([\d,]+(?:\.\d+)?)/g)].map(x => Number(x[1].replace(/,/g, ""))));
+    // The CRM's own low-ticket checkouts log their own "Purchased:" row.
+    const ownCheckout = /^(online foundation|online handstand protocol|gym master session|anchorage master session|powerbatics handstand)/i.test(String(p.description || "").trim());
+    if (!ownCheckout && !amounts.some(a => Math.abs(a - p.amount) < 1)) {
+      const via = label[p.provider] || p.provider || "payment";
+      const cur = p.currency && p.currency !== "USD" ? ` ${p.currency}` : "";
+      try {
+        logMessage({
+          channel: "purchase", direction: "inbound", contactId: p.contact_id, sourceType: "payment", sourceId: p.id,
+          subject: `Paid: ${p.description || "Payment"} $${money(p.amount)}${cur} (${via})`,
+          body: [p.payer_name ? `Paid by ${p.payer_name}` : "", `${via} payment`].filter(Boolean).join("\n"),
+          bodyPreview: `$${money(p.amount)}${cur} via ${via}`, status: "received", createdAt: new Date(at).toISOString(),
+        });
+        logged++;
+      } catch (e) { console.error("[financials] chat log failed:", e.message); continue; }
+    }
+    await q(`UPDATE payments SET chat_logged_at = now() WHERE id = $1`, [p.id]);
+  }
+  return logged;
 }
 
 export async function setPaymentFields(id, { excluded, contactId }) {
