@@ -512,7 +512,7 @@ export async function handleInboxRequest(req, res, url) {
     // "New Event:" ones (the Application tab reads their answers).
     const lite = url.searchParams.get("lite") === "1";
     const messages = await Promise.all(getContactMessages(contactId).filter(m => !isInternalStaffEmail(m)).map(async m => {
-      if (lite && m.channel === "email" && m.direction === "outbound" && !/^New Event:/i.test(m.subject || "")) {
+      if (lite && m.channel === "email" && m.direction === "outbound" && m.sourceType !== "inbox" && !/^New Event:/i.test(m.subject || "")) { // 1:1 sends keep theirs: shown as a bubble under the card
         return { ...m, body: undefined, bodyDeferred: true, itemType: m.channel, at: m.createdAt, done: !!m.inboxDone };
       }
       const body = await resolveEmailBody(m);

@@ -117,6 +117,17 @@
   // the email card so you can read what they said without opening it.
   // Cached per message (DOMParser on every render would be wasteful).
   const _replyTextCache = new Map();
+  // What staff typed in a 1:1 email (chat panel send), without the CRM's
+  // signature block (the margin-top:24px div after the text) or a quote.
+  function sentEmailText(item) {
+    try {
+      const doc = new DOMParser().parseFromString(String(item.body || ''), 'text/html');
+      const box = doc.body.querySelector('div[style*="max-width:650px"]') || doc.body;
+      let sig = [...box.children].find(el => /margin-top:\s*24px/.test(el.getAttribute('style') || ''));
+      while (sig) { const nx = sig.nextElementSibling; sig.remove(); sig = nx; }
+      return extractEmailReplyText({ id: (item.id || item.at) + ':sent', body: box.innerHTML });
+    } catch { return String(item.bodyPreview || '').trim(); }
+  }
   function extractEmailReplyText(item) {
     const key = item.id || item.providerMessageId || item.at;
     if (_replyTextCache.has(key)) return _replyTextCache.get(key);
@@ -173,6 +184,10 @@
       ${item.direction === 'inbound' ? (() => { const reply = extractEmailReplyText(item); return reply ? `
       <div class="bubble-row inbound email-reply-row">
         <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(reply)}</div></div>
+      </div>` : ''; })() : ''}
+      ${item.direction === 'outbound' && item.sourceType === 'inbox' ? (() => { const sent = item.body ? sentEmailText(item) : String(item.bodyPreview || '').trim(); return sent ? `
+      <div class="bubble-row outbound email-reply-row">
+        <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(sent)}</div></div>
       </div>` : ''; })() : ''}
     `;
   }
@@ -317,9 +332,11 @@
             ? `<div class="note-bubble-body"><a href="${escapeHtml(recordingLink)}" target="_blank" rel="noopener noreferrer">🎙️ Play recording</a></div>`
             : `<div class="note-bubble-body">${escapeHtml(item.body)}</div>`)
       : '';
+    // Money in (checkouts, Enroll, PayPal/Wise) = green glowing box (Lee, 2026-12-23).
+    const paid = item.channel === 'purchase' && !['refund', 'checkout_unfinished'].includes(item.sourceType);
     return `
       <div class="bubble-row ${item.direction}">
-        <div class="bubble-content note-bubble">
+        <div class="bubble-content note-bubble${paid ? ' note-bubble-paid' : ''}">
           <div class="note-bubble-head"><span>${icon}</span><span class="note-bubble-subject">${escapeHtml(item.subject || '')}</span></div>
           ${bodyHtml}
           <div class="bubble-time">${fmtDate(item.at)}</div>
