@@ -1595,3 +1595,25 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .compose-row textarea#composeBody::placeholder { line-height: 20px; }
 .compose-row.multi-line { align-items: flex-end; }
 .compose-row.multi-line .compose-left-actions, .compose-row.multi-line .compose-send-group { align-self: flex-end; }
+
+/* Reply bar = the student app's composer (Lee 2026-12-24, "same typing bar
+   and icons"): paperclip, the text, camera and mic share one rounded pill,
+   Send is its own round blue button outside it (green when replying). */
+.compose-row { align-items: center; gap: 8px; }
+.compose-pill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 22px; padding: 4px 6px; }
+.compose-row.multi-line .compose-pill { align-items: flex-end; }
+.compose-pill .compose-left-actions { align-self: auto; }
+.compose-row .compose-pill .compose-mini-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; color: #fff; }
+.compose-row .compose-pill .compose-mini-btn svg { width: 19px; height: 19px; overflow: visible; filter: drop-shadow(0 0 3px rgba(255,255,255,.7)); transition: filter .15s; }
+.compose-row .compose-pill .compose-mini-btn:hover { background: transparent; }
+.compose-row .compose-pill .compose-mini-btn:hover svg { filter: drop-shadow(0 0 5px rgba(0,155,255,.9)) drop-shadow(0 0 3px rgba(255,255,255,.9)); }
+.compose-row .compose-pill textarea#composeBody { flex: 1; min-width: 0; border: none; background: transparent; box-shadow: none; border-radius: 0; font-size: 16px; line-height: 21px; height: 35px; min-height: 35px; padding: 7px 4px; }
+.compose-row .compose-pill textarea#composeBody:focus { outline: none; border: none; box-shadow: none; }
+.compose-row .compose-pill textarea#composeBody::placeholder { font-size: 13px; line-height: 21px; }
+.compose-pill .compose-vn-bar { border: none; min-height: 32px; }
+.compose-row .compose-send-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--pra-blue); color: #fff; transition: background .15s, transform .1s; }
+.compose-row .compose-send-btn svg { width: 17px; height: 17px; }
+.compose-row .compose-send-btn:hover { background: #0c8ae0; }
+.compose-row .compose-send-btn:active { transform: scale(.92); }
+.compose-row .compose-send-btn.reply-mode { background: var(--pra-green); color: #06200a; border: none; }
+.compose-row .compose-send-btn.reply-mode:hover { background: #2fe010; }

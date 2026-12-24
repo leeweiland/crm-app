@@ -70,6 +70,7 @@
   // Four-point sparkle -- AI draft buttons next to Send Email/Send SMS.
   const SPARKLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.6 5.4 2.2 7 7.6 7.6-5.4.6-7 2.2-7.6 7.6-.6-5.4-2.2-7-7.6-7.6C9.8 9 11.4 7.4 12 2Z"/><path d="M19 17c.25 1.9.85 2.5 2.75 2.75C19.85 20 19.25 20.6 19 22.5c-.25-1.9-.85-2.5-2.75-2.75C18.15 19.5 18.75 18.9 19 17Z"/></svg>';
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/></svg>';
+  const COMPOSE_SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" width="17" height="17"><path d="M3.4 20.4l17.45-8.4a.6.6 0 0 0 0-1.08L3.4 2.52a.6.6 0 0 0-.85.66l2.17 7.02a.6.6 0 0 0 .49.42l8.9 1.3-8.9 1.3a.6.6 0 0 0-.49.42l-2.17 7.1a.6.6 0 0 0 .85.66z" fill="currentColor"/></svg>';
   const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 12 20 4l-4.5 16-3.5-6.5L4 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m12 13.5 3.5-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const PAPERCLIP_ICON = '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CALENDAR_ICON = '<svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -2573,7 +2574,7 @@
         clearInterval(elapsedTimer);
         state.sendInFlight = false;
       }
-      btn.disabled = false; btn.innerHTML = SEND_ICON;
+      btn.disabled = false; btn.innerHTML = COMPOSE_SEND_ICON;
       if (networkError || !r.ok) { showToast(d?.error || networkError?.message || 'Send failed', true); return; }
       config.onMessageSent?.(contactId, { channel: state.composeChannel, body: body || (mediaUrl ? 'Picture' : ''), subject });
       // No "Sent" success toast here -- the message immediately appearing in
@@ -2795,6 +2796,7 @@
             ${state.composeChannel === 'email' ? `<div class="compose-subject-row"><input class="pra-input" id="composeSubject" placeholder="Subject"/><button type="button" class="pra-btn pra-btn-outline compose-mini-btn emb-subject-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Email Builder</button></div>` : ''}
             ${contactId ? mediaStripHtml(contactId) : ''}
             <div class="compose-row">
+              <div class="compose-pill">
               <div class="compose-left-actions">
                 <div class="chat-panel-task-btn compose-mk-wrap">
                   <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeMkBtn" title="Videos, GIFs, emoji and more">${MK_STICKER_SVG}</button>
@@ -2843,10 +2845,11 @@
               </div>
               <div class="compose-vn-bar" id="composeVnBar"><button type="button" class="vn-trash" id="composeVnTrash" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="vn-dot"></span><span class="vn-time" id="composeVnTime">0:00</span><canvas class="vn-wave" id="composeVnWave"></canvas><span class="vn-label" id="composeVnLabel">Recording…</span></div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
-              <div class="compose-send-group">
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeCameraBtn" title="Pictures or videos"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 8.5a2 2 0 0 1 2-2h2l1.2-1.8a1 1 0 0 1 .8-.4h4a1 1 0 0 1 .8.4L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.4" stroke="#009bff" stroke-width="1.6"/></svg></button>
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'} (hold or right-click to send later)">${SEND_ICON}</button>
+              </div>
+              <div class="compose-send-group">
+                <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'} (hold or right-click to send later)">${COMPOSE_SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
                   <div class="task-panel compose-schedule-panel" id="composeSchedulePanel">
                     <div class="task-panel-list" id="composeSchedulePanelList"></div>
