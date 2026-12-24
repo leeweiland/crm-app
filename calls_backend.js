@@ -146,10 +146,13 @@ export async function summarizeCallTranscript(text, kind = "phone") {
       system: (kind === "video" ? "You summarize recorded video calls between" : "You summarize recorded phone calls between") + " a fitness coaching business (Pacific Rim Athletics -- bodyweight strength/mobility coaching, online and in a gym) and a lead or client, for the sales/coaching staff. Write 3-6 short plain-text lines, each starting with '- ': who they are and their goal, pains/objections, what was offered or agreed (price, program, start date), and the next step with any date/time. Facts from the call only, no filler, no headings, no markdown besides the dashes. The transcript is one mixed track, so speakers aren't labeled -- infer who said what.",
       messages: [{ role: "user", content: `Call transcript:\n${text.slice(0, 60000)}` }],
     }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(150000),
   });
   const d = await r.json().catch(() => ({}));
-  return String((d.content || []).find(c => c.type === "text")?.text || "").trim().slice(0, 2000);
+  const out = String((d.content || []).find(c => c.type === "text")?.text || "").trim().slice(0, 2000);
+  // An API error (billing, overload...) used to give a silent empty summary for days (Dec 2026).
+  if (!out) console.error("[calls_backend] call summary came back empty:", r.status, JSON.stringify(d.error || d.stop_reason || "").slice(0, 300));
+  return out;
 }
 
 // One transcription per recording, shared by the voicemail check (short
