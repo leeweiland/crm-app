@@ -3165,6 +3165,26 @@
           // squeezed above the phone keyboard (Lee, 2026-12-17). It shrinks
           // back when the phone keyboard goes down (mkRefit); a chevron
           // expand stays until the chevron is tapped again.
+
+          // Swipe on the top of the panel (chevron, search box, filter chips): up =
+          // full screen, down = back to keyboard size (Lee 2026-12-24). Taps still
+          // work as taps -- only a clear vertical swipe counts.
+          (() => {
+            const pnl = mkPanel;
+            if (!pnl) return;
+            let sw = null;
+            pnl.addEventListener('touchstart', (e) => {
+              const t = e.touches[0];
+              sw = e.touches.length === 1 && e.target.closest('.mk-expand, .mk-search-wrap, .mk-search, .mk-vfilter, .emoji-tabs') ? { x: t.clientX, y: t.clientY } : null;
+            }, { passive: true });
+            pnl.addEventListener('touchend', (e) => {
+              if (!sw) return;
+              const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+              sw = null;
+              if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+              const want = dy < 0; if (want === mkFull) return; mkFull = want; mkFullAuto = false; mkSearchFull = null; if (!want && document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur(); applyMkFull();
+            }, { passive: true });
+          })();
           mkPanel.addEventListener('focusin', (e) => {
             if (!e.target.matches?.('.mk-search') || !isPhone() || mkFull || !cq('#composeBar.mk-dock')) return;
             mkSearchFull = { base: window.visualViewport ? window.visualViewport.height : window.innerHeight, kbSeen: false };
