@@ -2931,6 +2931,8 @@
       threadEl.scrollTop = threadEl.scrollHeight;
       // Pictures open full screen (pinch zoom); videos load when scrolled to
       // and play muted in the PRA player (crm-media.js + pra-player.js).
+      // Keyboard search boxes get their clear X, the Videos tab its previews (mk-preview.js).
+      if (!document.getElementById('mkPreviewJs')) { const sc = document.createElement('script'); sc.id = 'mkPreviewJs'; sc.src = '/mk-preview.js'; document.head.appendChild(sc); }
       const wireThreadMedia = () => window.CrmMedia && threadEl.isConnected && window.CrmMedia.lazyVideos(threadEl);
       if (window.CrmMedia) wireThreadMedia();
       else if (!document.getElementById('crmMediaJs')) { const sc = document.createElement('script'); sc.id = 'crmMediaJs'; sc.src = '/crm-media.js'; sc.onload = () => { const t = cq('#chatThread'); if (t && window.CrmMedia) window.CrmMedia.lazyVideos(t); }; document.head.appendChild(sc); }
