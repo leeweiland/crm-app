@@ -1633,6 +1633,8 @@
     };
     window.addEventListener('resize', mkRefit);
     if (window.visualViewport) { window.visualViewport.addEventListener('resize', mkRefit); window.visualViewport.addEventListener('scroll', mkRefit); }
+    // Chevron / swipe: same switch, animated (mk-preview.js PRAMkAnimate).
+    function mkAnimFull() { const pnl = cq('#composeMkPanel'), on = mkFull; if (window.PRAMkAnimate && pnl) window.PRAMkAnimate(pnl, (v) => { mkFull = v; applyMkFull(); }, on); else applyMkFull(); }
     function applyMkFull() {
       const panel = cq('#composeMkPanel');
       if (!panel) return;
@@ -3135,7 +3137,7 @@
             if (gif) { sendGifPicked(gif.dataset.full); return; }
             const vid = e.target.closest('.mk-video');
             if (vid) { useVideo(mkVideoItems[Number(vid.dataset.i)]); return; }
-            if (e.target.closest('#composeMkExpand')) { e.stopPropagation(); mkFull = !mkFull; mkFullAuto = false; mkSearchFull = null; applyMkFull(); return; }
+            if (e.target.closest('#composeMkExpand')) { e.stopPropagation(); mkFull = !mkFull; mkFullAuto = false; mkSearchFull = null; mkAnimFull(); return; }
             const edit = e.target.closest('.mk-saved-edit');
             if (edit) { e.stopPropagation(); const t = mkSavedItems[Number(edit.dataset.edit)]; if (t) openSavedForm(t); return; }
             const del = e.target.closest('.mk-saved-del');
@@ -3182,7 +3184,7 @@
               const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
               sw = null;
               if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
-              const want = dy < 0; if (want === mkFull) return; mkFull = want; mkFullAuto = false; mkSearchFull = null; if (!want && document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur(); applyMkFull();
+              const want = dy < 0; if (want === mkFull) return; mkFull = want; mkFullAuto = false; mkSearchFull = null; if (!want && document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur(); mkAnimFull();
             }, { passive: true });
           })();
           mkPanel.addEventListener('focusin', (e) => {

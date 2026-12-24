@@ -171,3 +171,35 @@
   };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
+
+// Expand / shrink animation for the composer keyboard panel (Lee 2026-12-24:
+// "animate the swipe for expand retract"): the panel grows up out of the
+// keyboard area to full screen, and closes back down into it. Measures both
+// sizes and animates the difference with a clip, so it fits both apps.
+//   PRAMkAnimate(panelEl, (on) => { mkFull = on; applyMkFull(); }, wantFull)
+(function () {
+  if (window.PRAMkAnimate) return;
+  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  window.PRAMkAnimate = function (panel, set, on) {
+    if (!panel || !panel.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { set(on); return; }
+    try { panel._mkAnim && panel._mkAnim.cancel(); } catch {}
+    const a = panel.getBoundingClientRect();
+    set(on);
+    const b = panel.getBoundingClientRect();
+    if (!a.height || !b.height) return;
+    if (on) {
+      const top = a.top - b.top, bottom = Math.max(0, b.bottom - a.bottom);
+      if (top < 4) return;
+      panel._mkAnim = panel.animate([{ clipPath: `inset(${top}px 0 ${bottom}px 0 round 14px)` }, { clipPath: 'inset(0px 0 0px 0 round 0px)' }], { duration: 260, easing: ease });
+    } else {
+      // Show the full panel closing down to the small one's top, then switch.
+      const top = b.top - a.top, bottom = Math.max(0, a.bottom - b.bottom);
+      if (top < 4) return;
+      set(true);
+      const anim = panel._mkAnim = panel.animate([{ clipPath: 'inset(0px 0 0px 0 round 0px)' }, { clipPath: `inset(${top}px 0 ${bottom}px 0 round 14px)` }], { duration: 230, easing: ease });
+      let done = false;
+      const fin = () => { if (done) return; done = true; set(false); };
+      anim.onfinish = fin; anim.oncancel = fin;
+    }
+  };
+})();
