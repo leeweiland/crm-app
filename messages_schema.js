@@ -102,3 +102,45 @@ INSERT INTO message_daily_stats (day, channel, direction, source_type, status, n
 SELECT day, coalesce(channel, ''), coalesce(direction, ''), coalesce(source_type, ''), coalesce(status, ''), count(*)
   FROM messages WHERE day IS NOT NULL AND NOT is_test
  GROUP BY 1, 2, 3, 4, 5;`;
+
+// Inbox message search (Lee, 2026-12-24: "if I wrote 'rice and beans' I want
+// to see who I sent that message to, or incoming as well"). A small side
+// table holding only the person-to-person messages -- everything they sent
+// in by text or email (Close history included), plus 1:1 sends (Inbox,
+// Gmail, AI agents) -- never the 18M campaign / automation / sequence /
+// imported-activity rows. A trigram index makes "contains" searches
+// index lookups. Kept in step with `messages` by a trigger; history copied
+// in by backchannel/message_search_backfill.mjs.
+export const MESSAGE_SEARCH_TYPES = ["inbox", "gmail_sent", "ai_active", "ai_coverage", "ai_agent", "manual"];
+export const MESSAGE_SEARCH_SQL = `
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE TABLE IF NOT EXISTS message_search (
+  id          text PRIMARY KEY,
+  contact_id  text,
+  channel     text,
+  direction   text,
+  source_type text,
+  created_at  text,
+  from_addr   text,
+  to_addr     text,
+  subject     text,
+  body        text
+);
+CREATE INDEX IF NOT EXISTS message_search_body_trgm ON message_search USING gin (body gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS message_search_created ON message_search (created_at DESC);
+CREATE OR REPLACE FUNCTION message_search_text(b text) RETURNS text AS $$
+  SELECT left(regexp_replace(regexp_replace(coalesce(b, ''), '<(style|script)[^>]*>.*?</\\1>|<[^>]+>', ' ', 'gi'), '(&nbsp;|\\s)+', ' ', 'g'), 4000)
+$$ LANGUAGE sql IMMUTABLE;
+CREATE OR REPLACE FUNCTION message_search_sync() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN DELETE FROM message_search WHERE id = OLD.id; RETURN NULL; END IF;
+  IF NEW.channel IN ('sms', 'email') AND (NEW.direction = 'inbound' OR NEW.source_type IN ('inbox', 'gmail_sent', 'ai_active', 'ai_coverage', 'ai_agent', 'manual')) THEN
+    INSERT INTO message_search (id, contact_id, channel, direction, source_type, created_at, from_addr, to_addr, subject, body)
+    VALUES (NEW.id, NEW.contact_id, NEW.channel, NEW.direction, NEW.source_type, NEW.created_at, NEW.from_addr, NEW.to_addr, NEW.subject, message_search_text(NEW.body))
+    ON CONFLICT (id) DO UPDATE SET contact_id = EXCLUDED.contact_id, body = EXCLUDED.body, subject = EXCLUDED.subject;
+  END IF;
+  RETURN NULL;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS message_search_sync ON messages;
+CREATE TRIGGER message_search_sync AFTER INSERT OR UPDATE OF body, contact_id OR DELETE ON messages
+  FOR EACH ROW EXECUTE FUNCTION message_search_sync();`;

@@ -1,3 +1,4 @@
+import { noteConversation } from "./reply_pause.js";
 import { randomUUID } from "crypto";
 import twilio from "twilio";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
@@ -91,11 +92,17 @@ function findContactByPhone(phone) { return findContactByPhoneDigits(phone); }
 // Shared send primitive, same shape/convention as email_backend.js's
 // sendEmail() -- imported directly by workflows_backend.js and (later)
 // automations_backend.js's future SMS step, not called over HTTP.
-export async function sendSms({ to, body, contactId, sourceType, sourceId, mediaUrl }) {
+export async function sendSms({ to, body, contactId, sourceType, sourceId, mediaUrl, mediaUrls, shownMedia }) {
   // A picture uploaded to this CRM (paperclip / flow + sequence picture
   // pickers, mms-media.js) is stored as a root-relative /uploads/... path;
   // Twilio has to fetch it, so it needs this app's public origin.
-  if (mediaUrl && mediaUrl.startsWith("/")) mediaUrl = getPublicBaseUrl() + mediaUrl;
+  const abs = (u) => u && u.startsWith("/") ? getPublicBaseUrl() + u : u;
+  if (mediaUrl) mediaUrl = abs(mediaUrl);
+  // mediaUrls: several pictures in one MMS (the chat panel's multi-attach,
+  // Twilio takes up to 10). shownMedia: everything staged, videos included
+  // (those go as links in the text), kept on the row so the thread shows them.
+  const twilioMedia = (Array.isArray(mediaUrls) && mediaUrls.length ? mediaUrls.map(abs).slice(0, 10) : mediaUrl ? [mediaUrl] : []);
+  if (!mediaUrl && twilioMedia.length) mediaUrl = twilioMedia[0];
   const contact = contactId ? getContact(contactId) : null;
   if (contact?.smsOptOut) return { ok: false, reason: "opted_out" };
 
@@ -131,6 +138,7 @@ export async function sendSms({ to, body, contactId, sourceType, sourceId, media
     // equally to this compose panel's GIF picker and the AI agent's own
     // [[GIF: url]] marker (ai_active_backend.js's sendViaChannel).
     ...(mediaUrl ? { mediaUrl } : {}),
+    ...(Array.isArray(shownMedia) && shownMedia.length ? { extra: { mediaUrls: shownMedia.map(abs) } } : twilioMedia.length > 1 ? { extra: { mediaUrls: twilioMedia } } : {}),
   };
 
   if (!client) { logMessage({ ...baseRow, status: "failed", failReason: "twilio_not_configured" }); return { ok: false, reason: "twilio_not_configured" }; }
@@ -157,7 +165,7 @@ export async function sendSms({ to, body, contactId, sourceType, sourceId, media
       // Optional MMS attachment (e.g. an AI agent's [[GIF: <url>]] marker --
       // see ai_active_backend.js's sendViaChannel). Twilio's SDK wants an
       // array even for a single media item.
-      ...(mediaUrl ? { mediaUrl: [mediaUrl] } : {}),
+      ...(twilioMedia.length ? { mediaUrl: twilioMedia } : {}),
     });
     // Twilio's SDK (unlike AWS's) doesn't auto-retry or expose an attempt
     // count -- duration alone is still the thing that matters for the same
@@ -203,6 +211,7 @@ export function processTwilioInboundMessage(from, body) {
     // ai_agents_backend.js's maybeGenerateAiAssistDraft.
     logMessage({ channel: "sms", direction: "inbound", contactId: contact.id, sourceType: "inbound", sourceId: null, to: twilioSettings.fromNumber || null, from, body, bodyPreview: body.slice(0, 140), status: "received" });
     checkConversionGoal("incoming_sms", contact.id);
+    noteConversation(contact.id, "inbound_sms"); // holds their automations + sequences (reply_pause.js)
     recheckStopStatus(contact.id);
     handleSmsReply(contact.id).catch(e => console.error("[workflows] reply branch failed", e.message)); // after STOP handling, so an opt-out gets nothing
     checkAutoTriggers(contact.id);

@@ -18,6 +18,7 @@ import { maybeSnapshotVersion, listVersions, getVersion } from "./versions_share
 import { getEmailTheme } from "./integrations_backend.js";
 import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 import { getMessagesForSource } from "./message_log.js";
+import { replyPauseUntil } from "./reply_pause.js";
 import { getMessageByProviderId } from "./messages_db.js";
 import { bestSendHourFor, releaseAtForHour } from "./send_time_db.js";
 import { AC_CAMPAIGN_META_FILE, AC_CAMPAIGN_BODIES_FILE, AC_CAMPAIGN_STATS_FILE, getAcCampaignHtml, acPlainPreview } from "./ac_sync.js";
@@ -294,6 +295,16 @@ async function advanceEnrollment(enrollment, automation) {
     }
 
     if (step.type === "send_email") {
+      // Pause When They Reply (reply_pause.js): they texted/emailed in, so
+      // this email waits on this same step until the pause ends. Booking
+      // reminders, "Get my link" sends and "If they reply" branches never wait.
+      const pausedUntil = enrollment.transient || enrollment.bookingId || enrollment.linkRequestedBy ? null : replyPauseUntil(enrollment.contactId, "automations");
+      if (pausedUntil) {
+        enrollment.waitUntil = pausedUntil;
+        enrollment.replyPausedAt = new Date().toISOString();
+        saveEnrollment(enrollment);
+        return;
+      }
       // Predictive hold: parks the enrollment ON this step with waitUntil set
       // (same mechanism the send-retry below uses). advanceDueEnrollments
       // re-runs a due send_email step rather than skipping it, and

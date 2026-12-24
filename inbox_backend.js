@@ -1,6 +1,8 @@
+import { noteConversation, getReplyPause, clearReplyPause } from "./reply_pause.js";
+import { searchMessageText } from "./message_search.js";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, topKJsonArray, updateJsonArrayRecordsByIds, updateJsonArrayRecordByField, appendJsonRecordFast, USERS_FILE, isAdmin } from "./auth_backend.js";
-import { searchYouTube, contentFilterFromUrl, searchDriveVideos, isPrivateDriveName, DRIVE_SKIP_FOLDERS } from "./content_library.js";
+import { searchYouTube, contentFilterFromUrl, searchDriveVideos, searchWebsite, isPrivateDriveName, DRIVE_SKIP_FOLDERS } from "./content_library.js";
 
 // lee@pacificrimathletics.com Drive (GOOGLE_REFRESH_TOKEN_LW, full drive
 // scope) for the Videos tab's Drive search + share links. Cached to expiry.
@@ -74,7 +76,22 @@ function markConversationDone(contactId) {
 // scheduled-message job (sendDueScheduledMessages) -- identical Gmail/SES/
 // SMS send path either way, so a scheduled message behaves exactly like
 // typing it and hitting Send right now, just later.
-async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sender, quotedHtml, quotedMeta, mediaUrl }) {
+const isVideoUrl = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u || ""));
+const isAudioUrl = (u) => /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(String(u || ""));
+async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sender, quotedHtml, quotedMeta, mediaUrl, mediaUrls }) {
+  // Several pictures/videos at once (chat panel multi-attach, 2026-12-24).
+  const media = (Array.isArray(mediaUrls) && mediaUrls.length ? mediaUrls : mediaUrl ? [mediaUrl] : []).filter(u => typeof u === "string" && u).slice(0, 20);
+  const absUrl = (u) => u.startsWith("/") ? getPublicBaseUrl() + u : u;
+  if (channel === "email" && media.length > 1 || channel === "email" && media.some(isVideoUrl)) {
+    if (!contact.email) return { ok: false, status: 400, reason: "This contact has no email address" };
+    const mediaHtml = media.map(u => isVideoUrl(u)
+      ? `<p><a href="${absUrl(u)}" style="display:inline-block;padding:10px 16px;border-radius:20px;background:#009bff;color:#fff;text-decoration:none;font-weight:bold">&#9654; Watch the video</a></p>`
+      : isAudioUrl(u)
+        ? `<p><a href="${absUrl(u)}" style="display:inline-block;padding:10px 16px;border-radius:20px;background:#009bff;color:#fff;text-decoration:none;font-weight:bold">&#9654; Listen to the voice note</a></p>`
+        : `<div style="margin:8px 0"><img src="${absUrl(u)}" alt="" style="max-width:420px;width:100%;height:auto;border-radius:6px"/></div>`).join("");
+    bodyHtml = (bodyHtml && String(bodyHtml).trim() ? String(bodyHtml) : String(body || "").replace(/\n/g, "<br/>")) + mediaHtml;
+    mediaUrl = undefined;
+  } else if (channel === "email") mediaUrl = media[0];
   if (channel === "email") {
     if (!contact.email) return { ok: false, status: 400, reason: "This contact has no email address" };
     // Same <img> embed ai_active_backend.js's own [[GIF: url]] marker path
@@ -111,10 +128,15 @@ async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sen
     // A picture message (MMS) takes 1,600 chars with emoji, so it goes as typed.
     // A plain text gets look-alike characters made plain and, if it is still
     // over 10 segments, goes as several texts in order (sms_fit.js).
-    const parts = mediaUrl ? [body] : fitSms(body);
+    // Pictures (and a voice note) ride in the MMS itself, up to 10; videos
+    // are too big for carriers, so each goes as a link they tap to watch.
+    const mms = media.filter(u => !isVideoUrl(u)).slice(0, 10);
+    const videoLinks = media.filter(isVideoUrl).map(absUrl);
+    if (videoLinks.length) body = [String(body || "").trim(), ...videoLinks].filter(Boolean).join("\n\n");
+    const parts = mms.length ? [body] : fitSms(body);
     for (let i = 0; i < parts.length; i++) {
       if (i) await new Promise(r => setTimeout(r, 1500)); // keep them arriving in order
-      const result = await sendSms({ to: contact.phone, body: parts[i], contactId: contact.id, sourceType: "inbox", sourceId: sender.id, mediaUrl: i ? undefined : mediaUrl });
+      const result = await sendSms({ to: contact.phone, body: parts[i], contactId: contact.id, sourceType: "inbox", sourceId: sender.id, mediaUrl: i ? undefined : mms[0], mediaUrls: i ? undefined : mms, shownMedia: i || !media.length ? undefined : media });
       if (!result.ok) return { ok: false, status: 502, reason: result.reason || "Send failed" };
     }
     return { ok: true };
@@ -140,7 +162,8 @@ export async function sendDueScheduledMessages() {
       if (!sender) {
         failReason = "Original sender's account no longer exists";
       } else {
-        const result = await sendInboxMessage({ contact, channel: m.channel, subject: m.subject, body: m.body, sender, quotedHtml: m.quotedHtml, quotedMeta: m.quotedMeta, mediaUrl: m.mediaUrl || undefined });
+        const result = await sendInboxMessage({ contact, channel: m.channel, subject: m.subject, body: m.body, sender, quotedHtml: m.quotedHtml, quotedMeta: m.quotedMeta, mediaUrl: m.mediaUrl || undefined, mediaUrls: Array.isArray(m.mediaUrls) ? m.mediaUrls : undefined });
+        if (result.ok) noteConversation(contact.id, "staff_reply");
         if (result.ok) { status = "sent"; markConversationDone(contact.id); }
         else failReason = result.reason;
       }
@@ -232,7 +255,7 @@ async function resolveEmailBody(m) {
 // rather than a live call feed.
 export async function handleInboxRequest(req, res, url) {
   const p = url.pathname;
-  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/content/drive-link" || p === "/api/inbox/transcribe" || p === "/api/inbox/voice-note" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
+  const owned = p === "/api/inbox" || p === "/api/inbox/activity" || p === "/api/inbox/confirm-potential" || p === "/api/inbox/mark-done" || p === "/api/inbox/send" || p === "/api/inbox/schedule" || p === "/api/inbox/scheduled" || p === "/api/inbox/conversations" || p === "/api/inbox/ac-sync-recent" || p === "/api/inbox/events" || p === "/api/inbox/gifs" || p === "/api/inbox/content" || p === "/api/inbox/content/drive-link" || p === "/api/inbox/transcribe" || p === "/api/inbox/voice-note" || p === "/api/inbox/message-search" || p.startsWith("/api/calls") || p.startsWith("/api/tasks") || p.startsWith("/api/notes") || p.startsWith("/api/inbox/contact/") || p.startsWith("/api/inbox/conversations/") || p.startsWith("/api/inbox/scheduled/");
   if (!owned) return false;
   const me = getSessionUser(req);
   if (!me) return sendJson(res, 401, { error: "Not logged in" });
@@ -255,6 +278,34 @@ export async function handleInboxRequest(req, res, url) {
   // GIF search for the compose bar's GIF picker -- same Giphy proxy shape
   // chat-app's own /api/chat/gifs already uses (see settings.html's GIF
   // Search section for the admin-managed key this reads).
+  // Search inside messages: who said "rice and beans", or who I sent it to.
+  if (p === "/api/inbox/message-search" && req.method === "GET") {
+    const q = (url.searchParams.get("q") || "").trim();
+    const limit = Math.min(60, Math.max(1, parseInt(url.searchParams.get("limit"), 10) || 40));
+    const offset = Math.max(0, parseInt(url.searchParams.get("offset"), 10) || 0);
+    try {
+      const out = await searchMessageText(q, { limit, offset });
+      const contacts = getContactsMapByIds(out.results.map(r => r.contactId).filter(Boolean));
+      const users = readJson(USERS_FILE, []);
+      const byEmail = new Map(users.flatMap(u => [u.email, u.gmailEmail].filter(Boolean).map(a => [a.toLowerCase(), u])));
+      for (const r of out.results) {
+        const c = r.contactId ? contacts.get(r.contactId) : null;
+        r.name = c ? `${c.first || ""} ${c.last || ""}`.trim() || c.email || c.phone : (r.direction === "inbound" ? r.from : r.to) || "Unknown";
+        if (c) r.contact = { id: c.id, first: c.first, last: c.last, email: c.email, phone: c.phone, status: c.status, programType: c.programType };
+        if (r.direction === "outbound") {
+          const addr = String(r.from || "").match(/<([^>]+)>/)?.[1] || r.from || "";
+          const u = byEmail.get(addr.toLowerCase());
+          r.sentBy = u ? (u.first || u.email) : null;
+        }
+        delete r.from; delete r.to;
+      }
+      return sendJson(res, 200, out);
+    } catch (e) {
+      console.error("[inbox] message search failed:", e.message);
+      return sendJson(res, 500, { error: "Search failed" });
+    }
+  }
+
   if (p === "/api/inbox/gifs" && req.method === "GET") {
     const key = getGifApiKey();
     if (!key) return sendJson(res, 200, { gifs: [], needsConfig: true });
@@ -327,11 +378,28 @@ export async function handleInboxRequest(req, res, url) {
   if (p === "/api/inbox/content" && req.method === "GET") {
     const q = (url.searchParams.get("q") || "").trim();
     const f = contentFilterFromUrl(url);
-    const [youtube, drive] = await Promise.all([
-      f.src === "drive" ? Promise.resolve([]) : searchYouTube(q, q ? 60 : 40, f).catch(e => { console.error("[content yt]", e.message); return []; }),
-      (q || f.src === "drive") && f.src !== "youtube" ? getLwDriveToken().then(t => searchDriveVideos(q, t)).catch(e => { console.error("[content drive]", e.message); return []; }) : Promise.resolve([]),
+    // Paged so the picker scrolls forever: the client sends back the
+    // `more` it got (ytOffset / driveToken / webOffset); a source that's
+    // run out comes back null and isn't asked for again.
+    const page = (k) => url.searchParams.has(k) ? url.searchParams.get(k) : null;
+    const first = !["ytOffset", "driveToken", "webOffset"].some(k => url.searchParams.has(k));
+    const want = {
+      yt: f.src !== "drive" && f.src !== "website" && (first || page("ytOffset") !== null),
+      drive: f.src !== "youtube" && f.src !== "website" && (q || f.src === "drive") && (first || page("driveToken") !== null),
+      web: (f.src === "website" || (f.src === "all" && q)) && (first || page("webOffset") !== null),
+    };
+    const ytOffset = Number(page("ytOffset")) || 0, webOffset = Number(page("webOffset")) || 0;
+    const [youtube, drive, website] = await Promise.all([
+      want.yt ? searchYouTube(q, 40, { ...f, offset: ytOffset }).catch(e => { console.error("[content yt]", e.message); return []; }) : [],
+      want.drive ? getLwDriveToken().then(t => searchDriveVideos(q, t, [], page("driveToken") || "")).catch(e => { console.error("[content drive]", e.message); return []; }) : [],
+      want.web ? searchWebsite(q, 40, webOffset).catch(e => { console.error("[content web]", e.message); return []; }) : [],
     ]);
-    return sendJson(res, 200, { youtube, drive });
+    const more = {
+      ytOffset: want.yt && youtube.hasMore ? ytOffset + youtube.length : null,
+      driveToken: want.drive && drive.nextPageToken ? drive.nextPageToken : null,
+      webOffset: want.web && website.hasMore ? webOffset + website.length : null,
+    };
+    return sendJson(res, 200, { youtube, drive, website, more: Object.values(more).some(v => v !== null) ? more : null });
   }
   // Picking a Drive video: turn on "anyone with the link can view" for that
   // one file and hand back its link for the text/email. Re-checks it's a
@@ -459,6 +527,12 @@ export async function handleInboxRequest(req, res, url) {
     return sendJson(res, 200, { body: (await resolveEmailBody(m)) || "" });
   }
 
+  // Pause When They Reply (reply_pause.js): the chat panel's "Automations
+  // paused until ..." line and its Resume button.
+  const replyPauseMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)\/reply-pause$/);
+  if (replyPauseMatch && req.method === "GET") return sendJson(res, 200, { pause: getReplyPause(replyPauseMatch[1]) });
+  if (replyPauseMatch && req.method === "DELETE") { clearReplyPause(replyPauseMatch[1]); return sendJson(res, 200, { ok: true }); }
+
   const contactActivityMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)$/);
   if (contactActivityMatch && req.method === "GET") {
     const contactId = contactActivityMatch[1];
@@ -522,7 +596,7 @@ export async function handleInboxRequest(req, res, url) {
     const tasks = readJson(TASKS_FILE, []).filter(t => t.contactId === contactId).map(t => ({ ...t, itemType: t.type, at: t.dueAt || t.createdAt }));
     const notes = readJson(NOTES_FILE, []).filter(n => n.contactId === contactId).map(n => ({ ...n, itemType: "note", at: n.createdAt }));
     const items = [...messages, ...calls, ...tasks, ...notes].sort((a, b) => new Date(b.at) - new Date(a.at));
-    return sendJson(res, 200, { items });
+    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId) });
   }
 
   // ── Chat-style conversation list -- one row per contact (or per raw
@@ -834,7 +908,7 @@ export async function handleInboxRequest(req, res, url) {
   // logged-in staff member's own address (see email_backend.js's `from`
   // override), not the single shared campaign sender.
   if (p === "/api/inbox/send" && req.method === "POST") {
-    const { contactId, channel, subject, body, bodyHtml, fromUserId, quotedHtml, quotedMeta, mediaUrl, footerTemplateId } = await readJsonBody(req);
+    const { contactId, channel, subject, body, bodyHtml, fromUserId, quotedHtml, quotedMeta, mediaUrl, mediaUrls, footerTemplateId } = await readJsonBody(req);
     // getContactByIdFast, not a full readJson(CONTACTS_FILE, []).find() linear
     // scan over ~190MB just to grab this one contact -- same fix already
     // applied to this file's own internal-staff-email filter above, and to
@@ -867,6 +941,7 @@ export async function handleInboxRequest(req, res, url) {
     // still the sender's own address, only the footer changes.
     if (footerTemplateId && typeof footerTemplateId === "string") sender = { ...sender, footerTemplateId };
     const result = await sendInboxMessage({ contact, channel, subject, body, bodyHtml: channel === "email" ? bodyHtml : undefined, sender, quotedHtml, quotedMeta, mediaUrl });
+    if (result.ok) noteConversation(contact.id, "staff_reply");
     if (!result.ok) return sendJson(res, result.status, { error: result.reason });
     return sendJson(res, 200, { ok: true });
   }
@@ -877,7 +952,7 @@ export async function handleInboxRequest(req, res, url) {
   // rather than silently sitting in the queue until the scheduler tries
   // and fails it hours or days later.
   if (p === "/api/inbox/schedule" && req.method === "POST") {
-    const { contactId, channel, subject, body, fromUserId, quotedHtml, quotedMeta, scheduledAt, mediaUrl } = await readJsonBody(req);
+    const { contactId, channel, subject, body, fromUserId, quotedHtml, quotedMeta, scheduledAt, mediaUrl, mediaUrls } = await readJsonBody(req);
     if (!scheduledAt || new Date(scheduledAt).getTime() <= Date.now()) return sendJson(res, 400, { error: "Pick a date and time in the future" });
     if (channel !== "email" && channel !== "sms") return sendJson(res, 400, { error: "channel must be 'email' or 'sms'" });
     // getContactByIdFast, not a full readJson(CONTACTS_FILE, []).find()
@@ -885,13 +960,13 @@ export async function handleInboxRequest(req, res, url) {
     // right above; this endpoint was missed.
     const contact = getContactByIdFast(contactId);
     if (!contact) return sendJson(res, 400, { error: "Unknown contact" });
-    if (!mediaUrl && (!body || !body.trim())) return sendJson(res, 400, { error: "Message is required" });
+    if (!mediaUrl && !(Array.isArray(mediaUrls) && mediaUrls.length) && (!body || !body.trim())) return sendJson(res, 400, { error: "Message is required" });
     if (channel === "email" && !contact.email) return sendJson(res, 400, { error: "This contact has no email address" });
     if (channel === "sms" && !contact.phone) return sendJson(res, 400, { error: "This contact has no phone number" });
     if (fromUserId && fromUserId !== me.id && !isAdmin(me)) return sendJson(res, 403, { error: "Only admins can send as another teammate" });
     const record = {
       id: randomUUID(), contactId, channel, subject: subject || null, body,
-      fromUserId: fromUserId || null, quotedHtml: quotedHtml || null, quotedMeta: quotedMeta || null, mediaUrl: mediaUrl || null,
+      fromUserId: fromUserId || null, quotedHtml: quotedHtml || null, quotedMeta: quotedMeta || null, mediaUrl: mediaUrl || null, mediaUrls: Array.isArray(mediaUrls) && mediaUrls.length ? mediaUrls.slice(0, 20) : null,
       scheduledAt, status: "scheduled", sentAt: null, failReason: null,
       createdBy: me.id, createdAt: new Date().toISOString(),
     };

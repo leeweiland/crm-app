@@ -192,6 +192,12 @@ export function getComplianceSettings() {
     // Opt out wherever one of these appears in the text, capitals as typed.
     stopContainsKeywords: Array.isArray(c.stopContainsKeywords) ? c.stopContainsKeywords : [],
     blacklistAutoOptOut: c.blacklistAutoOptOut !== false,
+    // Pause when they reply (reply_pause.js): one switch at the top of Email
+    // Automations, one at the top of SMS Sequences. On by default, 48 hours.
+    replyPauseAutomationsEnabled: c.replyPauseAutomationsEnabled !== false,
+    replyPauseAutomationsHours: Number(c.replyPauseAutomationsHours) > 0 ? Number(c.replyPauseAutomationsHours) : 48,
+    replyPauseSequencesEnabled: c.replyPauseSequencesEnabled !== false,
+    replyPauseSequencesHours: Number(c.replyPauseSequencesHours) > 0 ? Number(c.replyPauseSequencesHours) : 48,
     triggerKeywordsEnabled,
     triggerKeywords,
     // Link to the team's Blacklist Google Sheet -- every contact marked
@@ -363,6 +369,14 @@ export async function handleIntegrationsRequest(req, res, url) {
     all.compliance = all.compliance || {};
     if ("stopKeywordsEnabled" in body) all.compliance.stopKeywordsEnabled = !!body.stopKeywordsEnabled;
     if ("blacklistAutoOptOut" in body) all.compliance.blacklistAutoOptOut = !!body.blacklistAutoOptOut;
+    for (const k of ["Automations", "Sequences"]) {
+      if (`replyPause${k}Enabled` in body) all.compliance[`replyPause${k}Enabled`] = !!body[`replyPause${k}Enabled`];
+      if (`replyPause${k}Hours` in body) {
+        const h = Number(body[`replyPause${k}Hours`]);
+        if (!(h > 0 && h <= 24 * 90)) return sendJson(res, 400, { error: "Pick a time between 1 hour and 90 days." });
+        all.compliance[`replyPause${k}Hours`] = h;
+      }
+    }
     if (Array.isArray(body.stopKeywords)) all.compliance.stopKeywords = body.stopKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
     if (Array.isArray(body.stopContainsKeywords)) all.compliance.stopContainsKeywords = body.stopContainsKeywords.map(k => String(k).trim()).filter(Boolean);
     if ("triggerKeywordsEnabled" in body) all.compliance.triggerKeywordsEnabled = !!body.triggerKeywordsEnabled;

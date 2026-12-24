@@ -71,6 +71,16 @@
   .chat-resize-handle:hover::after, .chat-resize-handle.dragging::after { left: 0; width: 6px; background: var(--pra-blue); opacity: .5; }
   .chat-sidebar-search { padding: 10px; border-bottom: 1px solid var(--pra-border); flex-shrink: 0; }
   .chat-sidebar-search .pra-input { font-size: .968rem; padding: 11px 13px; } /* 10% bigger (Lee, 2026-11-28) */
+  #msgSearchSection { border-top: 1px solid var(--pra-border); padding-bottom: 12px; }
+  .msg-search-head { padding: 10px 14px 6px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pra-dim); }
+  .msg-search-head span { color: #009bff; margin-left: 4px; }
+  .msg-search-empty { padding: 4px 14px 10px; font-size: .8rem; color: var(--pra-dim); }
+  .msg-search-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .msg-search-row:hover { background: rgba(255,255,255,.04); }
+  .msg-search-tag { font-size: .66rem; color: var(--pra-dim); white-space: nowrap; margin-left: 6px; }
+  .msg-search-snippet { font-size: .8rem; color: var(--pra-text, #cfd6e0); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .msg-search-snippet mark { background: rgba(255,181,71,.28); color: #fff; border-radius: 3px; padding: 0 1px; }
+  .msg-search-more { margin: 8px 12px 0; }
   .convo-list { flex: 1; overflow-y: auto; }
 
   .convo-row { display: flex; align-items: center; gap: 10px; padding: 13px 12px; /* 10% taller (Lee, 2026-11-28) */ border-bottom: 1px solid var(--pra-border); cursor: pointer; }
@@ -376,7 +386,7 @@
       <!-- Primary / Emails / Messages: chat-style UI -->
       <div id="chatView" class="chat-shell">
         <div class="chat-sidebar">
-          <div class="chat-sidebar-search"><input class="pra-input" id="convoSearchInput" placeholder="Search name, email or phone…"/></div>
+          <div class="chat-sidebar-search"><input class="pra-input" id="convoSearchInput" placeholder="Search names, phones or messages…"/></div>
           <div class="chat-sidebar-filters">
             <select class="pra-select" id="convoFilterSelect">
               <option value="everyContact">All Contacts</option>
@@ -1310,10 +1320,69 @@ function dropConvoFromSidebar(key) {
 }
 function renderSidebar() {
   const list = document.getElementById('chatSidebarList');
-  if (!conversations.length) { list.innerHTML = `<div class="pra-muted" style="padding:16px;font-size:.82rem">${convoSearchQuery.trim() ? 'No matches.' : 'No conversations yet.'}</div>`; return; }
+  if (!conversations.length) { list.innerHTML = `<div class="pra-muted" style="padding:16px;font-size:.82rem">${convoSearchQuery.trim() ? 'No names match.' : 'No conversations yet.'}</div>`; renderMsgSearch(); return; }
   list.innerHTML = conversations.map(convoRowHtml).join('');
   list.querySelectorAll('[data-convo]').forEach(wireConvoRow);
   wireOwnerFields(list, applyOwnerChangeToConvoState);
+  renderMsgSearch();
+}
+// ── Search inside messages (Lee, 2026-12-24): "if I wrote 'rice and beans'
+// I want to see who I sent that message to, or incoming as well". Shown
+// under the name matches; tapping one opens that chat on the message.
+let msgSearch = { q: '', results: [], loading: false, hasMore: false, mode: '' }, msgSearchSeq = 0, msgSearchTimer = null;
+function queueMessageSearch() {
+  clearTimeout(msgSearchTimer);
+  const q = convoSearchQuery.trim();
+  if (q.length < 3) { msgSearchSeq++; msgSearch = { q: '', results: [] }; renderMsgSearch(); return; }
+  msgSearchTimer = setTimeout(runMessageSearch, 450);
+}
+async function runMessageSearch(more) {
+  const q = convoSearchQuery.trim();
+  if (q.length < 3) return;
+  const seq = ++msgSearchSeq;
+  const prev = more && msgSearch.q === q ? msgSearch.results : [];
+  msgSearch = { q, results: prev, loading: true, hasMore: false };
+  renderMsgSearch();
+  let d = null;
+  try { const r = await fetch('/api/inbox/message-search?q=' + encodeURIComponent(q) + '&offset=' + prev.length); d = r.ok ? await r.json() : null; } catch {}
+  if (seq !== msgSearchSeq) return;
+  msgSearch = { q, results: [...prev, ...(d?.results || [])], loading: false, hasMore: !!d?.hasMore, mode: d ? d.mode : 'error' };
+  renderMsgSearch();
+}
+function msgSearchHit(text, q) {
+  const safe = escapeHtml(text);
+  const words = (msgSearch.mode === 'words' ? q.split(/\s+/).filter(w => w.length >= 3) : [q]).map(w => escapeHtml(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return words.length ? safe.replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>') : safe;
+}
+function renderMsgSearch() {
+  const list = document.getElementById('chatSidebarList');
+  let sec = document.getElementById('msgSearchSection');
+  if (!msgSearch.q) { sec?.remove(); return; }
+  if (!sec) { sec = document.createElement('div'); sec.id = 'msgSearchSection'; }
+  list.appendChild(sec); // always last, after the name matches
+  const { q, results, loading, mode, hasMore } = msgSearch;
+  const head = `<div class="msg-search-head">Messages with “${escapeHtml(q)}”${results.length ? ` <span>${results.length}${hasMore ? '+' : ''}</span>` : ''}</div>`;
+  const empty = loading && !results.length ? 'Searching messages…'
+    : mode === 'not_ready' ? 'Message search is still being set up.'
+    : mode === 'too_broad' ? 'Too many messages have that. Add another word.'
+    : mode === 'error' ? 'Could not search messages.'
+    : !results.length ? 'No messages have that.' : '';
+  sec.innerHTML = head + (empty ? `<div class="msg-search-empty">${empty}</div>` : results.map((r, i) => `
+    <div class="msg-search-row" data-msg-hit="${i}">
+      <div class="pra-avatar convo-avatar" style="${avatarStyle(r.contact?.status, r.contact?.email)}">${initials(r.name)}</div>
+      <div class="convo-meta">
+        <div class="convo-top"><span class="convo-name">${escapeHtml(r.name)}</span><span class="msg-search-tag">${r.direction === 'inbound' ? 'They wrote' : (r.sentBy ? escapeHtml(r.sentBy) + ' sent' : 'You sent')} · ${r.channel === 'sms' ? 'Text' : 'Email'}</span><div class="convo-time">${fmtShort(r.at)}</div></div>
+        <div class="msg-search-snippet">${msgSearchHit(r.snippet || r.subject || '', q)}</div>
+      </div>
+    </div>`).join('') + (hasMore ? `<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm msg-search-more"${loading ? ' disabled' : ''}>${loading ? 'Loading…' : 'More messages'}</button>` : ''));
+  sec.querySelectorAll('[data-msg-hit]').forEach(row => row.onclick = () => {
+    const r = msgSearch.results[Number(row.dataset.msgHit)];
+    if (!r?.contactId) { alert('That message is not matched to a contact yet.'); return; }
+    const existing = conversations.find(c => c.contactId === r.contactId);
+    selectConversation({ ...(existing || { key: r.contactId, contactId: r.contactId, contact: r.contact, displayName: r.name, lastAt: null, unreadCount: 0 }), highlightMessageId: r.messageId });
+  });
+  const moreBtn = sec.querySelector('.msg-search-more');
+  if (moreBtn) moreBtn.onclick = () => runMessageSearch(true);
 }
 // Appends just the newly-loaded page (scroll-triggered) instead of
 // re-rendering the whole list -- keeps existing rows' DOM nodes (and the
@@ -1323,7 +1392,8 @@ function appendConvoRows(newRows) {
   const list = document.getElementById('chatSidebarList');
   const frag = document.createElement('div');
   frag.innerHTML = newRows.map(convoRowHtml).join('');
-  [...frag.children].forEach(row => { wireConvoRow(row); list.appendChild(row); });
+  const msgSec = document.getElementById('msgSearchSection');
+  [...frag.children].forEach(row => { wireConvoRow(row); msgSec && msgSec.parentNode === list ? list.insertBefore(row, msgSec) : list.appendChild(row); });
   wireOwnerFields(list, applyOwnerChangeToConvoState);
 }
 // Infinite scroll -- bound once to the stable list container (its
@@ -1355,6 +1425,7 @@ document.getElementById('convoSearchInput').addEventListener('input', (e) => {
   convoSearchQuery = e.target.value;
   clearTimeout(convoSearchDebounce);
   convoSearchDebounce = setTimeout(loadConversations, 250);
+  queueMessageSearch();
 });
 document.getElementById('convoFilterSelect').value = convoFilter;
 document.getElementById('convoFilterSelect').addEventListener('change', (e) => { convoFilter = e.target.value; try { localStorage.setItem(CONVO_FILTER_KEY, convoFilter); } catch {} loadConversations(); });
@@ -1647,7 +1718,7 @@ async function selectConversation(c, skipFetch) {
   // reply/channel choice the person was looking at, every single time, for
   // no reason tied to what that resync actually needed to fix.
   if (isRealSwitch) {
-    chatPanelInstance.switchContact(c.contactId, { done: c.done });
+    chatPanelInstance.switchContact(c.contactId, { done: c.done, highlightMessageId: c.highlightMessageId });
     // Keeps the open conversation reopenable on refresh -- initialContactId
     // (below) reads this same "contact" param on load. replaceState, not
     // pushState: clicking through conversations shouldn't pile up browser-
@@ -1657,6 +1728,7 @@ async function selectConversation(c, skipFetch) {
     url.searchParams.set('contact', c.contactId);
     history.replaceState(null, '', url);
   }
+  else if (c.highlightMessageId) chatPanelInstance.highlightMessage(c.highlightMessageId);
   await chatPanelInstance.loadThread();
 }
 function backToConvoList() { document.getElementById('chatView').classList.remove('thread-open'); }

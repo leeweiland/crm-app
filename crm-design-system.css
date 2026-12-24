@@ -771,6 +771,9 @@ body { margin: 0; }
 .chat-optout-pill { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: .7rem; font-weight: 700; letter-spacing: .02em; cursor: pointer; vertical-align: middle; background: var(--pra-panel-2); color: var(--pra-dim); border: 1px solid var(--pra-border); }
 .chat-optout-pill:hover { color: var(--pra-white); border-color: var(--pra-dim); }
 .chat-optout-pill.out { background: #3a1414; color: #ff6b6b; border-color: #ff6b6b55; }
+/* Pause When They Reply: same size as the opt-out pills, amber. */
+.chat-pause-pill { display: inline-block; padding: 2px 6px; border-radius: 8px; font-size: .6rem; line-height: 1.2; font-weight: 700; letter-spacing: .02em; white-space: nowrap; cursor: pointer; background: #3a2c10; color: #ffb547; border: 1px solid #ffb54755; }
+.chat-pause-pill:hover { background: #4a3812; }
 .chat-optout-pill.out:hover { background: #4a1a1a; }
 .chat-zoom-link { gap: 6px; margin-left: 8px; }
 .zoom-pill { display: inline-flex; align-items: center; padding: 1px 9px; border: 1px solid #009bff; border-radius: 8px; background: rgba(0,155,255,.10); box-shadow: 0 0 6px rgba(0,155,255,.45); color: #fff; font: inherit; font-size: .78rem; font-weight: 700; line-height: 1.45; text-decoration: none; cursor: pointer; white-space: nowrap; transition: box-shadow .15s, background .15s; }
@@ -957,6 +960,8 @@ body { margin: 0; }
 .mk-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mk-video-badge { position: absolute; top: 5px; left: 5px; font-size: .58rem; font-weight: 800; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.72); color: #fff; }
 .mk-video-badge.drive { background: rgba(0,155,255,.85); }
+.mk-video-badge.website { background: rgba(57,200,120,.88); }
+.mk-more-loading { grid-column: 1 / -1; }
 .mk-video-short { position: absolute; top: 5px; right: 5px; font-size: .58rem; font-weight: 800; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: rgba(255,0,51,.85); color: #fff; }
 .mk-video-title { font-size: .74rem; line-height: 1.25; margin: 6px 7px 7px; max-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mk-saved { display: flex; align-items: flex-start; gap: 8px; padding: 8px; border-radius: 8px; cursor: pointer; }
@@ -1277,7 +1282,7 @@ html.call-shell-on .toast { z-index: 2100; }
 /* ── Voice note in the reply bar (Lee, 2026-11-26) ── */
 .compose-vn-bar { display: none; flex: 1; align-items: center; gap: 10px; min-height: 38px; padding: 0 6px; min-width: 0; border: 1px solid var(--pra-border); border-radius: 10px; }
 #composeBar.vn-rec .compose-vn-bar { display: flex; }
-#composeBar.vn-rec #composeBody, #composeBar.vn-rec .compose-left-actions, #composeBar.vn-rec #composeVoiceBtn { display: none !important; }
+#composeBar.vn-rec #composeBody, #composeBar.vn-rec .compose-left-actions, #composeBar.vn-rec #composeVoiceBtn, #composeBar.vn-rec #composeCameraBtn { display: none !important; }
 .compose-vn-bar .vn-trash { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,92,92,.12); color: #ff5c5c; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
 .compose-vn-bar .vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; flex-shrink: 0; animation: crmVnPulse 1s ease-in-out infinite; }
 @keyframes crmVnPulse { 50% { opacity: .25; } }
@@ -1553,3 +1558,40 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .call-popup.zoom-choice .zc-zoom:hover:not(:disabled) { background: #15151b; color: #b4b4c0; }
 .call-popup.zoom-choice .zc-zoom:disabled { opacity: .55; }
 .call-log-video { width: 100%; max-width: 360px; border-radius: 8px; background: #000; display: block; margin-top: 4px; }
+
+/* Inbox message search: the matched message flashes when the thread opens on it. */
+.bubble-row.search-hit .sms-bubble, .bubble-row.search-hit .email-bubble { animation: searchHitFlash 2.4s ease-out; }
+@keyframes searchHitFlash { 0%, 35% { box-shadow: 0 0 0 2px #ffb547, 0 0 16px rgba(255,181,71,.55); } 100% { box-shadow: none; } }
+
+/* Multi pictures/videos in one bubble + lazy PRA-player videos (2026-12-24). */
+.sms-bubble-media { cursor: zoom-in; }
+.sms-bubble-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 110px)); gap: 4px; margin-bottom: 6px; }
+.sms-bubble.media-only .sms-bubble-grid { margin-bottom: 0; }
+.sms-bubble-grid .sms-bubble-media, .sms-bubble-grid .sms-bubble-vwrap { width: 110px; height: 110px; max-width: none; max-height: none; margin: 0; object-fit: cover; }
+.sms-bubble-vwrap { position: relative; width: min(220px, 100%); border-radius: 10px; overflow: hidden; background: #000; margin-bottom: 6px; }
+.sms-bubble-vwrap video { display: block; width: 100%; max-height: 300px; object-fit: cover; background: #000; aspect-ratio: 9 / 12; }
+.sms-bubble-grid .sms-bubble-vwrap video { height: 110px; aspect-ratio: auto; }
+.sms-bubble.media-only .sms-bubble-vwrap { margin-bottom: 0; }
+
+/* Staged pictures/videos above the reply box: removable, tap a picture to draw on it. */
+.compose-media-strip { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 8px; margin-bottom: 2px; flex-shrink: 0; }
+.compose-media-item { position: relative; flex: 0 0 auto; width: 64px; height: 64px; border-radius: 9px; overflow: hidden; border: 1px solid var(--pra-border); background: #000; cursor: pointer; }
+.compose-media-item img, .compose-media-item video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.compose-media-item .cmi-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(0,0,0,.72); color: #fff; font-size: 11px; line-height: 20px; padding: 0; cursor: pointer; z-index: 2; }
+.compose-media-item .cmi-draw { position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.compose-media-item .cmi-tag { position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,.72); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+.compose-media-item.uploading::after { content: attr(data-pct); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); color: #fff; font: 800 12px system-ui, sans-serif; }
+.compose-media-add { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 9px; border: 1px dashed var(--pra-border); background: none; color: var(--pra-dim); font-size: 24px; cursor: pointer; }
+.compose-media-add:hover { border-color: #009bff; color: #009bff; }
+
+/* Reply bar (Lee 2026-12-24): smaller icons like the student app, the
+   typing box the same height as the icons, placeholder centered on them. */
+.compose-row { align-items: center; gap: 5px; }
+.compose-row .compose-left-actions, .compose-row .compose-send-group { align-self: center; align-items: center; gap: 4px; }
+.compose-row .compose-mini-btn { width: 32px; height: 32px; border-radius: 9px; }
+.compose-row .compose-mini-btn svg { width: 16px; height: 16px; }
+.compose-row #composeScheduleBtn svg, .compose-row .compose-send-btn svg { width: 16px; height: 16px; }
+.compose-row textarea#composeBody { height: 34px; min-height: 34px; padding: 6px 11px; line-height: 20px; box-sizing: border-box; }
+.compose-row textarea#composeBody::placeholder { line-height: 20px; }
+.compose-row.multi-line { align-items: flex-end; }
+.compose-row.multi-line .compose-left-actions, .compose-row.multi-line .compose-send-group { align-self: flex-end; }

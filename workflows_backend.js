@@ -7,6 +7,7 @@ import { sendSms } from "./sms_backend.js";
 import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 import { dripClock, dripAllowedSoFar } from "./automations_backend.js";
 import { latestOutboundSms, sourceStatusCounts } from "./messages_db.js";
+import { replyPauseUntil } from "./reply_pause.js";
 
 export const WORKFLOWS_FILE = "crm_workflows.json";
 // An sms step's failure retries up to this many times, waiting this long
@@ -377,6 +378,15 @@ export async function advanceDueWorkflowEnrollments() {
     if (!step) { enrollment.status = "completed"; enrollment.completedAt = new Date().toISOString(); saveWfEnrollment(enrollment); continue; }
 
     if (step.type === "sms") {
+      // Pause When They Reply (reply_pause.js): hold this text on this same
+      // step until the pause ends. Booking reminder sequences never wait.
+      const pausedUntil = enrollment.bookingId ? null : replyPauseUntil(enrollment.contactId, "sequences");
+      if (pausedUntil) {
+        enrollment.nextStepDueAt = computeStepDueDate(workflow, pausedUntil, { delayUnit: "days", delayValue: 0 }); // first moment in its sending window
+        enrollment.replyPausedAt = new Date().toISOString();
+        saveWfEnrollment(enrollment);
+        continue;
+      }
       const contact = getContact(enrollment.contactId);
       if (contact && step.config.body && contact.phone) {
         let body = step.config.body;

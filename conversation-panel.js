@@ -164,7 +164,7 @@
     const clicked = (item.statusHistory || []).find(h => h.status === 'clicked');
     const opened = (item.statusHistory || []).find(h => h.status === 'opened') || clicked;
     return `
-      <div class="bubble-row ${item.direction}">
+      <div class="bubble-row ${item.direction}" data-mid="${escapeHtml(item.id || '')}">
         <div class="email-bubble" data-email-toggle="${idx}">
           <div class="email-bubble-head">
             <span class="email-bubble-icon">📧</span>
@@ -191,6 +191,7 @@
       </div>` : ''; })() : ''}
     `;
   }
+  const isVideoUrl = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u || ''));
   function smsBubbleHtml(item) {
     // mediaUrl (an MMS attachment -- this compose panel's GIF picker or the
     // AI agent's own [[GIF: url]] marker) used to have nowhere to render at
@@ -198,13 +199,23 @@
     // logged row, so even a successfully-delivered MMS showed as a blank
     // bubble here.
     // A voice note (or any audio a contact sends) plays in our own player.
-    const isAudio = item.mediaUrl && /\.(mp3|m4a|ogg|wav|amr)(\?|$)/i.test(item.mediaUrl);
-    const mediaHtml = !item.mediaUrl ? '' : isAudio
-      ? (window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src: item.mediaUrl, peaksUrl: /^\/uploads\/[\w-]+\.mp3$/.test(item.mediaUrl) ? item.mediaUrl.replace(/\.mp3$/, '.json') : '' }) : `<audio controls src="${escapeHtml(item.mediaUrl)}"></audio>`)
-      : `<img class="sms-bubble-media" src="${escapeHtml(item.mediaUrl)}" alt=""/>`;
-    const textHtml = (item.body || item.bodyPreview) ? escapeHtml(item.body || item.bodyPreview) : '';
+    // Several pictures/videos in one send (multi-attach, 2026-12-24):
+    // item.mediaUrls. Pictures open the lightbox; videos play in the PRA
+    // player, loaded only when scrolled to (CrmMedia.lazyVideos).
+    const all = Array.isArray(item.mediaUrls) && item.mediaUrls.length ? item.mediaUrls : item.mediaUrl ? [item.mediaUrl] : [];
+    const one = (u) => /\.(mp3|m4a|ogg|wav|amr)(\?|$)/i.test(u)
+      ? (window.PRAVoicePlayer ? window.PRAVoicePlayer.html({ src: u, peaksUrl: /\/uploads\/[\w-]+\.mp3$/.test(u) ? u.replace(/^https?:\/\/[^/]+/, '').replace(/\.mp3$/, '.json') : '' }) : `<audio controls src="${escapeHtml(u)}"></audio>`)
+      : isVideoUrl(u)
+        ? `<div class="sms-bubble-vwrap"><video class="chat-media-video" data-pra-player playsinline muted loop preload="none" data-lazy-src="${escapeHtml(u)}"></video></div>`
+        : `<img class="sms-bubble-media" src="${escapeHtml(u)}" alt="" loading="lazy"/>`;
+    const mediaHtml = !all.length ? '' : all.length > 1 ? `<div class="sms-bubble-grid">${all.map(one).join('')}</div>` : one(all[0]);
+    // A video went out as a link in the text: show the video, not its link.
+    let text = item.body || item.bodyPreview || '';
+    for (const u of all) if (isVideoUrl(u)) text = text.split(u).join('');
+    text = text.replace(/\n{3,}/g, '\n\n').trim();
+    const textHtml = text ? escapeHtml(text) : '';
     return `
-      <div class="bubble-row ${item.direction}">
+      <div class="bubble-row ${item.direction}" data-mid="${escapeHtml(item.id || '')}">
         <div class="bubble-content">
           <div class="sms-bubble${mediaHtml && !textHtml ? ' media-only' : ''}">${mediaHtml}${textHtml}</div>
           <div class="bubble-time">${fmtDate(item.at)}</div>
@@ -389,6 +400,15 @@
     const pill = (field, label, isOut) => `<span class="chat-optout-pill${isOut ? ' out' : ''}" data-optout-field="${field}" title="Click to ${isOut ? 'remove the' : 'set an'} opt-out">${label} ${isOut ? 'Opted' : 'Opt'} Out</span>`;
     return pill('emailOptOut', 'Email', !!contact.emailOptOut) + pill('smsOptOut', 'SMS', !!contact.smsOptOut);
   }
+  // Pause When They Reply (reply_pause.js): they wrote in, so their
+  // automations + sequences are held until this time. Tap to resume now.
+  function replyPausePillHtml(pause) {
+    if (!pause?.until || new Date(pause.until).getTime() <= Date.now()) return '';
+    const d = new Date(pause.until);
+    const day = d.toDateString() === new Date().toDateString() ? 'today' : d.toLocaleDateString([], { weekday: 'short' });
+    const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s/g, '').toLowerCase();
+    return `<span class="chat-pause-pill" title="They wrote in, so their automations and sequences are on hold until ${escapeHtml(d.toLocaleString())}. Tap to start sending again now.">Auto paused till ${day} ${t}</span>`;
+  }
   // Always the LOGGED-IN user's own Zoom link, never the assigned coach's or
   // the contact's -- whoever's actually in the conversation is who'd be
   // running the call. Full-layout only (part of the header sub-info line).
@@ -563,6 +583,105 @@
     const composeMaxH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--compose-max-h')) || 120;
     const setComposeMaxH = (px) => document.documentElement.style.setProperty('--compose-max-h', Math.max(120, Math.min(360, Math.round(px))) + 'px');
     try { const saved = Number(localStorage.getItem(COMPOSE_MAX_KEY)); if (saved) setComposeMaxH(saved); } catch {}
+    // ── Staged pictures/videos (multi-attach, Lee 2026-12-24) ───────────
+    // composePendingMediaByContact[cid] is a list of { id, url, kind,
+    // preview, uploading, pct } (an old single URL string still reads fine).
+    // Nothing sends until Send; tap a picture to draw on it, ✕ removes.
+    const mediaKindOf = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u) ? 'video' : /\.(mp3|m4a|ogg|wav|amr)(\?|$)/i.test(u) ? 'audio' : /\.gif(\?|$)|giphy\.com/i.test(u) ? 'gif' : 'image';
+    function pendingMedia(cid) {
+      const v = cid && state.composePendingMediaByContact[cid];
+      if (!v) return [];
+      return typeof v === 'string' ? [{ id: 'm0', url: v, kind: mediaKindOf(v) }] : v;
+    }
+    function setPendingMedia(cid, arr) { if (!cid) return; if (arr.length) state.composePendingMediaByContact[cid] = arr; else delete state.composePendingMediaByContact[cid]; }
+    function addPendingMedia(cid, item) {
+      const it = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: item.url ? mediaKindOf(item.url) : 'image', ...item };
+      setPendingMedia(cid, [...pendingMedia(cid), it]);
+      return it;
+    }
+    const patchPendingMedia = (cid, id, patch) => setPendingMedia(cid, pendingMedia(cid).map(m => m.id === id ? { ...m, ...patch } : m));
+    const readyMediaUrls = (cid) => pendingMedia(cid).filter(m => m.url && !m.uploading).map(m => m.url);
+    const mediaUploading = (cid) => pendingMedia(cid).some(m => m.uploading);
+    async function ensureMmsMedia() {
+      if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
+    }
+    function mediaStripHtml(cid) {
+      const items = pendingMedia(cid);
+      if (!items.length) return '';
+      return `<div class="compose-media-strip" id="composeMediaStrip">${items.map(m => {
+        const src = escapeHtml(m.preview || m.url || '');
+        const inner = m.kind === 'video' ? `<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="cmi-tag">VIDEO</span>`
+          : m.kind === 'audio' ? '<span class="cmi-tag">AUDIO</span>'
+          : `<img src="${src}" alt=""/>${m.kind === 'image' && !m.uploading ? `<span class="cmi-draw">${MK_PENCIL_SVG.replace('width="15" height="15"', 'width="12" height="12"').replace(/currentColor/g, '#fff')}</span>` : ''}`;
+        return `<div class="compose-media-item${m.uploading ? ' uploading' : ''}" data-mi="${m.id}" data-pct="${m.uploading ? (m.pct ? m.pct + '%' : '…') : ''}" title="${m.kind === 'image' ? 'Tap to draw on it' : m.kind === 'video' ? 'Tap to watch' : ''}">${inner}<button type="button" class="cmi-x" data-mi-x="${m.id}" title="Remove">✕</button></div>`;
+      }).join('')}<button type="button" class="compose-media-add" id="composeMediaAddBtn" title="Add more pictures or videos">+</button></div>`;
+    }
+    // Redraw just the strip (upload progress) -- a full render per tick would
+    // rebuild the whole reply bar.
+    function refreshMediaStrip() {
+      const cid = state.contactId;
+      const el = cq('#composeMediaStrip');
+      if (!el) { render(); return; }
+      const html = mediaStripHtml(cid);
+      if (!html) { el.remove(); updateSmsCounter(); return; }
+      el.outerHTML = html;
+      wireMediaStrip();
+    }
+    function wireMediaStrip() {
+      const strip = cq('#composeMediaStrip');
+      if (!strip) return;
+      strip.onclick = async (e) => {
+        const cid = state.contactId;
+        if (e.target.closest('#composeMediaAddBtn')) { pickComposeFiles(); return; }
+        const x = e.target.closest('[data-mi-x]');
+        if (x) { const gone = pendingMedia(cid).find(m => m.id === x.dataset.miX); if (gone?.preview) try { URL.revokeObjectURL(gone.preview); } catch {} setPendingMedia(cid, pendingMedia(cid).filter(m => m.id !== x.dataset.miX)); refreshMediaStrip(); return; }
+        const cell = e.target.closest('[data-mi]');
+        const m = cell && pendingMedia(cid).find(it => it.id === cell.dataset.mi);
+        if (!m || m.uploading) return;
+        if (m.kind === 'video') { window.CrmLightbox?.open(m.preview || m.url, { video: true }); return; }
+        if (m.kind !== 'image') { window.CrmLightbox?.open(m.preview || m.url); return; }
+        if (!window.CrmMarkup) return;
+        const blob = await window.CrmMarkup.edit(m.preview || m.url);
+        if (!blob) return;
+        const preview = URL.createObjectURL(blob);
+        patchPendingMedia(cid, m.id, { preview, uploading: true, pct: 0 });
+        refreshMediaStrip();
+        try { await ensureMmsMedia(); const url = await window.MmsMedia.upload(blob); patchPendingMedia(cid, m.id, { url, uploading: false }); }
+        catch (err) { patchPendingMedia(cid, m.id, { uploading: false, preview: m.preview }); showToast(err.message || 'Could not save the drawing', true); }
+        if (state.contactId === cid) refreshMediaStrip();
+      };
+    }
+    // Pictures shrink to a phone-size copy (MmsMedia.prepare); videos upload
+    // as they are with a % on the thumbnail.
+    async function stageComposeFiles(files) {
+      const cid = state.contactId;
+      if (!cid || !files?.length) return;
+      try { await ensureMmsMedia(); } catch { showToast('Could not load the uploader', true); return; }
+      for (const file of files) {
+        const isVid = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
+        if (!isVid && !/^image\//.test(file.type)) { showToast('Pick pictures or videos', true); continue; }
+        const it = addPendingMedia(cid, { kind: isVid ? 'video' : file.type === 'image/gif' ? 'gif' : 'image', preview: URL.createObjectURL(file), uploading: true, pct: 0 });
+        (async () => {
+          try {
+            let url;
+            if (isVid) url = await window.MmsMedia.uploadVideo(file, (pct) => { patchPendingMedia(cid, it.id, { pct }); if (state.contactId === cid) { const c = cq(`[data-mi="${it.id}"]`); if (c) c.dataset.pct = pct + '%'; } });
+            else { const { blob } = await window.MmsMedia.prepare(file); url = await window.MmsMedia.upload(blob); }
+            patchPendingMedia(cid, it.id, { url, uploading: false });
+          } catch (err) {
+            setPendingMedia(cid, pendingMedia(cid).filter(m => m.id !== it.id));
+            showToast(err.message || 'Could not attach that file', true);
+          }
+          if (state.contactId === cid) refreshMediaStrip();
+        })();
+      }
+      refreshMediaStrip();
+    }
+    async function pickComposeFiles() {
+      try { await ensureMmsMedia(); } catch { return; }
+      const files = await window.MmsMedia.pickFiles({ accept: 'image/*,video/*', multiple: true });
+      if (files.length) { closeComposeMk(false); stageComposeFiles(files); }
+    }
+
     function fitComposeBody() {
       const ta = cq('#composeBody');
       if (!ta) return;
@@ -583,6 +702,8 @@
         ta.style.height = h;
         ta.scrollTop = st;
       }
+      // One line: icons sit centered on the box; taller: they drop to the bottom.
+      ta.closest('.compose-row')?.classList.toggle('multi-line', parseFloat(h) > oneLine + 4);
       updateSmsCounter();
     }
     // SMS tab character counter (toolbar, right of Summary). Plain GSM text
@@ -606,7 +727,7 @@
       const el = cq('#smsCharCounter');
       const ta = cq('#composeBody');
       if (!el || !ta) return;
-      if (state.contactId && state.composePendingMediaByContact[state.contactId]) {
+      if (state.contactId && pendingMedia(state.contactId).length) {
         // A picture makes it one MMS: up to 1,600 characters, emoji fine, one price.
         const len = [...ta.value].length;
         el.textContent = `${len} / 1600 chars \u00b7 picture msg`;
@@ -1264,7 +1385,8 @@
       if (!contactId) { showToast('Match this conversation to a contact first', true); return; }
       const bodyEl = cq('#composeBody');
       const body = (bodyEl?.value || '').trim();
-      const mediaUrl = state.composePendingMediaByContact[contactId];
+      if (mediaUploading(contactId)) { showToast('Still uploading -- one moment', true); return; }
+      const mediaUrls = readyMediaUrls(contactId), mediaUrl = mediaUrls[0];
       if (!body && !mediaUrl) { showToast('Write a message first', true); return; }
       const dateVal = cq('#composeScheduleDate').value;
       const timeVal = cq('#composeScheduleTime').value;
@@ -1285,7 +1407,7 @@
         r = await fetch('/api/inbox/schedule', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contactId, channel: state.composeChannel, subject, body, fromUserId, scheduledAt, mediaUrl,
+            contactId, channel: state.composeChannel, subject, body, fromUserId, scheduledAt, mediaUrl, mediaUrls: mediaUrls.length > 1 ? mediaUrls : undefined,
             quotedHtml: isReply ? state.composeReplyTo.quotedHtml : undefined,
             quotedMeta: isReply ? state.composeReplyTo.quotedMeta : undefined,
           }),
@@ -1385,7 +1507,7 @@
         const text = d.text || 'Voice note';
         bodyEl.value = text;
         state.composeDraftByContact[forContact] = text;
-        state.composePendingMediaByContact[forContact] = d.url;
+        addPendingMedia(forContact, { url: d.url, kind: 'audio' });
         await sendComposeMessage();
       } catch (e) {
         showToast((e && e.message) || 'Could not send the voice note', true);
@@ -1633,7 +1755,7 @@
       if (!el) return;
       const f = mkVf();
       const b = (attr, val, label, on) => `<button type="button" class="mk-vf${on ? ' on' : ''}" data-${attr}="${val}">${label}</button>`;
-      el.innerHTML = `<div class="mk-vf-group">${[['all', 'All'], ['drive', 'Drive'], ['youtube', 'YouTube']].map(([v, l]) => b('src', v, l, f.src === v)).join('')}</div>`
+      el.innerHTML = `<div class="mk-vf-group">${[['all', 'All'], ['drive', 'Drive'], ['youtube', 'YouTube'], ['website', 'Website']].map(([v, l]) => b('src', v, l, f.src === v)).join('')}</div>`
         + (f.src === 'youtube' ? `<span class="mk-vf-sep"></span><div class="mk-vf-group">${MK_VF_BRANDS.map(x => b('brand', x, x, f.brands.includes(x))).join('')}</div><span class="mk-vf-sep"></span><div class="mk-vf-group">${MK_VF_KINDS.map(([v, l]) => b('kind', v, l, f.kinds.includes(v))).join('')}</div>` : '');
     }
     // One document listener for every panel; it reloads through the newest
@@ -1656,36 +1778,65 @@
       }, true);
     }
     // listArg: the Email Builder's own list (picks are read from list._items).
-    async function loadMkVideos(q, listArg) {
+    // Scrolls forever (Lee 2026-12-24: "they often just stop scrolling"):
+    // near the bottom the next page of each source is fetched and added to
+    // its own section. Website = pages on pacificrimathletics.com (student
+    // stories, articles).
+    const mkVideoCard = (v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
+            <div class="mk-video-thumb">${v.thumb ? `<img src="${escapeHtml(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()"/>` : ''}<span class="mk-video-badge ${v.source}">${v.source === 'drive' ? 'DRIVE' : v.source === 'website' ? escapeHtml(String(v.section || 'Page').toUpperCase()) : escapeHtml(v.brand)}</span>${v.kind === 'short' ? '<span class="mk-video-short">SHORT</span>' : ''}</div>
+            <div class="mk-video-title">${escapeHtml(v.title)}</div>
+          </div>`;
+    async function loadMkVideos(q, listArg, more) {
       const list = listArg || cq('#composeVideoList');
       if (!list) return;
       const scroll = list.parentElement;
-      const seq = list._seq = (list._seq || 0) + 1;
-      if (!listArg) mkVideoQuery = q;
-      renderMkVf(list.closest('.mk-sec')?.querySelector('.mk-vfilter'));
-      if (list.querySelector('.mk-video')) scroll.style.opacity = '.55';
-      else list.innerHTML = '<div class="mk-empty">Loading…</div>';
-      const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q) + mkVfParams()).catch(() => null);
+      if (more && (list._vLoading || !list._vMore || list._vQuery !== q)) return;
+      const seq = more ? list._seq : (list._seq = (list._seq || 0) + 1);
+      if (!more) {
+        if (!listArg) mkVideoQuery = q;
+        renderMkVf(list.closest('.mk-sec')?.querySelector('.mk-vfilter'));
+        if (list.querySelector('.mk-video')) scroll.style.opacity = '.55';
+        else list.innerHTML = '<div class="mk-empty">Loading…</div>';
+        list._vMore = null;
+      }
+      list._vQuery = q;
+      list._vLoading = true;
+      if (more) list.insertAdjacentHTML('beforeend', '<div class="mk-empty mk-more-loading">Loading more…</div>');
+      const m = more ? list._vMore : null;
+      const pageQs = m ? ['ytOffset', 'driveToken', 'webOffset'].filter(k => m[k] !== null && m[k] !== undefined).map(k => '&' + k + '=' + encodeURIComponent(m[k])).join('') : '';
+      const r = await fetch('/api/inbox/content?q=' + encodeURIComponent(q) + mkVfParams() + pageQs).catch(() => null);
       const d = r && r.ok ? await r.json().catch(() => ({})) : {};
       if (seq !== list._seq || !list.isConnected) return;
+      list._vLoading = false;
+      list.querySelector('.mk-more-loading')?.remove();
       scroll.style.opacity = '';
-      const yt = d.youtube || [], drive = d.drive || [];
-      list._items = [...yt, ...drive];
-      if (!listArg) mkVideoItems = list._items;
-      const card = (v, i) => `<div class="mk-video" data-i="${i}" title="${escapeHtml(v.title)}">
-            <div class="mk-video-thumb">${v.thumb ? `<img src="${escapeHtml(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()"/>` : ''}<span class="mk-video-badge ${v.source}">${v.source === 'drive' ? 'DRIVE' : escapeHtml(v.brand)}</span>${v.kind === 'short' ? '<span class="mk-video-short">SHORT</span>' : ''}</div>
-            <div class="mk-video-title">${escapeHtml(v.title)}</div>
-          </div>`;
-      let html = '';
+      if (more && !r?.ok) return; // keep what's shown; the next scroll tries again
+      const yt = d.youtube || [], drive = d.drive || [], web = d.website || [];
+      list._vMore = d.more || null;
       const vfSrc = mkVf().src;
-      if (!q && vfSrc === 'drive') html = drive.length ? '<div class="mk-label">Recent uploads</div>' + drive.map(card).join('') : '';
-      else if (!q) html = yt.length ? '<div class="mk-label">Newest on YouTube</div>' + yt.map(card).join('') : '';
-      else {
-        if (yt.length) html += '<div class="mk-label">YouTube</div>' + yt.map(card).join('');
-        if (drive.length) html += '<div class="mk-label">Google Drive</div>' + drive.map((v, i) => card(v, yt.length + i)).join('');
+      const label = { yt: !q ? 'Newest on YouTube' : 'YouTube', drive: !q ? 'Recent uploads' : 'Google Drive', web: !q ? 'Website pages' : 'Website' };
+      if (!more) {
+        list._items = [];
+        list.innerHTML = '';
       }
-      list.innerHTML = html || `<div class="mk-empty">${q ? 'No videos match' : vfSrc === 'drive' ? 'No Drive videos found' : 'No videos found'}</div>`;
-      scroll.scrollTop = 0;
+      const items = list._items;
+      for (const [key, arr] of [['yt', yt], ['drive', drive], ['web', web]]) {
+        if (!arr.length) continue;
+        let sec = list.querySelector(`.mk-vsec[data-src="${key}"]`);
+        if (!sec) { sec = document.createElement('div'); sec.className = 'mk-vsec'; sec.dataset.src = key; sec.style.display = 'contents'; sec.innerHTML = `<div class="mk-label">${label[key]}</div>`; list.appendChild(sec); }
+        sec.insertAdjacentHTML('beforeend', arr.map(v => mkVideoCard(v, items.push(v) - 1)).join(''));
+      }
+      if (!listArg) mkVideoItems = items;
+      if (!items.length && !list._vMore) list.innerHTML = `<div class="mk-empty">${q ? 'Nothing matches' : vfSrc === 'drive' ? 'No Drive videos found' : vfSrc === 'website' ? 'No website pages found' : 'No videos found'}</div>`;
+      if (!more) scroll.scrollTop = 0;
+      if (!scroll._vScrollBound) {
+        scroll._vScrollBound = true;
+        scroll.addEventListener('scroll', () => {
+          if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 400) loadMkVideos(list._vQuery || '', listArg, true);
+        }, { passive: true });
+      }
+      // A page that didn't fill the panel (or added nothing) asks for the next one.
+      if (list._vMore && scroll.scrollHeight <= scroll.clientHeight + 400) requestAnimationFrame(() => loadMkVideos(q, listArg, true));
     }
     async function useVideo(v) {
       const bodyEl = cq('#composeBody');
@@ -1759,17 +1910,7 @@
     }
 
     // Attach tab: a picture or GIF from this device (MMS / email image).
-    async function pickAttachment(tile) {
-      if (!window.MmsMedia) await new Promise((resolve, reject) => { const sc = document.createElement('script'); sc.src = '/mms-media.js'; sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc); });
-      const forContact = state.contactId;
-      const label = tile?.querySelector('span');
-      if (tile) tile.disabled = true;
-      try {
-        const r = await window.MmsMedia.pickAndUpload({ onProgress: (t) => { if (label) label.textContent = (t.match(/\d+%/) || ['Uploading…'])[0]; } });
-        if (r) { closeComposeMk(false); state.composePendingMediaByContact[forContact] = r.url; render(); }
-      } catch (err) { showToast(err.message || 'Could not attach that file', true); }
-      finally { if (tile?.isConnected) { tile.disabled = false; if (label) label.textContent = 'Picture or GIF'; } }
-    }
+    function pickAttachment() { pickComposeFiles(); }
     // ── Email builder (Lee, 2026-11-30) ───────────────────────────────────
     // Full-screen Gmail-style compose for staff: back arrow + badge + name on
     // top, then a bordered card with From / To / Subject, a formatting bar,
@@ -1892,7 +2033,7 @@
                 <div class="mk-scroll gif-grid" id="embGifGrid"></div>
               </div>
               <div class="mk-sec" data-sec="video">
-                <input class="pra-input mk-search" id="embVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
+                <input class="pra-input mk-search" id="embVideoSearch" placeholder="Search YouTube, Drive and the website"/>
                 <div class="mk-vfilter"></div>
                 <div class="mk-scroll"><div class="mk-video-grid" id="embVideoList"></div></div>
               </div>
@@ -2288,7 +2429,7 @@
       mkGifQuery = '';
       const contactId = state.contactId;
       if (!contactId) return;
-      state.composePendingMediaByContact[contactId] = url;
+      addPendingMedia(contactId, { url, kind: 'gif' });
       render();
     }
 
@@ -2396,7 +2537,9 @@
       const contactId = state.contactId;
       const bodyEl = cq('#composeBody');
       const body = (bodyEl?.value || '').trim();
-      const mediaUrl = contactId ? state.composePendingMediaByContact[contactId] : undefined;
+      if (contactId && mediaUploading(contactId)) { state.sendInFlight = false; showToast('Still uploading -- one moment', true); return; }
+      const mediaUrls = contactId ? readyMediaUrls(contactId) : [];
+      const mediaUrl = mediaUrls[0];
       // A staged GIF makes an otherwise-empty message real and sendable
       // (a picture message legitimately has no text) -- text is only
       // required when there's no attachment to carry it instead.
@@ -2418,7 +2561,7 @@
         r = await fetch('/api/inbox/send', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contactId, channel: state.composeChannel, subject, body, fromUserId, mediaUrl,
+            contactId, channel: state.composeChannel, subject, body, fromUserId, mediaUrl, mediaUrls: mediaUrls.length > 1 ? mediaUrls : undefined,
             quotedHtml: isReply ? state.composeReplyTo.quotedHtml : undefined,
             quotedMeta: isReply ? state.composeReplyTo.quotedMeta : undefined,
           }),
@@ -2460,7 +2603,9 @@
       if (state.contactId !== contactId) return; // superseded by a later switchContact
       const clickItems = state.threadItems.filter(i => i.itemType === 'click');
       const threadRes = await fetch('/api/inbox/contact/' + contactId);
-      state.threadItems = threadRes.ok ? [...(await threadRes.json()).items, ...clickItems] : clickItems;
+      const threadJson = threadRes.ok ? await threadRes.json() : null;
+      state.threadItems = threadJson ? [...threadJson.items, ...clickItems] : clickItems;
+      if (threadJson) state.replyPause = threadJson.replyPause || null;
       if (state.contactId !== contactId) return;
       render();
       config.onThreadLoaded?.(state.threadItems);
@@ -2513,7 +2658,7 @@
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
             ].filter(Boolean).join(' · ')}${zoomLinkHtml(config.currentUser)}</div>
             <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
-            <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}</div>
+            <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}${replyPausePillHtml(state.replyPause)}</div>
             </div>
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
@@ -2648,13 +2793,7 @@
             <div class="ai-summary-panel" id="aiSummaryPanel"><div class="pra-muted">Loading summary…</div></div>
           ` : `
             ${state.composeChannel === 'email' ? `<div class="compose-subject-row"><input class="pra-input" id="composeSubject" placeholder="Subject"/><button type="button" class="pra-btn pra-btn-outline compose-mini-btn emb-subject-btn" id="composeEmailBuilderBtn" title="Email builder (full screen)">Email Builder</button></div>` : ''}
-            ${contactId && state.composePendingMediaByContact[contactId] ? `
-              <div class="compose-attachment-preview">
-                <img src="${escapeHtml(state.composePendingMediaByContact[contactId])}" alt=""/>
-                <span class="compose-attachment-label">${/\.(jpe?g|png|webp)$/i.test(state.composePendingMediaByContact[contactId]) ? 'Picture' : 'GIF'} attached${state.composeChannel === 'email' ? ' -- sent as an image in the email' : ''}</span>
-                <button type="button" id="composeAttachmentRemoveBtn" title="Remove attachment">✕</button>
-              </div>
-            ` : ''}
+            ${contactId ? mediaStripHtml(contactId) : ''}
             <div class="compose-row">
               <div class="compose-left-actions">
                 <div class="chat-panel-task-btn compose-mk-wrap">
@@ -2671,7 +2810,7 @@
                       <div class="mk-scroll gif-grid" id="composeGifGrid"></div>
                     </div>
                     <div class="mk-sec" data-sec="video">
-                      <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search YouTube (videos + Shorts) and Drive"/>
+                      <input class="pra-input mk-search" id="composeVideoSearch" placeholder="Search YouTube, Drive and the website"/>
                       <div class="mk-vfilter"></div>
                       <div class="mk-scroll"><div class="mk-video-grid" id="composeVideoList"></div></div>
                     </div>
@@ -2695,7 +2834,7 @@
                     </div>
                     <div class="mk-sec" data-sec="attach">
                       <div class="mk-attach">
-                        <button type="button" class="mk-attach-btn" id="composeAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Picture or GIF</span></button>
+                        <button type="button" class="mk-attach-btn" id="composeAttachTile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke="#fff" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.8" stroke="#009bff" stroke-width="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4" stroke="#009bff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Pictures or videos</span></button>
                       </div>
                     </div>
                     ${MK_TABS_HTML}
@@ -2705,6 +2844,7 @@
               <div class="compose-vn-bar" id="composeVnBar"><button type="button" class="vn-trash" id="composeVnTrash" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="vn-dot"></span><span class="vn-time" id="composeVnTime">0:00</span><canvas class="vn-wave" id="composeVnWave"></canvas><span class="vn-label" id="composeVnLabel">Recording…</span></div>
               <textarea class="pra-textarea" id="composeBody" rows="1" placeholder="${state.composeChannel === 'email' ? 'Write an email…' : 'Write a text message…'}">${escapeHtml(state.composeDraftByContact[contactId] || '')}</textarea>
               <div class="compose-send-group">
+                <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeCameraBtn" title="Pictures or videos"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 8.5a2 2 0 0 1 2-2h2l1.2-1.8a1 1 0 0 1 .8-.4h4a1 1 0 0 1 .8.4L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.4" stroke="#009bff" stroke-width="1.6"/></svg></button>
                 <button type="button" class="pra-btn pra-btn-outline compose-mini-btn" id="composeVoiceBtn" title="Voice note -- sends as text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M6 11a6 6 0 0 0 12 0" stroke="#009bff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
                 <button class="pra-btn compose-mini-btn compose-send-btn ${state.composeChannel === 'email' && state.composeReplyTo ? 'reply-mode' : ''}" id="composeSendBtn" title="${state.composeChannel === 'email' && state.composeReplyTo ? 'Reply' : 'Send'} (hold or right-click to send later)">${SEND_ICON}</button>
                 <div class="chat-panel-task-btn compose-schedule-wrap">
@@ -2781,6 +2921,23 @@
         if (bodyEl) { bodyEl.value = ''; bodyEl.focus(); fitComposeBody(); }
       });
       threadEl.scrollTop = threadEl.scrollHeight;
+      // Pictures open full screen (pinch zoom); videos load when scrolled to
+      // and play muted in the PRA player (crm-media.js + pra-player.js).
+      const wireThreadMedia = () => window.CrmMedia && threadEl.isConnected && window.CrmMedia.lazyVideos(threadEl);
+      if (window.CrmMedia) wireThreadMedia();
+      else if (!document.getElementById('crmMediaJs')) { const sc = document.createElement('script'); sc.id = 'crmMediaJs'; sc.src = '/crm-media.js'; sc.onload = () => { const t = cq('#chatThread'); if (t && window.CrmMedia) window.CrmMedia.lazyVideos(t); }; document.head.appendChild(sc); }
+      threadEl.addEventListener('click', (e) => {
+        const img = e.target.closest('.sms-bubble-media');
+        if (!img || !window.CrmLightbox) return;
+        e.stopPropagation();
+        window.CrmLightbox.open(img.currentSrc || img.src);
+      });
+      // Inbox message search: open the thread on the message that matched.
+      if (state.highlightMid && !state.loading) {
+        const hit = threadEl.querySelector(`[data-mid="${CSS.escape(state.highlightMid)}"]`);
+        state.highlightMid = null;
+        if (hit) { hit.scrollIntoView({ block: 'center' }); hit.classList.add('search-hit'); setTimeout(() => hit.classList.remove('search-hit'), 2600); }
+      }
 
       // Long-press (touch, 450ms) / right-click (desktop) on an inbound SMS
       // bubble opens the quick-reaction bar (see _toggleMsgReactPanel).
@@ -2860,18 +3017,18 @@
           // screenshot attaches to the message, like the paperclip.
           void syncEditMenu;
           composeBodyForPaste.addEventListener('paste', (e) => {
-            const img = Array.from(e.clipboardData?.items || []).find(it => it.kind === 'file' && /^image\//.test(it.type));
-            const file = img && img.getAsFile();
-            if (!file) return;
+            // Every pasted picture/video adds to the strip (paste, draw, paste another...).
+            const files = Array.from(e.clipboardData?.items || []).filter(it => it.kind === 'file' && /^(image|video)\//.test(it.type)).map(it => it.getAsFile()).filter(Boolean);
+            if (!files.length) return;
             e.preventDefault();
-            attachPastedImage(file);
+            stageComposeFiles(files);
           });
           // PRA Inbox app: the keyboard's "Paste" screenshot chip (PraWebView).
           if (!window.__crmKbImage) {
             window.__crmKbImage = true;
             window.addEventListener('pra-keyboard-image', async (e) => {
               if (!state.contactId || !e.detail?.dataUrl) return;
-              try { const blob = await (await fetch(e.detail.dataUrl)).blob(); attachPastedImage(new File([blob], 'screenshot', { type: e.detail.mime || blob.type || 'image/png' })); } catch {}
+              try { const blob = await (await fetch(e.detail.dataUrl)).blob(); stageComposeFiles([new File([blob], 'screenshot', { type: e.detail.mime || blob.type || 'image/png' })]); } catch {}
             });
           }
           async function attachPastedImage(file) {
@@ -2881,7 +3038,7 @@
               showToast('Attaching picture…');
               const { blob } = await window.MmsMedia.prepare(file);
               const url = await window.MmsMedia.upload(blob);
-              state.composePendingMediaByContact[forContact] = url;
+              addPendingMedia(forContact, { url, kind: 'image' });
               if (state.contactId === forContact) render();
             } catch (err) { showToast(err.message || 'Could not attach that picture', true); }
           }
@@ -3017,8 +3174,9 @@
         // back whichever keyboard tab was up.
         if (mkWhich) { const w = mkWhich, react = emojiPickMode === 'react'; mkWhich = null; openComposeMk(w, { react }); }
         else mkSync();
-        const attachmentRemoveBtn = cq('#composeAttachmentRemoveBtn');
-        if (attachmentRemoveBtn) attachmentRemoveBtn.onclick = () => { delete state.composePendingMediaByContact[contactId]; render(); };
+        wireMediaStrip();
+        const cameraBtn = cq('#composeCameraBtn');
+        if (cameraBtn) cameraBtn.onclick = () => pickComposeFiles();
       }
       const backBtn = cq('#chatBackBtn');
       if (backBtn) backBtn.onclick = () => config.onBack?.();
@@ -3158,6 +3316,16 @@
       // Email/SMS opt-out toggles (header sub-line) -- same optimistic-update
       // shape as chatMarkDoneBtn above: flip the pill and the cached contact
       // immediately, PATCH in the background, roll back + toast on failure.
+      const pausePill = container.querySelector('.chat-pause-pill');
+      if (pausePill) pausePill.onclick = async (e) => {
+        e.stopPropagation();
+        const cid = state.contactId;
+        if (!cid || !confirm('Start sending their automations and sequences again now?')) return;
+        const r = await fetch('/api/inbox/contact/' + encodeURIComponent(cid) + '/reply-pause', { method: 'DELETE' }).catch(() => null);
+        if (!r || !r.ok) { showToast('Could not resume', true); return; }
+        if (state.contactId === cid) { state.replyPause = null; render(); }
+        showToast('Automations resumed');
+      };
       container.querySelectorAll('.chat-optout-pill').forEach(pill => {
         pill.onclick = (e) => {
           e.stopPropagation();
@@ -3359,6 +3527,7 @@
       // finished loading).
       if (state.contactId !== contactId) return;
       state.threadItems = [...threadData.items];
+      state.replyPause = threadData.replyPause || null;
       clicksLater.then(ci => {
         if (!ci.length || state.contactId !== contactId || state.threadItems.some(i => i.itemType === 'click')) return;
         state.threadItems = [...state.threadItems, ...ci];
@@ -3414,6 +3583,8 @@
       state.openDrawer = null;
       state.lastAutoInboundKey = null; // auto-pick the reply channel again for this contact (autoPickReplyChannel)
       state.done = opts.done === undefined ? null : opts.done;
+      state.replyPause = null;
+      state.highlightMid = opts.highlightMessageId || null;
       if (!hasSwitchedOnce) {
         hasSwitchedOnce = true;
         const stored = readStoredChannel(contactId);
@@ -3464,6 +3635,8 @@
       getThreadItems: () => state.threadItems,
       handleRemoteUpdate,
       switchContact,
+      // Inbox message search on the conversation that's already open.
+      highlightMessage(id) { state.highlightMid = id || null; render(); },
       render,
       // logs.html: open on Email or SMS (whichever was clicked) and keep it
       // through the first thread load instead of auto-following the latest inbound.

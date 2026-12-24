@@ -182,7 +182,37 @@
     if (rm) rm.onclick = (e) => { e.stopPropagation(); onChange(''); };
   }
 
-  window.MmsMedia = { pickAndUpload, prepare, upload, fmtSize, pickerHtml, wirePicker };
+  // Several pictures and/or videos at once (the chat panel's camera button
+  // and Attach tile, 2026-12-24). Resolves to the picked File list ([] on cancel never resolves).
+  function pickFiles({ accept = 'image/*,video/*', multiple = true } = {}) {
+    return new Promise(resolve => {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = accept; input.multiple = multiple;
+      input.style.display = 'none';
+      input.onchange = () => { resolve([...(input.files || [])]); input.remove(); };
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+  // A video goes up as is (raw body, streamed to disk on the server), with
+  // upload progress. onProgress(percent).
+  function uploadVideo(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const type = /^video\/(mp4|quicktime|webm|x-m4v)$/.test(file.type) ? file.type : /\.mov$/i.test(file.name || '') ? 'video/quicktime' : 'video/mp4';
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/uploads/video');
+      xhr.setRequestHeader('Content-Type', type);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(Math.round(e.loaded / e.total * 100)); };
+      xhr.onload = () => {
+        let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
+        if (xhr.status === 200 && d.url) resolve(d.url); else reject(new Error(d.error || 'Video upload failed'));
+      };
+      xhr.onerror = () => reject(new Error('Video upload failed -- check the connection'));
+      xhr.send(file);
+    });
+  }
+
+  window.MmsMedia = { pickAndUpload, pickFiles, uploadVideo, prepare, upload, fmtSize, pickerHtml, wirePicker };
 
   if (!document.getElementById('mms-media-css')) {
     const st = document.createElement('style');

@@ -1,3 +1,4 @@
+import { noteConversation } from "./reply_pause.js";
 import { readJson, writeJson, sendJson, getSessionUser, isAdmin, USERS_FILE, sortByName } from "./auth_backend.js";
 import { getAllContacts, getContactById, contactsRemoteMode, findContactIdByEmailOrAlt } from "./contacts_db.js";
 import { logMessage, isKnownProviderMessageId, providerIndexUnreadable } from "./message_log.js";
@@ -487,6 +488,7 @@ async function processGmailMessage(user, msg) {
       to: toHeader, from: fromHeader, subject, body, bodyPreview: plainPreview(body, 140),
       status: "sent", createdAt,
     });
+    noteConversation(contactId, "staff_reply", createdAt); // a reply from Gmail restarts their pause, if they're paused
     return;
   }
 
@@ -519,6 +521,7 @@ async function processGmailMessage(user, msg) {
     extra: { threadId: msg.threadId, messageIdHeader: headerValue(msg.payload?.headers, "Message-ID"), ...(inReplyTo ? { inReplyTo } : {}) },
   });
   checkConversionGoal("incoming_email", contactId);
+  noteConversation(contactId, "inbound_email", createdAt); // holds their automations + sequences (reply_pause.js)
   // A reply is unambiguous proof they read whatever they're replying to --
   // see markPriorOutboundEmailsOpenedByReply's own comment for why that
   // makes it more trustworthy than the tracking pixel itself.
