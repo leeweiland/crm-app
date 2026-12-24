@@ -138,6 +138,7 @@
         </div>
         <div class="wf-savedmsg" id="savedMsg">&nbsp;</div>
 
+        <div id="replyPauseBar"></div>
         <div class="wf-stats" id="statsGrid"></div>
 
         <div class="wf-submenu">
@@ -260,6 +261,7 @@
   </div>
 </div>
 
+<script src="/reply-pause-bar.js"></script>
 <script src="/crm-nav.js"></script>
 <script src="/mms-media.js"></script>
 <script>
@@ -1129,6 +1131,11 @@ canvasWrap.addEventListener('touchend', (e) => {
   if (!r.ok) { document.getElementById('wfName').value = 'Workflow not found'; return; }
   const d = await r.json();
   workflow = d.workflow;
+  window.ReplyPauseBar?.mount(document.getElementById('replyPauseBar'), { kind: 'sequence', value: workflow.replyPause, save: async (v) => {
+    const pr = await fetch('/api/workflows/' + workflow.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replyPause: v }) });
+    if (pr.ok) workflow.replyPause = v;
+    return pr.ok;
+  } });
   window._wfStats = d.stats;
   window._wfStepCounts = d.stepCounts || {};
   window._wfReplySent = d.replySent || {};

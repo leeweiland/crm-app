@@ -151,6 +151,7 @@
 
       <div class="ab-viewtoggle"><div class="seg"><button type="button" data-view="flow">Flow</button><button type="button" data-view="emails">Emails</button></div></div>
 
+      <div id="replyPauseBar"></div>
       <div class="wf-stats" id="statsGrid"></div>
 
       <div class="ab-canvas-wrap" id="canvasWrap">
@@ -335,6 +336,7 @@
   </div>
 </div>
 
+<script src="/reply-pause-bar.js"></script>
 <script src="/crm-nav.js"></script>
 <script src="/block-editor-client.js"></script>
 <script>
@@ -1761,6 +1763,11 @@ function renderEmailsView() {
   const d = await r.json();
   automation = d.automation;
   stepCounts = d.stepCounts;
+  window.ReplyPauseBar?.mount(document.getElementById('replyPauseBar'), { kind: 'automation', value: automation.replyPause, save: async (v) => {
+    const pr = await fetch('/api/automations/' + automation.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replyPause: v }) });
+    if (pr.ok) automation.replyPause = v;
+    return pr.ok;
+  } });
   renderOverview(d.stats);
   const reportRes = await fetch('/api/reporting/automations/' + automationId);
   if (reportRes.ok) {

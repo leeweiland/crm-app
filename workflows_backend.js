@@ -7,7 +7,7 @@ import { sendSms } from "./sms_backend.js";
 import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 import { dripClock, dripAllowedSoFar } from "./automations_backend.js";
 import { latestOutboundSms, sourceStatusCounts } from "./messages_db.js";
-import { replyPauseUntil } from "./reply_pause.js";
+import { replyPauseUntil, cleanReplyPause } from "./reply_pause.js";
 
 export const WORKFLOWS_FILE = "crm_workflows.json";
 // An sms step's failure retries up to this many times, waiting this long
@@ -380,7 +380,7 @@ export async function advanceDueWorkflowEnrollments() {
     if (step.type === "sms") {
       // Pause When They Reply (reply_pause.js): hold this text on this same
       // step until the pause ends. Booking reminder sequences never wait.
-      const pausedUntil = enrollment.bookingId ? null : replyPauseUntil(enrollment.contactId, "sequences");
+      const pausedUntil = enrollment.bookingId ? null : replyPauseUntil(enrollment.contactId, workflow);
       if (pausedUntil) {
         enrollment.nextStepDueAt = computeStepDueDate(workflow, pausedUntil, { delayUnit: "days", delayValue: 0 }); // first moment in its sending window
         enrollment.replyPausedAt = new Date().toISOString();
@@ -649,6 +649,7 @@ export async function handleWorkflowsRequest(req, res, url) {
       }
 
       for (const k of ["name", "triggers", "steps", "conversionGoals", "recipientSettings"]) if (k in body) workflow[k] = body[k];
+      if ("replyPause" in body) workflow.replyPause = cleanReplyPause(body.replyPause);
       workflow.updatedAt = new Date().toISOString();
       writeJson(WORKFLOWS_FILE, workflows);
       return sendJson(res, 200, { ok: true, workflow });

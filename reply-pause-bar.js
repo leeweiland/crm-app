@@ -1,13 +1,10 @@
-// "Pause when they reply" switch at the top of Email Automations and SMS
-// Sequences (Lee, 2026-12-24: "a visual setting at the top of the entire
-// email automations area (not per automation) and same for sms sequences
-// that's clear and easy to see"). One switch per page, for every automation
-// / sequence on it. Backend: reply_pause.js + /api/integrations/compliance.
+// "Pause when they reply" switch inside each automation and each sequence
+// (Lee, 2026-12-24: "put that pause bar inside each automation and sequence
+// instead ... make them all switched off"). Backend: reply_pause.js, stored
+// as automation.replyPause / workflow.replyPause = { enabled, hours }.
+//   ReplyPauseBar.mount(el, { kind: 'automation' | 'sequence', value, save(v) })
 (function () {
-  const el = document.getElementById('replyPauseBar');
-  if (!el) return;
-  const kind = el.dataset.kind === 'sequences' ? 'Sequences' : 'Automations';
-  const what = kind === 'Sequences' ? 'their sequence texts' : 'their automation emails';
+  if (window.ReplyPauseBar) return;
   const css = document.createElement('style');
   css.textContent = `
     .rp-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,181,71,.45); background: rgba(255,181,71,.07); }
@@ -27,40 +24,41 @@
     .rp-bar.off .rp-wait { opacity: .45; }
     .rp-msg { font-size: .74rem; color: var(--pra-dim); min-width: 40px; }`;
   document.head.appendChild(css);
-  el.innerHTML = `<div class="rp-bar off">
+  function mount(el, { kind, value, save }) {
+    if (!el) return;
+    const what = kind === 'sequence' ? 'this sequence stops texting them' : 'this automation stops emailing them';
+    el.innerHTML = `<div class="rp-bar off">
     <button type="button" class="rp-switch" aria-label="Pause when they reply"></button>
     <div class="rp-text">
       <div class="rp-title">Pause when they reply: <b>OFF</b></div>
-      <div class="rp-sub">When someone texts or emails in, ${what} stop so you can answer them yourself. Every reply you send them restarts the wait. Then they pick up right where they left off. Booking reminders and "If they reply" branches keep going.</div>
+      <div class="rp-sub">When someone texts or emails in, ${what} so you can answer them yourself. Every reply you send them restarts the wait. Then they pick up right where they left off.</div>
     </div>
     <div class="rp-wait">Start again after <input class="pra-input" type="number" min="1" step="1"/> <select class="pra-select"><option value="hours">hours</option><option value="days">days</option></select></div>
     <span class="rp-msg"></span>
   </div>`;
-  const bar = el.querySelector('.rp-bar'), sw = el.querySelector('.rp-switch'), num = el.querySelector('input'), unit = el.querySelector('select'), msg = el.querySelector('.rp-msg'), state = el.querySelector('.rp-title b');
-  function show(on) { sw.classList.toggle('on', on); bar.classList.toggle('off', !on); state.textContent = on ? 'ON' : 'OFF'; }
-  async function save(body) {
-    msg.textContent = 'Saving…';
-    try {
-      const r = await fetch('/api/integrations/compliance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const d = await r.json().catch(() => ({}));
-      msg.textContent = r.ok ? 'Saved' : (d.error || 'Could not save');
-    } catch { msg.textContent = 'Could not save'; }
-    setTimeout(() => { if (msg.textContent === 'Saved') msg.textContent = ''; }, 1800);
+    const bar = el.querySelector('.rp-bar'), sw = el.querySelector('.rp-switch'), num = el.querySelector('input'), unit = el.querySelector('select'), msg = el.querySelector('.rp-msg'), state = el.querySelector('.rp-title b');
+    const cur = { enabled: !!value?.enabled, hours: Number(value?.hours) > 0 ? Number(value.hours) : 48 };
+    const show = () => { sw.classList.toggle('on', cur.enabled); bar.classList.toggle('off', !cur.enabled); state.textContent = cur.enabled ? 'ON' : 'OFF'; };
+    const days = cur.hours % 24 === 0;
+    num.value = days ? cur.hours / 24 : cur.hours; unit.value = days ? 'days' : 'hours';
+    show();
+    async function doSave() {
+      msg.textContent = 'Saving…';
+      try { const ok = await save({ ...cur }); msg.textContent = ok === false ? 'Could not save' : 'Saved'; }
+      catch { msg.textContent = 'Could not save'; }
+      setTimeout(() => { if (msg.textContent === 'Saved') msg.textContent = ''; }, 1800);
+    }
+    sw.onclick = () => { cur.enabled = !cur.enabled; show(); doSave(); };
+    let t = null;
+    const saveWait = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const n = Math.max(1, Math.round(Number(num.value) || 0));
+        cur.hours = Math.min(2160, unit.value === 'days' ? n * 24 : n);
+        doSave();
+      }, 600);
+    };
+    num.addEventListener('input', saveWait); unit.addEventListener('change', saveWait);
   }
-  fetch('/api/integrations/compliance').then(r => r.ok ? r.json() : null).then(c => {
-    if (!c) return;
-    show(!!c['replyPause' + kind + 'Enabled']);
-    const h = Number(c['replyPause' + kind + 'Hours']) || 48, days = h % 24 === 0;
-    num.value = days ? h / 24 : h; unit.value = days ? 'days' : 'hours';
-  });
-  sw.onclick = () => { const on = !sw.classList.contains('on'); show(on); save({ ['replyPause' + kind + 'Enabled']: on }); };
-  let t = null;
-  const saveWait = () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      const n = Math.max(1, Math.round(Number(num.value) || 0));
-      save({ ['replyPause' + kind + 'Hours']: unit.value === 'days' ? n * 24 : n });
-    }, 600);
-  };
-  num.addEventListener('input', saveWait); unit.addEventListener('change', saveWait);
+  window.ReplyPauseBar = { mount };
 })();

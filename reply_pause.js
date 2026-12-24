@@ -1,89 +1,76 @@
-// Pause automations + sequences when someone writes in (Lee, 2026-12-24):
-// "halts email automations and sms sequences if they inbound message so we
-// can respond and then wait a certain duration to start sending them again."
+// Pause when they reply (Lee, 2026-12-24): "halts email automations and sms
+// sequences if they inbound message so we can respond and then wait a
+// certain duration to start sending them again." Set per automation and per
+// sequence (Lee: "put that pause bar inside each automation and sequence
+// ... make them all switched off"): automation.replyPause /
+// workflow.replyPause = { enabled, hours }, off unless switched on.
 //
-// Two switches, one at the top of the Email Automations page and one at the
-// top of the SMS Sequences page (Lee: "a visual setting at the top of the
-// entire email automations area (not per automation) and same for sms
-// sequences"), each with its own wait: compliance settings
-// replyPauseAutomations{Enabled,Hours} / replyPauseSequences{Enabled,Hours}.
+// Every inbound text/email is recorded per contact, and so is every 1:1
+// reply staff send (Inbox or Gmail). For an automation with an H-hour wait,
+// their message holds it until message + H; a reply of ours sent while it's
+// held pushes that out to reply + H (a reply of ours never starts a hold).
+// Held sends stay on the same step and go out when it ends.
 //
-// An inbound text or email marks the contact's last message time; a 1:1
-// reply staff send while they're paused (Inbox or Gmail) moves it up, so the
-// wait counts from the last message either way. While lastAt + wait is in
-// the future, automation send_email steps (or sequence sms steps) that come
-// due are held on the same step and go out when it ends. The contact's place
-// is never moved or skipped.
-//
-// Not paused: enrollments tied to a booking (reminders/confirmations for a
-// call they booked), "If they reply" branch texts/emails (those ARE the
-// response), flows, campaigns.
-//
-// One small file shared by every thread: { [contactId]: { lastAt, why } }.
+// One small file shared by every thread: { [contactId]: [{ t, why }] }
+// (last 30 events, 90 days).
 import { readJson, writeJson } from "./auth_backend.js";
-import { getComplianceSettings } from "./integrations_backend.js";
 
 export const REPLY_PAUSE_FILE = "crm_reply_pause.json";
-const KINDS = ["automations", "sequences"];
-
-export function getReplyPauseSettings() {
-  const c = getComplianceSettings();
-  return {
-    automations: { enabled: !!c.replyPauseAutomationsEnabled, hours: c.replyPauseAutomationsHours },
-    sequences: { enabled: !!c.replyPauseSequencesEnabled, hours: c.replyPauseSequencesHours },
-  };
-}
+const KEEP_MS = 90 * 24 * 3600e3;
 
 function readAll() {
   const all = readJson(REPLY_PAUSE_FILE, {});
   return all && typeof all === "object" && !Array.isArray(all) ? all : {};
 }
+const eventsOf = (v) => Array.isArray(v) ? v : v?.lastAt ? [{ t: new Date(v.lastAt).getTime(), why: v.why }] : [];
 
-function untilFor(entry, kind, settings) {
-  const s = settings[kind];
-  if (!entry?.lastAt || !s?.enabled || !(s.hours > 0)) return null;
-  const t = new Date(entry.lastAt).getTime() + s.hours * 3600000;
-  return t > Date.now() ? new Date(t).toISOString() : null;
+// The cut-off for one H-hour hold from a contact's events (ms), 0 if none.
+function holdEnd(events, hours) {
+  let until = 0;
+  for (const e of [...events].sort((a, b) => a.t - b.t)) {
+    if (e.why !== "staff_reply") until = Math.max(until, e.t + hours * 3600e3);
+    else if (e.t < until) until = Math.max(until, e.t + hours * 3600e3);
+  }
+  return until;
 }
 
 // why: "inbound_sms" | "inbound_email" | "staff_reply". atIso: when the
-// message happened (a Gmail catch-up of old mail shouldn't pause anyone).
+// message happened (a Gmail catch-up of old mail sorts into place).
 export function noteConversation(contactId, why, atIso) {
   if (!contactId) return;
-  const settings = getReplyPauseSettings();
-  if (!KINDS.some(k => settings[k].enabled && settings[k].hours > 0)) return;
   try {
     const all = readAll();
     const now = Date.now();
-    const maxMs = Math.max(...KINDS.map(k => (settings[k].enabled && settings[k].hours) || 0)) * 3600000;
-    for (const [id, v] of Object.entries(all)) if (!v?.lastAt || new Date(v.lastAt).getTime() + maxMs <= now) delete all[id];
-    const at = atIso ? Math.min(new Date(atIso).getTime() || now, now) : now;
-    if (at + maxMs <= now) return;
-    const prev = all[contactId];
-    // Our own reply only stretches a pause their message started -- it never
-    // starts one (texting a lead first shouldn't stop their sequence).
-    if (why === "staff_reply" && !KINDS.some(k => untilFor(prev, k, settings))) return;
-    if (!prev || new Date(prev.lastAt).getTime() < at) all[contactId] = { lastAt: new Date(at).toISOString(), why };
+    const t = atIso ? Math.min(new Date(atIso).getTime() || now, now) : now;
+    if (t < now - KEEP_MS) return;
+    const prev = eventsOf(all[contactId]).filter(e => e.t > now - KEEP_MS);
+    // Our own reply is only worth keeping after something of theirs.
+    if (why === "staff_reply" && !prev.some(e => e.why !== "staff_reply")) return;
+    if (prev.some(e => e.t === t && e.why === why)) return;
+    all[contactId] = [...prev, { t, why }].sort((a, b) => a.t - b.t).slice(-30);
+    for (const [id, v] of Object.entries(all)) if (!eventsOf(v).some(e => e.t > now - KEEP_MS)) delete all[id];
     writeJson(REPLY_PAUSE_FILE, all);
   } catch (e) { console.error("[reply-pause] write failed:", e.message); }
 }
 
-// kind: "automations" | "sequences". The ISO time sends resume, or null.
-export function replyPauseUntil(contactId, kind) {
-  if (!contactId) return null;
-  const settings = getReplyPauseSettings();
-  if (!settings[kind]?.enabled) return null;
-  return untilFor(readAll()[contactId], kind, settings);
+// item: the automation or sequence. The ISO time its sends resume for this
+// contact, or null when it isn't held (or its switch is off).
+export function replyPauseUntil(contactId, item) {
+  const rp = item?.replyPause;
+  if (!contactId || !rp?.enabled || !(Number(rp.hours) > 0)) return null;
+  const end = holdEnd(eventsOf(readAll()[contactId]), Number(rp.hours));
+  return end > Date.now() ? new Date(end).toISOString() : null;
 }
 
-// For the chat header: resume times per kind, or null when neither is held.
-export function getReplyPause(contactId) {
+// For the chat header: the latest resume time over every automation /
+// sequence with the switch on, or null.
+export function getReplyPause(contactId, items = []) {
   if (!contactId) return null;
-  const settings = getReplyPauseSettings();
-  const entry = readAll()[contactId];
-  const automations = untilFor(entry, "automations", settings), sequences = untilFor(entry, "sequences", settings);
-  if (!automations && !sequences) return null;
-  return { automations, sequences, until: [automations, sequences].filter(Boolean).sort().pop(), lastAt: entry.lastAt, why: entry.why };
+  const events = eventsOf(readAll()[contactId]);
+  if (!events.length) return null;
+  const hours = [...new Set(items.filter(i => i?.replyPause?.enabled && Number(i.replyPause.hours) > 0).map(i => Number(i.replyPause.hours)))];
+  const end = Math.max(0, ...hours.map(h => holdEnd(events, h)));
+  return end > Date.now() ? { until: new Date(end).toISOString() } : null;
 }
 
 export function clearReplyPause(contactId) {
@@ -92,4 +79,11 @@ export function clearReplyPause(contactId) {
   delete all[contactId];
   writeJson(REPLY_PAUSE_FILE, all);
   return true;
+}
+
+// PATCH body value -> stored value (null clears).
+export function cleanReplyPause(v) {
+  if (!v || typeof v !== "object") return null;
+  const hours = Number(v.hours);
+  return { enabled: !!v.enabled, hours: hours > 0 && hours <= 2160 ? hours : 48 };
 }

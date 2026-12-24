@@ -76,6 +76,16 @@ function markConversationDone(contactId) {
 // scheduled-message job (sendDueScheduledMessages) -- identical Gmail/SES/
 // SMS send path either way, so a scheduled message behaves exactly like
 // typing it and hitting Send right now, just later.
+// Automations + sequences with "Pause when they reply" on (chat header pill), cached 30s.
+let _rpItems = null, _rpItemsAt = 0;
+function replyPauseItems() {
+  if (_rpItems && Date.now() - _rpItemsAt < 30000) return _rpItems;
+  try {
+    _rpItems = [...readJson("crm_automations.json", []), ...readJson("crm_workflows.json", [])].filter(i => i?.active !== false && i?.replyPause?.enabled).map(i => ({ replyPause: i.replyPause }));
+  } catch { _rpItems = []; }
+  _rpItemsAt = Date.now();
+  return _rpItems;
+}
 const isVideoUrl = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u || ""));
 const isAudioUrl = (u) => /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(String(u || ""));
 async function sendInboxMessage({ contact, channel, subject, body, bodyHtml, sender, quotedHtml, quotedMeta, mediaUrl, mediaUrls }) {
@@ -530,7 +540,7 @@ export async function handleInboxRequest(req, res, url) {
   // Pause When They Reply (reply_pause.js): the chat panel's "Automations
   // paused until ..." line and its Resume button.
   const replyPauseMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)\/reply-pause$/);
-  if (replyPauseMatch && req.method === "GET") return sendJson(res, 200, { pause: getReplyPause(replyPauseMatch[1]) });
+  if (replyPauseMatch && req.method === "GET") return sendJson(res, 200, { pause: getReplyPause(replyPauseMatch[1], replyPauseItems()) });
   if (replyPauseMatch && req.method === "DELETE") { clearReplyPause(replyPauseMatch[1]); return sendJson(res, 200, { ok: true }); }
 
   const contactActivityMatch = p.match(/^\/api\/inbox\/contact\/([^/]+)$/);
@@ -596,7 +606,7 @@ export async function handleInboxRequest(req, res, url) {
     const tasks = readJson(TASKS_FILE, []).filter(t => t.contactId === contactId).map(t => ({ ...t, itemType: t.type, at: t.dueAt || t.createdAt }));
     const notes = readJson(NOTES_FILE, []).filter(n => n.contactId === contactId).map(n => ({ ...n, itemType: "note", at: n.createdAt }));
     const items = [...messages, ...calls, ...tasks, ...notes].sort((a, b) => new Date(b.at) - new Date(a.at));
-    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId) });
+    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()) });
   }
 
   // ── Chat-style conversation list -- one row per contact (or per raw

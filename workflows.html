@@ -42,7 +42,6 @@
           <button class="pra-btn" id="newWorkflowBtn">+ New Workflow</button>
         </div>
       </div>
-      <div id="replyPauseBar" data-kind="sequences"></div>
       <div class="pra-panel" id="workflowsTablePanel" style="overflow-y:auto;overflow-x:hidden">
         <div style="overflow-x:auto">
           <table class="data-table">
@@ -75,7 +74,6 @@
 <script src="/crm-nav.js"></script>
 <script src="/column-resize.js"></script>
 <script src="/rename-inline.js"></script>
-<script src="/reply-pause-bar.js"></script>
 <script>
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
 function fmtDate(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
