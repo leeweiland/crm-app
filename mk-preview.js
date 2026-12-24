@@ -190,16 +190,16 @@
     if (on) {
       const top = a.top - b.top, bottom = Math.max(0, b.bottom - a.bottom);
       if (top < 4) return;
-      panel._mkAnim = panel.animate([{ clipPath: `inset(${top}px 0 ${bottom}px 0 round 14px)` }, { clipPath: 'inset(0px 0 0px 0 round 0px)' }], { duration: 260, easing: ease });
+      panel._mkAnim = panel.animate([{ transform: `translateY(${top}px)`, clipPath: `inset(0 0 ${top + bottom}px 0)` }, { transform: 'translateY(0px)', clipPath: 'inset(0 0 0px 0)' }], { duration: 260, easing: ease });
     } else {
       // Show the full panel closing down to the small one's top, then switch.
       const top = b.top - a.top, bottom = Math.max(0, a.bottom - b.bottom);
       if (top < 4) return;
       set(true);
-      const anim = panel._mkAnim = panel.animate([{ clipPath: 'inset(0px 0 0px 0 round 0px)' }, { clipPath: `inset(${top}px 0 ${bottom}px 0 round 14px)` }], { duration: 230, easing: ease });
+      const anim = panel._mkAnim = panel.animate([{ transform: 'translateY(0px)', clipPath: 'inset(0 0 0px 0)' }, { transform: `translateY(${top}px)`, clipPath: `inset(0 0 ${top + bottom}px 0)` }], { duration: 230, easing: ease, fill: 'forwards' });
       let done = false;
       const fin = () => { if (done) return; done = true; set(false); };
-      anim.onfinish = fin; anim.oncancel = fin;
+      anim.onfinish = () => { fin(); try { anim.cancel(); } catch {} }; setTimeout(() => { fin(); try { anim.cancel(); } catch {} }, 290);
     }
   };
 })();
@@ -214,7 +214,9 @@
   if (window.PRAMkDrag) return;
   const HEAD = '.mk-expand, .mk-search-wrap, .mk-search, .mk-vfilter, .emoji-tabs';
   const clamp = (v) => Math.max(0, Math.min(1, v));
-  const clip = (p, g) => `inset(${p * g.D}px 0 ${p * g.Db}px 0 round ${p * 14}px)`;
+  // p: 0 = full, 1 = small. The panel moves down with the finger (its top
+  // strip stays under it) and its bottom is clipped at the keyboard area's.
+  const frame = (p, g) => ({ transform: `translateY(${p * g.D}px)`, clipPath: `inset(0 0 ${p * (g.D + g.Db)}px 0)` });
   window.PRAMkDrag = function (panel, o) {
     if (!panel || panel._mkDrag) return;
     panel._mkDrag = true;
@@ -250,7 +252,7 @@
       const now = performance.now();
       g.v = (t.clientY - g.ly) / Math.max(1, now - g.lt); g.ly = t.clientY; g.lt = now;
       g.p = g.full0 ? clamp(dy / g.D) : clamp(1 + dy / g.D); // 0 = full, 1 = small
-      panel.style.clipPath = clip(g.p, g);
+      const f = frame(g.p, g); panel.style.transform = f.transform; panel.style.clipPath = f.clipPath;
     }, { passive: false });
     const end = () => {
       const st = g; g = null;
@@ -258,11 +260,11 @@
       const p = st.p == null ? (st.full0 ? 0 : 1) : st.p;
       const toFull = st.v < -0.35 ? true : st.v > 0.35 ? false : p < 0.5;
       const to = toFull ? 0 : 1;
-      const from = panel.style.clipPath || clip(p, st);
-      panel.style.clipPath = '';
+      const from = frame(p, st);
+      panel.style.transform = ''; panel.style.clipPath = '';
       if (!panel.animate) { o.set(toFull); o.after && o.after(toFull); return; }
       const ms = Math.round(90 + 200 * Math.abs(to - p));
-      const anim = panel._mkAnim = panel.animate([{ clipPath: from }, { clipPath: clip(to, st) }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+      const anim = panel._mkAnim = panel.animate([from, frame(to, st)], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
       let done = false;
       const fin = () => { if (done) return; done = true; o.set(toFull); try { anim.cancel(); } catch {} o.after && o.after(toFull); };
       anim.onfinish = fin; setTimeout(fin, ms + 60);
