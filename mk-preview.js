@@ -203,3 +203,71 @@
     }
   };
 })();
+
+// Drag to expand / shrink (Lee 2026-12-24: "as i drag ... it shows it moving
+// with my finger and then it finishes on release"). A vertical drag on the
+// top strip (chevron, search box, filter chips) opens or closes the panel
+// under the finger; on release it finishes the way it was going (past
+// halfway, or a quick flick) or springs back.
+//   PRAMkDrag(panel, { isFull: () => bool, set: (full) => {...}, after: (full) => {...} })
+(function () {
+  if (window.PRAMkDrag) return;
+  const HEAD = '.mk-expand, .mk-search-wrap, .mk-search, .mk-vfilter, .emoji-tabs';
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const clip = (p, g) => `inset(${p * g.D}px 0 ${p * g.Db}px 0 round ${p * 14}px)`;
+  window.PRAMkDrag = function (panel, o) {
+    if (!panel || panel._mkDrag) return;
+    panel._mkDrag = true;
+    let g = null;
+    panel.addEventListener('touchstart', (e) => {
+      g = null;
+      if (e.touches.length !== 1 || !e.target.closest(HEAD)) return;
+      const t = e.touches[0];
+      g = { x: t.clientX, y: t.clientY, on: false };
+    }, { passive: true });
+    panel.addEventListener('touchmove', (e) => {
+      if (!g) return;
+      const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+      if (!g.on) {
+        if (Math.abs(dy) < 8) return;
+        if (Math.abs(dy) < Math.abs(dx) * 1.2) { g = null; return; }
+        const full = !!o.isFull();
+        if ((dy < 0 && full) || (dy > 0 && !full)) { g = null; return; }
+        try { panel._mkAnim && panel._mkAnim.cancel(); } catch {}
+        const a = panel.getBoundingClientRect();
+        o.set(!full);
+        const b = panel.getBoundingClientRect();
+        o.set(full);
+        const small = full ? b : a, big = full ? a : b;
+        g.D = small.top - big.top;
+        g.Db = Math.max(0, big.bottom - small.bottom);
+        if (!(g.D > 20)) { g = null; return; }
+        g.full0 = full;
+        if (!full) o.set(true); // the big panel, clipped down to the small one
+        g.on = true; g.ly = t.clientY; g.lt = performance.now(); g.v = 0;
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      g.v = (t.clientY - g.ly) / Math.max(1, now - g.lt); g.ly = t.clientY; g.lt = now;
+      g.p = g.full0 ? clamp(dy / g.D) : clamp(1 + dy / g.D); // 0 = full, 1 = small
+      panel.style.clipPath = clip(g.p, g);
+    }, { passive: false });
+    const end = () => {
+      const st = g; g = null;
+      if (!st || !st.on) return;
+      const p = st.p == null ? (st.full0 ? 0 : 1) : st.p;
+      const toFull = st.v < -0.35 ? true : st.v > 0.35 ? false : p < 0.5;
+      const to = toFull ? 0 : 1;
+      const from = panel.style.clipPath || clip(p, st);
+      panel.style.clipPath = '';
+      if (!panel.animate) { o.set(toFull); o.after && o.after(toFull); return; }
+      const ms = Math.round(90 + 200 * Math.abs(to - p));
+      const anim = panel._mkAnim = panel.animate([{ clipPath: from }, { clipPath: clip(to, st) }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+      let done = false;
+      const fin = () => { if (done) return; done = true; o.set(toFull); try { anim.cancel(); } catch {} o.after && o.after(toFull); };
+      anim.onfinish = fin; setTimeout(fin, ms + 60);
+    };
+    panel.addEventListener('touchend', end);
+    panel.addEventListener('touchcancel', end);
+  };
+})();

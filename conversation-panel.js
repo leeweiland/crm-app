@@ -3168,25 +3168,18 @@
           // back when the phone keyboard goes down (mkRefit); a chevron
           // expand stays until the chevron is tapped again.
 
-          // Swipe on the top of the panel (chevron, search box, filter chips): up =
-          // full screen, down = back to keyboard size (Lee 2026-12-24). Taps still
-          // work as taps -- only a clear vertical swipe counts.
-          (() => {
-            const pnl = mkPanel;
-            if (!pnl) return;
-            let sw = null;
-            pnl.addEventListener('touchstart', (e) => {
-              const t = e.touches[0];
-              sw = e.touches.length === 1 && e.target.closest('.mk-expand, .mk-search-wrap, .mk-search, .mk-vfilter, .emoji-tabs') ? { x: t.clientX, y: t.clientY } : null;
-            }, { passive: true });
-            pnl.addEventListener('touchend', (e) => {
-              if (!sw) return;
-              const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
-              sw = null;
-              if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
-              const want = dy < 0; if (want === mkFull) return; mkFull = want; mkFullAuto = false; mkSearchFull = null; if (!want && document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur(); mkAnimFull();
-            }, { passive: true });
-          })();
+          // Drag the top strip (chevron, search, filter chips): the panel follows the
+          // finger up to full screen or down to keyboard size and finishes on release
+          // (Lee 2026-12-24). mk-preview.js PRAMkDrag.
+          {
+            const dragGo = () => window.PRAMkDrag && window.PRAMkDrag(mkPanel, {
+              isFull: () => mkFull,
+              set: (v) => { mkFull = v; mkFullAuto = false; mkSearchFull = null; applyMkFull(); },
+              after: (full) => { if (!full && document.activeElement?.matches?.('#composeMkPanel .mk-search')) document.activeElement.blur(); },
+            });
+            if (window.PRAMkDrag) dragGo();
+            else { if (!document.getElementById('mkPreviewJs')) { const sc = document.createElement('script'); sc.id = 'mkPreviewJs'; sc.src = '/mk-preview.js'; document.head.appendChild(sc); } document.getElementById('mkPreviewJs').addEventListener('load', dragGo, { once: true }); }
+          }
           mkPanel.addEventListener('focusin', (e) => {
             if (!e.target.matches?.('.mk-search') || !isPhone() || mkFull || !cq('#composeBar.mk-dock')) return;
             mkSearchFull = { base: window.visualViewport ? window.visualViewport.height : window.innerHeight, kbSeen: false };
