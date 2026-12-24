@@ -8,30 +8,50 @@
 // v = { source: 'drive' | 'youtube' | 'website', fileId, id }
 (function () {
   if (window.PRAMkPreview) return;
-  const MAX = 8;
+  const MAX = 10;
   // Warm the connections the players need, so the first tiles start sooner.
   for (const h of ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://i.ytimg.com', 'https://www.google.com']) {
     const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.appendChild(l);
   }
-  // YouTube tells us (enablejsapi) the moment a preview is really playing,
-  // so its thumbnail comes off right then instead of after a fixed wait.
+  // YouTube reports its state (enablejsapi): the tile's thumbnail comes off
+  // only while it is really playing and goes back on for anything else, so
+  // YouTube's own big play button never shows (Lee 2026-12-24). It loops by
+  // seeking back to 0 itself: YouTube's loop/playlist setting is what put
+  // previous/next arrows on the tiles.
   const ytBoxes = new Map(); // iframe contentWindow -> box
+  const ytCmd = (fr, func, args) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
   addEventListener('message', (e) => {
     const box = ytBoxes.get(e.source);
     if (!box) return;
     let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
     const info = m && m.info;
-    if (info && (info.playerState === 1 || (typeof info.currentTime === 'number' && info.currentTime > 0.05))) box.classList.add('on');
+    if (!info) return;
+    const fr = box.querySelector('iframe');
+    if (typeof info.playerState === 'number') {
+      const st = info.playerState;
+      clearTimeout(box._cov);
+      if (st === 1) box._cov = setTimeout(() => box.classList.add('on'), 350); // past YouTube's start-up icon
+      else {
+        box.classList.remove('on');
+        if (st === 0) { ytCmd(fr, 'seekTo', [0, true]); ytCmd(fr, 'playVideo'); }
+        else if (st === 2 || st === 5 || st === -1) { clearTimeout(box._kick); box._kick = setTimeout(() => ytCmd(fr, 'playVideo'), 400); }
+      }
+    }
+    // Back to the start just before the end, so it never reaches YouTube's end screen.
+    if (typeof info.currentTime === 'number') box._t = info.currentTime;
+    if (typeof info.duration === 'number' && info.duration) box._d = info.duration;
+    if (box._d && box._t > box._d - 0.6) { box._t = 0; ytCmd(fr, 'seekTo', [0, true]); }
   });
   const css = document.createElement('style');
   css.textContent = `
-    .mk-pv { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #000; z-index: 1; }
-    .mk-pv video { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s; }
+    .mk-pv { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+    .mk-pv video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s; }
     .mk-pv video.on { opacity: 1; }
     .mk-pv iframe { position: absolute; left: 50%; top: 50%; width: 178%; height: 178%; transform: translate(-50%, -50%); border: 0; }
     .mk-pv .mk-pv-cover { position: absolute; inset: 0; transition: opacity .3s; }
     .mk-pv .mk-pv-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .mk-pv.on .mk-pv-cover { opacity: 0; }
+    .mk-video-thumb > img.mk-pv-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .mk-video-thumb > :not(img):not(.mk-pv) { z-index: 2; }
   `;
   document.head.appendChild(css);
@@ -46,18 +66,17 @@
       box.innerHTML = `<video muted playsinline loop autoplay preload="auto"></video>`;
       const vid = box.firstChild;
       vid.muted = true; vid.defaultMuted = true;
+      // Fades in over the thumbnail once it really plays: never a black tile.
       vid.addEventListener('playing', () => vid.classList.add('on'));
       vid.src = opts.driveSrc(v.fileId);
       vid.play().catch(() => {});
     } else if (v.source === 'youtube' && v.id) {
       const id = encodeURIComponent(v.id);
-      box.innerHTML = `<iframe allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe><div class="mk-pv-cover">${img ? `<img src="${img.src}" referrerpolicy="no-referrer" alt=""/>` : ''}</div>`;
-      // YouTube's start-up spinner stays under the thumbnail until it plays.
+      box.innerHTML = `<iframe allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&cc_load_policy=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe><div class="mk-pv-cover">${img ? `<img src="${img.src}" referrerpolicy="no-referrer" alt=""/>` : ''}</div>`;
       const fr = box.firstChild;
       fr.addEventListener('load', () => {
         ytBoxes.set(fr.contentWindow, box);
         try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch {}
-        setTimeout(() => box.classList.add('on'), 6000); // never stuck on the picture
       });
     } else return;
     thumb.appendChild(box);
@@ -69,8 +88,21 @@
     card._pv = null;
     const fr = box.querySelector('iframe');
     if (fr) ytBoxes.delete(fr.contentWindow);
+    clearTimeout(box._cov); clearTimeout(box._kick);
     const vid = box.querySelector('video');
-    if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch {} }
+    if (vid) {
+      // A Drive video with no thumbnail keeps the frame it was on, not black.
+      const thumb = card.querySelector('.mk-video-thumb');
+      if (thumb && !thumb.querySelector(':scope > img') && vid.videoWidth && vid.classList.contains('on')) {
+        try {
+          const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * vid.videoHeight / vid.videoWidth) || 180;
+          c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+          const still = new Image(); still.className = 'mk-pv-still'; still.alt = ''; still.src = c.toDataURL('image/jpeg', 0.7);
+          thumb.prepend(still);
+        } catch {}
+      }
+      try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch {}
+    }
     box.remove();
   }
 
@@ -78,24 +110,29 @@
     if (!list || list._pvAttached || !('IntersectionObserver' in window)) return;
     list._pvAttached = true;
     const root = list.closest('.mk-scroll') || list.parentElement;
-    const seen = new Set();
+    // How much of each tile is on screen. A tile starts at half on screen and
+    // keeps playing until it is fully off (Lee: tiles still in view went
+    // black and stopped while scrolling).
+    const ratio = new Map();
     let tmr = 0;
     const pick = () => {
       tmr = 0;
-      const live = [...seen].filter(c => c.isConnected && c.offsetParent !== null)
-        .sort((a, b) => (a.offsetTop - b.offsetTop) || (a.offsetLeft - b.offsetLeft));
+      const vis = (c) => c.isConnected && c.offsetParent !== null;
+      const order = (a, b) => (a.offsetTop - b.offsetTop) || (a.offsetLeft - b.offsetLeft);
+      const ok = (c) => { const v = opts.item(c); return v && (v.source === 'drive' || v.source === 'youtube'); };
       const want = new Set();
-      for (const c of live) { const v = opts.item(c); if (v && (v.source === 'drive' || v.source === 'youtube')) want.add(c); if (want.size >= MAX) break; }
+      [...ratio.keys()].filter(c => c._pv && vis(c) && ratio.get(c) > 0 && ok(c)).sort(order).forEach(c => { if (want.size < MAX) want.add(c); });
+      [...ratio.keys()].filter(c => !c._pv && vis(c) && ratio.get(c) >= 0.5 && ok(c)).sort(order).forEach(c => { if (want.size < MAX) want.add(c); });
       list.querySelectorAll('.mk-video').forEach(c => { if (!want.has(c)) stop(c); });
       want.forEach(c => { if (!c._pv) start(c, opts.item(c), opts); });
     };
     const schedule = () => { if (!tmr) tmr = setTimeout(pick, 30); };
     const io = new IntersectionObserver((entries) => {
-      for (const en of entries) { if (en.isIntersecting && en.intersectionRatio >= 0.5) seen.add(en.target); else seen.delete(en.target); }
+      for (const en of entries) ratio.set(en.target, en.isIntersecting ? en.intersectionRatio : 0);
       schedule();
-    }, { root, threshold: [0, 0.5] });
+    }, { root, threshold: [0, 0.01, 0.5] });
     const scan = () => {
-      for (const c of [...seen]) if (!c.isConnected) seen.delete(c);
+      for (const c of [...ratio.keys()]) if (!c.isConnected) ratio.delete(c);
       list.querySelectorAll('.mk-video').forEach(c => { if (!c._pvObs) { c._pvObs = true; io.observe(c); } });
       schedule();
     };
@@ -108,8 +145,8 @@
       if (!r.height) return;
       list.querySelectorAll('.mk-video').forEach(c => {
         const b = c.getBoundingClientRect();
-        const vis = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
-        if (b.height && vis / b.height >= 0.5) seen.add(c); else seen.delete(c);
+        const v = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
+        ratio.set(c, b.height ? v / b.height : 0);
       });
       schedule();
     };
