@@ -1,13 +1,28 @@
 // mk-preview.js -- SAME FILE in crm-app and chat-app (keep both in step).
 // Videos tab of the composer keyboard: the tiles on screen play a muted
-// moving preview (Lee 2026-12-24: "not autoplaying"). At most MAX at a time,
-// the top-most fully visible ones; a tile that scrolls away stops and drops
+// moving preview (Lee 2026-12-24: "not autoplaying"). Every tile at least
+// half on screen plays (up to MAX, top-most first) -- "only the top 2, takes
+// a very long time" was the first version; a tile that scrolls away stops and drops
 // its player so a long list never holds dozens of videos.
 //   PRAMkPreview.attach(listEl, { item: (card) => v, driveSrc: (fileId) => url })
 // v = { source: 'drive' | 'youtube' | 'website', fileId, id }
 (function () {
   if (window.PRAMkPreview) return;
-  const MAX = 2;
+  const MAX = 8;
+  // Warm the connections the players need, so the first tiles start sooner.
+  for (const h of ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://i.ytimg.com', 'https://www.google.com']) {
+    const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.appendChild(l);
+  }
+  // YouTube tells us (enablejsapi) the moment a preview is really playing,
+  // so its thumbnail comes off right then instead of after a fixed wait.
+  const ytBoxes = new Map(); // iframe contentWindow -> box
+  addEventListener('message', (e) => {
+    const box = ytBoxes.get(e.source);
+    if (!box) return;
+    let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    const info = m && m.info;
+    if (info && (info.playerState === 1 || (typeof info.currentTime === 'number' && info.currentTime > 0.05))) box.classList.add('on');
+  });
   const css = document.createElement('style');
   css.textContent = `
     .mk-pv { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #000; z-index: 1; }
@@ -36,9 +51,14 @@
       vid.play().catch(() => {});
     } else if (v.source === 'youtube' && v.id) {
       const id = encodeURIComponent(v.id);
-      box.innerHTML = `<iframe allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${id}"></iframe><div class="mk-pv-cover">${img ? `<img src="${img.src}" referrerpolicy="no-referrer" alt=""/>` : ''}</div>`;
-      // YouTube's start-up spinner stays under the thumbnail for a moment.
-      box.firstChild.addEventListener('load', () => setTimeout(() => box.classList.add('on'), 1400));
+      box.innerHTML = `<iframe allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${id}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe><div class="mk-pv-cover">${img ? `<img src="${img.src}" referrerpolicy="no-referrer" alt=""/>` : ''}</div>`;
+      // YouTube's start-up spinner stays under the thumbnail until it plays.
+      const fr = box.firstChild;
+      fr.addEventListener('load', () => {
+        ytBoxes.set(fr.contentWindow, box);
+        try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch {}
+        setTimeout(() => box.classList.add('on'), 6000); // never stuck on the picture
+      });
     } else return;
     thumb.appendChild(box);
     card._pv = box;
@@ -47,6 +67,8 @@
     const box = card._pv;
     if (!box) return;
     card._pv = null;
+    const fr = box.querySelector('iframe');
+    if (fr) ytBoxes.delete(fr.contentWindow);
     const vid = box.querySelector('video');
     if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch {} }
     box.remove();
@@ -67,18 +89,85 @@
       list.querySelectorAll('.mk-video').forEach(c => { if (!want.has(c)) stop(c); });
       want.forEach(c => { if (!c._pv) start(c, opts.item(c), opts); });
     };
-    const schedule = () => { if (!tmr) tmr = setTimeout(pick, 60); };
+    const schedule = () => { if (!tmr) tmr = setTimeout(pick, 30); };
     const io = new IntersectionObserver((entries) => {
-      for (const en of entries) { if (en.isIntersecting && en.intersectionRatio >= 0.9) seen.add(en.target); else seen.delete(en.target); }
+      for (const en of entries) { if (en.isIntersecting && en.intersectionRatio >= 0.5) seen.add(en.target); else seen.delete(en.target); }
       schedule();
-    }, { root, threshold: [0, 0.9] });
+    }, { root, threshold: [0, 0.5] });
     const scan = () => {
       for (const c of [...seen]) if (!c.isConnected) seen.delete(c);
       list.querySelectorAll('.mk-video').forEach(c => { if (!c._pvObs) { c._pvObs = true; io.observe(c); } });
       schedule();
     };
     new MutationObserver(scan).observe(list, { childList: true, subtree: true });
+    // Opening the full-screen view (or the keyboard going up/down) resizes
+    // the list without a scroll: re-measure every tile right then, so the
+    // ones now on screen play without having to scroll first (Lee).
+    const recheck = () => {
+      const r = root.getBoundingClientRect();
+      if (!r.height) return;
+      list.querySelectorAll('.mk-video').forEach(c => {
+        const b = c.getBoundingClientRect();
+        const vis = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
+        if (b.height && vis / b.height >= 0.5) seen.add(c); else seen.delete(c);
+      });
+      schedule();
+    };
+    let rt = 0;
+    const later = () => { clearTimeout(rt); rt = setTimeout(recheck, 120); };
+    try { new ResizeObserver(later).observe(root); } catch {}
+    addEventListener('resize', later);
+    if (window.visualViewport) visualViewport.addEventListener('resize', later);
     scan();
   }
   window.PRAMkPreview = { attach };
+})();
+
+// Clear button (Lee 2026-12-24): an X at the right end of every search box in
+// the composer keyboard (Videos, GIFs, Emoji, Saved, Links) -- empties it and
+// reloads that tab as if the text were deleted by hand. Shows only when the
+// box has text (works for text the app fills in too: :placeholder-shown).
+(function () {
+  if (window.PRAMkSearchClear) return;
+  window.PRAMkSearchClear = true;
+  const css = document.createElement('style');
+  css.textContent = `
+    .mk-search-wrap { position: relative; flex-shrink: 0; width: 100%; margin-bottom: 8px; }
+    .mk-search-wrap > .mk-search { width: 100%; margin-bottom: 0 !important; padding-right: 42px; box-sizing: border-box; }
+    .mk-search-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; display: none; align-items: center; justify-content: center; }
+    .mk-search-x:hover { background: rgba(0,155,255,.35); }
+    .mk-search-x svg { width: 14px; height: 14px; display: block; }
+    .mk-search:not(:placeholder-shown) + .mk-search-x { display: flex; }
+    .mk-saved-editing .mk-sec[data-sec="saved"] > .mk-search-wrap { display: none; }
+  `;
+  document.head.appendChild(css);
+  const X = '<svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  function wrap(input) {
+    const host = input.parentElement;
+    if (!host || host.classList.contains('mk-search-wrap')) return;
+    if (!input.placeholder) input.placeholder = ' ';
+    const w = document.createElement('div');
+    w.className = 'mk-search-wrap';
+    host.insertBefore(w, input);
+    w.appendChild(input);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mk-search-x'; b.title = 'Clear'; b.tabIndex = -1; b.innerHTML = X;
+    // pointerdown keeps the box focused, so the phone keyboard stays up.
+    b.addEventListener('pointerdown', (e) => e.preventDefault());
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+    w.appendChild(b);
+  }
+  const scan = (root) => { (root.querySelectorAll ? root : document).querySelectorAll('input.mk-search').forEach(wrap); };
+  const go = () => {
+    scan(document);
+    new MutationObserver((muts) => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input.mk-search')) wrap(n); else if (n.querySelector('input.mk-search')) scan(n); } })
+      .observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
