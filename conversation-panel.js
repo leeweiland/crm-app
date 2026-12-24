@@ -1828,6 +1828,11 @@
         sec.insertAdjacentHTML('beforeend', arr.map(v => mkVideoCard(v, items.push(v) - 1)).join(''));
       }
       if (!listArg) mkVideoItems = items;
+      // Tiles on screen play a muted moving preview (mk-preview.js, same file as chat-app).
+      const pvAttach = () => window.PRAMkPreview && window.PRAMkPreview.attach(list, { item: (c) => (list._items || [])[Number(c.dataset.i)], driveSrc: (id) => '/api/inbox/content/drive-media/' + encodeURIComponent(id) });
+      if (window.PRAMkPreview) pvAttach();
+      else if (!document.getElementById('mkPreviewJs')) { const sc = document.createElement('script'); sc.id = 'mkPreviewJs'; sc.src = '/mk-preview.js'; sc.onload = pvAttach; document.head.appendChild(sc); }
+      else document.getElementById('mkPreviewJs').addEventListener('load', pvAttach, { once: true });
       if (!items.length && !list._vMore) list.innerHTML = `<div class="mk-empty">${q ? 'Nothing matches' : vfSrc === 'drive' ? 'No Drive videos found' : vfSrc === 'website' ? 'No website pages found' : 'No videos found'}</div>`;
       if (!more) scroll.scrollTop = 0;
       if (!scroll._vScrollBound) {

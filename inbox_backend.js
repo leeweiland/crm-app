@@ -7,6 +7,7 @@ import { searchYouTube, contentFilterFromUrl, searchDriveVideos, searchWebsite, 
 // lee@pacificrimathletics.com Drive (GOOGLE_REFRESH_TOKEN_LW, full drive
 // scope) for the Videos tab's Drive search + share links. Cached to expiry.
 let lwDriveToken = null;
+const driveMediaOk = new Map(); // fileId -> { at, allowed, mime } for /api/inbox/content/drive-media
 async function getLwDriveToken() {
   if (lwDriveToken && lwDriveToken.expiresAt > Date.now()) return lwDriveToken.token;
   const r = await fetch("https://oauth2.googleapis.com/token", {
@@ -410,6 +411,43 @@ export async function handleInboxRequest(req, res, url) {
       webOffset: want.web && website.hasMore ? webOffset + website.length : null,
     };
     return sendJson(res, 200, { youtube, drive, website, more: Object.values(more).some(v => v !== null) ? more : null });
+  }
+  // Moving preview on a Drive tile in the Videos tab (mk-preview.js):
+  // streams the file (Range requests pass through) after the same checks the
+  // share link uses -- a video, not a call recording or a student upload.
+  // Checked files are remembered for an hour so seeks don't re-ask Drive.
+  const dmM = p.match(/^\/api\/inbox\/content\/drive-media\/([\w-]{10,})$/);
+  if (dmM && req.method === "GET") {
+    const fileId = dmM[1];
+    try {
+      const token = await getLwDriveToken();
+      const auth = { Authorization: "Bearer " + token };
+      let ok = driveMediaOk.get(fileId);
+      if (!ok || ok.at < Date.now() - 3600e3) {
+        const fr = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true&fields=name,mimeType,parents`, { headers: auth, signal: AbortSignal.timeout(15000) });
+        const fm = await fr.json().catch(() => ({}));
+        const allowed = fr.ok && String(fm.mimeType || "").startsWith("video/") && !isPrivateDriveName(fm.name) && !(fm.parents || []).some(pid => DRIVE_SKIP_FOLDERS.includes(pid));
+        ok = { at: Date.now(), allowed, mime: fm.mimeType || "video/mp4" };
+        driveMediaOk.set(fileId, ok);
+        if (driveMediaOk.size > 2000) driveMediaOk.delete(driveMediaOk.keys().next().value);
+      }
+      if (!ok.allowed) return sendJson(res, 403, { error: "Not available" });
+      const headers = { ...auth };
+      if (req.headers.range) headers.Range = req.headers.range;
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&supportsAllDrives=true`, { headers });
+      if (!r.ok && r.status !== 206) return sendJson(res, 502, { error: `Drive returned ${r.status}` });
+      const out = { "Content-Type": ok.mime, "Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes" };
+      for (const h of ["content-length", "content-range"]) { const v = r.headers.get(h); if (v) out[h] = v; }
+      res.writeHead(r.status, out);
+      req.on("close", () => { try { r.body.cancel(); } catch {} });
+      const reader = r.body.getReader();
+      for (;;) { const { done, value } = await reader.read(); if (done || res.destroyed) break; if (!res.write(value)) await new Promise(k => res.once("drain", k)); }
+      res.end();
+    } catch (e) {
+      if (!res.headersSent) return sendJson(res, 502, { error: e.message });
+      res.end();
+    }
+    return true;
   }
   // Picking a Drive video: turn on "anyone with the link can view" for that
   // one file and hand back its link for the text/email. Re-checks it's a
