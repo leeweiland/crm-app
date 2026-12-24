@@ -168,18 +168,26 @@
   let io = null;
   function lazyVideos(root) {
     if (!('IntersectionObserver' in window)) { root.querySelectorAll('video[data-lazy-src]').forEach(v => { v.src = v.dataset.lazySrc; v.removeAttribute('data-lazy-src'); }); return; }
+    // Plays once 40% of it is on screen, pauses only once it's fully off
+    // screen (a half-visible video used to get paused and then count as
+    // paused by hand, so it never played again). Only a real tap on the
+    // video counts as the person pausing it.
     io = io || new IntersectionObserver((entries) => {
       for (const en of entries) {
         const v = en.target;
-        if (en.isIntersecting) {
+        if (en.isIntersecting && en.intersectionRatio >= 0.4) {
           if (v.dataset.lazySrc) { v.src = v.dataset.lazySrc; v.removeAttribute('data-lazy-src'); }
-          if (v.muted && v.paused && !v._userPaused) v.play().catch(() => {});
-        } else if (!v.paused) v.pause();
+          if (v.paused && !v._userPaused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+        } else if (!en.isIntersecting && !v.paused) v.pause();
       }
-    }, { threshold: 0.4 });
+    }, { threshold: [0, 0.4] });
     root.querySelectorAll('video.chat-media-video').forEach(v => {
-      v.muted = true;
-      v.addEventListener('pause', () => { if (document.contains(v) && v.getBoundingClientRect().height && isOnScreen(v)) v._userPaused = true; });
+      if (v._lazyWired) return;
+      v._lazyWired = true;
+      v.muted = true; v.defaultMuted = true; v.autoplay = false;
+      const tapped = () => { v._tapAt = Date.now(); };
+      (v.parentElement || v).addEventListener('pointerdown', tapped, true);
+      v.addEventListener('pause', () => { if (Date.now() - (v._tapAt || 0) < 1500) v._userPaused = true; });
       v.addEventListener('play', () => { v._userPaused = false; });
       io.observe(v);
     });

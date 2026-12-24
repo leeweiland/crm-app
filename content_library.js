@@ -158,6 +158,9 @@ export const DRIVE_SKIP_FOLDERS = [
   "1jal8c6AEV0xb9LOUGi2snkoZjBth9a6Y", // chat videos
   "1He6NLZU0g9YNiG87C8Vhn2AKfrT6Cz-j", // intake forms
   "1fOczxxstyKr9oaBnDvo4cDRhpgl_CWxG", // client notes
+  "1bZlmFFpGWS1AH7f915HPbjvjqhQxrZ3i", // APP COACHING CALLS (1:1 call recordings, black first frame)
+  "1bG8yG10HfFXDrO3vvnaLNsITt961gnww", // APP FOOD PHOTOS
+  "1JLEOnUfl9AAW0LP1I5bzf9tgEvRU9NHv", // APP PHYSIQUE PHOTOS
 ];
 const PRIVATE_NAME = /\b1\s*[;:]\s*[12]\b|kick\s*off|zoom|\bGMT\d|recording|\bcall\b|meeting|webinar/i;
 export function isPrivateDriveName(name) { return PRIVATE_NAME.test(String(name || "")); }
