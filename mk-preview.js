@@ -29,9 +29,12 @@
     const fr = box.querySelector('iframe');
     if (typeof info.playerState === 'number') {
       const st = info.playerState;
-      clearTimeout(box._cov);
-      if (st === 1) box._cov = setTimeout(() => box.classList.add('on'), 350); // past YouTube's start-up icon
-      else {
+      box._st = st;
+      // YouTube shows its title + pause icon for ~3s after it starts: the
+      // thumbnail stays on until that's gone. Buffering (3) changes nothing.
+      if (st === 1) { if (!box.classList.contains('on') && !box._cov) box._cov = setTimeout(() => { box._cov = 0; if (box._st === 1) box.classList.add('on'); }, 3200); }
+      else if (st !== 3) {
+        clearTimeout(box._cov); box._cov = 0;
         box.classList.remove('on');
         if (st === 0) { ytCmd(fr, 'seekTo', [0, true]); ytCmd(fr, 'playVideo'); }
         else if (st === 2 || st === 5 || st === -1) { clearTimeout(box._kick); box._kick = setTimeout(() => ytCmd(fr, 'playVideo'), 400); }
