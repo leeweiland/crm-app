@@ -11,6 +11,8 @@ import { renderEmailBody } from "./block_editor_shared.js";
 import { maybeCoverInboundReply } from "./ai_coverage_backend.js";
 import { handleYoutubeCallback } from "./youtube_backend.js";
 import { pushInboundEmail } from "./crm_push.js";
+import { checkEmailTriggers } from "./compliance_backend.js";
+import { stripQuotedReply } from "./ai_agents_backend.js";
 
 // Per-user Gmail connection -- same idea as Close's "just add it as a
 // user", not a domain-level SES/MX setup: each staff member connects
@@ -520,6 +522,11 @@ async function processGmailMessage(user, msg) {
     status: "received", createdAt,
     extra: { threadId: msg.threadId, messageIdHeader: headerValue(msg.payload?.headers, "Message-ID"), ...(inReplyTo ? { inReplyTo } : {}) },
   });
+  // Blacklist trigger words for emails (Settings -> Opt Out), before anything below can answer them.
+  if (!isTeamSender) {
+    try { checkEmailTriggers(contactId, stripQuotedReply(body)); }
+    catch (e) { console.error("[compliance] email trigger check failed:", e.message); }
+  }
   checkConversionGoal("incoming_email", contactId);
   noteConversation(contactId, "inbound_email", createdAt); // holds their automations + sequences (reply_pause.js)
   // A reply is unambiguous proof they read whatever they're replying to --

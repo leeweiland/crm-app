@@ -194,6 +194,10 @@ export function getComplianceSettings() {
     blacklistAutoOptOut: c.blacklistAutoOptOut !== false,
     triggerKeywordsEnabled,
     triggerKeywords,
+    // Same rule for email replies, with its own switch and list (Settings ->
+    // Opt Out). Starts as a copy of the SMS ones until it's first saved.
+    emailTriggerKeywordsEnabled: "emailTriggerKeywordsEnabled" in c ? !!c.emailTriggerKeywordsEnabled : triggerKeywordsEnabled,
+    emailTriggerKeywords: Array.isArray(c.emailTriggerKeywords) ? c.emailTriggerKeywords : triggerKeywords,
     // Link to the team's Blacklist Google Sheet -- every contact marked
     // Blacklist gets appended to it (see blacklist_sheet.js). "" = off.
     blacklistSheetUrl: typeof c.blacklistSheetUrl === "string" ? c.blacklistSheetUrl : "",
@@ -367,6 +371,8 @@ export async function handleIntegrationsRequest(req, res, url) {
     if (Array.isArray(body.stopContainsKeywords)) all.compliance.stopContainsKeywords = body.stopContainsKeywords.map(k => String(k).trim()).filter(Boolean);
     if ("triggerKeywordsEnabled" in body) all.compliance.triggerKeywordsEnabled = !!body.triggerKeywordsEnabled;
     if (Array.isArray(body.triggerKeywords)) all.compliance.triggerKeywords = body.triggerKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
+    if ("emailTriggerKeywordsEnabled" in body) all.compliance.emailTriggerKeywordsEnabled = !!body.emailTriggerKeywordsEnabled;
+    if (Array.isArray(body.emailTriggerKeywords)) all.compliance.emailTriggerKeywords = body.emailTriggerKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
     // Same flag read from both Settings -> Opt Out and the Reporting page's
     // Failed-card toggle -- one POST from either place updates the other on
     // its next load, with no separate sync mechanism needed.
