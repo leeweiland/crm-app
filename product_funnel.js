@@ -27,6 +27,7 @@ import { findBuyerContact, withAltEmail, createContact, updateContactById, getCo
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
+import { saveOrderBoxLead, cleanPartial } from "./lead_autosave.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
@@ -240,13 +241,14 @@ export function createProductFunnel(cfg) {
     }
     const contact = {
       id: randomUUID(), type: "lead", accountName: "", first: lead.first, last: lead.last || "", email: lead.email, phone: lead.phone || "",
-      status: "", tags: [], listIds: [], customFields: { [cfg.field]: `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
+      status: "", tags: [], listIds: [], customFields: { [cfg.field]: lead.partial ? `Typed email in the order box ${lead.at.slice(0, 10)} (didn't click the button)` : `Started checkout ${lead.at.slice(0, 10)} (not paid)` },
       source: cfg.base.replace(/^\//, ""), ownerId: null, emailOptOut: false, smsOptOut: false,
       externalIds: { acContactId: null, closeLeadId: null }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
     createContact(contact);
     return contact.id;
   }
+  const LEAD_SAVE = { file: LEADS_FILE, attach: attachLeadContact, sync: syncContact, field: cfg.field, tag: TAG };
   function setContactFields(contactId, fields, dropPassword = false) {
     if (!contactId) return false;
     try {
@@ -890,13 +892,19 @@ export function createProductFunnel(cfg) {
         if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
         if (!first) return sendJson(res, 400, { error: "Please enter your first name." });
         const phone = await normalizePhoneForRequest(req, String(body.phone || "").trim().slice(0, 30)).catch(() => String(body.phone || "").trim().slice(0, 30));
-        const lead = { token: accessToken(), first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr: cleanAttr(body.attr), at: new Date().toISOString() };
-        try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error(TAG, "lead contact failed:", e.message); }
+        const { row: lead } = saveOrderBoxLead({ ...LEAD_SAVE, token: body.token, full: true, lead: { first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr: cleanAttr(body.attr) } });
         resetOptOutsForOptIn(lead.contactId, lead); // filled in the order box = opted back in
-        const leads = readJson(LEADS_FILE, []);
-        leads.push(lead);
-        writeJson(LEADS_FILE, leads.slice(-20000));
         return sendJson(res, 200, { token: lead.token });
+      }
+      // Autosave of the email / phone as they're filled in (see lead_autosave.js).
+      if (req.method === "POST" && p === `${API}/partial`) {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const { lead, error } = cleanPartial(body);
+        if (error) return sendJson(res, 400, { error });
+        lead.attr = cleanAttr(body.attr);
+        if (lead.phone) lead.phone = await normalizePhoneForRequest(req, lead.phone).catch(() => lead.phone);
+        const { row, mine } = saveOrderBoxLead({ ...LEAD_SAVE, token: body.token, lead });
+        return sendJson(res, 200, mine ? { ok: true, token: row.token } : { ok: true });
       }
       const leadGet = p.match(reLead);
       if (req.method === "GET" && leadGet) {

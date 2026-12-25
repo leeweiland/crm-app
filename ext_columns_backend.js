@@ -241,7 +241,7 @@ function lowTicketConversions(startMs, endMs) {
   // Unfinished-checkout recovery rows are the CRM re-inviting someone, not an opt-in.
   const seen = new Set();
   for (const l of readAll(LOW_TICKET_LEAD_FILES)) {
-    if (l.recovery || !l.at) continue;
+    if (l.recovery || !l.at || !l.email) continue; // phone only so far = no email
     const atMs = new Date(l.at).getTime();
     if (!(atMs >= startMs && atMs <= endMs)) continue;
     const who = String(l.email || l.contactId || l.token).toLowerCase();

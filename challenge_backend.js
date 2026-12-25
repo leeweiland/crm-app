@@ -28,6 +28,7 @@ import { findBuyerContact, withAltEmail, createContact, updateContactById, getCo
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
+import { saveOrderBoxLead, cleanPartial } from "./lead_autosave.js";
 import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
@@ -593,6 +594,8 @@ function attachLeadContact(lead) {
   return contact.id;
 }
 
+const LEAD_SAVE = { file: CHALLENGE_LEADS_FILE, attach: attachLeadContact, sync: syncContact, field: "handstandChallenge", tag: "[challenge]" };
+
 // ── Pages ─────────────────────────────────────────────────────────────
 const FRAMER = "https://www.pacificrimathletics.com";
 function toFramer(res, path, search = "") { res.writeHead(302, { Location: FRAMER + path + (search || ""), "Cache-Control": "no-store" }); res.end(); return true; }
@@ -861,36 +864,21 @@ export async function handleChallengeRequest(req, res, url) {
       if (!first) return sendJson(res, 400, { error: "Please enter your first name." });
       const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
       const phone = await normalizePhoneForRequest(req, String(body.phone || "").trim().slice(0, 30)).catch(() => String(body.phone || "").trim().slice(0, 30));
-      const lead = { token: accessToken(), first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr, at: new Date().toISOString() };
-      try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] lead contact failed:", e.message); }
+      const { row: lead } = saveOrderBoxLead({ ...LEAD_SAVE, token: body.token, full: true, lead: { first, last: String(body.last || "").trim().slice(0, 60), phone, email, attr } });
       resetOptOutsForOptIn(lead.contactId, lead); // filled in the order box = opted back in
-      const leads = readJson(CHALLENGE_LEADS_FILE, []);
-      leads.push(lead);
-      writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));
       return sendJson(res, 200, { token: lead.token });
     }
-    // Partial step 1: the order box sends the email as soon as it's typed and
-    // the visitor leaves the field or the page, even if they never click the
-    // button. Saved as a step-1 lead row (partial: true), so the Unfinished
-    // checkout check follows it up like any other started checkout. One row
-    // per email per 24h; a later name fills in the blank first name.
+    // Autosave (lead_autosave.js): the order box and the checkout send the email
+    // / phone as soon as they're filled in, even if the button is never clicked.
+    // Same lead row as the button, so the Unfinished checkout check follows it up.
     if (req.method === "POST" && p === "/api/hc/partial") {
       const body = await readJsonBody(req).catch(() => ({}));
-      const email = String(body.email || "").trim().toLowerCase();
-      const first = String(body.first || "").trim().slice(0, 60);
-      if (!EMAIL_RE.test(email) || email.length > 200) return sendJson(res, 400, { error: "Please enter a valid email." });
-      const attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
-      const leads = readJson(CHALLENGE_LEADS_FILE, []);
-      const recent = leads.find(l => l.email === email && !l.recovery && Date.now() - Date.parse(l.at) < 86400000);
-      if (recent) {
-        if (first && !recent.first) { recent.first = first; writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000)); }
-        return sendJson(res, 200, { ok: true });
-      }
-      const lead = { token: accessToken(), first, email, attr, at: new Date().toISOString(), partial: true };
-      try { lead.contactId = attachLeadContact(lead); } catch (e) { console.error("[challenge] partial contact failed:", e.message); }
-      leads.push(lead);
-      writeJson(CHALLENGE_LEADS_FILE, leads.slice(-20000));
-      return sendJson(res, 200, { ok: true });
+      const { lead, error } = cleanPartial(body);
+      if (error) return sendJson(res, 400, { error });
+      lead.attr = body.attr && typeof body.attr === "object" ? Object.fromEntries(Object.entries(body.attr).slice(0, 12).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 300)])) : {};
+      if (lead.phone) lead.phone = await normalizePhoneForRequest(req, lead.phone).catch(() => lead.phone);
+      const { row, mine } = saveOrderBoxLead({ ...LEAD_SAVE, token: body.token, lead });
+      return sendJson(res, 200, mine ? { ok: true, token: row.token } : { ok: true });
     }
     const leadGet = p.match(/^\/api\/hc\/lead\/([a-f0-9]{32})$/);
     if (req.method === "GET" && leadGet) {
