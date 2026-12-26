@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { statSync, existsSync, openSync, readSync, closeSync, readFileSync } from "fs";
 import { join } from "path";
 import { appendJsonRecordFast, appendJsonRecordsFast, appendToJsonObjectFast, appendToJsonObjectsFast, readJson, writeJson, DATA_DIR } from "./auth_backend.js";
-import { appendContactMessage, appendContactMessageStatusEvent, appendContactMessageStatusEventsBatch, getContactMessages, upsertConversationSummary, recomputeConversationSummary, appendSourceMessage, appendSourceMessagesBatch, updateSourceMessageStatus, getSourceMessages, recordDailyStatsNew, recordDailyStatsTransition, NOTIFY_CHANNELS, notifyInboxAfterFlush } from "./message_index.js";
+import { appendContactMessage, appendContactMessageStatusEvent, appendContactMessageStatusEventsBatch, getContactMessages, upsertConversationSummary, recomputeConversationSummary, appendSourceMessage, appendSourceMessagesBatch, updateSourceMessageStatus, getSourceMessages, recordDailyStatsNew, recordDailyStatsTransition, countsAsNew, notifyInboxAfterFlush } from "./message_index.js";
 import { getConvoMeta, setConvoMeta } from "./conversation_meta.js";
 import { recordEngagementHour } from "./send_time_db.js";
 import { broadcastInboxUpdate } from "./inbox_events.js";
@@ -136,10 +136,10 @@ function persistRowSideEffects(row, bodyOffset) {
   // inbound message is different: no open tab has any way to learn about
   // it at all otherwise, short of polling or a manual refresh (confirmed
   // live -- new replies just sat invisible in the sidebar until someone
-  // happened to reload). NOTIFY_CHANNELS-gated (email/sms/form/booking
-  // only) so a channel that doesn't drive Unresponded (activity/meeting
+  // happened to reload). countsAsNew-gated (email/sms/form/booking/
+  // purchase only) so a channel that doesn't drive Unresponded (activity/meeting
   // logs, etc.) doesn't trigger a pointless reload in every open tab.
-  if (row.direction === "inbound" && row.contactId && NOTIFY_CHANNELS.includes(row.channel)) {
+  if (row.direction === "inbound" && row.contactId && countsAsNew(row)) {
     notifyInboxAfterFlush(row.contactId); // sent once the Inbox row is written (message_index.js)
   }
   // sourceType included (2026-10-07) -- lets a webhook dispatcher classify

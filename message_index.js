@@ -475,7 +475,7 @@ function slimMessage(m) {
   // default), so a recorded click is treated as proof of an open too, same
   // convention already used by campaigns_backend.js/reporting_backend.js.
   const opened = !!m.statusHistory?.some(h => h.status === "opened" || h.status === "clicked");
-  return { id: m.id, channel: m.channel, direction: m.direction, createdAt: m.createdAt, subject: m.subject, bodyPreview: m.bodyPreview, from: m.from, to: m.to, status: m.status, opened };
+  return { id: m.id, channel: m.channel, direction: m.direction, createdAt: m.createdAt, subject: m.subject, bodyPreview: m.channel === "purchase" ? (m.subject || m.bodyPreview) : m.bodyPreview, from: m.from, to: m.to, status: m.status, opened };
 }
 export function conversationKey(m) {
   return m.contactId || `unmatched:${m.channel}:${m.direction === "inbound" ? m.from : m.to}`;
@@ -518,6 +518,31 @@ export const SIDEBAR_CHANNELS = ["email", "sms", "form", "booking", "activity", 
 // notifyOnBuyingSignal, off by default only if an admin explicitly turns it
 // off for that agent.
 export const NOTIFY_CHANNELS = ["email", "sms", "form", "booking", "task_due", "buying_signal"];
+// Purchases (Lee, 2026-12-26: "purchases should show in inbox all purchases"):
+// low-ticket checkouts, Enroll popup payments and renewals, PayPal/Wise/Kurv
+// payments and shop orders show in the list and count as New, like an email.
+// Not a bare channel in the two lists above, because the "purchase" channel
+// also carries abandoned checkouts and refunds, and because orders from before
+// this went live would each flip back to New the next time that contact's row
+// is rebuilt (any automation email does that).
+const NOT_A_PURCHASE = new Set(["checkout_unfinished", "shop_checkout_unfinished", "refund"]);
+const PURCHASES_IN_INBOX_SINCE = Date.parse("2026-12-26T08:00:00Z");
+const isInboxPurchase = (m) => m.channel === "purchase" && m.direction === "inbound" && !NOT_A_PURCHASE.has(m.sourceType) && new Date(m.createdAt).getTime() >= PURCHASES_IN_INBOX_SINCE;
+export const showsInSidebar = (m) => SIDEBAR_CHANNELS.includes(m.channel) || isInboxPurchase(m);
+export const countsAsNew = (m) => NOTIFY_CHANNELS.includes(m.channel) || isInboxPurchase(m);
+// One contact's list row, built from all their messages. The welcome email goes
+// out seconds after a purchase and would be the preview, so while the newest
+// thing from them is a purchase nobody has handled, the row shows the purchase.
+export function buildConversationGroup(contactId, messages) {
+  const g = emptyGroup(contactId, contactId);
+  let newest = null;
+  for (const m of messages) {
+    foldMessageIntoGroup(g, m);
+    if (m.direction === "inbound" && countsAsNew(m) && (!newest || new Date(m.createdAt) > new Date(newest.createdAt))) newest = m;
+  }
+  if (newest && !newest.inboxDone && isInboxPurchase(newest)) g.last = slimMessage(newest);
+  return g;
+}
 function emptyGroup(key, contactId) {
   const g = { key, contactId: contactId || null, last: null, lastMine: null, lastInboundAt: null, unreadCount: 0, lastByChannel: {} };
   SIDEBAR_CHANNELS.forEach(c => { g.lastByChannel[c] = null; });
@@ -533,7 +558,7 @@ function foldMessageIntoGroup(g, m) {
     // Gated to NOTIFY_CHANNELS (narrower than SIDEBAR_CHANNELS) -- an
     // inbound activity/meeting log still updates lastByChannel/preview text
     // above, it just never counts toward Unresponded.
-    if (!m.inboxDone && NOTIFY_CHANNELS.includes(m.channel)) g.unreadCount++;
+    if (!m.inboxDone && countsAsNew(m)) g.unreadCount++;
   }
 }
 // SQLite sync is best-effort -- never let a bug in the new/less-proven path
@@ -646,10 +671,9 @@ function flushConversationIndex() {
     const end = Math.min(i + RECOMPUTE_CHUNK, recomputes.length);
     for (; i < end; i++) {
       const contactId = recomputes[i];
-      const messages = getContactMessages(contactId).filter(m => SIDEBAR_CHANNELS.includes(m.channel));
+      const messages = getContactMessages(contactId).filter(showsInSidebar);
       if (!messages.length) { deletedRecomputeIds.add(contactId); safeSqliteSync(() => deleteConversationRow(contactId)); continue; }
-      const g = emptyGroup(contactId, contactId);
-      for (const m of messages) foldMessageIntoGroup(g, m);
+      const g = buildConversationGroup(contactId, messages);
       recomputedGroups.set(contactId, g);
       safeSqliteSync(() => syncMessageFields(g));
     }
@@ -705,7 +729,7 @@ function flushConversationIndex() {
 function conversationFlushEnabled() { return process.env.SKIP_CONVERSATION_INDEX_FLUSH !== "1"; }
 
 export function upsertConversationSummary(m) {
-  if (!SIDEBAR_CHANNELS.includes(m.channel)) return;
+  if (!showsInSidebar(m)) return;
   if (!conversationFlushEnabled()) {
     // The legacy 285MB JSON path stays off (the actual expensive part
     // this kill switch exists for -- see its own comment above), but the
