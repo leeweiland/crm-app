@@ -35,7 +35,7 @@ async function accessToken() {
   });
   const sig = createSign("RSA-SHA256").update(unsigned).sign(sa.private_key, "base64url");
   const r = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    method: "POST", signal: AbortSignal.timeout(10_000), headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: unsigned + "." + sig }),
   });
   const j = await r.json();
@@ -46,10 +46,26 @@ async function accessToken() {
 
 function getTokens() { return readJson(TOKENS_FILE, []); }
 
-async function sendOne(token, { title, body, data }) {
+// A stalled connection used to leave a push hanging with nothing logged, so
+// each try is capped at 10s and retried once. Every result is logged (kind,
+// device, Google's message id -- never the text itself) so "I didn't get a
+// notification" can be checked against what was actually sent.
+async function sendOne(token, payload, kind = "other") {
+  let res;
+  for (let i = 0; i < 2; i++) {
+    try { res = await sendOnce(token, payload); }
+    catch (e) { res = { ok: false, retry: true, error: e.message }; }
+    if (res.ok || !res.retry) break;
+  }
+  const line = `[crm_push] ${kind} contact=${payload.data?.contactId || "-"} device=${token.slice(0, 6)}`;
+  if (res.ok) console.log(`${line} sent ${res.id}`);
+  else console.error(`${line} FAILED ${res.error}`);
+  return res;
+}
+async function sendOnce(token, { title, body, data }) {
   const sa = serviceAccount();
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-    method: "POST",
+    method: "POST", signal: AbortSignal.timeout(10_000),
     headers: { Authorization: "Bearer " + await accessToken(), "Content-Type": "application/json" },
     body: JSON.stringify({ message: {
       token, notification: { title, body }, data,
@@ -58,12 +74,12 @@ async function sendOne(token, { title, body, data }) {
       android: { priority: "high", notification: { sound: "default", visibility: "private", color: "#009BFF", tag: data.contactId || undefined } },
     } }),
   });
-  if (r.ok) return { ok: true };
+  if (r.ok) return { ok: true, id: String((await r.json().catch(() => ({}))).name || "").split("/").pop() };
   const j = await r.json().catch(() => ({}));
   const code = j?.error?.details?.find?.(d => d.errorCode)?.errorCode || j?.error?.status;
   const msg = j?.error?.message || String(r.status);
   // Only a token FCM says is gone/invalid gets pruned -- not a payload error.
-  return { ok: false, dead: r.status === 404 || code === "UNREGISTERED" || (code === "INVALID_ARGUMENT" && /registration token/i.test(msg)), error: msg };
+  return { ok: false, retry: r.status >= 500 || r.status === 429, dead: r.status === 404 || code === "UNREGISTERED" || (code === "INVALID_ARGUMENT" && /registration token/i.test(msg)), error: msg };
 }
 
 // One push to every device a single staff user registered (e.g. "your text
@@ -177,7 +193,7 @@ export async function pushInboundSms({ contact, from, body }) {
     };
     const dead = [];
     await Promise.all(targets.map(async t => {
-      const res = await sendOne(t.token, payload).catch(e => ({ ok: false, error: e.message }));
+      const res = await sendOne(t.token, payload, "sms").catch(e => ({ ok: false, error: e.message }));
       if (!res.ok) {
         console.error("[crm_push] send failed for user", t.userId, res.error);
         if (res.dead) dead.push(t.token);
@@ -253,7 +269,7 @@ export async function pushInboundEmail({ contact, from, subject, body, fullBody,
     };
     const dead = [];
     await Promise.all(targets.map(async t => {
-      const res = await sendOne(t.token, payload).catch(e => ({ ok: false, error: e.message }));
+      const res = await sendOne(t.token, payload, "email").catch(e => ({ ok: false, error: e.message }));
       if (!res.ok) { console.error("[crm_push] email send failed for user", t.userId, res.error); if (res.dead) dead.push(t.token); }
     }));
     if (dead.length) writeJson(TOKENS_FILE, getTokens().filter(t => !dead.includes(t.token)));
