@@ -140,18 +140,23 @@ function findOrder(r) {
   }
   return null;
 }
+// Paid through the Enroll popup (card typed in, or a PayPal/Kurv link): that
+// record already knows the contact. Without this a renewal's push had nobody
+// attached and a tap opened Financials instead of their chat (2026-12-26).
+const findEnrollPayment = (r) => readJson("crm_enroll_payments.json", []).findLast?.(x => r.txnId && (x.captureId === r.txnId || String(x.kurvPaymentId || "") === String(r.txnId))) || null;
 async function describePayment(r) {
   let o = r.provider === "paypal" ? findOrder(r) : null;
   if (!o && r.provider === "paypal" && /Protocol|Foundation|Jump Start|Master Session|Strength|Powerbatics/i.test(r.description || "")) {
     await new Promise(ok => setTimeout(ok, 6000));
     o = findOrder(r);
   }
+  const enroll = o ? null : findEnrollPayment(r);
   const name = r.payerName || (o ? [o.first, o.last].filter(Boolean).join(" ") : "");
   const addOns = (o?.lines || []).map(l => l.name).filter(Boolean);
   const what = [r.description, addOns.length ? "+ " + addOns.join(", ") : ""].filter(Boolean).join(" ");
   // Most orders/payments carry no contact id: find the contact by the
   // buyer's email/phone so a tap opens their chat, not the Inbox list.
-  let contactId = o?.contactId || "";
+  let contactId = o?.contactId || enroll?.contactId || "";
   if (!contactId) {
     try {
       const { findContactMatchDb } = await import("./contacts_db.js");
