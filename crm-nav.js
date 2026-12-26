@@ -612,6 +612,11 @@ if (window.crmAppMode) (function () {
     // A page inside the call shell's frame (call-popup.js): the page under it
     // already listens; a second set would handle every tap twice.
     if (window.top !== window) return;
+    // Without a channel of our own Android files pushes under a normal-importance
+    // fallback: straight to the notification list, no banner, so on a muted
+    // phone nothing shows at all (Lee, 2026-12-26). 5 = pops up as a banner.
+    // crm_push.js sends to this id; Android ignores repeat creates.
+    P.createChannel?.({ id: "pra_messages", name: "Messages", description: "New texts, emails, bookings and payments", importance: 5, visibility: 0, vibration: true })?.catch?.(() => {});
     P.addListener("registration", async t => {
       const ok = await saveToken(t.value);
       if (window._praInboxAnnounce) { window._praInboxAnnounce = false; window.showToast?.(ok ? "Text notifications on" : "Could not turn on notifications", !ok); }

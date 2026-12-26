@@ -71,7 +71,7 @@ async function sendOnce(token, { title, body, data }) {
       token, notification: { title, body }, data,
       // high priority + explicit sound: a normal-priority message can be
       // deferred/silenced by Doze on a backgrounded app.
-      android: { priority: "high", notification: { sound: "default", visibility: "private", color: "#009BFF", tag: data.contactId || undefined } },
+      android: { priority: "high", notification: { channel_id: "pra_messages", sound: "default", visibility: "private", color: "#009BFF", tag: data.contactId || undefined } },
     } }),
   });
   if (r.ok) return { ok: true, id: String((await r.json().catch(() => ({}))).name || "").split("/").pop() };
