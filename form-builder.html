@@ -288,6 +288,7 @@
 
             <div class="fb-side-section">
               <div class="fb-side-title">Settings</div>
+              <div class="field" id="lowTicketToggle"></div>
               <div class="field"><label class="pra-label">Submit button text</label><input class="pra-input" id="setSubmitText"/></div>
               <div class="field"><label class="pra-label">Confirmation message</label><textarea class="pra-textarea" id="setConfirmMsg" rows="2"></textarea></div>
               <div class="field"><label class="pra-label">Redirect URL (optional)</label><input class="pra-input" id="setRedirectUrl" placeholder="https://pacificrimathletics.com/thank-you"/></div>
@@ -404,6 +405,7 @@
   </div>
 </div>
 
+<script src="/low-ticket-toggle.js"></script>
 <script src="/crm-nav.js"></script>
 <script src="/week-hours-editor.js"></script>
 <script>
@@ -2298,6 +2300,7 @@ function render() {
   document.getElementById('viewLink').href = `${location.origin}/f/${form.id}`;
   renderCanvas();
   renderSettings();
+  LowTicketToggle.mount(document.getElementById('lowTicketToggle'), { formId });
   renderDesign();
   loadFormFlows();
 }

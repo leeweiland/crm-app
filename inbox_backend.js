@@ -1,3 +1,4 @@
+import { markLowTicketRows } from "./low_ticket.js";
 import { noteConversation, getReplyPause, clearReplyPause } from "./reply_pause.js";
 import { searchMessageText } from "./message_search.js";
 import { randomUUID } from "crypto";
@@ -686,7 +687,7 @@ export async function handleInboxRequest(req, res, url) {
       const result = bucket === "everyContact"
         ? queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter, sortDir, search, limit, offset, currentUserId: me.id })
         : queryConversationsSqlite({ channel, statusFilter, typeFilter, ownerFilter, bucket, sortDir, search, limit, offset, currentUserId: me.id });
-      if (result) return sendJson(res, 200, { ...result, _queryMs: Date.now() - t0, _engine: "sqlite" });
+      if (result) return sendJson(res, 200, { ...result, conversations: markLowTicketRows(result.conversations || []), _queryMs: Date.now() - t0, _engine: "sqlite" });
     }
     if (bucket === "everyContact") return sendJson(res, 200, { conversations: [], total: 0, hasMore: false }); // sqlite unavailable -- no JSON-fold fallback for this bucket (would mean folding all ~176k contacts in JS on every request)
     const _t0 = Date.now();
@@ -796,7 +797,7 @@ export async function handleInboxRequest(req, res, url) {
     });
 
     const page = rows.slice(offset, offset + limit);
-    return sendJson(res, 200, { conversations: page, total: rows.length, hasMore: offset + limit < rows.length, _queryMs: Date.now() - _t0, _engine: "json" });
+    return sendJson(res, 200, { conversations: markLowTicketRows(page), total: rows.length, hasMore: offset + limit < rows.length, _queryMs: Date.now() - _t0, _engine: "json" });
   }
 
   // Pin/star a conversation -- purely presentational state, kept

@@ -20,6 +20,7 @@ import { getBookingById, cancelBookingById, applicationFromBooking, findApplicat
 import { getContactMessages } from "./message_index.js";
 import { describeContactClick, describeAdClick } from "./contact_clicks.js";
 import { sendSms } from "./sms_backend.js";
+import { lowTicketText, lowTicketMarkOn, setLowTicketMark, noticeSubjects, markSubject } from "./low_ticket.js";
 import { timingSafeEqual } from "crypto";
 
 export const FLOWS_FILE = "crm_flows.json";
@@ -475,6 +476,7 @@ function resolveTemplate(str, { contact, payload, timestamp }) {
   // resolving (or even blanking) it.
   return String(str || "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, path) => {
     if (path === "timestamp") return timestamp || "";
+    if (path === "lowTicket") return lowTicketText(contact);
     if (path === "click.first" || path === "click.last") return describeContactClick(contact, path === "click.first" ? "first" : "last");
     if (path === "clickIds.gclid" || path === "clickIds.fbclid") return describeAdClick(contact, path === "clickIds.gclid" ? "google" : "meta");
     if (path.startsWith("payload.")) {
@@ -868,7 +870,7 @@ async function advanceFlowRun(run, flow) {
       const toAddresses = toRaw.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
       if (toAddresses.length) {
         const fromResolved = cfg.from ? resolveTemplate(cfg.from, ctx).trim() : "";
-        const subjectResolved = resolveTemplate(cfg.subject || "", ctx);
+        const subjectResolved = resolveTemplate(markSubject(cfg.subject || "", { flow, step, contact }), ctx);
         // Visual-editor steps carry blocks; a step saved before that still has
         // a plain-text body (rendered the old way until it's re-saved).
         const blocks = Array.isArray(cfg.blocks) && cfg.blocks.length
@@ -1518,6 +1520,31 @@ export async function handleFlowsRequest(req, res, url) {
   if (p === "/api/flows" && req.method === "GET") {
     const flows = readJson(FLOWS_FILE, []);
     return sendJson(res, 200, { flows: flows.map(f => ({ ...f, ...runCounts(f.id) })) });
+  }
+  // The "$ = bought low ticket" switch (low-ticket-toggle.js), one per flow:
+  // asked for by flow, by calendar, or by form (its own flows plus those of a
+  // calendar step inside it).
+  if (p === "/api/flows/low-ticket-mark" && req.method === "GET") {
+    const q = k => url.searchParams.get(k) || "";
+    let calendars = [q("eventTypeId")].filter(Boolean);
+    if (q("formId")) {
+      const slugs = (readJson("crm_forms.json", []).find(f => f.id === q("formId"))?.fields || []).filter(f => f.type === "calendar" && f.eventTypeSlug).map(f => f.eventTypeSlug);
+      if (slugs.length) calendars = readJson("crm_event_types.json", []).filter(e => slugs.some(s => e.slug === s || (e.previousSlugs || []).includes(s))).map(e => e.id);
+    }
+    const hits = f => {
+      const c = f.trigger?.config || {};
+      if (q("flowId")) return f.id === q("flowId");
+      if (f.trigger?.type === "booking_created") return [...(c.eventTypeIds || []), c.eventTypeId].some(id => id && calendars.includes(id));
+      return f.trigger?.type === "form_submitted" && !!q("formId") && c.formId === q("formId");
+    };
+    const flows = readJson(FLOWS_FILE, []).filter(hits).map(f => ({ id: f.id, name: f.name, on: lowTicketMarkOn(f), subject: noticeSubjects(f)[0] })).filter(f => f.subject);
+    return sendJson(res, 200, { flows });
+  }
+  if (p === "/api/flows/low-ticket-mark" && req.method === "POST") {
+    const { flowId, on } = await readJsonBody(req);
+    if (!readJson(FLOWS_FILE, []).some(f => f.id === flowId)) return sendJson(res, 404, { error: "Flow not found" });
+    setLowTicketMark(flowId, on);
+    return sendJson(res, 200, { ok: true, on: !!on });
   }
   if (p === "/api/flows" && req.method === "POST") {
     const { name } = await readJsonBody(req);

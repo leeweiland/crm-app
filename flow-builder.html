@@ -402,6 +402,7 @@
 
 <script src="/crm-nav.js"></script>
 <script src="/block-editor-client.js"></script>
+<script src="/low-ticket-toggle.js"></script>
 <script src="/mms-media.js"></script>
 <script>
 function openModal(id) { document.getElementById(id).classList.add('show'); }
@@ -1340,7 +1341,9 @@ async function openFlowEmailEditor(step, isNew) {
     <div class="field"><label class="pra-label">To</label><div class="token-input-wrap">${tokenEditorHtml(c.to || '', { placeholder: 'lee@pacificrimathletics.com, {{payload.Email}}', attrs: 'id="cfgEmailTo"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
     <div class="field"><label class="pra-label">From (optional -- defaults to this business's sender)</label><div class="token-input-wrap">${tokenEditorHtml(c.from || '', { placeholder: 'leave blank to use the default sender', attrs: 'id="cfgEmailFrom"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
     <div class="field"><label class="pra-label">Subject</label><div class="token-input-wrap">${tokenEditorHtml(c.subject || '', { placeholder: 'New {{payload.Program}} lead: {{payload.First Name}}', attrs: 'id="cfgEmailSubject"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
+    <div class="field" id="lowTicketToggle"></div>
   `;
+  LowTicketToggle.mount(document.getElementById('lowTicketToggle'), { flowId: /^[^{}]*@[^{}]*$/.test(c.to || '') ? flow.id : '' });
   wireTokenButtons(fields);
   refreshChipAnswers(fields);
   document.getElementById('flowEmailPreviewText').value = c.previewText || '';
@@ -2255,6 +2258,8 @@ async function getAvailableTokens() {
     { label: 'Last Click (any source)', token: '{{click.last}}', example: null },
     { label: 'Google Ad (ad · ad group · campaign)', token: '{{clickIds.gclid}}', example: null },
     { label: 'Meta Ad (ad · ad set · campaign)', token: '{{clickIds.fbclid}}', example: null },
+    // Which low-ticket product(s) they bought, add-ons, amount, date; "No" if none (low_ticket.js).
+    { label: 'Low Ticket Purchased (which one)', token: '{{lowTicket}}', example: null },
     { label: 'Date/Time Captured', token: '{{timestamp}}', example: null }, // stamped at run time, not part of any pulled sample
   ];
   // A raw webhook field that's really just first/last/email/phone under a
@@ -2287,7 +2292,7 @@ async function getAvailableTokens() {
 function tokenLabel(raw) {
   const m = raw.match(/^\{\{(.+)\}\}$/);
   if (!m) return raw;
-  const KNOWN = { first: 'First Name', last: 'Last Name', email: 'Email', phone: 'Phone', timestamp: 'Date/Time Captured', 'click.first': 'First Click (any source)', 'click.last': 'Last Click (any source)', 'clickIds.gclid': 'Google Ad (ad · ad group · campaign)', 'clickIds.fbclid': 'Meta Ad (ad · ad set · campaign)' };
+  const KNOWN = { first: 'First Name', last: 'Last Name', email: 'Email', phone: 'Phone', timestamp: 'Date/Time Captured', lowTicket: 'Low Ticket Purchased (which one)', 'click.first': 'First Click (any source)', 'click.last': 'Last Click (any source)', 'clickIds.gclid': 'Google Ad (ad · ad group · campaign)', 'clickIds.fbclid': 'Meta Ad (ad · ad set · campaign)' };
   if (KNOWN[m[1]]) return KNOWN[m[1]];
   const pm = m[1].match(/^payload\.(.+)$/);
   if (!pm) return m[1];
