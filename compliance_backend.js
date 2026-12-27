@@ -282,18 +282,24 @@ export function blacklistContact(contactId) {
 // email addresses and links are dropped first, so a "Heidi Hancock" signature
 // can't match a trigger word.
 export function checkEmailTriggers(contactId, text) {
+  const contact = contactId && getContactById(contactId);
+  if (!contact || !emailHasTriggerWord(contact, text)) return false;
+  blacklistContact(contactId);
+  return true;
+}
+export function emailHasTriggerWord(contact, text) {
   const settings = getComplianceSettings();
-  if (!contactId || !settings.emailTriggerKeywordsEnabled || !settings.emailTriggerKeywords.length) return false;
-  const contact = getContactById(contactId);
-  if (!contact) return false;
+  if (!settings.emailTriggerKeywordsEnabled || !settings.emailTriggerKeywords.length) return false;
   let t = String(text || "").toLowerCase().replace(/\S+@\S+|https?:\/\/\S+|www\.\S+/g, " ");
   for (const n of [contact.first, contact.last]) {
     const name = String(n || "").trim().toLowerCase();
     if (name.length > 2 && !settings.emailTriggerKeywords.includes(name)) t = t.split(name).join(" ");
   }
-  if (!containsTriggerWord(t, settings.emailTriggerKeywords)) return false;
-  blacklistContact(contactId);
-  return true;
+  return containsTriggerWord(t, settings.emailTriggerKeywords);
+}
+export function smsHasTriggerWord(text) {
+  const s = getComplianceSettings();
+  return !!(s.triggerKeywordsEnabled && s.triggerKeywords.length && containsTriggerWord(text, s.triggerKeywords));
 }
 
 export function checkAutoTriggers(contactId) {

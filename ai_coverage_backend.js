@@ -5,6 +5,7 @@ import {
   AI_AGENTS_FILE, CONVERSATION_CHANNELS,
   generateAgentReply, isExcludable, findUnansweredInbound, inboundMessageText,
 } from "./ai_agents_backend.js";
+import { refundAgentOwns } from "./refund_cases.js";
 import { sendViaChannel, findCoverageState, trackCoverageReply, wakeStatesForInbound, humanBufferUntil } from "./ai_active_backend.js";
 
 // ── AI Coverage -- the fourth autonomous mode: while a specific teammate
@@ -41,6 +42,7 @@ function findCoveringAgent(agents, ownerId) {
 // and logged here so a coverage failure never breaks the actual inbound-
 // message-logging path it's hooked onto).
 export async function maybeCoverInboundReply(contactId) {
+  if (refundAgentOwns(contactId)) return; // Coach Michael has this person (refund_agent_backend.js)
   // Every inbound SMS/email lands here (sms_backend / gmail_backend), so
   // this is where a tracked conversation -- coverage's or AI Active's --
   // gets pulled forward to be answered on the engine's next tick.

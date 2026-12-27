@@ -71,6 +71,7 @@ async function loadAgents() {
   const pageCount = Math.max(1, Math.ceil(sorted.length / agentsPageSize));
   agentsPage = Math.min(agentsPage, pageCount);
   const pageRows = sorted.slice((agentsPage - 1) * agentsPageSize, agentsPage * agentsPageSize);
+  const editorUrl = id => (agents.find(a => a.id === id)?.kind === 'refund' ? '/ai-agent-refunds.html' : '/ai-agent-editor.html?id=' + id); // Coach Michael has his own tab
   body.innerHTML = pageRows.map(a => {
     const targeting = [];
     if (a.targeting?.programTypes?.length) targeting.push(a.targeting.programTypes.join('/'));
@@ -80,7 +81,7 @@ async function loadAgents() {
     <tr>
       <td class="clickable" style="cursor:pointer;color:var(--pra-blue)" data-rename-id="${a.id}">${escapeHtml(a.name)}</td>
       <td><span class="agent-active-pill ${a.active ? 'agent-on' : 'agent-off'}">${a.active ? 'AI Active' : 'Off'}</span>${a.aiAssist ? '<span class="agent-active-pill agent-on" style="margin-left:4px">AI Assist</span>' : ''}</td>
-      <td class="pra-muted" style="font-size:.8rem">${targeting.length ? escapeHtml(targeting.join(' · ')) : 'All leads'}</td>
+      <td class="pra-muted" style="font-size:.8rem">${a.kind === 'refund' ? 'Low-ticket buyers' : targeting.length ? escapeHtml(targeting.join(' · ')) : 'All leads'}</td>
       <td class="pra-muted">${fmtDate(a.updatedAt)}</td>
       <td style="white-space:nowrap">
         <button class="pra-btn pra-btn-ghost pra-btn-sm" data-edit="${a.id}">Edit</button>
@@ -88,10 +89,10 @@ async function loadAgents() {
       </td>
     </tr>`;
   }).join('');
-  body.querySelectorAll('[data-edit]').forEach(el => el.addEventListener('click', () => { location.href = '/ai-agent-editor.html?id=' + el.dataset.edit; }));
+  body.querySelectorAll('[data-edit]').forEach(el => el.addEventListener('click', () => { location.href = editorUrl(el.dataset.edit); }));
   body.querySelectorAll('[data-rename-id]').forEach(el => wireRenameCell(el, {
     getValue: () => el.textContent,
-    navigate: () => { location.href = '/ai-agent-editor.html?id=' + el.dataset.renameId; },
+    navigate: () => { location.href = editorUrl(el.dataset.renameId); },
     save: async (name) => {
       const r = await fetch('/api/ai-agents/' + el.dataset.renameId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
       return r.ok ? { ok: true } : { ok: false, error: 'Could not rename.' };

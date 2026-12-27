@@ -32,6 +32,7 @@ import { saveOrderBoxLead, cleanPartial } from "./lead_autosave.js";
 import { startFlowByName, fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
+import { refundHalf, halfOf } from "./partial_refund.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { fireLinkRequested } from "./automations_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
@@ -713,12 +714,7 @@ export async function handleChallengeRequest(req, res, url) {
     if (p === "/api/hc/purchases" && req.method === "GET") {
       const me = getSessionUser(req);
       if (!me) return sendJson(res, 401, { error: "Not logged in" });
-      const contactId = String(url.searchParams.get("contactId") || "");
-      const contact = contactId ? getContactById(contactId) : null;
-      const email = String(contact?.email || "").toLowerCase();
-      const rows = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && (o.contactId === contactId || (email && o.email === email)));
-      const other = registeredFunnels().flatMap(f => f.ordersFor({ contactId, email }).map(f.publicOrder));
-      const all = [...rows.map(publicOrder), ...other].sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || "")));
+      const all = purchasesForContact(String(url.searchParams.get("contactId") || "")).map(({ accessUrl, ...o }) => o);
       return sendJson(res, 200, { canRefund: isAdmin(me), purchases: all });
     }
     if (p === "/api/hc/refund" && req.method === "POST") {
@@ -726,8 +722,8 @@ export async function handleChallengeRequest(req, res, url) {
       if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
       const body = await readJsonBody(req).catch(() => ({}));
       const oid = String(body.orderId || "");
-      const owner = readOrders().some(o => o.id === oid) ? null : funnelForOrder(oid);
-      const r = owner ? await owner.refundOrder(oid, me.email || me.id, "crm") : await refundOrder(oid, me.email || me.id, "crm");
+      if (body.percent !== undefined && ![50, 100].includes(body.percent)) return sendJson(res, 400, { error: "Refunds are 50% or 100%." });
+      const r = await refundAnyOrder(oid, me.email || me.id, "crm", { percent: body.percent || 100 });
       return sendJson(res, r.ok ? 200 : 400, r);
     }
     if (p === "/api/products" && req.method === "GET") {
@@ -983,7 +979,7 @@ function publicOrder(o) {
     email: o.email, first: o.first, last: o.last, paidAt: o.paidAt || null, refundedAt: o.refundedAt || null,
     refundedBy: o.refundedBy || null, refundVia: o.refundVia || null, contactId: o.contactId || null,
     app: o.appBridge?.status || null, appUserId: o.appUserId || null, enrolledVia: o.protocolVia || null,
-    paypal: !!o.captureId, ...openStats(o),
+    paypal: !!o.captureId, half: money(halfOf(o.total)), refundedAmount: o.refundedAmount ? money(o.refundedAmount) : null, halfRefundedAt: o.halfRefundedAt || null, ...openStats(o),
   };
 }
 
@@ -1006,11 +1002,26 @@ function logPurchaseActivity(order, kind) {
   } catch (e) { console.error("[challenge] purchase activity log failed:", e.message); }
 }
 
+// Every product order this contact paid for, newest first (Purchases panel and
+// Coach Michael, refund_agent_backend.js).
+export function purchasesForContact(contactId) {
+  const email = String((contactId ? getContactById(contactId) : null)?.email || "").toLowerCase();
+  const rows = readOrders().filter(o => ["paid", "refunded"].includes(o.status) && (o.contactId === contactId || (email && o.email === email)));
+  const other = registeredFunnels().flatMap(f => f.ordersFor({ contactId, email }).map(o => ({ ...f.publicOrder(o), accessUrl: o.access ? f.accessUrl(o) : null })));
+  return [...rows.map(o => ({ ...publicOrder(o), accessUrl: o.access ? hcAccessUrl(o) : null })), ...other].sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || "")));
+}
+// 50% or 100% back on any product's order, whichever file it lives in.
+export async function refundAnyOrder(orderId, by, via, opts = {}) {
+  const owner = readOrders().some(o => o.id === orderId) ? null : funnelForOrder(orderId);
+  return owner ? owner.refundOrder(orderId, by, via, opts) : refundOrder(orderId, by, via, opts);
+}
+
 // ── Refunds ───────────────────────────────────────────────────────────
 // Full refund through PayPal (a TEST order skips PayPal), then everything
 // else is the product_refunded flows' job (shown in the flow editor) plus
 // turning off the PRA app access.
-async function refundOrder(orderId, by, via) {
+async function refundOrder(orderId, by, via, { percent = 100 } = {}) {
+  if (percent === 50) return refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem: "hc", productName: PRODUCT.name, by, via });
   let order = readOrders().find(o => o.id === orderId);
   if (!order) return { ok: false, error: "Order not found." };
   if (order.status === "refunded") return { ok: true, already: true, order: publicOrder(order) };
@@ -1206,7 +1217,7 @@ function productOverview() {
     ],
     stats: {
       paid: count(o => o.status === "paid" && !o.test), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
-      revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
+      revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0) - (o.refundedAmount || 0), 0)),
       unfinishedFired: Object.keys(unfinished.fired || {}).length,
       started: new Set(orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test && o.email && !buyers.some(b => b.email === o.email)).map(o => o.email)).size, // people who never paid, not attempts
     },

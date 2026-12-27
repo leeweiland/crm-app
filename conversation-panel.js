@@ -1070,26 +1070,31 @@
         const when = o.paidAt ? new Date(o.paidAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
         const lines = [escapeHtml(o.product), ...o.bumps.map(b => '+ ' + escapeHtml(b.name))].join('<br>');
         const tag = o.status === 'refunded' ? `<span style="color:#f87171;font-weight:700">REFUNDED</span>${o.refundedAt ? ' ' + new Date(o.refundedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}` : o.test ? '<span style="color:#f59e0b;font-weight:700">TEST</span>' : '<span style="color:#22c55e;font-weight:700">PAID</span>';
-        const refundBtn = d.canRefund && o.status === 'paid' ? `<button class="pra-btn pra-btn-sm pra-btn-danger" type="button" data-refund-order="${o.id}" style="margin-top:6px">Refund $${o.total}</button>` : '';
+        const rest = (o.total - (o.refundedAmount || 0)).toFixed(2);
+        const half = o.refundedAmount ? `<div style="font-size:.74rem;margin-top:2px;color:#f59e0b;font-weight:700">50% refunded: $${o.refundedAmount}${o.halfRefundedAt ? ' · ' + new Date(o.halfRefundedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</div>` : '';
+        const refundBtn = d.canRefund && o.status === 'paid' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${o.refundedAmount || !Number(o.half) ? '' : `<button class="pra-btn pra-btn-sm pra-btn-danger" type="button" data-refund-order="${o.id}" data-percent="50">Refund 50% · $${o.half}</button>`}<button class="pra-btn pra-btn-sm pra-btn-danger" type="button" data-refund-order="${o.id}" data-percent="100">${o.refundedAmount ? `Refund the rest · $${rest}` : `Refund 100% · $${o.total}`}</button></div>` : '';
         return `<div class="task-panel-row" style="display:block;padding:8px 0;border-bottom:1px solid var(--pra-border)">
           <div style="display:flex;justify-content:space-between;gap:8px"><b>$${o.total}</b><span style="font-size:.74rem">${tag}</span></div>
           <div style="font-size:.78rem;margin-top:2px">${lines}</div>
           <div class="pra-muted" style="font-size:.72rem;margin-top:2px">${when}${o.app ? ` · app: ${escapeHtml(o.app)}` : ''}</div>
-          ${refundBtn}
+          ${half}${refundBtn}
         </div>`;
       }).join('');
       list.querySelectorAll('[data-refund-order]').forEach(btn => btn.onclick = async (e) => {
         e.stopPropagation();
         const o = d.purchases.find(x => x.id === btn.dataset.refundOrder);
-        if (!confirm(`Refund $${o.total} for ${o.product}${o.test ? ' (TEST order, no PayPal)' : ' through PayPal'}?\n\nThis also turns off their PRA app access and runs the "Product is refunded" flows. It can't be undone.`)) return;
+        const percent = Number(btn.dataset.percent), label = btn.textContent;
+        const amount = percent === 50 ? o.half : (o.total - (o.refundedAmount || 0)).toFixed(2);
+        const effect = percent === 50 ? 'They keep the program and the app.' : 'This also turns off their PRA app access and runs the "Product is refunded" flows.';
+        if (!confirm(`Refund $${amount} for ${o.product}${o.test ? ' (TEST order, no PayPal)' : ' through PayPal'}?\n\n${effect} It can't be undone.`)) return;
         btn.disabled = true; btn.textContent = 'Refunding…';
         try {
-          const r = await fetch('/api/hc/refund', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id }) });
+          const r = await fetch('/api/hc/refund', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id, percent }) });
           const j = await r.json().catch(() => ({}));
-          if (!r.ok || !j.ok) { showToast(j.error || 'Refund failed', true); btn.disabled = false; btn.textContent = `Refund $${o.total}`; return; }
-          showToast('Refunded');
+          if (!r.ok || !j.ok) { showToast(j.error || 'Refund failed', true); btn.disabled = false; btn.textContent = label; return; }
+          showToast(`Refunded $${amount}`);
           renderPurchasesPanel();
-        } catch { showToast('Refund failed', true); btn.disabled = false; }
+        } catch { showToast('Refund failed', true); btn.disabled = false; btn.textContent = label; }
       });
     }
     function _togglePurchasesPanel(forceOpen) {

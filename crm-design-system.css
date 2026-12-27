@@ -1127,8 +1127,8 @@ body { margin: 0; }
 .scheduled-send-label { flex: 1; font-size: .82rem; color: var(--pra-blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-panel-row.done input[type="text"] { color: var(--pra-dim); text-decoration: line-through; }
 .task-panel-row .task-panel-due { font-size: .68rem; color: var(--pra-dim); white-space: nowrap; }
-.task-panel-row button { background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 6px; margin: -6px; flex-shrink: 0; }
-.task-panel-row button:hover { color: var(--pra-red); }
+.task-panel-row button:not(.pra-btn) { background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 6px; margin: -6px; flex-shrink: 0; }
+.task-panel-row button:not(.pra-btn):hover { color: var(--pra-red); }
 .task-panel-add { display: flex; flex-direction: column; gap: 6px; }
 .task-panel-add input { font-size: .82rem; padding: 6px 8px; }
 /* Date + time share the first line; anything else in the row (the meeting

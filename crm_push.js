@@ -11,6 +11,7 @@
 // plus a fetch, nothing heavy.
 import { createSign } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
+import { refundAgentOwns } from "./refund_cases.js";
 
 const TOKENS_FILE = "crm_push_tokens.json";
 
@@ -185,11 +186,26 @@ export async function pushNewPayments(rows) {
   }
 }
 
+// Refund talk from a low-ticket buyer stays off phones unless the switch in
+// Coach Michael's tab (Phone notifications) is on. The message still lands in
+// the Inbox as usual. Enrolled students always buzz.
+function refundPushOff(contact, text) {
+  try {
+    if (!contact?.id || contact.status === "ENROLLED") return false;
+    const agent = readJson("crm_ai_agents.json", []).find(a => a.kind === "refund");
+    if (!agent || agent.refundConfig?.notify?.messages !== false) return false;
+    if (refundAgentOwns(contact.id)) return true;
+    if (!/refund|money back/i.test(String(text || ""))) return false;
+    const email = String(contact.email || "").toLowerCase();
+    return LOW_TICKET_ORDER_FILES.some(f => readJson(f, []).some(o => ["paid", "refunded"].includes(o.status) && (o.contactId === contact.id || (email && String(o.email || "").toLowerCase() === email))));
+  } catch (e) { console.error("[crm_push] refund check failed:", e.message); return false; }
+}
+
 // Fire-and-forget from processTwilioInboundMessage. Never throws.
 export async function pushInboundSms({ contact, from, body }) {
   try {
     const targets = getTokens();
-    if (!targets.length || !serviceAccount()) return;
+    if (!targets.length || !serviceAccount() || refundPushOff(contact, body)) return;
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.phone || from : from;
     const payload = {
       title: name || "New text",
@@ -266,6 +282,7 @@ export async function pushInboundEmail({ contact, from, subject, body, fullBody,
         if (lead.email || lead.phone) contact = findContactMatchDb(lead.email) || findContactMatchDb("", lead.phone);
       } catch (e) { console.error("[crm_push] staff notice lead lookup failed:", e.message); }
     }
+    if (!staffNote && refundPushOff(contact, `${subj} ${cleanEmailReply(body)}`)) return;
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || from : from;
     const payload = {
       title: staffNote ? subj : (name || "New email"),

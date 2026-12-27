@@ -231,7 +231,7 @@ function lowTicketConversions(startMs, endMs) {
     if (!(atMs >= startMs && atMs <= endMs)) continue;
     const forceKey = adKeyFromAttr(o.attr);
     const add = o.status === "paid"
-      ? { buyers: 1, frontRevenue: Number(o.total) || 0, bumpBuyers: (o.bumps?.length || o.bundle) ? 1 : 0 }
+      ? { buyers: 1, frontRevenue: (Number(o.total) || 0) - (Number(o.refundedAmount) || 0), bumpBuyers: (o.bumps?.length || o.bundle) ? 1 : 0 }
       : { refunds: 1 };
     // Products page: Sales = every sale, refunded later or not (Lee, 2026-12-18); buyers = after refunds (SAR).
     add.allSales = 1; add.allSalesRevenue = Number(o.total) || 0;

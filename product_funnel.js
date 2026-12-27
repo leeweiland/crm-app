@@ -31,6 +31,7 @@ import { saveOrderBoxLead, cleanPartial } from "./lead_autosave.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
+import { refundHalf, halfOf } from "./partial_refund.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { fireLinkRequested } from "./automations_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
@@ -499,7 +500,7 @@ export function createProductFunnel(cfg) {
       email: o.email, first: o.first, last: o.last, paidAt: o.paidAt || null, refundedAt: o.refundedAt || null,
       refundedBy: o.refundedBy || null, refundVia: o.refundVia || null, contactId: o.contactId || null,
       app: o.appBridge?.status || null, appUserId: o.appUserId || null, enrolledVia: o.protocolVia || null,
-      paypal: !!o.captureId, ...openStats(o),
+      paypal: !!o.captureId, half: money(halfOf(o.total)), refundedAmount: o.refundedAmount ? money(o.refundedAmount) : null, halfRefundedAt: o.halfRefundedAt || null, ...openStats(o),
     };
   }
   function logPurchaseActivity(order, kind) {
@@ -519,7 +520,8 @@ export function createProductFunnel(cfg) {
       order[flag] = new Date().toISOString();
     } catch (e) { console.error(TAG, "purchase activity log failed:", e.message); }
   }
-  async function refundOrder(orderId, by, via) {
+  async function refundOrder(orderId, by, via, { percent = 100 } = {}) {
+    if (percent === 50) return refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem: cfg.sku, productName: PRODUCT.name, by, via });
     let order = readOrders().find(o => o.id === orderId);
     if (!order) return { ok: false, error: "Order not found." };
     if (order.status === "refunded") return { ok: true, already: true, order: publicOrder(order) };
@@ -703,7 +705,7 @@ export function createProductFunnel(cfg) {
       ],
       stats: {
         paid: count(o => o.status === "paid" && !o.test && !o.included), refunded: count(o => o.status === "refunded" && !o.test), test: count(o => o.test),
-        revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0), 0)),
+        revenue: money(orders.filter(o => o.status === "paid" && !o.test).reduce((s, o) => s + (o.total || 0) - (o.refundedAmount || 0), 0)),
         unfinishedFired: Object.keys(unfinished.fired || {}).length,
         started: new Set(orders.filter(o => ["created", "capture_problem"].includes(o.status) && !o.test && o.email && !buyers.some(b => b.email === o.email)).map(o => o.email)).size, // people who never paid, not attempts
       },
@@ -978,7 +980,7 @@ export function createProductFunnel(cfg) {
 
   const funnel = {
     sku: PRODUCT.sku, get name() { return PRODUCT.name; }, cfg,
-    handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded,
+    handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded, accessUrl,
     hasOrder: id => readOrders().some(o => o.id === id),
     ordersFor: ({ contactId, email, appUserId }) => readOrders().filter(o => ["paid", "refunded"].includes(o.status)
       && ((contactId && o.contactId === contactId) || (email && o.email === email) || (appUserId && o.appUserId === appUserId))),
