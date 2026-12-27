@@ -12,6 +12,9 @@ const PRODUCTS = [
   { orders: "crm_ss_orders.json", settings: "crm_ss_settings.json", name: "Gym Master Session" },
 ];
 const lower = (v) => String(v || "").trim().toLowerCase();
+// Last 10 digits; "" for anything shorter. People buy with one email and book
+// with another (Danica, 2026-12-27), so the phone counts too.
+const phoneKey = (v) => { const d = String(v || "").replace(/\D/g, ""); return d.length >= 10 ? d.slice(-10) : ""; };
 
 // Real orders only (no test orders). Fully refunded ones come back marked.
 function ordersWithProduct() {
@@ -23,8 +26,9 @@ function ordersWithProduct() {
 }
 function isTheirs(o, contact) {
   if (o.contactId && o.contactId === contact.id) return true;
-  const e = lower(o.email);
-  return !!e && [contact.email, ...(contact.altEmails || [])].some((x) => lower(x) === e);
+  const e = lower(o.email), ph = phoneKey(o.phone);
+  return (!!e && [contact.email, ...(contact.altEmails || [])].some((x) => lower(x) === e))
+    || (!!ph && [contact.phone, ...(contact.altPhones || [])].some((x) => phoneKey(x) === ph));
 }
 function purchasesOf(contact) {
   if (!contact) return [];
@@ -53,13 +57,14 @@ export function lowTicketText(contact) {
 // Inbox rows: adds lowTicket: true to each buyer's row.
 export function markLowTicketRows(rows) {
   try {
-    const ids = new Set(), emails = new Set();
+    const ids = new Set(), emails = new Set(), phones = new Set();
     for (const { o } of ordersWithProduct()) {
       if (o.status !== "paid") continue;
       if (o.contactId) ids.add(o.contactId);
       if (o.email) emails.add(lower(o.email));
+      if (phoneKey(o.phone)) phones.add(phoneKey(o.phone));
     }
-    const bought = (r) => r.contactId && (ids.has(r.contactId) || emails.has(lower(r.contact?.email)));
+    const bought = (r) => r.contactId && (ids.has(r.contactId) || emails.has(lower(r.contact?.email)) || phones.has(phoneKey(r.contact?.phone)));
     return rows.map((r) => (bought(r) ? { ...r, lowTicket: true } : r));
   } catch (e) {
     console.error("[low-ticket] inbox rows:", e.message);
