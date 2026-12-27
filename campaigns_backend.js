@@ -679,7 +679,10 @@ export async function handleCampaignsRequest(req, res, url) {
       // A builder tab sends the version it was editing; a stale one (left
       // open while the campaign changed elsewhere) is refused rather than
       // allowed to overwrite the newer content.
-      if (!locked && body.expectedUpdatedAt && campaign.updatedAt && body.expectedUpdatedAt !== campaign.updatedAt) {
+      // Not stale if the last change was this same tab's own save (its reply
+      // was slow or lost, so the tab still has the older updatedAt).
+      const ownLastSave = body.editorId && campaign.lastEditorSave?.id === body.editorId && campaign.lastEditorSave.at === campaign.updatedAt;
+      if (!locked && !ownLastSave && body.expectedUpdatedAt && campaign.updatedAt && body.expectedUpdatedAt !== campaign.updatedAt) {
         return sendJson(res, 409, { error: "This campaign changed since this page loaded", campaign });
       }
       const fieldsToApply = locked ? ["name"] : VERSIONED_FIELDS;
@@ -689,6 +692,7 @@ export async function handleCampaignsRequest(req, res, url) {
       if (!locked) maybeSnapshotVersion(CAMPAIGN_VERSIONS_FILE, "campaignId", campaign.id, campaignSnapshotFields(campaign));
       for (const k of fieldsToApply) if (k in body) campaign[k] = body[k];
       campaign.updatedAt = new Date().toISOString();
+      if (body.editorId) campaign.lastEditorSave = { id: String(body.editorId).slice(0, 64), at: campaign.updatedAt };
       writeJson(CAMPAIGNS_FILE, campaigns);
       return sendJson(res, 200, { ok: true, campaign });
     }

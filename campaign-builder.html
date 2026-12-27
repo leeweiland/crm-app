@@ -497,16 +497,25 @@ function saveDebounced() {
   debounceTimer = setTimeout(saveCampaign, 500);
 }
 async function saveCampaign(opts) {
-  if (!opts?.force && !saveDirty) return;
-  if (saveInFlight && !opts?.keepalive) await saveInFlight.catch(() => {});
+  if (opts?.force) saveDirty = true;
+  // `while`, not `if`: several saves can be waiting on the same slow one. Only
+  // one may go next; letting them all go at once sent two saves with the same
+  // expectedUpdatedAt, so this tab got a 409 from itself and reloaded over
+  // what was being typed.
+  if (!opts?.keepalive) while (saveInFlight) await saveInFlight.catch(() => {});
+  if (!saveDirty) return;
   saveDirty = false;
-  saveInFlight = doSaveCampaign(opts);
+  if (opts?.keepalive) return doSaveCampaign(opts);
+  saveInFlight = doSaveCampaign(opts).catch(e => { saveDirty = true; throw e; }).finally(() => { saveInFlight = null; });
   return saveInFlight;
 }
+// Tells the server which open tab a save came from, so a tab is never told
+// its own last save was a change made somewhere else.
+const editorId = Math.random().toString(36).slice(2) + Date.now().toString(36);
 async function doSaveCampaign(opts) {
   const r = await fetch('/api/campaigns/' + campaign.id, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ expectedUpdatedAt: campaign.updatedAt || null, name: campaign.name, subject: campaign.subject, previewText: campaign.previewText, blocks: campaign.blocks, theme: campaign.theme, footerTemplateId: campaign.footerTemplateId, recipients: campaign.recipients, predictiveSend: !!campaign.predictiveSend, calendarEvent: campaign.calendarEvent || null, fromUserId: campaign.fromUserId || null }),
+    body: JSON.stringify({ editorId, expectedUpdatedAt: campaign.updatedAt || null, name: campaign.name, subject: campaign.subject, previewText: campaign.previewText, blocks: campaign.blocks, theme: campaign.theme, footerTemplateId: campaign.footerTemplateId, recipients: campaign.recipients, predictiveSend: !!campaign.predictiveSend, calendarEvent: campaign.calendarEvent || null, fromUserId: campaign.fromUserId || null }),
     ...(opts?.keepalive ? { keepalive: true } : {}),
   });
   if (opts?.keepalive) return;
@@ -519,7 +528,7 @@ async function doSaveCampaign(opts) {
     const d = await r.json().catch(() => ({}));
     if (d.campaign?.updatedAt) campaign.updatedAt = d.campaign.updatedAt;
     updateRecipientCount();
-  }
+  } else saveDirty = true; // not saved (server restarting etc.): the next save or leaving the page retries
 }
 // Flushes any pending debounced save immediately, for moments a 500ms wait
 // isn't safe to assume: navigating away via the Back link, or the tab/
