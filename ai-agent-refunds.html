@@ -4,98 +4,110 @@
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0a0a0d">
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Coach Michael (refunds) — CRM</title>
+<title>AI Agent — CRM</title>
 <link rel="stylesheet" href="/crm-design-system.css"/>
 <style>
-  .wrap { max-width: 980px; margin-top: 16px; padding-bottom: 80px; }
-  .rm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 14px; }
-  .rm-name { font-family: var(--font-primary); font-weight: 700; font-size: 1.4rem; background: none; border: none; border-bottom: 1px solid transparent; color: #fff; outline: none; flex: 1; min-width: 200px; }
-  .rm-name:focus { border-bottom-color: var(--pra-blue); }
+  /* Same styles as Kai's editor (ai-agent-editor.html): keep the two looking alike. */
+  .aa-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+  .aa-name-input { font-family: var(--font-primary); font-weight: 700; font-size: 1.4rem; background: none; border: none; color: #fff; outline: none; flex: 1; min-width: 200px; border-bottom: 1px solid transparent; }
+  .aa-name-input:focus { border-bottom-color: var(--pra-blue); }
+  .editor-grid { display: flex; gap: 24px; align-items: flex-start; max-width: 1040px; margin-top: 18px; }
+  .editor-settings { flex: 1; min-width: 0; }
+  .editor-row { margin-bottom: 16px; }
+  .editor-row label { display: block; font-size: .8rem; color: var(--pra-dim); margin-bottom: 6px; }
+  .editor-row input[type=text], .editor-row input[type=number], .editor-row textarea, .editor-row select { width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); padding: 9px 11px; font-size: .88rem; font-family: inherit; color-scheme: dark; }
+  .editor-row input[type=text]:focus, .editor-row input[type=number]:focus, .editor-row textarea:focus, .editor-row select:focus { outline: none; border-color: var(--pra-blue); box-shadow: 0 0 0 3px var(--pra-blue-dim); }
+  .editor-row select option { background: var(--pra-panel-2); color: var(--pra-white); }
+  .editor-row textarea { min-height: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; line-height: 1.5; resize: vertical; }
+  .toggle-row { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-bottom: 20px; }
+  .toggle-item { display: flex; align-items: center; gap: 10px; }
+  .toggle-item .toggle-label { font-size: .86rem; color: var(--pra-white); font-weight: 700; cursor: pointer; }
   .active-toggle { width: 40px; height: 22px; border-radius: 11px; background: var(--pra-border); border: none; cursor: pointer; position: relative; padding: 0; flex-shrink: 0; transition: background .15s; }
   .active-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
   .active-toggle.on { background: var(--pra-blue); }
   .active-toggle.on::after { left: 20px; }
-  .tg { display: flex; align-items: center; gap: 10px; font-size: .86rem; font-weight: 700; }
-  .muted { color: var(--pra-dim); font-size: .8rem; line-height: 1.45; }
-
-  .seg { display: flex; border: 1px solid var(--pra-border); border-radius: 10px; overflow: hidden; margin-top: 16px; }
-  .seg button { flex: 1; background: none; border: none; border-right: 1px solid var(--pra-border); color: var(--pra-dim); font-family: inherit; padding: 10px 12px; cursor: pointer; text-align: left; font-size: .76rem; line-height: 1.35; }
-  .seg button:last-child { border-right: none; }
-  .seg button b { display: block; color: var(--pra-white); font-size: .86rem; }
-  .seg button.on { background: var(--pra-blue-dim); box-shadow: inset 0 0 0 1.5px var(--pra-blue); }
-  .seg button:first-child.on { border-radius: 9px 0 0 9px; } .seg button:last-child.on { border-radius: 0 9px 9px 0; }
-
   .accordion-item { border: 1px solid var(--pra-border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
-  .accordion-header { width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.02); border: none; color: var(--pra-white); font-weight: 700; font-size: .88rem; padding: 13px 14px; cursor: pointer; text-align: left; font-family: inherit; }
+  .accordion-header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255,255,255,0.02); border: none; color: var(--pra-white); font-weight: 700; font-size: .88rem; padding: 12px 14px; cursor: pointer; text-align: left; font-family: inherit; }
   .accordion-header:hover { background: rgba(255,255,255,0.05); }
-  .accordion-header:focus-visible, .seg button:focus-visible, .map button:focus-visible { outline: 2px solid var(--pra-blue); outline-offset: -2px; }
-  .accordion-header .t { flex: 1; min-width: 0; }
-  .accordion-header .s { color: var(--pra-dim); font-weight: 400; font-size: .76rem; }
-  .accordion-chev { color: var(--pra-dim); transition: transform .15s; flex-shrink: 0; }
-  .accordion-item.open > .accordion-header .accordion-chev { transform: rotate(180deg); }
-  .accordion-body { display: none; padding: 14px; border-top: 1px solid var(--pra-border); }
-  .accordion-item.open > .accordion-body { display: block; }
-  .count { background: var(--pra-blue); color: #fff; border-radius: 10px; padding: 1px 8px; font-size: .72rem; }
-
-  /* The funnel at a glance: numbered steps, blue = money, green = saved. */
-  .map { display: flex; flex-wrap: wrap; gap: 8px 0; align-items: stretch; margin-bottom: 14px; }
-  .map button { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); font: inherit; font-size: .76rem; font-weight: 700; padding: 8px 10px; cursor: pointer; display: flex; align-items: center; gap: 7px; }
-  .map button:hover { border-color: var(--pra-blue); }
-  .map .n, .num { width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.1); display: inline-flex; align-items: center; justify-content: center; font-size: .7rem; flex-shrink: 0; }
-  .map .money { border-color: var(--pra-blue); } .map .money .n, .num.money { background: var(--pra-blue); }
-  .map span.box { background: var(--pra-panel); border: 1px solid var(--pra-border); border-radius: 8px; font-size: .76rem; font-weight: 700; padding: 8px 10px; }
-  .map span.box.money { color: var(--pra-blue); } .map span.box.off { opacity: .4; text-decoration: line-through; }
-  .opts { display: grid; gap: 14px; margin-top: 4px; } .opts .seg { margin-top: 6px; } .opts h4 { margin: 0; font-size: .8rem; }
-  .opts .tg + .tg { margin-top: 0; }
-  .map i { color: var(--pra-dim); font-style: normal; align-self: center; padding: 0 5px; font-size: .8rem; }
-
+  .accordion-header .accordion-chev { color: var(--pra-dim); transition: transform .15s; flex-shrink: 0; }
+  .accordion-item.open .accordion-header .accordion-chev { transform: rotate(180deg); }
+  .accordion-body { padding: 14px; border-top: 1px solid var(--pra-border); }
+  .accordion-body > .editor-row:last-child { margin-bottom: 0; }
+  .active-section-title { font-weight: 700; font-size: .88rem; margin-bottom: 4px; }
+  .active-section-sub { font-size: .76rem; color: var(--pra-dim); margin-bottom: 14px; }
+  .batch-row { border: 1px solid var(--pra-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: .82rem; }
+  .batch-row-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .batch-name { font-weight: 700; flex: 1; }
+  .batch-status-pill { font-size: .64rem; text-transform: uppercase; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.08); color: var(--pra-dim); }
+  .batch-status-pill.running { background: rgba(0,155,255,0.15); color: var(--pra-blue); }
+  .batch-status-pill.paused { background: rgba(255,159,10,.15); color: #ff9f0a; }
+  .batch-stats { display: flex; flex-wrap: wrap; gap: 10px; font-size: .74rem; color: var(--pra-dim); margin-bottom: 8px; }
+  .batch-stats b { color: var(--pra-white); }
+  .tc-panel { display: flex; flex-direction: column; width: 360px; flex-shrink: 0; border: 1px solid var(--pra-border); border-radius: 10px; overflow: hidden; background: var(--pra-panel-2); align-self: stretch; }
+  .tc-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--pra-border); flex-shrink: 0; }
+  .tc-header .tc-title { font-weight: 700; font-size: .84rem; }
+  .tc-header .tc-sub { font-size: .68rem; color: var(--pra-dim); }
+  .tc-reset-btn { margin-left: auto; background: transparent; border: 1px solid var(--pra-border); color: var(--pra-dim); border-radius: 7px; padding: 5px 10px; font-size: .72rem; cursor: pointer; flex-shrink: 0; }
+  .tc-reset-btn:hover { color: var(--pra-white); border-color: var(--pra-dim); }
+  .tc-thread { flex: 1; min-height: 320px; max-height: 460px; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .tc-bubble-row { display: flex; }
+  .tc-bubble-row.user { justify-content: flex-end; }
+  .tc-bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; font-size: .85rem; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+  .tc-bubble-row.user .tc-bubble { background: var(--pra-blue); color: #fff; border-bottom-right-radius: 3px; }
+  .tc-bubble-row.assistant .tc-bubble { background: var(--pra-panel); color: var(--pra-white); border: 1px solid var(--pra-border); border-bottom-left-radius: 3px; }
+  .activity-panel { display: flex; gap: 14px; height: 420px; }
+  .activity-list-col { width: 220px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--pra-border); padding-right: 12px; }
+  .activity-convo-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .activity-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .activity-contact-row { padding: 8px 6px; border-radius: 6px; cursor: pointer; font-size: .82rem; }
+  .activity-contact-row:hover { background: rgba(255,255,255,0.04); }
+  .activity-contact-row.selected { background: var(--pra-blue-dim); }
+  .activity-contact-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .activity-contact-times { color: var(--pra-dim); font-size: .7rem; margin-top: 2px; }
+  .activity-channel-tag { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--pra-white); margin-bottom: 3px; display: block; }
+  .tc-typing { font-size: .76rem; color: var(--pra-dim); padding: 2px 4px; }
+  .tc-system-note { font-size: .76rem; color: var(--pra-dim); font-style: italic; text-align: center; padding: 4px 16px; }
+  .tc-empty { color: var(--pra-dim); font-size: .78rem; text-align: center; padding: 30px 16px; line-height: 1.5; margin: auto; }
+  .tc-input-row { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--pra-border); flex-shrink: 0; }
+  .tc-input-row textarea { flex: 1; resize: none; min-height: 36px; max-height: 100px; background: rgba(255,255,255,0.03); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); padding: 8px 10px; font-size: .84rem; font-family: inherit; }
+  .tc-input-row textarea:focus { outline: none; border-color: var(--pra-blue); }
+  .tc-send-btn { background: var(--pra-blue); color: #fff; border: none; border-radius: 8px; padding: 0 16px; font-size: .82rem; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+  .tc-send-btn:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 860px) { .editor-grid { flex-direction: column; } .tc-panel { width: 100%; } }
+  /* ── Michael only: the funnel map, his sample bubbles, the activity pane ── */
+  .editor-row input[type=email] { width: 100%; }
+  .editor-grid > *, .editor-row, .mobile-select-anchor { min-width: 0 !important; }
+  .editor-row select { appearance: auto; }
+  .tc-panel .tc-sub { font-size: .72rem; font-weight: 400; color: var(--pra-dim); }
+  @media (max-width: 860px) { .editor-settings { width: 100%; } }
+  .editor-row .hint { font-size: .72rem; margin-top: 4px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .map { display: flex; flex-wrap: wrap; gap: 6px 0; align-items: center; margin-bottom: 14px; }
+  .map button, .map span { background: rgba(255,255,255,0.03); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); font: inherit; font-size: .74rem; font-weight: 700; padding: 6px 10px; }
+  .map button { cursor: pointer; } .map button:hover { border-color: var(--pra-dim); }
+  .map .money { color: var(--pra-blue); border-color: var(--pra-blue); } .map .off { opacity: .4; }
+  .map i { color: var(--pra-dim); font-style: normal; padding: 0 5px; font-size: .76rem; }
   .convo { display: flex; flex-direction: column; gap: 8px; }
-  .side { font-size: .68rem; font-weight: 700; color: var(--pra-dim); margin: 2px 4px -4px; }
-  .side.us { text-align: right; }
-  .row { display: flex; gap: 6px; align-items: flex-start; }
-  .row.us { justify-content: flex-end; }
-  .bub { max-width: 80%; padding: 9px 13px; border-radius: 14px; font-size: .85rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
-  .row.them .bub { background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-bottom-left-radius: 3px; }
-  .row.us .bub { background: var(--pra-blue); color: #fff; border-bottom-right-radius: 3px; }
-  .bub[contenteditable]:focus { box-shadow: 0 0 0 2px #fff; }
-  .ev { align-self: center; font-size: .74rem; font-weight: 700; border: 1px solid var(--pra-blue); color: var(--pra-blue); border-radius: 12px; padding: 3px 12px; }
-  .ev.wait { border-color: var(--pra-border); color: var(--pra-dim); font-weight: 400; }
-  .x { background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: .9rem; padding: 8px 4px; line-height: 1; }
+  .convo .tc-bubble, #actConvo .tc-bubble { max-width: 78%; outline: none; overflow-wrap: anywhere; }
+  .tc-bubble[contenteditable]:focus { box-shadow: 0 0 0 2px var(--pra-dim); }
+  .tc-bubble-row { align-items: flex-start; gap: 4px; }
+  .x { background: none; border: none; color: var(--pra-dim); cursor: pointer; font-size: .9rem; padding: 7px 4px; line-height: 1; }
   .x:hover { color: var(--pra-red); }
-  .add { background: none; border: 1px dashed var(--pra-border); border-radius: 12px; color: var(--pra-dim); font: inherit; font-size: .74rem; padding: 5px 12px; cursor: pointer; }
-  .add:hover { color: #fff; border-color: var(--pra-blue); }
-  .then { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--pra-border); }
-  .chip { font-size: .74rem; border: 1px solid var(--pra-border); border-radius: 12px; padding: 4px 10px; color: var(--pra-white); }
-  .chip.good { border-color: #22c55e; color: #22c55e; } .chip.money { border-color: var(--pra-blue); color: var(--pra-blue); }
-  .lesson { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--pra-border); font-size: .82rem; line-height: 1.5; }
-
-  .pill { font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: rgba(255,255,255,.1); white-space: nowrap; }
-  .pill.refund100, .pill.blacklist, .pill.refund50, .pill.offer50 { background: var(--pra-blue-dim); color: var(--pra-blue); } .pill.saved { background: rgba(34,197,94,.14); color: #22c55e; } .pill.hot { background: rgba(245,158,11,.16); color: #f59e0b; }
-
-  .ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .rung { border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px; }
-  .rung .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin: 10px 0 0; overflow: hidden; } .rung .bar i { display: block; height: 100%; background: var(--pra-blue); }
-  .rung label { font-size: .76rem; color: var(--pra-dim); display: block; margin-bottom: 6px; }
-  .num-in { width: 64px; background: rgba(255,255,255,.03); border: 1px solid var(--pra-border); border-radius: 8px; color: #fff; padding: 7px 8px; font: inherit; font-size: .95rem; font-weight: 700; color-scheme: dark; }
-  .num-in:focus, .ta:focus { outline: none; border-color: var(--pra-blue); }
-  .ta { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.03); border: 1px solid var(--pra-border); border-radius: 8px; color: var(--pra-white); padding: 10px 12px; font: inherit; font-size: .85rem; line-height: 1.5; resize: vertical; field-sizing: content; min-height: 60px; }
-  .f { margin-top: 14px; } .f > label { display: block; font-size: .78rem; color: var(--pra-dim); margin-bottom: 6px; }
-  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .rule { border: 1px solid var(--pra-border); border-radius: 10px; padding: 12px 14px; }
-  .rule .big { font-size: 1.3rem; font-weight: 700; }
-  .line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: .85rem; }
-  .prompt { white-space: pre-wrap; font-size: .8rem; line-height: 1.5; max-height: 460px; overflow: auto; background: rgba(255,255,255,.02); border: 1px solid var(--pra-border); border-radius: 8px; padding: 12px; }
-
-  .case .bub { max-width: 100%; }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
-  .prob { color: #f59e0b; font-size: .82rem; margin-top: 10px; }
-  .req { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--pra-border); font-size: .84rem; }
-  .req:last-child { border-bottom: none; } .req > div { flex: 1; min-width: 0; }
+  .money-note { align-self: center; font-size: .74rem; font-weight: 700; color: var(--pra-blue); }
   .words { display: flex; flex-wrap: wrap; gap: 6px; }
-  .words .chip { display: inline-flex; gap: 6px; align-items: center; } .words .chip .x { padding: 0; }
-  .words input { background: none; border: 1px dashed var(--pra-border); border-radius: 12px; color: #fff; font: inherit; font-size: .76rem; padding: 4px 10px; width: 130px; outline: none; }
-  .ro [contenteditable] { pointer-events: none; }
-  @media (max-width: 700px) { .ladder { grid-template-columns: 1fr 1fr; } .rules { grid-template-columns: 1fr; } .seg { flex-direction: column; } .seg button { border-right: none; border-bottom: 1px solid var(--pra-border); } .bub { max-width: 90%; } .req { flex-wrap: wrap; } }
+  .word { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; border: 1px solid var(--pra-border); border-radius: 8px; padding: 4px 9px; } .word .x { padding: 0 0 0 2px; }
+  .words input[type=text] { width: 130px; font-size: .76rem; padding: 4px 9px; }
+  .count { background: var(--pra-blue); color: #fff; border-radius: 10px; padding: 1px 8px; font-size: .7rem; margin-left: 8px; }
+  .activity-panel { height: 520px; }
+  .activity-contact-row .batch-status-pill { display: inline-block; margin-top: 4px; } .batch-status-pill.hot { background: rgba(255,159,10,.15); color: #ff9f0a; }
+  .draft { border-top: 1px solid var(--pra-border); padding-top: 10px; margin-top: 10px; }
+  .draft textarea { min-height: 80px !important; font-family: inherit !important; font-size: .85rem !important; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; } .acts select { width: auto !important; font-size: .78rem !important; padding: 6px 9px !important; }
+  .prob { color: #ff9f0a; font-size: .78rem; margin-top: 6px; }
+  .reads { white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; line-height: 1.5; max-height: 420px; overflow: auto; border: 1px solid var(--pra-border); border-radius: 8px; padding: 12px; }
+  .ro [contenteditable], .ro .x { pointer-events: none; }
+  @media (max-width: 700px) { .aa-header { gap: 8px; } .aa-name-input { flex-basis: 100%; } .two { grid-template-columns: 1fr; } .activity-panel { flex-direction: column; height: auto; } .activity-list-col { width: 100%; border-right: none; padding-right: 0; max-height: 240px; } #actConvo { max-height: 380px; } }
 </style>
 </head>
 <body>
@@ -105,25 +117,68 @@
     <div class="app-main">
       <div class="mobile-sticky-header">
         <a class="pra-link" href="/ai-agents.html">&larr; Back to AI Agents</a>
-        <div class="rm-head">
-          <input class="rm-name" id="name" aria-label="Agent name"/>
-          <span class="muted" id="saved" aria-live="polite"></span>
-          <div class="tg"><span id="onLabel">Off</span><button class="active-toggle" id="on" type="button" role="switch" aria-label="Turn Michael on or off"></button></div>
+        <div class="aa-header">
+          <input type="text" id="fName" class="aa-name-input" aria-label="Agent name"/>
+          <button class="pra-btn pra-btn-ghost" id="editorCancelBtn" type="button">Cancel</button>
+          <button class="pra-btn" id="editorSaveBtn" type="button">Done</button>
+        </div>
+        <div class="pra-muted" id="autosaveStatus" style="font-size:.76rem;margin-top:4px;height:1em">&nbsp;</div>
+      </div>
+
+      <div class="editor-grid">
+        <div class="editor-settings" id="settings"><div class="pra-muted">Loading…</div></div>
+        <div class="tc-panel">
+          <div class="tc-header">
+            <div>
+              <div class="tc-title">Test Conversation</div>
+              <div class="tc-sub">Write as the customer. Nothing is sent or refunded.</div>
+            </div>
+            <button class="tc-reset-btn" id="tcJumpBottomBtn" type="button" title="Jump to the bottom of the conversation">▾</button>
+            <button class="tc-reset-btn" id="tcResetBtn" type="button">Reset</button>
+          </div>
+          <div class="tc-thread" id="tcThread"></div>
+          <div class="tc-input-row">
+            <textarea id="tcInput" rows="1" placeholder="I'd like a refund"></textarea>
+            <button class="tc-send-btn" id="tcSendBtn" type="button">Send</button>
+          </div>
+          <div class="editor-row" style="padding:0 10px;margin:0">
+            <div class="pair" style="margin-bottom:6px">
+              <div><label for="tTotal">Paid $</label><input type="number" id="tTotal" min="1" value="27"/></div>
+              <div><label for="tDays">Days ago</label><input type="number" id="tDays" min="0" value="3"/></div>
+              <div><label for="tOpens">Times opened</label><input type="number" id="tOpens" min="0" value="2"/></div>
+            </div>
+            <div class="pra-muted" style="font-size:.72rem">He answers on the wait times set in Timing. Set those to minutes to test.</div>
+          </div>
+          <div style="margin-top:14px;padding:14px;border-top:1px solid var(--pra-border)">
+            <div class="tc-title">Test as a real contact</div>
+            <div class="tc-sub" style="margin-bottom:12px">Sends real texts and emails about a pretend $27 order. No money moves. Works while Michael is off.</div>
+            <div style="display:flex;gap:8px">
+              <input class="pra-input" id="tcContactEmail" type="email" placeholder="Your own email" style="flex:1;font-size:.82rem;padding:10px 12px"/>
+              <button class="pra-btn pra-btn-sm" id="tcLoadContactBtn" type="button">Load</button>
+            </div>
+            <div class="pra-muted" id="tcContactStatus" style="font-size:.72rem;margin-top:8px">Not set.</div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="pra-btn pra-btn-ghost pra-btn-sm" id="tcStartBtn" type="button" disabled>Start test</button>
+              <button class="pra-btn pra-btn-danger pra-btn-sm" id="tcStopBtn" type="button" disabled>Stop</button>
+            </div>
+            <div id="tcReal" style="display:none;margin-top:12px;max-height:320px;overflow-y:auto;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--pra-border);border-radius:10px;background:var(--pra-panel)"></div>
+          </div>
         </div>
       </div>
-      <div class="wrap" id="wrap"><div class="muted">Loading…</div></div>
     </div>
   </div>
 </div>
+
 <script src="/crm-nav.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = v => new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const toast = (m, bad) => window.showToast ? showToast(m, bad) : alert(m);
-let D, C, canEdit = false, test = [];
-const TAGS = { refund100: '100% refunded', refund50: '50% refunded', offer50: '50% offered', saved: 'Saved, no refund', open: 'Still open', handled: 'Closed by hand', not_mine: 'Not a refund', blacklist: 'Blacklisted, refunded' };
+const waitText = h => h < 1 ? `${Math.round(h * 60)} min` : `${+h.toFixed(2)} h`;
+const TAGS = { refund100: '100% refunded', refund50: '50% refunded', offer50: '50% offered', saved: 'Saved, no refund', open: 'Still open', handled: 'Closed by hand', not_mine: 'Not a refund', blacklist: 'Blacklisted, refunded', test: 'Test' };
 const MONEY = new Set(['offer_half', 'refund']);
+let D, C, canEdit = false, snapshot, sel = null, actMode = 'mine', requests = [];
 
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api/refund-agent' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -131,285 +186,369 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) throw new Error(j.error || 'Something went wrong');
   return j;
 }
-// ── Autosave ──
-let timer, pending = {};
+
+// ── Autosave, Done and Cancel: same as Kai's editor ──
+let timer = null, pending = {};
+const setStatus = t => { $('#autosaveStatus').textContent = t; };
 function save(patch, now) {
   if (!canEdit) return;
   if (patch.refundConfig) pending.refundConfig = { ...(pending.refundConfig || {}), ...patch.refundConfig }; else Object.assign(pending, patch);
-  $('#saved').textContent = 'Saving…';
-  clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 600);
+  setStatus('Editing…'); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 800);
 }
 async function flush() {
+  clearTimeout(timer); timer = null;
   const p = pending; pending = {};
-  try { const r = await api('', 'PATCH', p); D.agent.active = r.agent.active; $('#saved').textContent = 'Saved'; if ($('[data-acc=reads]')?.classList.contains('open')) loadPrompt(); }
-  catch (e) { $('#saved').textContent = 'Not saved'; toast(e.message, true); }
+  if (!Object.keys(p).length) return true;
+  setStatus('Saving…');
+  try { await api('', 'PATCH', p); setStatus('Saved ✓'); loadReads(); return true; }
+  catch (e) { pending = { ...p, ...pending }; setStatus('Save failed: ' + e.message); return false; }
 }
 const saveCfg = (k, now) => save({ refundConfig: { [k]: C[k] } }, now);
-window.addEventListener('beforeunload', e => { if (Object.keys(pending).length) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (timer) { e.preventDefault(); e.returnValue = ''; } });
+$('#editorSaveBtn').onclick = async () => { if (await flush()) location.href = '/ai-agents.html'; };
+$('#editorCancelBtn').onclick = async () => {
+  clearTimeout(timer); timer = null; pending = {};
+  if (canEdit) { setStatus('Reverting…'); try { await api('', 'PATCH', snapshot); } catch (e) { return setStatus('Could not revert: ' + e.message); } }
+  location.href = '/ai-agents.html';
+};
 
-// ── Accordions (open/closed remembered in this browser) ──
-const KEY = 'refundAgentAccordions';
-const accs = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-function acc(id, title, body, { open = false, extra = '' } = {}) {
-  const st = accs(), o = id in st ? st[id] : open;
-  return `<div class="accordion-item${o ? ' open' : ''}" data-acc="${id}"><button type="button" class="accordion-header" aria-expanded="${o}">${title}${extra}<span class="accordion-chev">▾</span></button><div class="accordion-body">${body}</div></div>`;
+// ── Accordions, open/closed remembered in this browser ──
+const KEY = 'michaelAccordionState';
+const accState = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+function acc(id, title, body, open = false) {
+  const st = accState(), o = id in st ? st[id] : open;
+  return `<div class="accordion-item${o ? ' open' : ''}" data-acc="${id}"><button type="button" class="accordion-header" aria-expanded="${o}"><span>${title}</span><span class="accordion-chev">▾</span></button><div class="accordion-body" style="display:${o ? 'block' : 'none'}">${body}</div></div>`;
 }
-const head = (t, s = '') => `<span class="t">${t}${s ? ` <span class="s">${s}</span>` : ''}</span>`;
 function setOpen(item, o) {
-  item.classList.toggle('open', o); $('.accordion-header', item).setAttribute('aria-expanded', o);
-  localStorage.setItem(KEY, JSON.stringify({ ...accs(), [item.dataset.acc]: o }));
-  if (o && item.dataset.acc === 'reads') loadPrompt();
-  if (o && item.dataset.acc === 'find') loadRequests();
+  item.classList.toggle('open', o); $('.accordion-body', item).style.display = o ? 'block' : 'none';
+  $('.accordion-header', item).setAttribute('aria-expanded', o);
+  localStorage.setItem(KEY, JSON.stringify({ ...accState(), [item.dataset.acc]: o }));
+  if (item.dataset.acc === 'reads' && o) loadReads();
 }
 
 // ── Pieces ──
-const ed = canEditable => canEditable && canEdit ? ' contenteditable="plaintext-only" spellcheck="false"' : '';
-const bubble = (who, text, path) => `<div class="row ${who}">${path && canEdit && who === 'us' ? `<button class="x" type="button" title="Remove" data-rm="${path}">&times;</button>` : ''}<div class="bub"${ed(path)} data-path="${path || ''}">${esc(text)}</div>${path && canEdit && who === 'them' ? `<button class="x" type="button" title="Remove" data-rm="${path}">&times;</button>` : ''}</div>`;
-const chip = t => `<span class="chip ${/saved/i.test(t) ? 'good' : /50%|100%/.test(t) ? 'money' : ''}">${esc(t)}</span>`;
-
-function mapHtml() {
-  return `<div class="map">${C.steps.map((s, i) => `${i ? '<i>&rarr;</i>' : ''}<button type="button" class="${MONEY.has(s.key) ? 'money' : ''}" data-go="step-${s.key}"><span class="n">${i + 1}</span>${esc(s.title)}</button>`).join('')}</div>`;
+const sub = t => `<div class="active-section-sub">${t}</div>`;
+const row = (label, body, hint = '') => `<div class="editor-row"><label>${label}</label>${body}${hint ? `<div class="pra-muted hint">${hint}</div>` : ''}</div>`;
+const tog = (key, label, on) => `<div class="toggle-item"><button type="button" class="active-toggle${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}" data-tog="${key}"></button><span class="toggle-label" data-toglabel="${key}">${esc(label)}</span></div>`;
+const togs = (...t) => `<div class="editor-row toggle-row" style="flex-direction:column;margin-bottom:14px">${t.join('')}</div>`;
+const num = (key, v, min, max) => `<input type="number" min="${min}" max="${max}" value="${v}" data-num="${key}"/>`;
+const pickBox = (key, v, opts) => `<select class="pra-select" data-pick="${key}">${opts.map(([val, t]) => `<option value="${val}"${String(v) === String(val) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+const xBtn = path => canEdit ? `<button class="x" type="button" title="Remove" data-rm="${path}">&times;</button>` : '';
+// Same sides as every conversation in the CRM: them left, us right in blue.
+function bubble(who, text, path) {
+  const us = who === 'us', b = `<div class="tc-bubble"${path && canEdit ? ' contenteditable="plaintext-only" spellcheck="false"' : ''} data-path="${path || ''}">${esc(text)}</div>`;
+  return `<div class="tc-bubble-row ${us ? 'user' : 'assistant'}">${path && us ? xBtn(path) : ''}${b}${path && !us ? xBtn(path) : ''}</div>`;
 }
-function stepsHtml() {
-  return `${mapHtml()}<div class="muted" style="margin-bottom:12px">He does one step per message and skips any step they already answered. Click a bubble to change the words.</div><div id="steps">` + C.steps.map((s, i) => acc(`step-${s.key}`, `<span class="num${MONEY.has(s.key) ? ' money' : ''}">${i + 1}</span>${head(esc(s.title))}`, `
-    <div class="muted" style="margin-bottom:14px"><span${ed(1)} data-path="steps.${i}.when">${esc(s.when)}</span></div>
-    <div class="convo">
-      <div class="side">They write</div>${s.they.map((t, j) => bubble('them', t, `steps.${i}.they.${j}`)).join('')}
-      ${canEdit ? `<div class="row them"><button class="add" type="button" data-add="steps.${i}.they">+ Another way they say it</button></div>` : ''}
-      <div class="side us">Michael answers, any of these ways</div>${s.us.map((t, j) => bubble('us', t, `steps.${i}.us.${j}`)).join('')}
-      ${canEdit ? `<div class="row us"><button class="add" type="button" data-add="steps.${i}.us">+ Another reply</button></div>` : ''}
-    </div><div class="then">${s.next.map(chip).join('')}</div>`, { open: i === 0 })).join('') + '</div>';
+const modeOf = () => ({ assist: D.agent.active && C.mode === 'approve_all', active: D.agent.active && C.mode !== 'approve_all' });
+
+function identityHtml() {
+  const has = D.senders.some(s => s.email === C.senderEmail);
+  return row('Send emails as', `<select class="pra-select" data-text="senderEmail">${D.senders.map(s => `<option value="${esc(s.email)}"${s.email === C.senderEmail ? ' selected' : ''}>${esc(s.name)} (${esc(s.email)})</option>`).join('')}${has ? '' : `<option value="${esc(C.senderEmail)}" selected>${esc(C.senderEmail)} (Gmail not connected)</option>`}</select>`)
+    + row('Sign-off on emails', `<input type="text" data-text="emailSignoff" value="${esc(C.emailSignoff)}"/>`, 'Texts have no sign-off.')
+    + row('App links he sends', `<textarea data-text="appLinks" style="min-height:60px">${esc(C.appLinks)}</textarea>`);
+}
+function targetingHtml() {
+  return sub('Low-ticket buyers only. When one of them texts or emails any of the words below, Michael opens a conversation. If it turns out to be about something else, he drops it.')
+    + row('Products', `<div style="display:flex;flex-wrap:wrap;gap:14px">${D.products.map(p => `<label style="display:flex;align-items:center;gap:6px;font-size:.86rem;cursor:pointer;color:var(--pra-white)"><input type="checkbox" data-prod="${esc(p.sku)}"${p.on ? ' checked' : ''}/> ${esc(p.name)}</label>`).join('')}</div>`)
+    + row('Words that wake him up', `<div class="words">${C.triggerWords.map((w, i) => `<span class="word">${esc(w)}${xBtn(`triggerWords.${i}`)}</span>`).join('')}${canEdit ? '<input type="text" id="newWord" placeholder="Add a word" aria-label="Add a word"/>' : ''}</div>`)
+    + sub('Skipped: anyone ENROLLED or on the BLACKLIST, and anyone a person on the team already answered.')
+    + '<div class="active-section-title" style="margin-bottom:10px">Running</div><div id="running"></div>';
+}
+function funnelHtml() {
+  return `<div class="map">${C.steps.map((s, i) => `${i ? '<i>&rarr;</i>' : ''}<button type="button" class="${MONEY.has(s.key) ? 'money' : ''}" data-go="step-${s.key}">${i + 1}. ${esc(s.title)}</button>`).join('')}</div>`
+    + sub('One step per message, skipping anything they already answered. Click a bubble to change the words.')
+    + C.steps.map((s, i) => acc(`step-${s.key}`, `${i + 1}. ${esc(s.title)}`,
+      row('When', `<textarea data-path-input="steps.${i}.when" style="min-height:44px;font-family:inherit">${esc(s.when)}</textarea>`)
+      + `<div class="convo">${s.they.map((t, j) => bubble('them', t, `steps.${i}.they.${j}`)).join('')}${canEdit ? `<div><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-add="steps.${i}.they">+ Another way they say it</button></div>` : ''}
+        ${s.us.map((t, j) => bubble('us', t, `steps.${i}.us.${j}`)).join('')}${canEdit ? `<div style="text-align:right"><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-add="steps.${i}.us">+ Another reply</button></div>` : ''}</div>
+      <div class="active-section-sub" style="margin:12px 0 0">Next: ${s.next.map(esc).join(' &nbsp;·&nbsp; ')}</div>`, i === 0)).join('');
 }
 function examplesHtml() {
-  return `<div class="muted" style="margin-bottom:12px">Real messages from the last two weeks. He reads all of these before every reply.</div>` + C.examples.map((e, i) => acc(`ex-${e.name}`, head(esc(e.name), esc(e.product)), `
-    <div class="convo">${e.turns.map((t, j) => t.who === 'event' ? `<div class="ev">${esc(t.text)}</div>` : bubble(t.who, t.text, `examples.${i}.turns.${j}.text`)).join('')}</div>
-    <div class="lesson"><span${ed(1)} data-path="examples.${i}.lesson">${esc(e.lesson)}</span></div>
-    ${canEdit ? `<div class="acts"><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-rmex="${i}">Remove this example</button></div>` : ''}`, { extra: `<span class="pill ${e.tag}">${TAGS[e.tag] || ''}</span>` })).join('');
+  return sub('Real conversations. He reads all of these before every reply.') + C.examples.map((e, i) => acc(`ex-${esc(e.name)}`, `${esc(e.name)} <span class="batch-status-pill" style="margin-left:8px">${TAGS[e.tag] || ''}</span>`,
+    `<div class="convo">${e.turns.map((t, j) => t.who === 'event' ? `<div class="tc-system-note">${esc(t.text)}</div>` : bubble(t.who, t.text, `examples.${i}.turns.${j}.text`)).join('')}</div>`
+    + `<div style="margin-top:14px">${row('Why it went this way', `<textarea data-path-input="examples.${i}.lesson" style="min-height:60px;font-family:inherit">${esc(e.lesson)}</textarea>`)}</div>`
+    + (canEdit ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-rmex="${i}">Remove this example</button>` : ''))).join('');
 }
+const unitOf = i => C.waitUnits?.[i] || 'hours';
 function timingHtml() {
-  const lab = ['1st reply', '2nd reply', '3rd reply', '4th reply and after'], max = Math.max(...C.waitHours, 1);
-  return `<div class="ladder">${C.waitHours.map((h, i) => `<div class="rung"><label for="w${i}">${lab[i] || `Reply ${i + 1}`}</label><input class="num-in" id="w${i}" type="number" min="0" max="12" step="0.5" value="${h}" data-wait="${i}"/> hours<div class="bar"><i style="width:${h / max * 100}%"></i></div></div>`).join('')}</div>
-    <div class="muted" style="margin-top:12px">Counted from when they wrote. If they write again while he's waiting, the clock keeps running and he answers everything at once. 12 hours is the most.</div>
-    <div class="line">Close the conversation after <input class="num-in" type="number" min="1" max="60" value="${C.closeAfterDays}" data-num="closeAfterDays"/> days with no reply from them.</div>`;
+  const label = ['Wait before the 1st reply', 'Wait before the 2nd reply', 'Wait before the 3rd reply', 'Wait before the 4th reply and after'];
+  return `<div class="two">${C.waitHours.map((h, i) => `<div class="editor-row"><label for="w${i}">${label[i] || `Wait before reply ${i + 1}`}</label><div class="pair"><input id="w${i}" type="number" min="0" step="1" value="${+(unitOf(i) === 'minutes' ? h * 60 : h).toFixed(2)}" data-wait="${i}"/><select class="pra-select" data-unit="${i}" aria-label="Unit"><option value="minutes"${unitOf(i) === 'minutes' ? ' selected' : ''}>Minutes</option><option value="hours"${unitOf(i) === 'hours' ? ' selected' : ''}>Hours</option></select></div></div>`).join('')}</div>`
+    + sub('Counted from when they wrote. If they write again while he waits, the clock keeps running and he answers everything at once. 12 hours is the most.')
+    + row('Close the conversation after no reply from them for (days)', `<div style="max-width:120px">${num('closeAfterDays', C.closeAfterDays, 1, 60)}</div>`);
 }
-const sw = (k, label) => `<div class="tg"><button class="active-toggle${C.refund[k] ? ' on' : ''}" type="button" role="switch" aria-checked="${C.refund[k]}" aria-label="${label}" data-rsw="${k}"></button><span>${label}</span></div>`;
-function rulesHtml() {
-  return `<div class="rules">
-    <div class="rule"><div class="big">50%</div><div class="muted" style="margin:4px 0 12px">They keep the program and the App.</div>${sw('half', 'Michael can give this')}</div>
-    <div class="rule"><div class="big">100%</div><div class="muted" style="margin:4px 0 12px">App access turns off and the "Product is refunded" flow runs.</div>${sw('full', 'Michael can give this')}</div></div>
-    <div class="line">Only within <input class="num-in" type="number" min="1" max="180" value="${C.refund.windowDays}" data-rnum="windowDays"/> days of buying. After that it comes to you.</div>
-    <div class="line">Usually <input class="num-in" type="number" min="0" max="6" value="${C.refund.repliesFirst}" data-rnum="repliesFirst"/> replies before money goes back.</div>
-    <div class="line">${sw('cancelCalls', 'Cancel their booked call on a 100% refund')}</div>
-    <div class="f"><label>When he picks 50% or 100%</label><textarea class="ta" data-text="rules">${esc(C.rules)}</textarea></div>`;
+function refundsHtml() {
+  return togs(tog('refund.half', 'Michael can give 50% (they keep the program and the App)', C.refund.half), tog('refund.full', 'Michael can give 100% (App access turns off, the refund flow runs)', C.refund.full), tog('refund.cancelCalls', 'Cancel their booked call on a 100% refund', C.refund.cancelCalls))
+    + `<div class="two">${row('Only within this many days of buying', num('refund.windowDays', C.refund.windowDays, 1, 180), 'After that it comes to you.')}${row('Usual replies before money goes back', num('refund.repliesFirst', C.refund.repliesFirst, 0, 6))}</div>`
+    + row('When he picks 50% or 100%', `<textarea data-text="rules">${esc(C.rules)}</textarea>`);
 }
-const osw = (group, k, label) => `<div class="tg"><button class="active-toggle${C[group][k] ? ' on' : ''}" type="button" role="switch" aria-checked="${!!C[group][k]}" aria-label="${label}" data-osw="${group}.${k}"></button><span>${label}</span></div>`;
-const pick = (k, opts) => `<div class="seg">${opts.map(([v, t, s]) => `<button type="button" class="${C.blacklist[k] === v ? 'on' : ''}" aria-pressed="${C.blacklist[k] === v}" data-bl="${k}" data-v="${v}"><b>${t}</b>${s}</button>`).join('')}</div>`;
 function blacklistHtml() {
-  const b = C.blacklist, w = D.blacklistWords, box = (t, c = '') => `<span class="box ${c}">${t}</span>`;
-  const words = [...new Set([...w.sms, ...w.email])];
-  return `<div class="map">${box('They get blacklisted')}<i>&rarr;</i>${box('Texts and emails stop')}<i>&rarr;</i>${b.refund && b.when === 'ok' ? `${box('You OK it')}<i>&rarr;</i>` : ''}${box(`Refund ${b.percent}%${b.when === 'now' ? ', within a minute' : ''}`, b.refund ? 'money' : 'off')}${b.cancelCalls ? `<i>&rarr;</i>${box('Booked call cancelled', b.refund ? '' : 'off')}` : ''}<i>&rarr;</i>${box('Closed, no message sent')}</div>
-    <div class="opts">
-      ${osw('blacklist', 'refund', 'Refund low-ticket buyers when they get blacklisted')}
-      <div><h4>How much</h4>${pick('percent', [[100, '100%', 'Everything they paid, or whatever is left.'], [50, '50%', 'Half. They keep access.']])}</div>
-      <div><h4>When</h4>${pick('when', [['now', 'Right away', 'No waiting and no OK, in every mode.'], ['ok', 'After my OK', 'It waits at the top of this page.']])}</div>
-      <div class="opts"><h4>Which blacklistings count</h4>
-        ${osw('blacklist', 'words', 'Their own message had a blacklist word')}
-        ${osw('blacklist', 'other', 'Blacklisted any other way (you, the team, a flow or another AI agent)')}</div>
-      ${osw('blacklist', 'cancelCalls', 'Cancel their booked call')}
-      <div class="line" style="margin:0">Only orders from the last <input class="num-in" type="number" min="1" max="180" value="${b.maxDays}" data-blnum="maxDays"/> days. PayPal allows 180 at most.</div>
-      <div><h4 style="margin-bottom:8px">Blacklist words</h4><div class="words">${words.length ? words.map(x => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted">None set.</span>'}</div><div class="muted" style="margin-top:8px">Edit them in <a class="pra-link" href="/settings.html">Settings</a>. This only runs while Michael is on, and never touches anyone who was blacklisted before that.</div></div>
-    </div>`;
+  const b = C.blacklist, words = [...new Set([...D.blacklistWords.sms, ...D.blacklistWords.email])], off = b.refund ? '' : 'off';
+  return `<div class="map">${['<span>They get blacklisted</span>', '<span>Texts and emails stop</span>', b.when === 'ok' ? `<span class="${off}">You OK it</span>` : '', `<span class="money ${off}">Refund ${b.percent}%${b.when === 'now' ? ' within a minute' : ''}</span>`, b.cancelCalls ? `<span class="${off}">Booked call cancelled</span>` : '', '<span>Closed, no message</span>'].filter(Boolean).join('<i>&rarr;</i>')}</div>`
+    + togs(tog('blacklist.refund', 'Refund low-ticket buyers when they get blacklisted', b.refund))
+    + `<div class="two">${row('How much', pickBox('blacklist.percent', b.percent, [[100, '100%'], [50, '50%']]))}${row('When', pickBox('blacklist.when', b.when, [['now', 'Right away, no OK needed'], ['ok', 'After my OK']]))}</div>`
+    + `<div class="editor-row" style="margin-bottom:0"><label>Which blacklistings count</label></div>` + togs(tog('blacklist.words', 'Their own message had a blacklist word', b.words), tog('blacklist.other', 'Any other way (you, the team, a flow or another AI agent)', b.other), tog('blacklist.cancelCalls', 'Cancel their booked call', b.cancelCalls))
+    + row('Only orders from the last (days)', `<div style="max-width:120px">${num('blacklist.maxDays', b.maxDays, 1, 180)}</div>`, 'PayPal allows 180 at most.')
+    + row('Blacklist words', `<div class="words">${words.length ? words.map(w => `<span class="word">${esc(w)}</span>`).join('') : '<span class="pra-muted">None set.</span>'}</div>`, 'Edit them in <a class="pra-link" href="/settings.html">Settings</a>. Runs only while Michael is on, and never for anyone blacklisted before that.');
 }
 function notifyHtml() {
-  return `<div class="opts">${osw('notify', 'messages', 'A low-ticket buyer writes about a refund')}${osw('notify', 'needsYou', 'Michael needs you or your OK')}${osw('notify', 'refunded', 'Michael sent a refund')}</div>
-    <div class="muted" style="margin-top:12px">Phone notifications only. The messages still show in the Inbox. The first switch works even while Michael is off.</div>`;
+  return togs(tog('notify.messages', 'A low-ticket buyer writes about a refund', C.notify.messages), tog('notify.needsYou', 'Michael needs you or your OK', C.notify.needsYou), tog('notify.refunded', 'Michael sent a refund', C.notify.refunded))
+    + sub('Phone notifications only. Messages still show in the Inbox. The first switch works even while Michael is off.');
 }
-function wakeHtml() {
-  return `<div class="muted" style="margin-bottom:10px">A text or email from a low-ticket buyer with any of these opens a conversation for him. If it turns out to be about something else, he drops it.</div>
-    <div class="words">${C.triggerWords.map((w, i) => `<span class="chip">${esc(w)}${canEdit ? `<button class="x" type="button" title="Remove" data-rmword="${i}">&times;</button>` : ''}</span>`).join('')}${canEdit ? '<input id="newWord" placeholder="Add a word" aria-label="Add a word"/>' : ''}</div>
-    <div class="f"><label>Products he handles</label>${D.products.map(p => `<div class="tg" style="margin-top:8px"><button class="active-toggle${p.on ? ' on' : ''}" type="button" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)}" data-prod="${esc(p.sku)}"></button><span>${esc(p.name)}</span></div>`).join('')}</div>
-    <div class="muted" style="margin-top:14px">Skipped: anyone marked ENROLLED or BLACKLIST, and anyone a person on the team already answered.</div>`;
-}
-function promptHtml() {
-  return `<textarea class="ta" data-agent="systemPrompt" style="min-height:260px">${esc(D.agent.systemPrompt)}</textarea>
-    <div class="f"><label>Sign-off on emails (texts have none)</label><input class="ta" style="min-height:0" data-text="emailSignoff" value="${esc(C.emailSignoff)}"/></div>
-    <div class="f"><label>Emails go out from</label><input class="ta" style="min-height:0" data-text="senderEmail" value="${esc(C.senderEmail)}"/></div>
-    <div class="f"><label>App links he sends</label><textarea class="ta" data-text="appLinks">${esc(C.appLinks)}</textarea></div>`;
-}
-function testHtml() {
-  return `<div class="muted" style="margin-bottom:12px">Write as the customer. Nothing is sent or refunded.</div>
-    <div class="line" style="margin:0 0 12px">Paid $<input class="num-in" id="tTotal" type="number" value="27"/> <input class="num-in" id="tDays" type="number" value="3"/> days ago, opened it <input class="num-in" id="tOpens" type="number" value="2"/> times.</div>
-    <div class="convo" id="tConvo"></div>
-    <div class="line"><textarea class="ta" id="tText" style="flex:1;min-width:200px;min-height:44px" placeholder="I'd like a refund"></textarea><button class="pra-btn" id="tSend" type="button">Send</button><button class="pra-btn pra-btn-ghost" id="tReset" type="button">Start over</button></div>`;
-}
+const PARTS = { steps: ['funnel', funnelHtml], examples: ['examples', examplesHtml], waitHours: ['timing', timingHtml], triggerWords: ['targeting', targetingHtml], blacklist: ['blacklist', blacklistHtml] };
+function redraw(k) { const [id, html] = PARTS[k]; $(`[data-acc="${id}"] > .accordion-body`).innerHTML = html(); if (id === 'targeting') drawRunning(); }
 
-// ── Conversations he's in ──
-const LOGO = { sms: 'text', email: 'email' };
-function status(c) {
-  if (c.status === 'closed') return [TAGS[c.outcome] || 'Closed', c.outcome || ''];
+function draw() {
+  $('#fName').value = D.agent.name;
+  $('#settings').classList.toggle('ro', !canEdit);
+  $('#settings').innerHTML = row('Description', `<input type="text" data-agent="description" value="${esc(D.agent.description)}"/>`)
+    + '<div class="editor-row toggle-row" id="mainToggles"></div>'
+    + acc('identity', 'Identity', identityHtml())
+    + acc('prompt', 'System Prompt', `<div class="editor-row" style="margin-bottom:0"><textarea data-agent="systemPrompt">${esc(D.agent.systemPrompt)}</textarea></div>`, true)
+    + acc('funnel', 'Refund Funnel', funnelHtml(), true)
+    + acc('examples', 'Real Conversations', examplesHtml())
+    + acc('targeting', 'Targeting', targetingHtml())
+    + acc('activity', 'Activity<span class="count" id="actCount" hidden></span>', `<div class="activity-panel">
+        <div class="activity-list-col">
+          <input class="pra-input" id="actSearch" placeholder="Search name…" style="font-size:.82rem;padding:6px 8px;margin-bottom:6px"/>
+          <button class="pra-btn pra-btn-ghost pra-btn-sm" id="actModeBtn" type="button" style="margin-bottom:8px"></button>
+          <div class="activity-scroll" id="actList"></div>
+        </div>
+        <div class="activity-convo-col">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div class="pra-muted" id="actHeader" style="font-size:.82rem;flex:1">Select a contact to see their conversation.</div><button class="tc-reset-btn" id="actJump" type="button" title="Jump to the bottom of the conversation">▾</button></div>
+          <div class="activity-scroll" id="actConvo"></div>
+          <div id="actDraft"></div>
+        </div></div>`)
+    + acc('timing', 'Timing', timingHtml())
+    + acc('refunds', '50% and 100% Refunds', refundsHtml())
+    + acc('blacklist', 'Blacklist', blacklistHtml())
+    + acc('notify', 'Phone Notifications', notifyHtml())
+    + acc('reads', 'Everything Michael Reads', '<div class="reads" id="reads"></div>');
+  if (!canEdit) $$('#settings input:not(#actSearch), #settings textarea, #settings select, #settings .active-toggle, #fName, .tc-panel button, .tc-panel input, .tc-panel textarea').forEach(x => { x.disabled = true; });
+  drawToggles(); drawRunning(); drawActivity(); loadReads(); resetTest();
+}
+function drawToggles() {
+  const m = modeOf();
+  $('#mainToggles').innerHTML = tog('assist', 'AI Assist (drafts only, you send every reply)', m.assist) + tog('active', 'AI Active (answers refund messages on his own)', m.active)
+    + (m.assist ? '' : tog('okMoney', 'Refunds wait for my OK', C.mode !== 'auto'));
+  if (!canEdit) $$('#mainToggles button').forEach(b => { b.disabled = true; });
+}
+async function loadReads() { const el = $('#reads'); if (!el || !$('[data-acc=reads]').classList.contains('open')) return; try { el.textContent = (await api('/prompt')).text; } catch (e) { el.textContent = e.message; } }
+
+// ── Running + Activity ──
+function pill(c) {
+  if (c.status === 'closed') return [TAGS[c.outcome] || 'Closed', ''];
   if (c.status === 'needs_you') return ['Needs you', 'hot'];
   if (c.needsOk) return ['Needs your OK', 'hot'];
-  if (c.status === 'sending') return ['Sending', ''];
+  if (c.status === 'sending') return ['Sending', 'running'];
   if (c.status === 'waiting_customer') return ['Waiting on them', ''];
-  if (!c.draft) return ['Writing a reply', ''];
-  return [D.agent.active ? `Sends ${when(c.dueAt)}` : 'Reply ready, Michael is off', ''];
+  if (!c.draft) return ['Writing', 'running'];
+  return D.agent.active || c.test ? [`Sends ${when(c.dueAt)}`, 'running'] : ['Reply ready, he is off', ''];
 }
-function blacklistCase(c, open) {
-  const [label, cls] = status(c), left = c.status !== 'closed';
-  return acc(`case-${c.id}`, head(esc(c.name), 'blacklisted'), `<div class="case" data-case="${c.id}"><div class="convo">${c.theySaid ? bubble('them', c.theySaid) : ''}${(c.refunds || []).map(r => `<div class="ev">Refunded ${r.percent}% · $${esc(r.amount)} · ${esc(r.product)}</div>`).join('')}</div>
+const pillHtml = c => { const [t, cls] = pill(c); return `<span class="batch-status-pill ${cls}">${c.test && c.status !== 'closed' ? 'Test · ' : ''}${esc(t)}</span>`; };
+const isHot = c => c.status === 'needs_you' || c.needsOk;
+function drawRunning() {
+  const el = $('#running'); if (!el) return;
+  const real = D.cases.filter(c => !c.test), open = real.filter(c => c.status !== 'closed'), n = f => real.filter(f).length;
+  el.innerHTML = `<div class="batch-row"><div class="batch-row-head"><span class="batch-status-pill ${D.agent.active ? 'running' : 'paused'}">${D.agent.active ? 'running' : 'off'}</span></div>
+    <div class="batch-stats" style="margin-bottom:0"><span>Open <b>${open.length}</b></span><span>Need you <b>${open.filter(isHot).length}</b></span><span>Saved <b>${n(c => c.outcome === 'saved')}</b></span><span>50% refunded <b>${n(c => c.refunds?.some(r => r.percent === 50))}</b></span><span>100% refunded <b>${n(c => c.refunds?.some(r => r.percent === 100))}</b></span></div></div>`;
+}
+function drawActivity() {
+  const hot = D.cases.filter(c => c.status !== 'closed' && isHot(c)).length, q = $('#actSearch').value.trim().toLowerCase(), list = $('#actList');
+  $('#actCount').textContent = hot; $('#actCount').hidden = !hot;
+  $('#actModeBtn').textContent = actMode === 'mine' ? 'See requests he doesn\'t have' : 'Back to his conversations';
+  if (actMode === 'mine') {
+    const rank = c => c.status === 'closed' ? 3 : isHot(c) ? 0 : c.status === 'waiting_send' ? 1 : 2;
+    const rows = D.cases.filter(c => !q || (c.name || '').toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b) || new Date(b.updatedAt) - new Date(a.updatedAt));
+    list.innerHTML = rows.length ? rows.map(c => `<div class="activity-contact-row${sel === c.id ? ' selected' : ''}" data-case="${c.id}"><div class="activity-contact-name">${esc(c.name || 'Unknown')}</div>${pillHtml(c)}</div>`).join('') : '<div class="pra-muted" style="font-size:.8rem;padding:6px">No activity yet.</div>';
+  } else {
+    const rows = requests.filter(r => !q || r.name.toLowerCase().includes(q));
+    list.innerHTML = rows.length ? rows.map(r => `<div class="activity-contact-row${sel === r.contactId ? ' selected' : ''}" data-req="${esc(r.contactId)}"><div class="activity-contact-name">${esc(r.name)}</div><div class="activity-contact-times">${esc(r.total)} · ${when(r.at)}</div>${r.waiting ? '<span class="batch-status-pill hot">Waiting on us</span>' : '<span class="batch-status-pill">We answered last</span>'}</div>`).join('') : '<div class="pra-muted" style="font-size:.8rem;padding:6px">None in the last 14 days.</div>';
+  }
+}
+const convoHtml = items => items.map(m => `<div class="tc-bubble-row ${m.direction === 'outbound' ? 'user' : 'assistant'}"><div class="tc-bubble"><span class="activity-channel-tag">${m.channel === 'sms' ? 'text' : 'email'} · ${when(m.createdAt)}</span>${esc(m.text || '(no content)')}</div></div>`).join('') || '<div class="pra-muted" style="font-size:.8rem;padding:6px">No messages yet.</div>';
+async function openConvo(contactId, name, c) {
+  $('#actHeader').innerHTML = `${esc(name)} · <a class="pra-link" href="/inbox.html?contact=${encodeURIComponent(contactId)}">Open in Inbox</a>`;
+  drawActivity(); drawDraft(c, contactId);
+  const want = sel;
+  try { const { items } = await api(`/conversation/${contactId}${c ? `?case=${c.id}` : ''}`); if (sel === want) { $('#actConvo').innerHTML = convoHtml(items); $('#actConvo').scrollTop = 1e9; } }
+  catch (e) { $('#actConvo').innerHTML = `<div class="pra-muted">${esc(e.message)}</div>`; }
+}
+function drawDraft(c, contactId) {
+  const el = $('#actDraft'), d = c?.draft;
+  if (!c) { el.innerHTML = canEdit ? `<div class="draft"><button class="pra-btn pra-btn-sm" type="button" data-give="${esc(contactId)}">Give to Michael</button></div>` : ''; return; }
+  const step = d && C.steps.find(s => s.key === d.step), can = canEdit && c.status !== 'closed' && c.status !== 'sending', bl = c.kind === 'blacklist';
+  const paid = (c.refunds || []).map(r => `<div class="money-note">${c.test ? 'Test: r' : 'R'}efunded ${r.percent}% · $${esc(r.amount)}</div>`).join('');
+  el.innerHTML = `<div class="draft editor-row" style="margin-bottom:0">${paid}
+    ${d ? `<label>${step ? esc(step.title) + ' · ' : ''}waits ${waitText(c.waitHours)}, until ${when(c.dueAt)}</label><textarea data-draft ${can ? '' : 'readonly'}>${esc(d.message)}</textarea>${d.why === c.problem ? '' : `<div class="pra-muted hint">${esc(d.why)}</div>`}` : ''}
     ${c.problem ? `<div class="prob">${esc(c.problem)}</div>` : ''}
-    <div class="acts">${canEdit && left && c.status !== 'sending' ? `<button class="pra-btn pra-btn-sm" type="button" data-act="blacklist_refund">Refund ${C.blacklist.percent}%</button><button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="close">Close, no refund</button>` : ''}<a class="pra-link" href="/inbox.html?contact=${encodeURIComponent(c.contactId)}" style="font-size:.8rem">Open in Inbox</a></div>
-    <div class="muted" style="margin-top:12px">${(c.log || []).map(l => `${when(l.at)} · ${esc(l.text.slice(0, 140))}`).join('<br>')}</div></div>`, { open, extra: `<span class="pill ${cls}">${label}</span>` });
+    ${can ? `<div class="acts">${bl ? `<button class="pra-btn pra-btn-sm" type="button" data-act="blacklist_refund">Refund ${C.blacklist.percent}%</button>` : ''}
+      ${d ? `<select class="pra-select" data-refund aria-label="Refund" ${d.refunded ? 'disabled' : ''}>${[[0, 'No refund'], [50, 'Refund 50%'], [100, 'Refund 100%']].map(([v, t]) => `<option value="${v}"${d.refund === v ? ' selected' : ''}>${t}${v && d.refund === v && d.amount ? ` · $${d.amount}` : ''}</option>`).join('')}</select><button class="pra-btn pra-btn-sm" type="button" data-act="send_now">Send now</button>
+        ${isHot(c) && !d.refunded ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="approve">OK, send ${new Date(c.dueAt) > new Date() ? when(c.dueAt) : 'at the next check'}</button>` : ''}` : ''}
+      ${!bl && c.status !== 'waiting_customer' && !d?.refunded ? '<button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="redraft">Write it again</button>' : ''}
+      <button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="close">Close</button></div>` : ''}</div>`;
 }
-function caseHtml(c, open) {
-  if (c.kind === 'blacklist') return blacklistCase(c, open);
-  const [label, cls] = status(c), d = c.draft, step = d && C.steps.find(s => s.key === d.step);
-  const hist = (c.sent || []).map(s => `${s.theySaid ? bubble('them', s.theySaid) : ''}${s.refund ? `<div class="ev">Refunded ${s.refund}%</div>` : ''}${bubble('us', s.message)}`).join('');
-  const locked = d?.refunded;
-  return acc(`case-${c.id}`, head(esc(c.name || 'Unknown'), c.channel ? `by ${LOGO[c.channel]}` : ''), `<div class="case" data-case="${c.id}"><div class="convo">
-      ${hist}${d || c.status === 'needs_you' ? bubble('them', c.theySaid || '') : ''}
-      ${d ? `<div class="ev wait">${step ? esc(step.title) + ' · ' : ''}waits ${c.waitHours}h, until ${when(c.dueAt)}</div>${d.refund ? `<div class="ev">${locked ? 'Refunded' : 'Refunds'} ${d.refund}% · $${d.amount ?? '?'}</div>` : ''}
-      <textarea class="ta" data-draft ${canEdit ? '' : 'readonly'}>${esc(d.message)}</textarea>${d.why === c.problem ? '' : `<div class="muted">${esc(d.why)}</div>`}` : ''}</div>
-      ${c.problem ? `<div class="prob">${esc(c.problem)}</div>` : ''}
-      <div class="acts">${canEdit && c.status !== 'closed' && c.status !== 'sending' ? `${d ? `<select class="pra-select" data-refund style="width:auto" aria-label="Refund" ${locked ? 'disabled' : ''}>${[[0, 'No refund'], [50, 'Refund 50%'], [100, 'Refund 100%']].map(([v, t]) => `<option value="${v}"${d.refund === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
-        <button class="pra-btn pra-btn-sm" type="button" data-act="send_now">Send now</button>${(c.needsOk || c.status === 'needs_you') && !locked ? `<button class="pra-btn pra-btn-outline pra-btn-sm" type="button" data-act="approve">OK, send at ${new Date(c.dueAt) > new Date() ? when(c.dueAt) : 'the next check'}</button>` : ''}` : ''}
-        ${c.status !== 'waiting_customer' && !locked ? '<button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="redraft">Write it again</button>' : ''}<button class="pra-btn pra-btn-ghost pra-btn-sm" type="button" data-act="close">Close</button>` : ''}
-        <a class="pra-link" href="/inbox.html?contact=${encodeURIComponent(c.contactId)}" style="font-size:.8rem">Open in Inbox</a></div>
-      <div class="muted" style="margin-top:12px">${(c.log || []).slice(-6).map(l => `${when(l.at)} · ${esc(l.text.slice(0, 140))}`).join('<br>')}</div></div>`, { open, extra: `<span class="pill ${cls}">${label}</span>` });
+const selCase = () => D.cases.find(c => c.id === sel);
+async function refresh(force) {
+  let n; try { n = await api(''); } catch { return; }
+  const before = selCase()?.updatedAt;
+  D.cases = n.cases; if (!timer) D.agent.active = n.agent.active;
+  drawToggles(); drawRunning(); drawActivity(); drawReal();
+  const c = selCase();
+  if (c && (force || (c.updatedAt !== before && !document.activeElement?.closest?.('#actDraft')))) openConvo(c.contactId, c.name, c);
 }
-function casesHtml() {
-  const open = D.cases.filter(c => c.status !== 'closed');
-  const urgent = c => (c.status === 'needs_you' || c.needsOk ? 0 : c.status === 'waiting_send' ? 1 : 2);
-  return open.length ? open.sort((a, b) => urgent(a) - urgent(b)).map(c => caseHtml(c, urgent(c) === 0)).join('') : '<div class="muted">Nobody right now.</div>';
+async function caseAct(b) {
+  const c = selCase(), act = b.dataset.act, message = $('[data-draft]')?.value, refund = Number($('[data-refund]')?.value || 0), money = c.test ? 'This is a test, no money moves.' : 'It goes through PayPal and can\'t be undone.';
+  if (act === 'send_now' && !confirm(refund && !c.draft.refunded ? `Refund ${refund}% to ${c.name} and send this message now? ${money}` : `Send this to ${c.name} now?`)) return;
+  if (act === 'approve' && refund && !confirm(`OK a ${refund}% refund to ${c.name}? ${money}`)) return;
+  if (act === 'blacklist_refund' && !confirm(`Refund ${C.blacklist.percent}% to ${c.name}? ${money}`)) return;
+  if (act === 'close' && !confirm('Close it? Nothing gets sent.')) return;
+  $$('#actDraft button').forEach(x => { x.disabled = true; }); b.textContent = 'Working…';
+  try { await api(`/cases/${c.id}`, 'POST', ['send_now', 'approve'].includes(act) ? { action: act, message, refund } : { action: act }); if (act === 'send_now') toast('Sent'); } catch (x) { toast(x.message, true); }
+  refresh(true);
 }
-async function refreshCases() {
-  try { const n = await api(''); D.cases = n.cases; D.agent.active = n.agent.active; } catch { return; }
-  drawCases();
-}
-function drawCases() {
-  const open = D.cases.filter(c => c.status !== 'closed'), done = D.cases.filter(c => c.status === 'closed');
-  $('#cases').innerHTML = casesHtml(); $('#caseCount').textContent = open.length; $('#caseCount').hidden = !open.length;
-  $('#done').innerHTML = done.length ? done.slice(0, 50).map(c => caseHtml(c, false)).join('') : '<div class="muted">Nothing closed yet.</div>';
-  drawOn();
-}
-async function loadRequests() {
-  const el = $('#requests'); if (!el) return;
-  if (!canEdit) { el.innerHTML = '<div class="muted">Admins only.</div>'; return; }
-  el.innerHTML = '<div class="muted">Looking…</div>';
-  try {
-    const { requests } = await api('/requests');
-    el.innerHTML = requests.length ? requests.map(r => `<div class="req"><div><b>${esc(r.name)}</b> <span class="muted">${esc(r.total)} · ${when(r.at)} · ${r.waiting ? 'waiting on us' : 'we answered last'}</span><div class="muted" style="margin-top:3px">${esc(r.text)}</div></div><a class="pra-link" href="/inbox.html?contact=${encodeURIComponent(r.contactId)}" style="font-size:.8rem">Inbox</a><button class="pra-btn pra-btn-sm pra-btn-outline" type="button" data-give="${r.contactId}">Give to Michael</button></div>`).join('') : '<div class="muted">None.</div>';
-  } catch (e) { el.innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
-}
-async function loadPrompt() { try { const r = await api('/prompt'); $('#reads').textContent = r.text; } catch (e) { $('#reads').textContent = e.message; } }
 
-function drawOn() {
-  const a = D.agent.active; $('#on').classList.toggle('on', a); $('#on').setAttribute('aria-checked', a); $('#onLabel').textContent = a ? 'On' : 'Off';
+// ── Test Conversation: his real prompt and the real wait times ──
+let turns = [], tcTimer = null, tcTick = null, tcBusy = false, tcRefunded = 0;
+const thread = $('#tcThread');
+function resetTest() {
+  clearTimeout(tcTimer); clearInterval(tcTick); tcTimer = null; turns = []; tcRefunded = 0;
+  thread.innerHTML = '<div class="tc-empty">Send a message as a customer would. Michael replies with the prompt, steps and rules on this page.</div>';
 }
-function drawMode() { $$('[data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === C.mode); b.setAttribute('aria-pressed', b.dataset.mode === C.mode); }); }
-const PARTS = { steps: ['#stepsBox', stepsHtml], examples: ['#exBox', examplesHtml], timing: ['#timeBox', timingHtml], wake: ['#wakeBox', wakeHtml], blacklist: ['#blBox', blacklistHtml] };
-const redraw = k => { $(PARTS[k][0]).innerHTML = PARTS[k][1](); };
-function draw() {
-  $('#name').value = D.agent.name; $('#name').readOnly = !canEdit; $('#on').disabled = !canEdit;
-  $('#wrap').classList.toggle('ro', !canEdit);
-  $('#wrap').innerHTML = `
-    <div class="muted">${esc(D.agent.description)}</div>
-    <div class="seg" style="margin-bottom:18px">
-      <button type="button" data-mode="approve_all"><b>I OK everything</b>He writes it, you send it.</button>
-      <button type="button" data-mode="approve_refunds"><b>I OK refunds</b>Replies go out on their own. Money waits for you.</button>
-      <button type="button" data-mode="auto"><b>All on his own</b>Replies and refunds.</button>
-    </div>
-    ${acc('live', head('Conversations he has now') + '<span class="count" id="caseCount" hidden></span>', '<div id="cases"></div>', { open: true })}
-    ${acc('find', head('Refund requests he doesn\'t have yet', 'last 14 days'), '<div id="requests"></div>')}
-    ${acc('funnel', head('The refund funnel', 'step by step, with your replies'), `<div id="stepsBox">${stepsHtml()}</div>`, { open: true })}
-    ${acc('examples', head('Real conversations', `${C.examples.length} examples`), `<div id="exBox">${examplesHtml()}</div>`)}
-    ${acc('timing', head('Timing', 'how long he waits'), `<div id="timeBox">${timingHtml()}</div>`)}
-    ${acc('rules', head('50% and 100% refunds'), rulesHtml())}
-    ${acc('blacklist', head('Blacklist', 'refunded without a conversation'), `<div id="blBox">${blacklistHtml()}</div>`)}
-    ${acc('notify', head('Phone notifications'), notifyHtml())}
-    ${acc('wake', head('What wakes him up'), `<div id="wakeBox">${wakeHtml()}</div>`)}
-    ${acc('prompt', head('Prompt and sign-off'), promptHtml())}
-    ${acc('test', head('Try him'), testHtml())}
-    ${acc('reads', head('Everything Michael reads', 'the full instructions, exactly as sent'), '<div class="prompt" id="reads"></div>')}
-    ${acc('past', head('Closed conversations'), '<div id="done"></div>')}`;
-  if (!canEdit) $$('#wrap input, #wrap textarea, #wrap .active-toggle, #wrap [data-mode], #wrap [data-bl]').forEach(x => { x.disabled = true; });
-  drawMode(); drawCases(); drawTest();
-  if ($('[data-acc=reads]').classList.contains('open')) loadPrompt();
-  if ($('[data-acc=find]').classList.contains('open')) loadRequests();
+function tcAdd(cls, text) {
+  $('.tc-empty', thread)?.remove(); $('.tc-typing', thread)?.remove();
+  const el = document.createElement('div');
+  if (cls === 'note' || cls === 'money') { el.className = cls === 'note' ? 'tc-system-note' : 'money-note'; el.textContent = text; }
+  else { el.className = `tc-bubble-row ${cls}`; el.innerHTML = `<div class="tc-bubble">${esc(text)}</div>`; }
+  thread.appendChild(el); thread.scrollTop = 1e9;
 }
+function tcTyping(text) { let el = $('.tc-typing', thread); if (!el) { el = document.createElement('div'); el.className = 'tc-typing'; thread.appendChild(el); } el.textContent = text; }
+function tcSend() {
+  const el = $('#tcInput'), text = el.value.trim(); if (!text) return;
+  el.value = ''; turns.push({ who: 'them', text }); tcAdd('user', text);
+  if (tcBusy || tcTimer) return tcTimer && startCountdown(); // the clock keeps running
+  const replies = turns.filter(t => t.who === 'us').length;
+  tcDue = Date.now() + C.waitHours[Math.min(replies, C.waitHours.length - 1)] * 3600000;
+  startCountdown(); tcTimer = setTimeout(tcReply, tcDue - Date.now());
+}
+let tcDue = 0;
+function startCountdown() {
+  clearInterval(tcTick);
+  const show = () => { const s = Math.max(0, Math.round((tcDue - Date.now()) / 1000)); tcTyping(`Michael replies in ${s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`}…`); };
+  show(); tcTick = setInterval(show, 1000);
+}
+async function tcReply() {
+  clearInterval(tcTick); tcTimer = null; tcBusy = true; tcTyping('Michael is typing…');
+  const mine = turns, upTo = turns.length;
+  try {
+    await flush();
+    const r = await api('/test', 'POST', { turns, refunded: tcRefunded, order: { total: $('#tTotal').value, daysAgo: $('#tDays').value, opens: $('#tOpens').value } });
+    if (mine === turns) {
+      const step = C.steps.find(s => s.key === r.step);
+      tcAdd('note', `${step ? step.title : r.step === 'needs_lee' ? 'Hands it to you' : 'Not a refund, leaves it alone'} · ${r.why}`);
+      if (r.refund) { tcAdd('money', r.block ? `Refund stopped: ${r.block}` : `Refunds ${r.refund}% · $${r.amount}${r.needsOk ? ' after your OK' : ''}`); if (!r.block) tcRefunded = r.refund; }
+      if (r.message) { turns.splice(upTo, 0, { who: 'us', text: r.message }); tcAdd('assistant', r.message); }
+    }
+  } catch (e) { if (mine === turns) tcAdd('note', e.message); }
+  tcBusy = false;
+}
+$('#tcSendBtn').onclick = tcSend; $('#tcResetBtn').onclick = resetTest; $('#tcJumpBottomBtn').onclick = () => { thread.scrollTop = 1e9; };
+$('#tcInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tcSend(); } });
+
+// ── Test as a real contact ──
+let real = null, realStamp = '';
+async function realCall(action) {
+  const st = $('#tcContactStatus'), email = $('#tcContactEmail').value.trim();
+  if (!email) return;
+  if (action === 'start' && !confirm(`Start a test with ${real.contact.name}? Michael will send them real ${real.contact.phone ? 'texts' : 'emails'}. No money moves.`)) return;
+  st.textContent = 'Working…';
+  try { real = await api('/test-contact', 'POST', { email, action }); realStamp = ''; await refresh(); }
+  catch (e) { if (action === 'load') real = null; st.textContent = e.message; }
+  drawReal(true);
+}
+async function drawReal(keep) {
+  const c = real && D.cases.find(x => x.id === real.case?.id), on = c && c.status !== 'closed', st = $('#tcContactStatus');
+  $('#tcStartBtn').disabled = !canEdit || !real; $('#tcStartBtn').textContent = on ? 'Fresh Start' : 'Start test'; $('#tcStopBtn').disabled = !on;
+  if (!real) return;
+  st.textContent = on ? (c.status === 'waiting_customer' && !c.sent?.length ? `Test is on. Now text or email the CRM from ${real.contact.name}'s phone or email, like "I want a refund".` : `Test is on. ${c.problem || pill(c)[0]}${isHot(c) ? '. Open it in Activity.' : ''}`) : c ? `Test ended. ${c.log?.at(-1)?.text || ''}` : `${real.contact.name}${real.contact.phone ? ` · ${real.contact.phone}` : ''}`;
+  $('#tcReal').style.display = c ? 'flex' : 'none';
+  if (!c || (c.updatedAt === realStamp && !keep)) return;
+  realStamp = c.updatedAt;
+  try { const { items } = await api(`/conversation/${c.contactId}?case=${c.id}`); $('#tcReal').innerHTML = convoHtml(items) + c.refunds.map(r => `<div class="money-note">Test: refunded ${r.percent}% · $${esc(r.amount)}</div>`).join(''); $('#tcReal').scrollTop = 1e9; } catch {}
+}
+$('#tcLoadContactBtn').onclick = () => realCall('load'); $('#tcStartBtn').onclick = () => realCall('start'); $('#tcStopBtn').onclick = () => realCall('stop');
+$('#tcContactEmail').addEventListener('keydown', e => { if (e.key === 'Enter') realCall('load'); });
 
 // ── Editing ──
 const parent = path => { const k = path.split('.'), last = k.pop(); return [k.reduce((o, x) => o[x], C), last, k[0] || last]; };
 document.addEventListener('input', e => {
-  const t = e.target;
-  if (t.dataset.path) { const [o, k, root] = parent(t.dataset.path); o[k] = t.innerText.trim(); saveCfg(root); }
-  else if (t.dataset.text) { C[t.dataset.text] = t.value; saveCfg(t.dataset.text); }
-  else if (t.dataset.agent) save({ [t.dataset.agent]: t.value });
-  else if (t.id === 'name') save({ name: t.value });
+  const t = e.target, d = t.dataset;
+  if (d.path) { const [o, k, root] = parent(d.path); o[k] = t.innerText.trim(); saveCfg(root); }
+  else if (d.pathInput) { const [o, k, root] = parent(d.pathInput); o[k] = t.value; saveCfg(root); }
+  else if (d.text) { C[d.text] = t.value; saveCfg(d.text); }
+  else if (d.agent) { D.agent[d.agent] = t.value; save({ [d.agent]: t.value }); }
+  else if (t.id === 'fName') save({ name: t.value });
+  else if (t.id === 'actSearch') drawActivity();
 });
 document.addEventListener('change', e => {
-  const t = e.target, n = Number(t.value);
-  if (t.dataset.wait) { C.waitHours[t.dataset.wait] = Math.min(12, Math.max(0, n || 0)); saveCfg('waitHours'); redraw('timing'); }
-  else if (t.dataset.num) { C[t.dataset.num] = n; saveCfg(t.dataset.num); }
-  else if (t.dataset.blnum) { C.blacklist[t.dataset.blnum] = n; saveCfg('blacklist'); }
-  else if (t.dataset.rnum) { C.refund[t.dataset.rnum] = n; saveCfg('refund'); }
+  const t = e.target, d = t.dataset;
+  if (d.wait || d.unit) {
+    const i = Number(d.wait ?? d.unit), unit = $(`[data-unit="${i}"]`).value, v = Math.max(0, Number($(`[data-wait="${i}"]`).value) || 0);
+    C.waitUnits = C.waitHours.map((_, j) => j === i ? unit : unitOf(j));
+    C.waitHours[i] = Math.min(12, unit === 'minutes' ? v / 60 : v);
+    save({ refundConfig: { waitHours: C.waitHours, waitUnits: C.waitUnits } }); redraw('waitHours');
+  }
+  else if (d.num) { const [o, k, root] = parent(d.num); t.value = Math.min(Number(t.max), Math.max(Number(t.min), Number(t.value) || 0)); o[k] = Number(t.value); saveCfg(root); }
+  else if (d.pick) { const [o, k, root] = parent(d.pick); o[k] = k === 'percent' ? Number(t.value) : t.value; saveCfg(root, true); redraw(root); }
+  else if (d.prod) { D.products.find(p => p.sku === d.prod).on = t.checked; C.products = D.products.filter(p => p.on).map(p => p.sku); saveCfg('products', true); }
 });
 document.addEventListener('keydown', e => {
-  if (e.target.id === 'newWord' && e.key === 'Enter' && e.target.value.trim()) { C.triggerWords.push(e.target.value.trim()); saveCfg('triggerWords'); redraw('wake'); $('#newWord').focus(); }
-  if (e.target.id === 'tText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#tSend').click(); }
+  if (e.target.id === 'newWord' && e.key === 'Enter' && e.target.value.trim()) { C.triggerWords.push(e.target.value.trim()); saveCfg('triggerWords'); redraw('triggerWords'); $('#newWord').focus(); }
 });
+async function mainToggle(k) {
+  const m = modeOf();
+  if (k === 'okMoney') {
+    if (C.mode !== 'auto' && !confirm('Michael will send refunds through PayPal without asking you. OK?')) return;
+    C.mode = C.mode === 'auto' ? 'approve_refunds' : 'auto';
+  } else {
+    const on = !m[k];
+    if (on && !D.agent.active && !confirm(k === 'assist' ? 'Turn on AI Assist? Michael drafts replies to new refund and access messages, and you send them.' : 'Turn Michael on? He answers new refund and access messages from now on.')) return;
+    D.agent.active = on;
+    if (on) C.mode = k === 'assist' ? 'approve_all' : 'approve_refunds';
+    save({ active: on });
+  }
+  saveCfg('mode', true); drawToggles(); drawRunning(); await flush(); refresh();
+}
 document.addEventListener('click', async e => {
   const h = e.target.closest('.accordion-header');
   if (h) return setOpen(h.parentElement, !h.parentElement.classList.contains('open'));
+  const lab = e.target.closest('[data-toglabel]'); if (lab) return $(`[data-tog="${lab.dataset.toglabel}"]`).click();
+  const r = e.target.closest('[data-case]'); if (r) { sel = r.dataset.case; const c = selCase(); return openConvo(c.contactId, c.name, c); }
+  const q = e.target.closest('[data-req]'); if (q) { sel = q.dataset.req; return openConvo(sel, requests.find(x => x.contactId === sel).name, null); }
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.go) { const it = $(`[data-acc="${d.go}"]`); setOpen(it, true); it.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  else if (d.mode) { if (d.mode === 'auto' && !confirm('Michael will send refunds through PayPal without asking you. OK?')) return; C.mode = d.mode; saveCfg('mode', true); drawMode(); setTimeout(refreshCases, 700); }
-  else if (b.id === 'on') { const v = !D.agent.active; if (v && !confirm(`Turn ${D.agent.name} on? He'll answer new refund and access messages from now on.`)) return; save({ active: v }, true); D.agent.active = v; drawCases(); }
+  if (d.tog) {
+    if (!d.tog.includes('.')) return mainToggle(d.tog);
+    const [o, k, root] = parent(d.tog); o[k] = !o[k]; b.classList.toggle('on', o[k]); b.setAttribute('aria-checked', o[k]); saveCfg(root, true); if (root === 'blacklist') redraw(root);
+  }
+  else if (d.go) { const it = $(`[data-acc="${d.go}"]`); setOpen(it, true); it.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   else if (d.rm) { const [o, k, root] = parent(d.rm.replace(/\.text$/, '')); o.splice(Number(k), 1); saveCfg(root); redraw(root); }
   else if (d.add) { const [o, k, root] = parent(d.add); o[k].push(''); redraw(root); $(`[data-path="${d.add}.${o[k].length - 1}"]`).focus(); }
   else if (d.rmex) { if (!confirm('Remove this example? He stops learning from it.')) return; C.examples.splice(Number(d.rmex), 1); saveCfg('examples'); redraw('examples'); }
-  else if (d.rmword) { C.triggerWords.splice(Number(d.rmword), 1); saveCfg('triggerWords'); redraw('wake'); }
-  else if (d.rsw) { C.refund[d.rsw] = !C.refund[d.rsw]; b.classList.toggle('on', C.refund[d.rsw]); b.setAttribute('aria-checked', C.refund[d.rsw]); saveCfg('refund', true); }
-  else if (d.osw) { const [g, k] = d.osw.split('.'); C[g][k] = !C[g][k]; saveCfg(g, true); if (g === 'blacklist') redraw('blacklist'); else { b.classList.toggle('on', C[g][k]); b.setAttribute('aria-checked', C[g][k]); } }
-  else if (d.bl) { C.blacklist[d.bl] = d.bl === 'percent' ? Number(d.v) : d.v; saveCfg('blacklist', true); redraw('blacklist'); }
-  else if (d.prod) { const p = D.products.find(x => x.sku === d.prod); p.on = !p.on; C.products = D.products.filter(x => x.on).map(x => x.sku); b.classList.toggle('on', p.on); b.setAttribute('aria-checked', p.on); saveCfg('products', true); }
-  else if (d.give) { b.disabled = true; b.textContent = 'Reading it…'; try { await api('/cases', 'POST', { contactId: d.give }); await refreshCases(); setOpen($('[data-acc=live]'), true); $('[data-acc=live]').scrollIntoView({ behavior: 'smooth' }); loadRequests(); } catch (x) { toast(x.message, true); b.disabled = false; b.textContent = 'Give to Michael'; } }
   else if (d.act) caseAct(b);
-  else if (b.id === 'tReset') { test = []; drawTest(); }
-  else if (b.id === 'tSend') runTest(b);
+  else if (b.id === 'actJump') $('#actConvo').scrollTop = 1e9;
+  else if (b.id === 'actModeBtn') {
+    sel = null; actMode = actMode === 'mine' ? 'requests' : 'mine'; $('#actConvo').innerHTML = ''; $('#actDraft').innerHTML = ''; $('#actHeader').textContent = 'Select a contact to see their conversation.';
+    if (actMode === 'requests') { $('#actList').innerHTML = '<div class="pra-muted" style="font-size:.8rem;padding:6px">Loading…</div>'; try { requests = (await api('/requests')).requests; } catch (x) { toast(x.message, true); } }
+    drawActivity();
+  }
+  else if (d.give) { b.disabled = true; b.textContent = 'Reading it…'; try { const j = await api('/cases', 'POST', { contactId: d.give }); actMode = 'mine'; sel = j.case.id; await refresh(true); } catch (x) { toast(x.message, true); b.disabled = false; b.textContent = 'Give to Michael'; } }
 });
-async function caseAct(b) {
-  const box = b.closest('[data-case]'), c = D.cases.find(x => x.id === box.dataset.case), act = b.dataset.act;
-  const message = $('[data-draft]', box)?.value, refund = Number($('[data-refund]', box)?.value || 0);
-  if (act === 'send_now' && !confirm(refund && !c.draft.refunded ? `Refund ${refund}% to ${c.name} through PayPal and send this message now? It can't be undone.` : `Send this to ${c.name} now?`)) return;
-  if (act === 'blacklist_refund' && !confirm(`Refund ${C.blacklist.percent}% to ${c.name} through PayPal now? It can't be undone.`)) return;
-  if (act === 'approve' && refund && !confirm(`OK a ${refund}% refund to ${c.name}?`)) return;
-  if (act === 'close' && !confirm('Close it? Nothing gets sent.')) return;
-  $$('button', box).forEach(x => { x.disabled = true; }); b.textContent = 'Working…';
-  try { await api(`/cases/${c.id}`, 'POST', ['close', 'redraft', 'blacklist_refund'].includes(act) ? { action: act } : { action: act, message, refund }); if (act === 'send_now') toast('Sent'); } catch (x) { toast(x.message, true); }
-  refreshCases();
-}
-function drawTest() {
-  $('#tConvo').innerHTML = test.map(t => t.who === 'note' ? `<div class="ev${t.money ? '' : ' wait'}">${esc(t.text)}</div>` : bubble(t.who, t.text)).join('');
-}
-async function runTest(b) {
-  const el = $('#tText'), text = el.value.trim(); if (!text) return;
-  test.push({ who: 'them', text }); el.value = ''; drawTest(); b.disabled = true; b.textContent = 'Thinking…';
-  try {
-    const r = await api('/test', 'POST', { turns: test.filter(t => t.who !== 'note'), order: { total: $('#tTotal').value, daysAgo: $('#tDays').value, opens: $('#tOpens').value } });
-    const step = C.steps.find(s => s.key === r.step);
-    test.push({ who: 'note', text: `${step ? step.title : r.step === 'needs_lee' ? 'Hands it to you' : 'Not a refund, leaves it alone'} · waits ${r.waitHours}h. ${r.why}` });
-    if (r.refund) test.push({ who: 'note', money: true, text: r.block ? `Refund stopped: ${r.block}` : `Refunds ${r.refund}% · $${r.amount}${r.needsOk ? ' after your OK' : ''}` });
-    if (r.message) test.push({ who: 'us', text: r.message });
-  } catch (x) { toast(x.message, true); }
-  b.disabled = false; b.textContent = 'Send'; drawTest(); el.focus();
-}
 (async () => {
-  try { D = await api(''); } catch (e) { $('#wrap').innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
-  C = D.agent.refundConfig; canEdit = D.canEdit; draw();
-  // Don't redraw while somebody is editing a reply.
-  setInterval(() => { if (!document.hidden && !document.activeElement?.closest?.('#cases, #done')) refreshCases(); }, 30000);
+  try { D = await api(''); } catch (e) { $('#settings').innerHTML = `<div class="pra-muted">${esc(e.message)}</div>`; return; }
+  C = D.agent.refundConfig; canEdit = D.canEdit; document.title = `${D.agent.name} — CRM`;
+  snapshot = JSON.parse(JSON.stringify({ name: D.agent.name, description: D.agent.description, systemPrompt: D.agent.systemPrompt, active: D.agent.active, refundConfig: { ...C, products: D.products.filter(p => p.on).map(p => p.sku), waitUnits: C.waitHours.map((_, i) => unitOf(i)) } }));
+  draw();
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
 })();
 </script>
 </body>

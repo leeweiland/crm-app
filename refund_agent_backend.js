@@ -18,7 +18,7 @@ import { readFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
-import { getContactById, contactsPool } from "./contacts_db.js";
+import { getContactById, contactsPool, findContactMatchDb } from "./contacts_db.js";
 import { getContactMessages } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { AI_AGENTS_FILE, inboundMessageText, isConversationalOutbound, findUnansweredInbound } from "./ai_agents_backend.js";
@@ -94,6 +94,15 @@ function wakeRegex(cfg) {
 const convo = contactId => getContactMessages(contactId)
   .filter(m => ["sms", "email"].includes(m.channel) && (m.direction === "inbound" || (isConversationalOutbound(m) && m.status !== "failed")))
   .sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
+// "Test as a real contact": a real conversation by text/email with one person,
+// about a pretend order. It runs with Michael switched off, only sees messages
+// from after the test started, and no money ever moves.
+const convoOf = c => c.test ? convo(c.contactId).filter(m => ms(m.createdAt) >= ms(c.openedFrom)) : convo(c.contactId);
+const ordersFor = (c, cfg) => c.test ? [c.testOrder] : ordersOf(c.contactId, cfg);
+const pretendOrder = (o = {}, link = "https://www.pacificrimathletics.com/(their private link)") => {
+  const total = Number(o.total) || 27;
+  return { id: "test", product: String(o.product || "Body Mastery Foundation Protocol"), bumps: [], total: total.toFixed(2), half: (Math.round(total * 50) / 100).toFixed(2), paidAt: new Date(Date.now() - (Number(o.daysAgo) || 0) * DAY).toISOString(), status: "paid", opens: Number(o.opens) || 0, lastOpenedAt: now(), accessUrl: link };
+};
 // Replies already given since they first asked; several sends in a row are one reply.
 function repliesSince(journey, at) {
   let n = 0, prev = null;
@@ -208,10 +217,10 @@ export async function draftCase(id) {
     if (!agent || !c || !isOpenCase(c) || c.kind === "blacklist") return;
     const cfg = agent.refundConfig, contact = getContactById(c.contactId);
     if (!contact) return;
-    const journey = convo(c.contactId), last = findUnansweredInbound(journey);
+    const journey = convoOf(c), last = findUnansweredInbound(journey);
     if (!last) { c.status = "waiting_customer"; c.draft = null; return void saveCase(c); }
-    const orders = ordersOf(c.contactId, cfg);
-    const since = Math.min(ms(orders.at(-1)?.paidAt) || Infinity, ms(c.openedFrom));
+    const orders = ordersFor(c, cfg);
+    const since = c.test ? ms(c.openedFrom) : Math.min(ms(orders.at(-1)?.paidAt) || Infinity, ms(c.openedFrom));
     const thread = journey.filter(m => ms(m.createdAt) >= since - DAY).slice(-30)
       .map(m => `[${akDate(m.createdAt)}, ${m.channel === "sms" ? "text" : "email"}] ${m.direction === "inbound" ? "CUSTOMER" : "US"}: ${inboundMessageText(m).slice(0, 2500)}`).join("\n\n");
     let d, error = null;
@@ -336,17 +345,18 @@ export async function sendCase(id, by) {
   const fail = problem => { c.status = "needs_you"; c.problem = problem; note(c, problem); ping(agent, { ...c, pingedFor: null }, problem); saveCase(c); return { ok: false, error: problem }; };
   c.status = "sending"; saveCase(c);
   if (d.refund && !d.refunded) {
-    const order = purchasesForContact(c.contactId).find(o => o.id === d.orderId);
+    const order = c.test ? c.testOrder : purchasesForContact(c.contactId).find(o => o.id === d.orderId);
     const block = blockReason(cfg, d, order);
     if (block) return fail(block);
-    const r = await refundAnyOrder(d.orderId, by ? `${agent.name}, OK'd by ${by}` : agent.name, "michael", { percent: d.refund });
+    if (c.test) Object.assign(order, d.refund === 50 ? { refundedAmount: order.half } : { status: "refunded", refundedAt: now() });
+    const r = c.test ? { ok: true } : await refundAnyOrder(d.orderId, by ? `${agent.name}, OK'd by ${by}` : agent.name, "michael", { percent: d.refund });
     if (!r.ok) return fail(`Refund didn't go through: ${r.error}`);
     d.refunded = true;
     c.refunds.push({ at: now(), percent: d.refund, amount: d.amount, product: order.product, orderId: order.id });
-    note(c, `Refunded ${d.refund}% · $${d.amount} · ${order.product}`);
+    note(c, `${c.test ? "TEST, no money moved: refunded" : "Refunded"} ${d.refund}% · $${d.amount} · ${order.product}`);
     saveCase(c);
     pushRefunded(agent, c, d.refund, d.amount);
-    if (d.refund === 100 && cfg.refund.cancelCalls) await cancelCalls(c, agent);
+    if (d.refund === 100 && cfg.refund.cancelCalls && !c.test) await cancelCalls(c, agent);
   }
   const sender = readJson(USERS_FILE, []).find(u => u.email === cfg.senderEmail || u.gmailEmail === cfg.senderEmail);
   let channel = c.channel, sent = null;
@@ -363,7 +373,7 @@ export async function sendCase(id, by) {
   saveCase(c);
   return { ok: true, case: c, was: back };
 }
-const outcomeOf = c => c.refunds?.some(r => r.percent === 100) ? "refund100" : c.refunds?.length ? "refund50" : "saved";
+const outcomeOf = c => c.test ? "test" : c.refunds?.some(r => r.percent === 100) ? "refund100" : c.refunds?.length ? "refund50" : "saved";
 
 // ── Once a minute ─────────────────────────────────────────────────────────
 async function recentInbound(sinceMs) {
@@ -382,40 +392,48 @@ export async function refundAgentTick() {
     for (const c of cases().filter(isOpenCase)) if (c.status === "sending" && Date.now() - ms(c.updatedAt) > 5 * 60000) {
       Object.assign(c, { status: "needs_you", problem: "The CRM restarted while this was sending. Check the conversation before sending again." }); saveCase(c);
     }
-    if (!agent.active) return;
-    await checkBlacklist(agent);
-    const st = readJson(STATE_FILE, {}), seen = st.seen || {}, from = Math.max(Date.now() - LOOKBACK_MS, ms(st.activatedAt));
-    const rows = (await recentInbound(from)).filter(m => !seen[m.id]);
-    if (rows.length) {
-      const re = wakeRegex(cfg), byContact = Map.groupBy(rows, m => m.contact_id);
-      for (const [contactId, list] of byContact) {
-        const open = cases().find(c => c.contactId === contactId && isOpenCase(c));
-        if (open || !re) continue; // open cases are re-read below
-        const contact = getContactById(contactId);
-        if (!contact || ["BLACKLIST", "ENROLLED"].includes(contact.status) || !ordersOf(contactId, cfg).length) continue;
-        const ids = new Set(list.map(m => m.id)), journey = convo(contactId);
-        const hit = journey.find(m => ids.has(m.id) && m.direction === "inbound" && re.test(`${m.subject || ""} ${inboundMessageText(m)}`));
-        if (hit && findUnansweredInbound(journey)) openCase(contactId, hit.id, hit.createdAt);
-      }
-      for (const m of rows) seen[m.id] = m.created_at;
-      for (const [k, at] of Object.entries(seen)) if (ms(at) < Date.now() - LOOKBACK_MS - DAY) delete seen[k];
-      writeJson(STATE_FILE, { ...readJson(STATE_FILE, {}), seen });
-    }
-    for (const { id } of cases().filter(isOpenCase)) {
-      const c = cases().find(x => x.id === id);
-      if (!c || c.status === "sending" || c.kind === "blacklist" || !isOpenCase(c)) continue;
-      const last = findUnansweredInbound(convo(c.contactId));
-      if (!last) { // a person on the team answered, or we did
-        if (c.status !== "waiting_customer") { note(c, "Answered by the team"); Object.assign(c, { status: "waiting_customer", draft: null, problem: null, approved: false }); saveCase(c); }
-        else if (Date.now() - ms(c.updatedAt) > cfg.closeAfterDays * DAY) { c.status = "closed"; c.outcome = outcomeOf(c); note(c, `No reply in ${cfg.closeAfterDays} days, closed`); saveCase(c); }
-        continue;
-      }
-      const stale = c.draft ? c.draft.forId !== last.id && !c.draft.refunded : c.status === "waiting_send" || c.status === "waiting_customer" || c.lastInboundId !== last.id;
-      if (stale) { await draftCase(c.id); continue; }
-      if (c.status === "waiting_send" && c.draft && ms(c.dueAt) <= Date.now() && !needsApproval(cfg, c)) await sendCase(c.id, c.approvedBy);
-    }
+    if (agent.active) await wakeUp(agent);
+    for (const { id } of cases().filter(c => isOpenCase(c) && (agent.active || c.test))) await workCase(id, cfg);
+    // Short waits (testing in minutes) go out on time, not at the next check.
+    const next = Math.min(...cases().filter(c => c.status === "waiting_send" && c.draft && (agent.active || c.test) && !needsApproval(cfg, c)).map(c => ms(c.dueAt) - Date.now()));
+    if (next < 60000) setTimeout(refundAgentTick, Math.max(1000, next + 500)).unref?.();
   } catch (e) { console.error("[refund-agent] tick:", e.message); }
   finally { _ticking = false; }
+}
+// Newly blacklisted buyers, then new messages that should open a case.
+async function wakeUp(agent) {
+  const cfg = agent.refundConfig;
+  await checkBlacklist(agent);
+  const st = readJson(STATE_FILE, {}), seen = st.seen || {}, from = Math.max(Date.now() - LOOKBACK_MS, ms(st.activatedAt));
+  const rows = (await recentInbound(from)).filter(m => !seen[m.id]);
+  if (rows.length) {
+    const re = wakeRegex(cfg), byContact = Map.groupBy(rows, m => m.contact_id);
+    for (const [contactId, list] of byContact) {
+      const open = cases().find(c => c.contactId === contactId && isOpenCase(c));
+      if (open || !re) continue; // open cases are re-read below
+      const contact = getContactById(contactId);
+      if (!contact || ["BLACKLIST", "ENROLLED"].includes(contact.status) || !ordersOf(contactId, cfg).length) continue;
+      const ids = new Set(list.map(m => m.id)), journey = convo(contactId);
+      const hit = journey.find(m => ids.has(m.id) && m.direction === "inbound" && re.test(`${m.subject || ""} ${inboundMessageText(m)}`));
+      if (hit && findUnansweredInbound(journey)) openCase(contactId, hit.id, hit.createdAt);
+    }
+    for (const m of rows) seen[m.id] = m.created_at;
+    for (const [k, at] of Object.entries(seen)) if (ms(at) < Date.now() - LOOKBACK_MS - DAY) delete seen[k];
+    writeJson(STATE_FILE, { ...readJson(STATE_FILE, {}), seen });
+  }
+}
+async function workCase(id, cfg) {
+  const c = cases().find(x => x.id === id);
+  if (!c || c.status === "sending" || c.kind === "blacklist" || !isOpenCase(c)) return;
+  const last = findUnansweredInbound(convoOf(c));
+  if (!last) { // a person on the team answered, or we did
+    if (c.status !== "waiting_customer") { note(c, "Answered by the team"); Object.assign(c, { status: "waiting_customer", draft: null, problem: null, approved: false }); saveCase(c); }
+    else if (Date.now() - ms(c.updatedAt) > cfg.closeAfterDays * DAY) { c.status = "closed"; c.outcome = outcomeOf(c); note(c, `No reply in ${cfg.closeAfterDays} days, closed`); saveCase(c); }
+    return;
+  }
+  const stale = c.draft ? c.draft.forId !== last.id && !c.draft.refunded : c.status === "waiting_send" || c.status === "waiting_customer" || c.lastInboundId !== last.id;
+  if (stale) return draftCase(c.id);
+  if (c.status === "waiting_send" && c.draft && ms(c.dueAt) <= Date.now() && !needsApproval(cfg, c)) await sendCase(c.id, c.approvedBy);
 }
 export function startRefundAgent() {
   try { seedRefundAgent(); } catch (e) { console.error("[refund-agent] seed:", e.message); }
@@ -430,6 +448,7 @@ export function cleanConfig(cur, p = {}) {
   const out = { ...cur };
   if (MODES.includes(p.mode)) out.mode = p.mode;
   if (Array.isArray(p.waitHours) && p.waitHours.length) out.waitHours = p.waitHours.slice(0, 8).map((h, i) => n(h, 0, 12, cur.waitHours[i] ?? 12));
+  if (Array.isArray(p.waitUnits)) out.waitUnits = p.waitUnits.slice(0, 8).map(u => u === "minutes" ? "minutes" : "hours");
   if ("closeAfterDays" in p) out.closeAfterDays = n(p.closeAfterDays, 1, 60, cur.closeAfterDays);
   for (const k of ["emailSignoff", "senderEmail", "appLinks", "rules"]) if (typeof p[k] === "string") out[k] = p[k];
   if (p.refund) out.refund = { half: !!(p.refund.half ?? cur.refund.half), full: !!(p.refund.full ?? cur.refund.full), cancelCalls: !!(p.refund.cancelCalls ?? cur.refund.cancelCalls), windowDays: n(p.refund.windowDays, 1, 180, cur.refund.windowDays), repliesFirst: n(p.refund.repliesFirst, 0, 6, cur.refund.repliesFirst) };
@@ -453,7 +472,8 @@ export async function handleRefundAgentRequest(req, res, url) {
   if (p === B && req.method === "GET") {
     const list = cases().sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt)).map(c => ({ ...c, needsOk: c.status === "waiting_send" && !!c.draft && needsApproval(cfg, c) }));
     const cs = getComplianceSettings();
-    return sendJson(res, 200, { agent, blacklistWords: { sms: cs.triggerKeywordsEnabled ? cs.triggerKeywords : [], email: cs.emailTriggerKeywordsEnabled ? cs.emailTriggerKeywords : [] }, cases: list, products: productList().map(x => ({ ...x, on: handles(cfg, x.sku) })), canEdit: isAdmin(me) });
+    const senders = readJson(USERS_FILE, []).filter(u => u.gmailRefreshToken && !u.archived).map(u => ({ email: u.gmailEmail || u.email, name: `${u.first || ""} ${u.last || ""}`.trim() || u.email }));
+    return sendJson(res, 200, { agent, senders, blacklistWords: { sms: cs.triggerKeywordsEnabled ? cs.triggerKeywords : [], email: cs.emailTriggerKeywordsEnabled ? cs.emailTriggerKeywords : [] }, cases: list, products: productList().map(x => ({ ...x, on: handles(cfg, x.sku) })), canEdit: isAdmin(me) });
   }
   if (p === `${B}/prompt` && req.method === "GET") return sendJson(res, 200, { model: MODEL, text: buildInstructions(agent) });
   if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
@@ -469,8 +489,9 @@ export async function handleRefundAgentRequest(req, res, url) {
   }
   // A pretend conversation: same prompt, same model, nothing sent or refunded.
   if (p === `${B}/test` && req.method === "POST") {
-    const o = body.order || {}, total = Number(o.total) || 27, turns = (body.turns || []).slice(-30);
-    const order = { product: String(o.product || "Body Mastery Foundation Protocol"), bumps: [], total: total.toFixed(2), half: (Math.round(total * 50) / 100).toFixed(2), paidAt: new Date(Date.now() - (Number(o.daysAgo) || 0) * DAY).toISOString(), status: "paid", opens: Number(o.opens) || 0, lastOpenedAt: now(), accessUrl: "https://www.pacificrimathletics.com/(their private link)" };
+    const turns = (body.turns || []).slice(-30), order = pretendOrder(body.order);
+    if (body.refunded === 100) Object.assign(order, { status: "refunded", refundedAt: now() });
+    else if (body.refunded === 50) order.refundedAmount = order.half;
     const replies = turns.filter(t => t.who === "us").length;
     const journey = turns.map(t => ({ direction: t.who === "them" ? "inbound" : "outbound", createdAt: now() }));
     try {
@@ -478,6 +499,27 @@ export async function handleRefundAgentRequest(req, res, url) {
       const block = blockReason(cfg, d, d.refund ? order : null);
       return sendJson(res, 200, { ok: true, ...d, amount: d.refund === 50 ? order.half : d.refund ? order.total : null, block, waitHours: waitHoursFor(cfg, replies), needsOk: needsApproval(cfg, { draft: d }) });
     } catch (e) { return sendJson(res, 502, { error: e.message }); }
+  }
+  // Test as a real contact: real texts/emails, pretend order, no money.
+  if (p === `${B}/test-contact` && req.method === "POST") {
+    const email = String(body.email || "").trim().toLowerCase(), contact = email && findContactMatchDb(email, "");
+    if (!contact) return sendJson(res, 404, { error: "No contact with that email." });
+    const name = `${contact.first || ""} ${contact.last || ""}`.trim() || email;
+    const open = cases().find(c => c.contactId === contact.id && isOpenCase(c));
+    if (body.action === "start" && open && !open.test) return sendJson(res, 409, { error: "Michael already has a real conversation with this person." });
+    if (["stop", "start"].includes(body.action) && open?.test) { Object.assign(open, { status: "closed", outcome: "test", draft: null, problem: null }); note(open, `Test stopped by ${who}`); saveCase(open); }
+    let c = body.action === "load" && open?.test ? open : null;
+    if (body.action === "start") {
+      c = { id: randomUUID(), test: true, testOrder: pretendOrder({ total: 27, daysAgo: 3, opens: 2 }, "https://www.pacificrimathletics.com"), contactId: contact.id, name, status: "waiting_customer", openedAt: now(), openedFrom: now(), draft: null, refunds: [], log: [] };
+      note(c, `Test started by ${who}`); saveCase(c);
+    }
+    return sendJson(res, 200, { ok: true, contact: { id: contact.id, name, phone: contact.phone || "" }, case: c });
+  }
+  const cv = p.match(/^\/api\/refund-agent\/conversation\/([\w-]+)$/);
+  if (cv && req.method === "GET") {
+    const c = cases().find(x => x.id === url.searchParams.get("case"));
+    const items = (c?.test ? convoOf(c) : convo(cv[1]).slice(-40)).map(m => ({ direction: m.direction, channel: m.channel, createdAt: m.createdAt, text: inboundMessageText(m).slice(0, 3000) }));
+    return sendJson(res, 200, { items });
   }
   // Refund / access messages from the last two weeks nobody has handed him yet.
   if (p === `${B}/requests` && req.method === "GET") {
@@ -521,11 +563,11 @@ export async function handleRefundAgentRequest(req, res, url) {
     }
     if (body.action === "redraft") { if (c.draft?.refunded) return sendJson(res, 400, { error: "The refund already went out. Edit the message and send it." }); c.draftTries = 0; saveCase(c); await draftCase(c.id); return sendJson(res, 200, { ok: true }); }
     if (!c.draft) return sendJson(res, 400, { error: "No reply written yet." });
-    const fresh = findUnansweredInbound(convo(c.contactId));
+    const fresh = findUnansweredInbound(convoOf(c));
     if (!fresh || (fresh.id !== c.draft.forId && !c.draft.refunded)) { await draftCase(c.id); return sendJson(res, 409, { error: "The conversation changed. Read the new draft first." }); }
     if (typeof body.message === "string" && body.message.trim()) c.draft.message = body.message.trim();
     if ([0, 50, 100].includes(body.refund) && !c.draft.refunded && body.refund !== c.draft.refund) {
-      const order = ordersOf(c.contactId, cfg).find(o => o.id === c.draft.orderId) || ordersOf(c.contactId, cfg).find(o => o.status === "paid");
+      const order = ordersFor(c, cfg).find(o => o.id === c.draft.orderId) || ordersFor(c, cfg).find(o => o.status === "paid");
       const block = blockReason(cfg, { refund: body.refund }, order);
       if (block) return sendJson(res, 400, { error: block });
       Object.assign(c.draft, { refund: body.refund, orderId: body.refund ? order.id : null, amount: !body.refund ? null : body.refund === 50 ? order.half : (order.total - (order.refundedAmount || 0)).toFixed(2) });
