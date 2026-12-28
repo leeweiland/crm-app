@@ -137,6 +137,7 @@ function factsFor(contact, orders, cfg, journey, openedAt) {
     lines.push(`Order ${i + 1}: ${o.product}${o.bumps.length ? ` + ${o.bumps.map(b => b.name).join(" + ")}` : ""}, paid $${o.total} on ${akDate(o.paidAt)} (${days} days ago).`
       + (o.status === "refunded" ? ` ALREADY REFUNDED IN FULL ${akDate(o.refundedAt)}.` : o.refundedAmount ? ` ALREADY REFUNDED 50% ($${o.refundedAmount}).` : ` 50% is $${o.half}.`)
       + ` Opened: ${o.opens ? `${o.opens} times, last ${akDate(o.lastOpenedAt)}` : "never, as far as we can see"}.`
+      + (o.daysOpened?.length ? ` Days they opened: ${o.daysOpened.join(", ")}.` : "")
       + (o.accessUrl && o.status !== "refunded" ? ` Their direct link: ${o.accessUrl}` : ""));
   });
   const calls = upcomingCalls(contact.id);
