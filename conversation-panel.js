@@ -1895,7 +1895,10 @@
       if (!list) return;
       if (!window.PRA_STUDENT_PAGES) { list.innerHTML = '<div class="mk-empty">Loading…</div>'; embLoadStudentPages().then(() => { if (window.PRA_STUDENT_PAGES) renderStudentLinks(list, query); }); return; }
       const qq = String(query || '').toLowerCase();
-      const items = (window.PRA_STUDENT_PAGES || []).filter(p => !qq || p.label.toLowerCase().includes(qq));
+      // Access pages: this buyer's own private link when they have one.
+      const cf = getContact()?.customFields || {};
+      const own = (p) => /^https:\/\/www\.pacificrimathletics\.com\/[\w-]+-access\?lt=[a-f0-9]+$/.test(cf[p.access] || '') ? { ...p, url: cf[p.access] } : p;
+      const items = (window.PRA_STUDENT_PAGES || []).filter(p => !qq || p.label.toLowerCase().includes(qq)).map(own);
       list._items = items;
       list.innerHTML = items.length ? items.map((p, i) => `<div class="mk-saved mk-link-item" data-li="${i}"><div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(p.label)}</div><div class="mk-saved-text">${escapeHtml(p.url)}</div></div></div>`).join('') : '<div class="mk-empty">No match.</div>';
     }
