@@ -155,7 +155,7 @@ export function getEnrollment(id) {
   return r ? parse(r) : null;
 }
 export function hasActiveEnrollment(automationId, contactId) {
-  return !!getDb().prepare("SELECT 1 FROM automation_enrollments WHERE automation_id = ? AND contact_id = ? AND status = 'active' LIMIT 1").get(automationId, contactId);
+  return !!getDb().prepare("SELECT 1 FROM automation_enrollments WHERE automation_id = ? AND contact_id = ? AND status IN ('active', 'blacklisted') LIMIT 1").get(automationId, contactId);
 }
 export function listEnrollments({ automationId, contactId, status } = {}) {
   const where = [], args = [];
@@ -173,7 +173,7 @@ export function listDueEnrollments(nowIso) {
 // An end_automation step: complete this contact's active enrollment(s) in
 // the target automation. Returns how many were completed.
 export function completeActiveEnrollments(automationId, contactId, nowIso) {
-  const rows = listEnrollments({ automationId, contactId, status: "active" });
+  const rows = [...listEnrollments({ automationId, contactId, status: "active" }), ...listEnrollments({ automationId, contactId, status: "blacklisted" })];
   if (!rows.length) return 0;
   for (const e of rows) { e.status = "completed"; e.updatedAt = nowIso; }
   saveEnrollments(rows);

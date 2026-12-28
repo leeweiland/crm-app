@@ -3448,7 +3448,14 @@
           }
           relabelEnroll(status); config.onStatusChanged?.(contactId, status);
           fetch('/api/contacts/' + contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
-            .then(r => { if (!r.ok) throw new Error(); })
+            .then(async r => {
+              if (!r.ok) throw new Error();
+              // Off Blacklist: the server lifts the opt-outs it set; show what's left.
+              if (prevStatus !== 'BLACKLIST') return;
+              const saved = (await r.json().catch(() => ({}))).contact; if (!saved) return;
+              const c3 = getContact(); if (c3) { c3.emailOptOut = saved.emailOptOut; c3.smsOptOut = saved.smsOptOut; }
+              container.querySelectorAll('.chat-optout-pill').forEach(pill => { const out = !!saved[pill.dataset.optoutField]; pill.classList.toggle('out', out); pill.textContent = `${pill.dataset.optoutField === 'emailOptOut' ? 'Email' : 'SMS'} ${out ? 'Opted' : 'Opt'} Out`; });
+            })
             .catch(() => {
               e.target.value = prevStatus || '';
               e.target.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle(prevStatus) : '');

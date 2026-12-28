@@ -248,3 +248,48 @@ export async function appendToBlacklistSheet(sheetUrl, contact) {
     return { ok: false, error: friendlyError(e) };
   }
 }
+
+// Off Blacklist: deletes this person's row(s) from the sheet. A row is theirs
+// when the email matches (any of their addresses), or the phone does and the
+// row doesn't name a different person (families share numbers), or -- with no
+// email or phone on file -- the full name does.
+// -> { ok, removed: [row values], error? } -- never throws.
+export async function removeFromBlacklistSheet(sheetUrl, contact) {
+  if (!sheetsConfigured()) return { ok: false, error: "Google isn't connected for Sheets on this CRM yet." };
+  const parsed = parseSheetUrl(sheetUrl);
+  if (!parsed) return { ok: false, error: "The Blacklist sheet link in Settings isn't a valid Google Sheets link." };
+  try {
+    return await withLock(`${parsed.spreadsheetId}::${parsed.gid}`, async () => {
+      const accessToken = await getAccessToken();
+      const { tab, cols } = await openTab(accessToken, parsed);
+      const data = await sheetsGet(accessToken, `${parsed.spreadsheetId}/values/${encodeURIComponent(`${q(tab.title)}!A:Z`)}`);
+      const rows = data.values || [];
+      const emails = new Set([contact.email, ...(contact.altEmails || [])].map(e => String(e || "").trim().toLowerCase()).filter(Boolean));
+      const phone10 = last10(contact.phone);
+      const fullName = `${contact.first || ""} ${contact.last || ""}`.trim().toLowerCase();
+      const cell = (row, field) => (cols[field] == null ? "" : String(row[cols[field]] || "").trim());
+      const hits = [];
+      rows.forEach((r, i) => {
+        if (i === 0) return;
+        const email = cell(r, "email").toLowerCase();
+        const name = (cols.name != null ? cell(r, "name") : `${cell(r, "first")} ${cell(r, "last")}`).trim().toLowerCase();
+        const sameName = !!fullName && name === fullName;
+        if (email && emails.has(email)) hits.push(i);
+        else if (phone10.length === 10 && last10(cell(r, "phone")) === phone10) { if (sameName || !name || !fullName) hits.push(i); }
+        else if (!emails.size && phone10.length < 7 && sameName) hits.push(i);
+      });
+      if (!hits.length) return { ok: true, removed: [], tab: tab.title };
+      // Bottom up, so deleting one row doesn't shift the next.
+      const requests = [...hits].reverse().map(i => ({ deleteDimension: { range: { sheetId: tab.sheetId, dimension: "ROWS", startIndex: i, endIndex: i + 1 } } }));
+      const r = await fetch(`${SHEETS}/${parsed.spreadsheetId}:batchUpdate`, {
+        method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ requests }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new SheetsError(r.status, d.error?.message || `HTTP ${r.status}`);
+      return { ok: true, removed: hits.map(i => rows[i]), tab: tab.title };
+    });
+  } catch (e) {
+    return { ok: false, removed: [], error: friendlyError(e) };
+  }
+}

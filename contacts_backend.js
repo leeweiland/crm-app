@@ -7,7 +7,8 @@ import { CONTACTS_FILE, SEGMENTS_FILE, matchesSegment, segmentMembers, findConta
 import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
 import { fireWorkflowTrigger, checkConversionGoal } from "./workflows_backend.js";
 import { fireFlowTrigger } from "./flows_backend.js";
-import { applyStatusOptOut } from "./compliance_backend.js";
+import { applyStatusOptOut, liftBlacklist, BLACKLIST_STATUS_LABEL } from "./compliance_backend.js";
+import { afterBlacklistLift, blacklistOverview } from "./blacklist_restore.js";
 import { removeConversationSummary, deleteContactMessageFile, getContactMessages } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { mergeStaffActivity } from "./staff_activity.js";
@@ -352,6 +353,8 @@ export async function handleContactsRequest(req, res, url) {
     if (!entries || typeof entries !== "object") return sendJson(res, 400, { error: "entries must be an object" });
     return sendJson(res, 200, { ok: true, ...mergeStaffActivity(entries) });
   }
+  // Settings -> Opt Out: who's on Blacklist, paused, and recently taken off.
+  if (p === "/api/contacts/blacklist/overview" && req.method === "GET") return sendJson(res, 200, blacklistOverview());
   if (p === "/api/contacts/admin/fix-blacklist-status" && req.method === "GET") {
     if (!isAdmin(me)) return sendJson(res, 403, { error: "Admins only" });
     const affected = updateAllContactsByField("status", "BAD FIT / BLACKLIST", c => { c.status = "BLACKLIST"; c.updatedAt = new Date().toISOString(); return c; });
@@ -576,7 +579,13 @@ export async function handleContactsRequest(req, res, url) {
           for (const [fid, v] of Object.entries(body.customFieldsPatch)) if (fid !== "__proto__" && (v == null || typeof v === "string" || typeof v === "number" || typeof v === "boolean")) patch[fid] = v;
           contact.customFields = { ...(contact.customFields || {}), ...patch };
         }
-        if (contact.status !== prevStatus) applyStatusOptOut(contact);
+        if (contact.status !== prevStatus) {
+          if (prevStatus === BLACKLIST_STATUS_LABEL) {
+            liftBlacklist(contact);
+            for (const k of ["smsOptOut", "emailOptOut"]) if (k in body) contact[k] = body[k];
+          }
+          applyStatusOptOut(contact);
+        }
         // Enrolled popup sale (enrollment / renewal / travel): keep every term,
         // not just the latest -- the enroll* custom fields get overwritten each
         // time (Lee, 2026-11-23). "manual" = resuming from hold, not a sale.
@@ -637,6 +646,7 @@ export async function handleContactsRequest(req, res, url) {
       // the cross-flow trigger cycle this boundary exists to prevent.
       notifyAppNoMedia(updated, prevNoMedia);
       if (updated.status !== prevStatus) {
+        if (prevStatus === BLACKLIST_STATUS_LABEL) afterBlacklistLift(updated, me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || ""));
         notifyAppStatus(updated, prevStatus);
         checkConversionGoal("lead_status_change", updated.id, updated.status);
         checkAutomationGoal("lead_status_change", updated.id, updated.status);

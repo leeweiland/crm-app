@@ -12,7 +12,8 @@ import { sendEmail } from "./email_backend.js";
 import { acConfigured, fetchAcListsForPicker, fetchAcAutomationsForPicker, fetchAcCustomFieldsForPicker, pushContactToAc, syncContactToAc } from "./import_backend.js";
 import { claimByIdentity, getAdCaptureByIdentity } from "./tracking_backend.js";
 import { normalizePhoneForCapture } from "./phone_util.js";
-import { applyStatusOptOut } from "./compliance_backend.js";
+import { applyStatusOptOut, liftBlacklist, BLACKLIST_STATUS_LABEL } from "./compliance_backend.js";
+import { afterBlacklistLift } from "./blacklist_restore.js";
 import { clearOptOutsOnOptIn } from "./optin_on_engagement.js";
 import { fetchChannelFeed, addVideoToPlaylist } from "./youtube_backend.js";
 import { addPeopleToAudience, endWindowAndTrim, normPhone } from "./facebook_backend.js";
@@ -732,7 +733,10 @@ async function advanceFlowRun(run, flow) {
       // hidden conversation, and Blacklist-sheet row a manual status change
       // does -- applyStatusOptOut's own contract is "any path", but this one
       // wrote the status directly and skipped it.
-      if (workingContact.status !== prevStatus) applyStatusOptOut(workingContact);
+      if (workingContact.status !== prevStatus) {
+        if (prevStatus === BLACKLIST_STATUS_LABEL) liftBlacklist(workingContact);
+        applyStatusOptOut(workingContact);
+      }
       if (optedIn) clearOptOutsOnOptIn(workingContact, optedIn);
       // Extra emails/phones beyond the primary -- same altEmails/
       // altPhones arrays segments_shared.js's findContactMatch and every
@@ -766,6 +770,7 @@ async function advanceFlowRun(run, flow) {
       // here can never recursively re-trigger a status_changed flow. Adding
       // it here "for consistency" would reopen that cross-flow cycle.
       if (workingContact.status !== prevStatus) {
+        if (prevStatus === BLACKLIST_STATUS_LABEL) afterBlacklistLift(workingContact, flow.name || "a flow");
         notifyAppStatus(workingContact, prevStatus);
         checkConversionGoal("lead_status_change", workingContact.id, workingContact.status);
         checkAutomationGoal("lead_status_change", workingContact.id, workingContact.status);
@@ -804,7 +809,7 @@ async function advanceFlowRun(run, flow) {
       if (contact && step.config.workflowId) {
         const enrollments = readJson(WF_ENROLLMENTS_FILE, []), now = new Date().toISOString();
         let n = 0;
-        for (const e of enrollments) if (e.workflowId === step.config.workflowId && e.contactId === contact.id && e.status === "active") { e.status = "completed"; e.completedAt = now; e.nextStepDueAt = null; n++; }
+        for (const e of enrollments) if (e.workflowId === step.config.workflowId && e.contactId === contact.id && (e.status === "active" || e.status === "blacklisted")) { e.status = "completed"; e.completedAt = now; e.nextStepDueAt = null; n++; }
         if (n) writeJson(WF_ENROLLMENTS_FILE, enrollments);
       }
       run.currentStepId = step.nextStepId || null;

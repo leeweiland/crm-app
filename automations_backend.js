@@ -15,7 +15,8 @@ import { addToCustomAudience } from "./facebook_backend.js";
 import { fireWorkflowTrigger } from "./workflows_backend.js";
 import { addToGoogleCustomerList } from "./google_audience_backend.js";
 import { maybeSnapshotVersion, listVersions, getVersion } from "./versions_shared.js";
-import { getEmailTheme } from "./integrations_backend.js";
+import { getEmailTheme, getComplianceSettings } from "./integrations_backend.js";
+import { PAUSED, freeze, unfreeze } from "./blacklist_pause.js";
 import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 import { getMessagesForSource } from "./message_log.js";
 import { replyPauseUntil, cleanReplyPause } from "./reply_pause.js";
@@ -271,6 +272,14 @@ export function enrollContact(automation, contactId, context) {
 async function advanceEnrollment(enrollment, automation) {
   automation = automation || readJson(AUTOMATIONS_FILE, []).find(a => a.id === enrollment.automationId);
   if (!automation || !automation.active) return; // paused mid-flight -- resumes once reactivated
+  // Blacklisted (Settings -> Opt Out): stays on this step until the status changes.
+  if (!enrollment.transient && !enrollment.linkRequestedBy && getContact(enrollment.contactId)?.status === "BLACKLIST" && getComplianceSettings().blacklistAutoOptOut) {
+    freeze(enrollment, null);
+    enrollment.waitUntil = null;
+    enrollment.updatedAt = enrollment.blacklistPausedAt;
+    saveEnrollment(enrollment);
+    return;
+  }
   let guard = 0;
   while (enrollment.status === "active" && enrollment.currentStepId && guard++ < 200) {
     const step = automation.steps[enrollment.currentStepId];
@@ -414,6 +423,31 @@ async function advanceEnrollment(enrollment, automation) {
     if (!enrollment.currentStepId) { completeEnrollment(enrollment); return; }
   }
   saveEnrollment(enrollment);
+}
+
+// Off Blacklist: every automation they were in continues from the step it was
+// paused on, with whatever was left of its wait; the scheduler sends the rest.
+// Reminders for a call that has since passed end instead, unless a goal for
+// the new status is still ahead of them. Returns the automations' names.
+export function resumeBlacklistedAutomations(contactId, newStatus) {
+  const automations = readJson(AUTOMATIONS_FILE, []);
+  const names = [];
+  const now = new Date().toISOString();
+  for (const e of [...listEnrollments({ contactId, status: PAUSED }), ...listEnrollments({ contactId, status: "active" })]) {
+    const a = automations.find(x => x.id === e.automationId);
+    if (e.status === PAUSED) {
+      e.updatedAt = now;
+      const booking = e.bookingId ? resolveTokenBooking(contactId, e.bookingId) : null;
+      const over = !a || (e.bookingId && (!booking || booking.status !== "confirmed" || new Date(booking.startAt).getTime() < Date.now()) && !findGoalAhead(a, e.currentStepId, newStatus));
+      const due = unfreeze(e);
+      if (over) { e.status = "completed"; dbSaveEnrollment(e); continue; }
+      e.waitUntil = due;
+      if (!due && a.steps[e.currentStepId]?.type !== "drip") { e.waitUntil = now; e.reenterCurrentStep = true; }
+      dbSaveEnrollment(e);
+    }
+    if (a) names.push(a.name);
+  }
+  return names;
 }
 
 // ── Drip step ────────────────────────────────────────────────────────────
@@ -755,8 +789,14 @@ export async function handleAutomationsRequest(req, res, url) {
           };
           const nowIso = new Date().toISOString();
           const touched = [];
-          for (const enrollment of listEnrollments({ automationId: automation.id, status: "active" })) {
+          for (const enrollment of [...listEnrollments({ automationId: automation.id, status: "active" }), ...listEnrollments({ automationId: automation.id, status: PAUSED })]) {
             if (!removedStepIds.includes(enrollment.currentStepId)) continue;
+            if (enrollment.status === PAUSED && survivorAfter(enrollment.currentStepId)) {
+              enrollment.currentStepId = survivorAfter(enrollment.currentStepId);
+              enrollment.blacklistRemainingMs = null; // starts that step when they come off Blacklist
+              touched.push(enrollment);
+              continue;
+            }
             const target = survivorAfter(enrollment.currentStepId);
             if (target) {
               // reenterCurrentStep: advanceDueEnrollments treats a due

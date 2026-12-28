@@ -61,6 +61,7 @@ const EXTRA_KEYS = [
   "address", "hyrosOriginLead", "clickIds", "firstClickIds", "visitedPaths",
   "emailSuppressedAt", "emailSuppressedReason", "testContact",
   "listUnsubscribes", // [{ at, listIds, sourceType, sourceId }] -- every unsubscribe link/button removal (email_backend.js)
+  "blacklistPrev", // { status, smsOptOut, emailOptOut, at } -- how they were before BLACKLIST, put back when it is lifted (compliance_backend.js)
   "enrollmentHistory", // [{ kind, programType, program, start, end, enrolledOn, amount, payment, bonusMonths, by, at, source }] -- every term, oldest first (2026-11-23)
 ];
 

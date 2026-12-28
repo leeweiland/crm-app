@@ -17,6 +17,15 @@
   .optout-card-title { font-family: var(--font-primary); font-weight: 700; font-size: 1rem; flex-shrink: 0; }
   .optout-desc { font-size: .8rem; margin-bottom: 10px; }
   .optout-msg { font-size: .78rem; text-align: right; min-height: 1em; }
+  .bl-map { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 14px; }
+  .bl-col { font-family: var(--font-primary); font-weight: 700; font-size: .78rem; text-align: center; padding: 8px 6px; border-radius: 8px; }
+  .bl-col.on { background: rgba(255,59,59,0.15); color: var(--pra-red); }
+  .bl-col.off { background: rgba(57,255,20,0.15); color: var(--pra-green); }
+  .bl-cell { position: relative; background: var(--pra-panel-2); border: 1px solid var(--pra-border); border-radius: 8px; padding: 9px 12px; font-size: .82rem; line-height: 1.35; }
+  .bl-cell b { display: block; font-size: .7rem; color: var(--pra-dim); font-weight: 700; margin-bottom: 2px; }
+  .bl-cell.on::after { content: '\2192'; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); width: 20px; text-align: center; color: var(--pra-dim); z-index: 1; }
+  .bl-restore { padding: 9px 0; border-top: 1px solid var(--pra-border); font-size: .82rem; line-height: 1.4; }
+  .bl-restore a { color: inherit; font-weight: 700; }
   .row-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--pra-border); }
   .row-item:last-child { border-bottom: none; }
   .add-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
@@ -185,13 +194,23 @@
 
         <div class="pra-panel optout-card" id="optoutBlacklist">
           <div class="optout-card-head"><div class="optout-card-title">Blacklist Suppression</div><div class="pra-muted optout-msg"></div></div>
-          <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="blacklistAutoOptOut"/> Auto opt-out when status is Blacklist</label>
-          <div class="pra-muted optout-desc">Anyone whose status is set to <b>Blacklist</b> — by hand, by a flow, or automatically by a trigger word — is <b>opted out of SMS and unsubscribed from all emails sent from this CRM</b>, and their conversation is hidden from the Inbox's default view (visible under the <b>Hidden</b> filter, no unread alerts). Applies no matter how the status was changed.</div>
+          <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="blacklistAutoOptOut"/> Auto opt-out and pause when status is Blacklist</label>
+          <div class="pra-muted optout-desc">Applies however the status changes: by hand, by a flow, or by a trigger word.</div>
+          <div class="bl-map">
+            <div class="bl-col on">Set to Blacklist</div><div class="bl-col off">Changed to any other status</div>
+            <div class="bl-cell on"><b>Google Sheet</b>Added to the sheet</div><div class="bl-cell"><b>Google Sheet</b>Removed from the sheet</div>
+            <div class="bl-cell on"><b>Sequences + automations</b>Paused on the step they are on</div><div class="bl-cell"><b>Sequences + automations</b>Continue from that same step, with the wait they had left</div>
+            <div class="bl-cell on"><b>Texts + emails</b>Opted out of both</div><div class="bl-cell"><b>Texts + emails</b>Opted back in, unless they texted STOP, unsubscribed, bounced or were already opted out</div>
+            <div class="bl-cell on"><b>Inbox</b>Conversation hidden</div><div class="bl-cell"><b>Inbox</b>Conversation back in the Inbox</div>
+          </div>
+          <div class="pra-muted" id="blCounts" style="font-size:.8rem;margin-bottom:10px;min-height:1em"></div>
+          <div class="optout-card-title" style="font-size:.85rem;margin-bottom:6px">Recently taken off Blacklist</div>
+          <div id="blRestores"></div>
         </div>
 
         <div class="pra-panel optout-card" id="optoutSheet">
           <div class="optout-card-head"><div class="optout-card-title">Blacklist Google Sheet</div><div class="pra-muted optout-msg"></div></div>
-          <div class="pra-muted optout-desc">Every contact marked <b>Blacklist</b> is added to your blacklist sheet as a new row (<b>FIRST, LAST, EMAIL, PHONE, DATE</b>, matched by the tab's column headers; anyone already listed is skipped). Copy the link while you're on the blacklist tab so it includes that tab's <code>gid</code>. The sheet must be shared as <b>Editor</b> with the Google account this CRM uses for Sheets (the same one your Flows Google Sheet steps use). Each result is noted in that contact's conversation. This works whether or not the suppression switch above is on.</div>
+          <div class="pra-muted optout-desc">Every contact marked <b>Blacklist</b> is added to your blacklist sheet as a new row (<b>FIRST, LAST, EMAIL, PHONE, DATE</b>, matched by the tab's column headers; anyone already listed is skipped), and their row is deleted when their status changes to anything else. Copy the link while you're on the blacklist tab so it includes that tab's <code>gid</code>. The sheet must be shared as <b>Editor</b> with the Google account this CRM uses for Sheets (the same one your Flows Google Sheet steps use). Each result is noted in that contact's conversation. This works whether or not the suppression switch above is on.</div>
           <div class="field">
             <label class="pra-label">Sheet link</label>
             <div style="display:flex;gap:8px;align-items:center">
@@ -205,14 +224,14 @@
         <div class="pra-panel optout-card" id="optoutTriggers">
           <div class="optout-card-head"><div class="optout-card-title">Blacklist Trigger Words: SMS</div><div class="pra-muted optout-msg"></div></div>
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="triggerKeywordsEnabled"/> Auto-blacklist on trigger words in texts</label>
-          <div class="pra-muted optout-desc">If a text reply CONTAINS any of these words anywhere in it (not just as the entire message), the contact's status is set to <b>Blacklist</b> — with everything that brings (see Blacklist Suppression and the Blacklist Google Sheet above). Permanent: no reverse trigger.</div>
+          <div class="pra-muted optout-desc">If a text reply CONTAINS any of these words anywhere in it (not just as the entire message), the contact's status is set to <b>Blacklist</b> — with everything that brings (see Blacklist Suppression and the Blacklist Google Sheet above). Stays until someone changes their status.</div>
           <div class="field"><label class="pra-label">Trigger keywords (comma-separated)</label><input class="pra-input" id="triggerKeywordsList" placeholder="e.g. fuck you, scam, leave me alone"/></div>
         </div>
 
         <div class="pra-panel optout-card" id="optoutEmailTriggers">
           <div class="optout-card-head"><div class="optout-card-title">Blacklist Trigger Words: Emails</div><div class="pra-muted optout-msg"></div></div>
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="emailTriggerKeywordsEnabled"/> Auto-blacklist on trigger words in emails</label>
-          <div class="pra-muted optout-desc">If an email reply CONTAINS any of these words anywhere in it (not just as the entire message), the contact's status is set to <b>Blacklist</b> — with everything that brings (see Blacklist Suppression and the Blacklist Google Sheet above). Only what they typed is checked, not the copy of your email underneath. Permanent: no reverse trigger.</div>
+          <div class="pra-muted optout-desc">If an email reply CONTAINS any of these words anywhere in it (not just as the entire message), the contact's status is set to <b>Blacklist</b> — with everything that brings (see Blacklist Suppression and the Blacklist Google Sheet above). Only what they typed is checked, not the copy of your email underneath. Stays until someone changes their status.</div>
           <div class="field"><label class="pra-label">Trigger keywords (comma-separated)</label><input class="pra-input" id="emailTriggerKeywordsList" placeholder="e.g. fuck you, scam, leave me alone"/></div>
         </div>
 
@@ -1025,7 +1044,22 @@ document.getElementById('saveGifKeyBtn').onclick = async () => {
   if (r.ok) loadGifSettings();
 };
 
+// Blacklist Suppression card: live counts + who was taken off and what came back.
+async function loadBlacklistOverview() {
+  const box = document.getElementById('blRestores');
+  const r = await fetch('/api/contacts/blacklist/overview').catch(() => null);
+  if (!r?.ok) { box.innerHTML = '<div class="pra-muted" style="font-size:.8rem">Could not load.</div>'; return; }
+  const d = await r.json();
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+  document.getElementById('blCounts').textContent = `${d.blacklisted.toLocaleString()} on Blacklist now. ${d.paused.toLocaleString()} with paused steps.`;
+  box.innerHTML = d.restores.length ? d.restores.map(x => `<div class="bl-restore">
+    <a href="/contact-detail.html?id=${encodeURIComponent(x.contactId)}">${esc(x.name)}</a> <span class="pra-muted">Blacklist &rarr; ${esc(x.status || 'no status')}, ${new Date(x.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${x.by ? ', ' + esc(x.by) : ''}</span>
+    <div class="pra-muted">${esc(x.sheet)}. ${x.resumed.length ? 'Continuing ' + esc(x.resumed.join(', ')) : 'No sequences to continue'}. Texts ${x.smsOptOut ? 'still opted out' : 'on'}, emails ${x.emailOptOut ? 'still opted out' : 'on'}.</div>
+  </div>`).join('') : '<div class="pra-muted" style="font-size:.8rem">No one yet.</div>';
+}
+
 async function loadComplianceSettings() {
+  loadBlacklistOverview();
   const r = await fetch('/api/integrations/compliance');
   if (!r.ok) return;
   const c = await r.json();

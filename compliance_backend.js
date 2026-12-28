@@ -5,6 +5,7 @@ import { getConvoMeta, setConvoMeta } from "./conversation_meta.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { appendToBlacklistSheet } from "./blacklist_sheet.js";
 import { logMessage } from "./message_log.js";
+import { pauseForBlacklist } from "./blacklist_pause.js";
 
 // Real carriers require the ENTIRE message body to be exactly one reserved
 // word (case/punctuation-insensitive) to trigger opt-out -- substring
@@ -206,8 +207,9 @@ function queueBlacklistSheetAdd(contact, sheetUrl) {
 // Hides the conversation (not archive it) -- same bucket the Inbox sidebar's
 // "Hidden" filter already shows, so there's one single place to review every
 // quarantined contact rather than splitting them across Hidden and
-// Archived. Not reversible -- permanently quarantined, not something that
-// should ever demand attention again.
+// Archived. Their sequences and automations pause on the step they're on.
+// Nothing automated reverses it; a status change to anything else does
+// (liftBlacklist below + blacklist_restore.js).
 export function applyStatusOptOut(contact) {
   const settings = getComplianceSettings();
   if (contact.status !== BLACKLIST_STATUS_LABEL) return;
@@ -216,9 +218,29 @@ export function applyStatusOptOut(contact) {
   // whether or not auto opt-out is switched on.
   if (settings.blacklistSheetUrl) queueBlacklistSheetAdd(contact, settings.blacklistSheetUrl);
   if (!settings.blacklistAutoOptOut) return;
+  contact.blacklistPrev = { smsOptOut: !!contact.smsOptOut, emailOptOut: !!contact.emailOptOut, at: new Date().toISOString() };
   contact.smsOptOut = true;
   contact.emailOptOut = true;
   setConvoMeta(contact.id, { hidden: true });
+  try { pauseForBlacklist(contact.id); } catch (e) { console.error("[blacklist] pausing sequences failed:", e.message); }
+}
+
+// BLACKLIST -> any other status: puts texts, emails and the conversation back
+// the way they were. An opt-out that was their own (a STOP text, unsubscribe,
+// bounce/complaint, or already set before the blacklist) stays. Mutates the
+// in-memory contact like applyStatusOptOut; the caller then runs
+// blacklist_restore.js's afterBlacklistLift for the sheet and sequences.
+export function liftBlacklist(contact) {
+  const settings = getComplianceSettings();
+  const prev = contact.blacklistPrev;
+  const lastText = getContactMessages(contact.id)
+    .filter(m => m.channel === "sms" && m.direction === "inbound")
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+  const saidStop = !!(settings.stopKeywordsEnabled && lastText && isStopKeyword(lastText.body || lastText.bodyPreview, settings.stopKeywords, settings.stopContainsKeywords));
+  contact.smsOptOut = !!prev?.smsOptOut || saidStop;
+  contact.emailOptOut = !!prev?.emailOptOut || !!contact.emailUnsubscribedAt || !!contact.emailSuppressedReason;
+  contact.blacklistPrev = null; // not delete: flows save with Object.assign
+  if (!saidStop) setConvoMeta(contact.id, { hidden: false });
 }
 
 // A reply CONTAINING (not being exactly) one of these words moves the

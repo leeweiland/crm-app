@@ -8,6 +8,8 @@ import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenVal
 import { dripClock, dripAllowedSoFar } from "./automations_backend.js";
 import { latestOutboundSms, sourceStatusCounts } from "./messages_db.js";
 import { replyPauseUntil, cleanReplyPause } from "./reply_pause.js";
+import { getComplianceSettings } from "./integrations_backend.js";
+import { PAUSED, freeze, unfreeze } from "./blacklist_pause.js";
 
 export const WORKFLOWS_FILE = "crm_workflows.json";
 // An sms step's failure retries up to this many times, waiting this long
@@ -160,7 +162,7 @@ export function enrollContactInWorkflow(workflow, contactId, context) {
   if (!workflow.active) return;
   const enrollments = readJson(WF_ENROLLMENTS_FILE, []);
   if (workflow.recipientSettings?.runMode !== "multiple") {
-    if (enrollments.some(e => e.workflowId === workflow.id && e.contactId === contactId && e.status === "active")) return;
+    if (enrollments.some(e => e.workflowId === workflow.id && e.contactId === contactId && (e.status === "active" || e.status === PAUSED))) return;
   }
   const startIndex = firstNonGoalIndex(workflow, 0);
   if (!workflow.steps[startIndex]) return;
@@ -337,7 +339,7 @@ export function enrollContactsInWorkflowBatch(workflow, contactIds) {
   const startIndex = firstNonGoalIndex(workflow, 0);
   if (!workflow.steps[startIndex]) return 0;
   const enrollments = readJson(WF_ENROLLMENTS_FILE, []);
-  const active = new Set(enrollments.filter(e => e.workflowId === workflow.id && e.status === "active").map(e => e.contactId));
+  const active = new Set(enrollments.filter(e => e.workflowId === workflow.id && (e.status === "active" || e.status === PAUSED)).map(e => e.contactId));
   const now = new Date().toISOString();
   let n = 0;
   for (const contactId of contactIds) {
@@ -376,6 +378,13 @@ export async function advanceDueWorkflowEnrollments() {
     if (!workflow.active) continue; // leave nextStepDueAt as-is -- fires as soon as reactivated, not lost
     const step = workflow.steps[enrollment.currentStepIndex];
     if (!step) { enrollment.status = "completed"; enrollment.completedAt = new Date().toISOString(); saveWfEnrollment(enrollment); continue; }
+    // Blacklisted (Settings -> Opt Out): stays on this step until the status changes.
+    if (getContact(enrollment.contactId)?.status === "BLACKLIST" && getComplianceSettings().blacklistAutoOptOut) {
+      freeze(enrollment, enrollment.nextStepDueAt);
+      enrollment.nextStepDueAt = null;
+      saveWfEnrollment(enrollment);
+      continue;
+    }
 
     if (step.type === "sms") {
       // Pause When They Reply (reply_pause.js): hold this text on this same
@@ -442,6 +451,34 @@ export async function advanceDueWorkflowEnrollments() {
     }
     saveWfEnrollment(enrollment);
   }
+}
+
+// Off Blacklist: every sequence they were in continues from the step it was
+// paused on (same rules as automations_backend's resumeBlacklistedAutomations).
+export function resumeBlacklistedWorkflows(contactId, newStatus) {
+  const workflows = readJson(WORKFLOWS_FILE, []);
+  const all = readJson(WF_ENROLLMENTS_FILE, []);
+  const names = [];
+  let changed = false;
+  for (const e of all) {
+    if (e.contactId !== contactId || (e.status !== PAUSED && e.status !== "active")) continue;
+    const w = workflows.find(x => x.id === e.workflowId);
+    if (e.status === PAUSED) {
+      changed = true;
+      const booking = e.bookingId ? resolveTokenBooking(contactId, e.bookingId) : null;
+      const over = !w || (e.bookingId && (!booking || booking.status !== "confirmed" || new Date(booking.startAt).getTime() < Date.now())
+        && !w.steps.some((s, i) => i > e.currentStepIndex && goalMatches(s, "lead_status_change", newStatus)));
+      const due = unfreeze(e);
+      if (over) { e.status = "completed"; e.completedAt = new Date().toISOString(); e.nextStepDueAt = null; continue; }
+      const step = w.steps[e.currentStepIndex];
+      // A drip queue has no due time; a text goes at the first moment in its sending window.
+      e.nextStepDueAt = e.dripQueued ? null : step?.type === "sms"
+        ? computeStepDueDate(w, due || new Date().toISOString(), { delayUnit: "days", delayValue: 0 }) : (due || new Date().toISOString());
+    }
+    if (w) names.push(w.name);
+  }
+  if (changed) writeJson(WF_ENROLLMENTS_FILE, all);
+  return names;
 }
 
 // "If they reply" branch on an SMS step (Lee, 2026-11-29 -- same idea as the
@@ -595,7 +632,7 @@ export async function handleWorkflowsRequest(req, res, url) {
           const now = new Date().toISOString();
           let touched = false;
           for (const e of enrollments) {
-            if (e.workflowId !== workflow.id || e.status !== "active") continue;
+            if (e.workflowId !== workflow.id || (e.status !== "active" && e.status !== PAUSED)) continue;
             const oldStep = oldSteps[e.currentStepIndex];
             if (!oldStep) continue;
             if (newIdx.has(oldStep.id)) {
@@ -612,6 +649,7 @@ export async function handleWorkflowsRequest(req, res, url) {
             e.stepEnteredAt = now;
             if (newSteps[e.currentStepIndex]) scheduleStep(e, effectiveWorkflow, e.currentStepIndex, now);
             else { e.status = "completed"; e.completedAt = now; e.nextStepDueAt = null; }
+            if (e.status === PAUSED) { e.blacklistRemainingMs = e.nextStepDueAt ? Math.max(0, new Date(e.nextStepDueAt).getTime() - Date.now()) : null; e.nextStepDueAt = null; }
           }
           if (touched) writeJson(WF_ENROLLMENTS_FILE, enrollments);
         }
