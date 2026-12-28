@@ -142,13 +142,16 @@ export function whatsInside(t, order) {
   const days = t.steps.filter(s => s.type === "day").sort((a, b) => a.dayNumber - b.dayNumber).map(d => {
     const steps = under(d.id), names = listed(steps);
     for (const l of steps.filter(s => s.type === "levels")) { locked.push(`Day ${d.dayNumber} up to the ${l.finalName}`); finals.add(l.finalName); }
-    return `Day ${d.dayNumber} ${d.title}${names.length ? `: ${names.join(", ")}` : ""}`;
+    const dose = steps.map(s => /\bDOSE\s+([\s\S]+?)(?=\n\s*\n|\n\s*(?:DIAGNOSIS|RECORD|HOW|SET UP)\b|$)/.exec(s.content || "")?.[1].replace(/\s+/g, " ").trim()).find(Boolean);
+    return `Day ${d.dayNumber} ${d.title}${names.length ? `: ${names.join(", ")}` : ""}${dose ? ` [Daily Dose: ${dose.slice(0, 90)}]` : ""}`;
   });
+  const got = t.steps.map(s => /HERE'S WHAT YOU GOT\s+([\s\S]+?)(?=\n\s*\n|\n\s*(?:EVERY DAY|EVERYTHING)|$)/.exec(s.content || "")?.[1].replace(/\s+/g, " ").trim()).find(Boolean);
   const has = new Set((order.bumps || []).map(b => b.sku || b)), adds = Object.entries(t.bumps || {}).filter(([sku]) => has.has(sku)).map(([, b]) => `${b.title} (${(b.moves || []).map(m => m.move).join("; ")})`);
   return [`  What's inside it: ${start.length ? `Start: ${start.join(", ")}. ` : ""}${days.join(". ")}. ${new Set([...moves, ...finals]).size} different moves on video in all: ${moves.size} to train${finals.size ? `, and the final moves they lead to (${[...finals].join(", ")})` : ""}.`,
+    got ? `  What their page says they got: ${got}` : "",
     t.settings?.dripEnabled === false ? "  Every day is open from the moment they buy." : "  The days open one at a time.",
     adds.length ? `  Add-ons they bought: ${adds.join(", ")}.` : "",
-    locked.length ? `  The levels under the treasure chest (it was a padlock until Dec 28, 2026, so they may say "locked"): ${locked.length > 2 ? "each of these days is its own aspect of the body" : "only on this day, nothing else has one"}. They open the day and see the move for it, open, with the Daily Dose. Under it are the levels in between, blurred with a treasure chest over them, there to show what's possible; 1 on 1 Coaching is recommended for those, for safety and to Fast Track their progress. Under that is the final move, on video: ${locked.join(", ")}.` : "  There are no blurred levels, treasure chests or padlocks anywhere in this protocol."].filter(Boolean).join("\n");
+    locked.length ? `  The levels under the treasure chest (it was a padlock until Dec 28, 2026, so they may say "locked"): ${locked.length > 2 ? "each of these days is its own aspect of the body" : "only on this day, nothing else has one"}. They open the day and see the move for it, open, with the Daily Dose. Under it are the levels in between, blurred with a treasure chest over them, there to show that there's more possible; 1 on 1 Coaching is recommended for those, for safety and to Fast Track their progress. Under that is the final move, on video: ${locked.join(", ")}.` : "  There are no blurred levels, treasure chests or padlocks anywhere in this protocol."].filter(Boolean).join("\n");
 }
 const insidesOf = async orders => Object.fromEntries(await Promise.all(orders.map(async o => [o.id, await protocolTemplateFor(o.sku).then(t => whatsInside(t, o)).catch(() => "")])));
 function factsFor(contact, orders, cfg, journey, openedAt, insides = {}) {
