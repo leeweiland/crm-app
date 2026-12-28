@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { notifyAppStatus, notifyAppNoMedia } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
-import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues } from "./contacts_db.js";
+import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues, withAltEmail, withAltPhone } from "./contacts_db.js";
 import { renewalForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
 import { CONTACTS_FILE, SEGMENTS_FILE, matchesSegment, segmentMembers, findContactMatch, resolveBulkContactIds } from "./segments_shared.js";
 import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
@@ -545,6 +545,26 @@ export async function handleContactsRequest(req, res, url) {
     record.tags.forEach(tagId => { fireTrigger("tag_added", { contactId: record.id, tagId }); fireWorkflowTrigger("tag_added", { contactId: record.id, tagId }); });
     return sendJson(res, 200, { ok: true, contact: record });
   }
+  // Additional emails / phones (extra-contacts.js): { kind: email|phone, action: add|remove|main, value }.
+  const identMatch = p.match(/^\/api\/contacts\/([^/]+)\/identities$/);
+  if (identMatch && req.method === "POST") {
+    const { kind, action, value } = await readJsonBody(req);
+    const v = String(value || "").trim(), isEmail = kind === "email";
+    if (!["email", "phone"].includes(kind) || !["add", "remove", "main"].includes(action)) return sendJson(res, 400, { error: "Unknown change" });
+    if (action !== "remove" && (isEmail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || v.length > 200 : v.replace(/\D/g, "").length < 7 || v.length > 40)) return sendJson(res, 400, { error: isEmail ? "That isn't a full email address" : "That isn't a full phone number" });
+    const list = isEmail ? "altEmails" : "altPhones";
+    const key = isEmail ? s => String(s || "").trim().toLowerCase() : s => String(s || "").replace(/\D/g, "").slice(-10);
+    // Several saved forms of one number share their last 10 digits: remove takes the exact one shown.
+    const updated = updateContactByField("id", identMatch[1], c => {
+      if (action === "add") return isEmail ? withAltEmail(c, v) : withAltPhone(c, v);
+      if (action === "remove") return { ...c, [list]: (c[list] || []).filter(a => String(a) !== v) };
+      const same = key(c[kind]) === key(v); // same number written another way: swap, nothing to keep
+      return { ...c, [kind]: isEmail ? v.toLowerCase() : v, ...(same ? { [list]: (c[list] || []).filter(a => String(a) !== v) } : {}) };
+    });
+    if (!updated) return sendJson(res, 404, { error: "Contact not found" });
+    try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); }
+    return sendJson(res, 200, { ok: true, contact: publicContact(updated) });
+  }
   const contactMatch = p.match(/^\/api\/contacts\/([^/]+)$/);
   if (contactMatch) {
     // PATCH used to share the GET/DELETE branches' full readJson(CONTACTS_FILE)
@@ -612,7 +632,7 @@ export async function handleContactsRequest(req, res, url) {
         }
         contact.updatedAt = new Date().toISOString();
         return contact;
-      });
+      }, { keepOld: false }); // the panel adds the replaced email/phone itself (extra-contacts.js)
       if (!updated) return sendJson(res, 404, { error: "Contact not found" });
       // A status change (BLACKLIST especially) previously left no trace of
       // WHEN it happened or who did it -- confirmed live: the only way to

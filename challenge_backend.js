@@ -24,7 +24,7 @@ import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { findBuyerContact, withAltEmail, createContact, updateContactById, getContactById } from "./contacts_db.js";
+import { findBuyerContact, withAltEmail, withAltPhone, withPaidIdentity, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
@@ -421,7 +421,7 @@ function attachToContact(order) {
   if (contact) {
     const prev = String(contact.customFields?.handstandChallenge || "");
     const val = prev.includes(order.id.slice(0, 8)) ? prev : (prev ? `${prev}; ${line}` : line);
-    syncContact(updateContactById(contact.id, c => ({ ...withAltEmail(c, order.email), programType: c.programType || "online", first: c.first || order.first, last: c.last || order.last, phone: c.phone || order.phone || "", customFields: { ...(c.customFields || {}), handstandChallenge: val }, updatedAt: new Date().toISOString() })));
+    syncContact(updateContactById(contact.id, c => ({ ...withPaidIdentity(c, order), programType: c.programType || "online", first: c.first || order.first, last: c.last || order.last, customFields: { ...(c.customFields || {}), handstandChallenge: val }, updatedAt: new Date().toISOString() })));
     return contact.id;
   }
   contact = {
@@ -584,7 +584,7 @@ function attachLeadContact(lead) {
   if (existing) {
     // Fill only what the contact is missing, so texts can reach them and names don't mix up.
     // A phone match with a new email keeps that email as an alt email.
-    if (!existing.programType || (lead.phone && !existing.phone) || (lead.last && !existing.last) || withAltEmail(existing, lead.email) !== existing) syncContact(updateContactById(existing.id, c => ({ ...withAltEmail(c, lead.email), programType: c.programType || "online", phone: c.phone || lead.phone || "", last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
+    if (!existing.programType || (lead.phone && !existing.phone) || (lead.last && !existing.last) || withAltPhone(withAltEmail(existing, lead.email), lead.phone) !== existing) syncContact(updateContactById(existing.id, c => ({ ...withAltPhone(withAltEmail(c, lead.email), lead.phone), programType: c.programType || "online", last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
     return existing.id;
   }
   const contact = {

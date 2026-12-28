@@ -23,7 +23,7 @@ import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { findBuyerContact, withAltEmail, createContact, updateContactById, getContactById } from "./contacts_db.js";
+import { findBuyerContact, withAltEmail, withAltPhone, withPaidIdentity, createContact, updateContactById, getContactById } from "./contacts_db.js";
 import { normalizePhoneForRequest } from "./phone_util.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { resetOptOutsForOptIn } from "./optin_on_engagement.js";
@@ -218,7 +218,7 @@ export function createProductFunnel(cfg) {
     if (contact) {
       const prev = String(contact.customFields?.[cfg.field] || "");
       const val = prev.includes(order.id.slice(0, 8)) ? prev : (prev ? `${prev}; ${line}` : line);
-      syncContact(updateContactById(contact.id, c => ({ ...withAltEmail(c, order.email), ...(cfg.programType && !c.programType ? { programType: cfg.programType } : {}), first: c.first || order.first, last: c.last || order.last, phone: c.phone || order.phone || "", customFields: { ...(c.customFields || {}), [cfg.field]: val }, updatedAt: new Date().toISOString() })));
+      syncContact(updateContactById(contact.id, c => ({ ...withPaidIdentity(c, order), ...(cfg.programType && !c.programType ? { programType: cfg.programType } : {}), first: c.first || order.first, last: c.last || order.last, customFields: { ...(c.customFields || {}), [cfg.field]: val }, updatedAt: new Date().toISOString() })));
       return contact.id;
     }
     contact = {
@@ -239,7 +239,7 @@ export function createProductFunnel(cfg) {
     if (existing) {
       // Fill only what the contact is missing, so texts can reach them and names don't mix up.
       // A phone match with a new email keeps that email as an alt email.
-      if ((cfg.programType && !existing.programType) || (lead.phone && !existing.phone) || (lead.last && !existing.last) || withAltEmail(existing, lead.email) !== existing) syncContact(updateContactById(existing.id, c => ({ ...withAltEmail(c, lead.email), ...(cfg.programType && !c.programType ? { programType: cfg.programType } : {}), phone: c.phone || lead.phone || "", last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
+      if ((cfg.programType && !existing.programType) || (lead.phone && !existing.phone) || (lead.last && !existing.last) || withAltPhone(withAltEmail(existing, lead.email), lead.phone) !== existing) syncContact(updateContactById(existing.id, c => ({ ...withAltPhone(withAltEmail(c, lead.email), lead.phone), ...(cfg.programType && !c.programType ? { programType: cfg.programType } : {}), last: c.last || lead.last || "", updatedAt: new Date().toISOString() })));
       return existing.id;
     }
     const contact = {

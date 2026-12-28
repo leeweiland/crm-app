@@ -554,6 +554,7 @@
 <script src="/hold-popup.js"></script>
 <script src="/inline-edit.js"></script>
 <script src="/contact-autosave.js"></script>
+<script src="/extra-contacts.js"></script>
 <script>
 function openModal(id) { document.getElementById(id).classList.add('show'); }
 function closeModal(id) { document.getElementById(id).classList.remove('show'); }
@@ -1830,6 +1831,7 @@ async function openContactOverlay(contactId) {
   document.getElementById('ovAccount').value = overlayContact.accountName || '';
   document.getElementById('ovEmail').value = overlayContact.email || '';
   document.getElementById('ovPhone').value = overlayContact.phone || '';
+  overlayExtras.render();
   renderOverlayPhoneTime();
   document.getElementById('ovEmailOptOut').checked = !!overlayContact.emailOptOut;
   document.getElementById('ovSmsOptOut').checked = !!overlayContact.smsOptOut;
@@ -1894,6 +1896,11 @@ const overlaySaver = PRAContactAutosave.create({
     loadRefs().then(() => loadConversations()).catch(() => {});
   },
   onError: (msg) => showToast('Could not save: ' + msg, true),
+});
+const overlayExtras = ExtraContacts.create({
+  email: document.getElementById('ovEmail'), phone: document.getElementById('ovPhone'), saver: overlaySaver,
+  getContact: () => overlayContact, toast: showToast,
+  onMain: () => { renderOverlayPhoneTime(); loadRefs().then(() => loadConversations()).catch(() => {}); },
 });
 function autoSaveOverlay() { return overlaySaver.flush(); }
 // Every way of dismissing the overlay saves first (in the background -- never blocks closing).

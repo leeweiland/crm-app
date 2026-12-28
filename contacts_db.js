@@ -500,6 +500,50 @@ export function withAltEmail(c, email) {
   if (!c.email) return { ...c, email: e };
   return { ...c, altEmails: [...(c.altEmails || []), e] };
 }
+export function withAltPhone(c, phone) {
+  const p = String(phone || "").trim(), d = lastTen(p);
+  if (d.length < 7 || lastTen(c.phone) === d || (c.altPhones || []).some(a => lastTen(a) === d)) return c;
+  if (!c.phone) return { ...c, phone: p };
+  return { ...c, altPhones: [...(c.altPhones || []), p] };
+}
+// "gmail.con", "yahoo.cmo", "gmial.com": a typo, never worth writing to.
+export const looksLikeTypoEmail = (email) => /\.(con|cmo|ocm|comm|vom|xom|cpm)$|@(gmial|gmal|gmai|gnail|gamil|hotmial|yaho|yahooo|outlok|iclould)\./i.test(String(email || "").trim());
+// A paid order (Lee, 2026-12-28): the email and phone they paid with become
+// the main ones, because every buyer email/text goes to the main one. Shauhu
+// Peet paid with Yahoo and his course went to a 2023 Gmail. The old ones stay
+// as additional (keepOldIdentity below, on every contact write).
+export function withPaidIdentity(c, { email, phone } = {}) {
+  let out = c;
+  const e = lower(String(email || "").trim()), p = String(phone || "").trim();
+  if (e) out = c.email && looksLikeTypoEmail(e) ? withAltEmail(out, e) : { ...out, email: e };
+  if (lastTen(p).length >= 7 && lastTen(p) !== lastTen(c.phone)) {
+    // A national number like "07757 705556" can't be texted: kept as additional.
+    out = !c.phone || /^\+/.test(p) || /^1?[2-9]\d{9}$/.test(p.replace(/\D/g, "")) ? { ...out, phone: p } : withAltPhone(out, p);
+  }
+  return out;
+}
+// Every contact write goes through this: when the main email or phone changes
+// (a booking, form, flow, purchase), the old one is kept as an additional one
+// instead of being lost. A blanked field is a removal and is not kept.
+function keepOldIdentity(prev, next) {
+  if (!next) return next;
+  const pe = lower(prev.email).trim(), ne = lower(next.email).trim();
+  if (pe && ne && pe !== ne) {
+    next.altEmails = (next.altEmails || []).filter(a => lower(a) !== ne);
+    if (pe.includes("@") && !next.altEmails.some(a => lower(a) === pe)) next.altEmails.push(pe);
+  }
+  const pp = lastTen(prev.phone), np = lastTen(next.phone);
+  if (pp && np && pp !== np) {
+    next.altPhones = (next.altPhones || []).filter(a => lastTen(a) !== np);
+    if (pp.length >= 7 && !next.altPhones.some(a => lastTen(a) === pp)) next.altPhones.push(prev.phone);
+  }
+  return next;
+}
+function runUpdater(updater, contact, keepOld = true) {
+  const prev = { email: contact.email, phone: contact.phone };
+  const next = updater(contact);
+  return keepOld ? keepOldIdentity(prev, next) : next;
+}
 // True when ANY contact matching this email or phone (same identity rule
 // as findContactMatchDb, not just the oldest match) has the given status.
 // The booking page's blacklist check (Lee, 2026-12-08): a blacklisted
@@ -720,19 +764,21 @@ export function createContact(contact) {
 // updater(copy) -> updated record. Returns the updated record, or null when
 // no contact matched. A null return from the updater leaves the contact
 // untouched (this single-record helper never deletes).
-export function updateContactByField(field, value, updater) {
+// keepOld: false = a person typing in the Email/Phone box (it saves half-typed
+// values), so the old value is not kept from here.
+export function updateContactByField(field, value, updater, { keepOld = true } = {}) {
   assertLoaded();
   if (_remote) {
     const current = field === "id" ? getContactById(value) : remoteByField(field, value)[0] || null;
     if (!current) return null;
-    const updated = updater(current);
+    const updated = runUpdater(updater, current, keepOld);
     if (!updated) return null;
     queueUpsert("updateContactByField", [updated]);
     return clone(updated);
   }
   const existing = field === "id" ? _byId.get(value) : _cache.find(c => c[field] === value);
   if (!existing) return null;
-  const updated = updater(clone(existing));
+  const updated = runUpdater(updater, clone(existing), keepOld);
   if (!updated) return null;
   const oldId = existing.id;
   replaceInPlace(existing, updated);
@@ -753,7 +799,7 @@ export function updateContactsByIdSet(idSet, updater) {
     for (const id of idSet) {
       const current = found.get(id);
       if (!current) continue;
-      const updated = updater(current);
+      const updated = runUpdater(updater, current);
       if (updated === null) { deletedIds.push(id); continue; }
       if (!updated) continue;
       results.push(updated);
@@ -765,7 +811,7 @@ export function updateContactsByIdSet(idSet, updater) {
   for (const id of idSet) {
     const existing = _byId.get(id);
     if (!existing) continue;
-    const updated = updater(clone(existing));
+    const updated = runUpdater(updater, clone(existing));
     if (updated === null) { deletedIds.push(id); continue; }
     if (!updated) continue;
     replaceInPlace(existing, updated);

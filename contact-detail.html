@@ -141,6 +141,7 @@
 <script src="/enroll-popup.js"></script>
 <script src="/hold-popup.js"></script>
 <script src="/contact-autosave.js"></script>
+<script src="/extra-contacts.js"></script>
 <script>
 const contactId = new URLSearchParams(location.search).get('id');
 document.getElementById('backToChatLink').href = '/inbox.html?tab=primary&contact=' + encodeURIComponent(contactId || '');
@@ -441,6 +442,10 @@ const saver = PRAContactAutosave.create({
   },
   onError: (msg) => showToast('Could not save: ' + msg, true),
 });
+const extras = ExtraContacts.create({
+  email: document.getElementById('fEmail'), phone: document.getElementById('fPhone'), saver,
+  getContact: () => contact, toast: showToast, onMain: () => renderPhoneDialLink(),
+});
 function saveContact() { return saver.flush(); }
 saver.watch(['fFirst', 'fLast', 'fAccount', 'fEmail', 'fPhone', 'fEmailOptOut', 'fSmsOptOut', 'fTestContact'].map(id => document.getElementById(id)));
 
@@ -475,6 +480,7 @@ document.getElementById('deleteBtn').onclick = async () => {
   document.getElementById('fAccount').value = contact.accountName || '';
   document.getElementById('fEmail').value = contact.email || '';
   document.getElementById('fPhone').value = contact.phone || '';
+  extras.render();
   statusSel.value = contact.status || '';
   applyStatusGlow(contact.status);
   // ENROLLED is intercepted here and never reaches saver.watch's own PATCH

@@ -2081,6 +2081,29 @@ export async function handleSchedulingRequest(req, res, url) {
     const byStart = new Map();
     for (const b of all) if (!used.has(b.id) && String(b.calendarId || "").toLowerCase() === cal) byStart.set(Math.round(Date.parse(b.startAt) / 60000), b);
     for (const ev of events) if (!byEvent.has(ev.id) && !ev.allDay) { const b = byStart.get(Math.round(Date.parse(ev.start) / 60000)); if (b) { byEvent.set(ev.id, b); byStart.delete(Math.round(Date.parse(ev.start) / 60000)); } }
+    describeBookings(events, byEvent, hostUserId);
+  }
+  // Canceled bookings stay on the calendar, dimmed and crossed out (Lee,
+  // 2026-12-28). Canceling deletes the Google event so the time opens up
+  // again, so they are drawn from the booking itself. Changes `events`.
+  function addCanceledBookings(events, hostUserId, calendarId, timeMin, timeMax, qText = "") {
+    const cal = String(calendarId || "").toLowerCase(), from = Date.parse(timeMin), to = Date.parse(timeMax), q = qText.toLowerCase();
+    const gone = (readJson(BOOKINGS_FILE, []) || []).filter(b => b.status === "cancelled" && b.startAt && !/test/i.test(b.cancelledBy || ""));
+    const goneIds = new Set(gone.flatMap(b => [b.calendarEventId, b.guestEventId]).filter(Boolean));
+    for (let i = events.length - 1; i >= 0; i--) if (goneIds.has(events[i].id)) events.splice(i, 1); // Google's copy not deleted (yet)
+    const byEvent = new Map(), added = [];
+    for (const b of gone) {
+      const s = Date.parse(b.startAt), e = Date.parse(b.endAt) || s + 30 * 60000;
+      if (s >= to || e <= from || ![b.calendarId, b.guestCalendarId].some(c => String(c || "").toLowerCase() === cal)) continue;
+      if (q && !`${b.name} ${b.email} ${b.phone}`.toLowerCase().includes(q)) continue;
+      const id = "canceled:" + b.id;
+      byEvent.set(id, b);
+      added.push({ id, title: b.name || "Booking", allDay: false, start: new Date(s).toISOString(), end: new Date(e).toISOString(), description: "", location: "", color: "", canceled: true, canceledAt: b.cancelledAt || "" });
+    }
+    describeBookings(added, byEvent, hostUserId);
+    events.push(...added);
+  }
+  function describeBookings(events, byEvent, hostUserId) {
     if (!byEvent.size) return;
     const list = [...byEvent.values()];
     const ets = new Map(getEventTypes().map(e => [e.id, e]));
@@ -2244,11 +2267,14 @@ export async function handleSchedulingRequest(req, res, url) {
           crmManual: e.extendedProperties?.private?.praCrm === "manual",
         }));
         attachBookingsToEvents(events, who.id, calendarId);
+        addCanceledBookings(events, who.id, calendarId, timeMin, timeMax, qText);
         return sendJson(res, 200, { calendarId, mode: "events", events });
       }
       if (qText) return sendJson(res, 200, { calendarId, mode: "busy", events: [] });
       const busy = await fetchFreeBusy(new Date(timeMin).toISOString(), new Date(timeMax).toISOString(), calendarId);
-      return sendJson(res, 200, { calendarId, mode: "busy", events: busy.map((b, i) => ({ id: "busy" + i, title: "Busy", allDay: false, start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })) });
+      const busyEvents = busy.map((b, i) => ({ id: "busy" + i, title: "Busy", allDay: false, start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() }));
+      addCanceledBookings(busyEvents, who.id, calendarId, timeMin, timeMax);
+      return sendJson(res, 200, { calendarId, mode: "busy", events: busyEvents });
     } catch (e) {
       return sendJson(res, 502, { error: e.message, calendarId });
     }

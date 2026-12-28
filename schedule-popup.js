@@ -196,6 +196,10 @@
     .sp-overlay .cal-body { scrollbar-width: none; }
     .sp-overlay .cal-body::-webkit-scrollbar { display: none; }
   }
+  /* Canceled bookings stay, dimmed and crossed out (Lee, 2026-12-28). */
+  .sp-overlay .cal-ev.canceled, .sp-overlay .cal-mev.canceled { opacity: .45; text-decoration: line-through; }
+  .sp-overlay .cal-ev.canceled * { text-decoration: line-through; }
+  .sp-overlay .sp-res.canceled b { text-decoration: line-through; opacity: .6; }
   .sp-page .sp-title { font-size: .8rem; color: var(--pra-dim); font-weight: 500; }
   .sp-search input { width: 100%; padding: 8px 34px 8px 12px; font-size: .86rem; }
   .sp-search .sp-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--pra-panel-2); color: var(--pra-white); cursor: pointer; display: none; }
@@ -515,7 +519,7 @@
       const p = person(e.owner);
       const when = e.allDay ? e.s.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : `${e.s.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}, ${fmtT(e.s)}`;
       const what = e.booking ? (e.booking.eventName || '') : /^GYM 90 MINUTE/i.test(e.title || '') ? 'Gym session' : (evTitle(e) !== e.title ? e.title : '');
-      return `<div class="sp-res" data-find="${i}"><b>${esc(evTitle(e))}</b><span class="sp-res-sub"><i style="background:${p.color}"></i>${esc(when)} · ${esc(p.name)}${what ? ' · ' + esc(what) : ''}</span></div>`;
+      return `<div class="sp-res${e.canceled ? ' canceled' : ''}" data-find="${i}"><b>${esc(evTitle(e))}</b><span class="sp-res-sub"><i style="background:${p.color}"></i>${esc(when)} · ${esc(p.name)}${what ? ' · ' + esc(what) : ''}</span></div>`;
     };
     box.innerHTML = (up.length ? '<div class="sp-res-sec">Upcoming</div>' + up.map((e, i) => row(e, i)).join('') : '')
       + (past.length ? '<div class="sp-res-sec">Past</div>' + past.map((e, i) => row(e, up.length + i)).join('') : '');
@@ -771,7 +775,7 @@
         const evs = s.events.filter(e => e.s < addD(day, 1) && e.e > day);
         html += `<div class="cal-mday${day.getMonth() !== s.anchor.getMonth() ? ' other' : ''}${sameDay(day, today) ? ' today' : ''}" data-mday="${day.toISOString()}">
           <span class="cal-mnum">${day.getDate()}</span>
-          ${evs.slice(0, 3).map(e => `<div class="cal-mev">${e.allDay ? '' : fmtT(e.s) + ' '}${esc(evTitle(e))}</div>`).join('')}
+          ${evs.slice(0, 3).map(e => `<div class="cal-mev${e.canceled ? ' canceled' : ''}">${e.allDay ? '' : fmtT(e.s) + ' '}${esc(evTitle(e))}</div>`).join('')}
           ${evs.length > 3 ? `<div class="cal-mmore">+${evs.length - 3} more</div>` : ''}
         </div>`;
       }
@@ -823,13 +827,13 @@
         const e = x.e, i = s.events.indexOf(e);
         const hPx = U(x.e0 - x.s0) * slotPx;
         const D = x.depth * INDENT;
-        const left = `calc(${D}px + (${SPAN}% - ${D}px) * ${x.col / x.n} + 1px)`, width = `calc((${SPAN}% - ${D}px) / ${x.n} - 2px)`;
-        const acts = e.booking && hPx >= (window.innerWidth < 700 ? 46 : 26) ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
+        const left = `calc(${D}px + (${SPAN}% - ${D}px) * ${x.col / x.n} + 1px)`, width = `calc((${e.canceled && x.n === 1 ? SPAN - 25 : SPAN}% - ${D}px) / ${x.n} - 2px)`; // a canceled one leaves a strip open: the time can be booked again
+        const acts = e.booking && !e.canceled && hPx >= (window.innerWidth < 700 ? 46 : 26) ? `<span class="cal-ev-acts"><button type="button" data-ev-resched="${i}" title="Reschedule">${RESCHED_SVG}</button><button type="button" class="del" data-ev-cancel="${i}" title="Cancel booking">&times;</button></span>` : '';
         // Short events: title first on one line ("Neils, 8:30 AM") so the
         // name is what shows, like Google; taller ones: time, then title.
         const one = hPx < 40;
         const inner = one ? `${esc(evTitle(e))}<span class="tm">, ${fmtT(e.s)}</span>` : `<span class="tt">${esc(evTitle(e))}</span><span class="tm2">${fmtT(e.s)} – ${fmtT(e.e)}</span>`;
-        grid += `<div class="cal-ev${one ? ' one' : ''}${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}" data-ev="${i}" style="top:${topCss(x.s0 - dayFrom)};height:${hCss(x.e0 - x.s0)};left:${left};right:auto;width:${width};z-index:${1 + x.depth * 10 + x.col}${evStyle(e)}"><div class="cal-ev-in${acts ? ' has-acts' : ''}">${inner}</div>${acts}</div>`;
+        grid += `<div class="cal-ev${one ? ' one' : ''}${e.booking ? ' bk' : ''}${e.booking?.kind === 'gym' ? ' gym' : ''}${e.canceled ? ' canceled' : ''}" data-ev="${i}" style="top:${topCss(x.s0 - dayFrom)};height:${hCss(x.e0 - x.s0)};left:${left};right:auto;width:${width};z-index:${1 + x.depth * 10 + x.col}${evStyle(e)}"><div class="cal-ev-in${acts ? ' has-acts' : ''}">${inner}</div>${acts}</div>`;
       }
       if (s.pick && sameDay(s.pick, d) && (!c.who || c.who === s.bookOn)) {
         const mins = +$('spDur').value;
@@ -930,10 +934,10 @@
     const when = ev.allDay ? ev.s.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) + ' · all day' : fmtWhen(ev.s, ev.e);
     const strip = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
     let html = `<div class="sp-modal-h"><span>${esc(b ? (`${b.first} ${b.last}`.trim() || ev.title) : ev.title)}</span><button type="button" class="sp-close" data-d="x" title="Close" style="display:block">&times;</button></div>
-      <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>`;
+      <div class="sp-modal-row"><span class="k">When</span><b class="g">${esc(when)}</b></div>${ev.canceled ? `<div class="sp-modal-row"><span class="k">Canceled</span>${esc(ev.canceledAt ? new Date(ev.canceledAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Yes')}</div>` : ''}`;
     if (b) {
       const canEnroll = !!window.EnrollPopup && b.contactId;
-      html = html.replace('</div>', `</div><div class="sp-modal-btns top one-line">${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}<button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel</button></div>`);
+      html = html.replace('</div>', `</div><div class="sp-modal-btns top one-line">${canEnroll ? '<button type="button" class="pra-btn pra-btn-ghost pra-btn-sm sp-enroll" data-d="enroll">Enroll</button>' : ''}${ev.canceled ? '' : '<button type="button" class="pra-btn pra-btn-sm" data-d="resched">Reschedule</button><button type="button" class="pra-btn pra-btn-ghost pra-btn-sm danger" data-d="cancel">Cancel</button>'}</div>`);
       html += `<div class="sp-modal-row"><span class="k">Calendar</span>${esc(b.eventName || ev.title)}${b.source === 'staff' ? ' · booked by staff' : ''}</div>
         ${b.email || b.phone ? `<div class="sp-modal-row"><span class="k">Contact</span><div class="sp-contact">${b.email ? `<a href="mailto:${esc(b.email)}" data-d="email">${esc(b.email)}</a>` : ''}${b.phone ? `<button type="button" class="sp-sms" data-d="sms"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>SMS</button><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}" data-d="call">${esc(b.phone)}</a>` : ''}</div>${window.FlipSideActions && b.contactId ? `<div class="sp-fs fs-pills"><button type="button" class="zoom-pill" data-d="fsopen">FlipSide</button><button type="button" class="zoom-pill" data-d="fssend">Send FlipSide</button></div>` : ''}</div>` : ''}
         ${b.contactStatus ? `<div class="sp-modal-row"><span class="k">Status</span>${esc(b.contactStatus)}</div>` : ''}
@@ -1103,11 +1107,11 @@
     const b = ev?.booking;
     if (!b) return;
     const name = `${b.first} ${b.last}`.trim() || 'this';
-    if (!confirm(`Cancel ${name}'s ${b.eventName || 'consult'} on ${fmtWhen(ev.s, ev.e)}? This removes it from the calendar and notifies them per that calendar's cancellation settings.`)) return;
+    if (!confirm(`Cancel ${name}'s ${b.eventName || 'consult'} on ${fmtWhen(ev.s, ev.e)}? It stays on the calendar crossed out, the time opens up again, and they are notified per that calendar's cancellation settings.`)) return;
     const r = await apiFetch(`/api/scheduling/admin/bookings/${encodeURIComponent(b.bookingId)}/cancel`, { method: 'POST' }).catch(() => null);
     if (!r || !r.ok) return toast('Could not cancel the booking', true);
     toast('Booking canceled');
-    s.events = s.events.filter(x => x !== ev); renderCal(false);
+    ev.canceled = true; ev.canceledAt = new Date().toISOString(); renderCal(false);
     loadCal(false);
     if (!s.page) s.onDone?.(true);
   }

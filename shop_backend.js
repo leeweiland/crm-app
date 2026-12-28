@@ -20,7 +20,7 @@
 import { randomBytes } from "crypto";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
-import { findBuyerContact, withAltEmail, createContact, updateContactById } from "./contacts_db.js";
+import { findBuyerContact, withAltEmail, withAltPhone, withPaidIdentity, createContact, updateContactById } from "./contacts_db.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 import { fireFlowTrigger } from "./flows_backend.js";
 import { logMessage } from "./message_log.js";
@@ -53,11 +53,12 @@ function syncContact(updated) {
   if (!updated) return;
   try { syncContactFields(updated.id, updated); } catch (e) { console.error(TAG, "contact sqlite sync failed:", e.message); }
 }
-function matchOrCreateContact({ email, first, last, phone }, note) {
+function matchOrCreateContact({ email, first, last, phone }, note, paid = false) {
+  const add = c => paid ? withPaidIdentity(c, { email, phone }) : withAltPhone(withAltEmail(c, email), phone);
   const existing = findBuyerContact(email, phone || "");
   if (existing) {
-    if ((phone && !existing.phone) || (last && !existing.last) || (first && !existing.first) || withAltEmail(existing, email) !== existing) {
-      syncContact(updateContactById(existing.id, c => ({ ...withAltEmail(c, email), first: c.first || first || "", phone: c.phone || phone || "", last: c.last || last || "", updatedAt: new Date().toISOString() })));
+    if ((phone && !existing.phone) || (last && !existing.last) || (first && !existing.first) || add(existing) !== existing) {
+      syncContact(updateContactById(existing.id, c => ({ ...add(c), first: c.first || first || "", last: c.last || last || "", updatedAt: new Date().toISOString() })));
     }
     return existing.id;
   }
@@ -112,7 +113,7 @@ async function handleOrder(p) {
   if (!EMAIL_RE.test(email)) return;
   const items = await enrichItems(lineItems(p.line_items));
   const first = firstOf(p), last = lastOf(p), phone = phoneOf(p);
-  const contactId = matchOrCreateContact({ email, first, last, phone }, `Shop order ${p.name || ""} ${String(p.created_at || "").slice(0, 10)}`);
+  const contactId = matchOrCreateContact({ email, first, last, phone }, `Shop order ${p.name || ""} ${String(p.created_at || "").slice(0, 10)}`, true);
   if (!contactId) return;
   const at = p.created_at || new Date().toISOString();
   saveShopRecord(contactId, "order", { orderName: p.name || "", total: p.total_price || "", items, at });
