@@ -1453,22 +1453,45 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
   .chat-panel-header .chat-booking-link { display: flex; flex-direction: column; gap: 5px; }
   .chat-panel-header .cbl-sep { display: none; }
 }
-/* Phone (Lee, 2026-12-27): only the name sits beside the back arrow; the rows
-   under it start at the left edge. That leaves room for
-   FlipSide pills | [history] $ | status without them touching. */
+/* Phone (Lee, 2026-12-27): one shared grid, so left and right line up row by
+   row. Only the name sits beside the back arrow; the rest start at the left edge.
+     <- name            | calendar, Enroll
+     type               | [history] $ status
+     email              | phone
+     (booked call)
+     time, FlipSide     | assigned
+     (since / renew)
+     Opt Out pills      | Mark Done
+   Spacing is margin-top, not row-gap, so a row that isn't there leaves no hole. */
 .chat-panel-header .cph-lowticket { display: none; }
 @media (max-width: 900px) {
-  .chat-panel-header { padding-left: 14px; padding-right: 12px; grid-template-areas: "top top top" "main main side"; }
-  .chat-panel-header .chat-back-btn, .chat-panel-header .ov-back-btn { grid-area: top; justify-self: start; z-index: 1; padding: 4px 8px 6px 0; margin-left: -4px; }
+  .chat-panel-header { padding-left: 14px; padding-right: 12px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: none; column-gap: 6px; row-gap: 0; align-items: center; }
+  .chat-panel:not(.compose-focused) .chat-panel-header .chat-panel-name-row, .ov-top .chat-panel-header .chat-panel-name-row, .chat-panel-header .cph-main, .chat-panel-header .cph-side { display: contents; }
+  .chat-panel-header .chat-back-btn, .chat-panel-header .ov-back-btn { grid-area: 1 / 1; justify-self: start; align-self: center; z-index: 1; padding: 4px 8px 6px 0; margin-left: -4px; }
+  .chat-panel-header a.chat-panel-name { grid-area: 1 / 1; justify-self: start; }
   .chat-panel-header:has(.chat-back-btn, .ov-back-btn) a.chat-panel-name { margin-left: 22px; max-width: calc(100% - 22px); }
-  .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) .chat-panel-name-row { padding-left: 24px; }
-  .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) a.chat-panel-name { margin-left: 0; max-width: 100%; }
-  /* never wider than what the FlipSide pills + history (+ $) leave free */
-  .chat-panel-header .cph-side { max-width: min(100vw - 230px, 260px); }
-  .chat-panel-header .cph-side:has(.cph-lowticket) { max-width: min(100vw - 246px, 260px); }
+  .chat-panel-header .chat-panel-name-row .cph-cal-btn { grid-area: 1 / 2; justify-self: end; }
+  .chat-panel-header .chat-panel-name-row .cph-enroll-btn { grid-area: 1 / 3; justify-self: end; }
+  .chat-panel-header .chat-panel-name-row #chatPanelTypeBadge { grid-area: 2 / 1; justify-self: start; margin-top: 8px; }
+  .chat-panel-header .cph-contact { grid-area: 3 / 1; margin-top: 7px; }
+  .chat-panel-header .cph-booking { grid-area: 4 / 1 / auto / -1; margin-top: 5px; padding-right: 0; }
+  .chat-panel-header .cph-timezoom { grid-area: 5 / 1; margin-top: 7px; }
+  .chat-panel-header .cph-timezoom .chat-zoom-link:first-child { margin-top: 0; }
+  .chat-panel-header .cph-since { grid-area: 6 / 1 / auto / -1; margin-top: 5px; }
+  .chat-panel-header .chat-optout-line { grid-area: 7 / 1; margin-top: 7px; }
+  /* Right column: one width, never into the FlipSide pills. */
+  .chat-panel-header .cph-side .cph-right { justify-self: stretch; max-width: min(100vw - 200px, 260px); }
+  .chat-panel-header .cph-status { grid-area: 2 / 2 / auto / -1; margin: 8px 0 0; }
+  .chat-panel-header .cph-phone { grid-area: 3 / 2 / auto / -1; margin-top: 7px; }
+  .chat-panel-header .cph-owner { grid-area: 5 / 2 / auto / -1; margin-top: 7px; align-self: end; }
+  .chat-panel-header .cph-done { grid-area: 7 / 2 / auto / -1; margin-top: 7px; }
   .chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
   .chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
-  .chat-panel-header .cph-booking { padding-right: 56px; }
+  /* Typing: the slim one-row header (badge, name). */
+  .chat-panel.compose-focused .chat-panel-header .chat-panel-name-row { grid-area: 1 / 1 / auto / -1; }
+  .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) .chat-panel-name-row { padding-left: 24px; }
+  .chat-panel.compose-focused .chat-panel-header .chat-panel-name-row #chatPanelTypeBadge { grid-area: badge; margin-top: 0; }
+  .chat-panel.compose-focused .chat-panel-header .chat-panel-name-row a.chat-panel-name { grid-area: name; margin-left: 0; max-width: 100%; }
 }
 
 /* ── Email builder (conversation-panel.js openEmailBuilder, 2026-11-30) ──
