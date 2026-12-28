@@ -1463,7 +1463,9 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
      (since / renew)
      Opt Out pills      | Mark Done
    Spacing is margin-top, not row-gap, so a row that isn't there leaves no hole. */
-.chat-panel-header .cph-lowticket { display: none; }
+/* Bought low ticket: [history] $ status, every screen size. */
+.chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
+.chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
 @media (max-width: 900px) {
   .chat-panel-header { padding-left: 14px; padding-right: 12px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: none; column-gap: 6px; row-gap: 0; align-items: center; }
   .chat-panel:not(.compose-focused) .chat-panel-header .chat-panel-name-row, .ov-top .chat-panel-header .chat-panel-name-row, .chat-panel-header .cph-main, .chat-panel-header .cph-side { display: contents; }
@@ -1485,8 +1487,6 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
   .chat-panel-header .cph-phone { grid-area: 3 / 2 / auto / -1; margin-top: 7px; }
   .chat-panel-header .cph-owner { grid-area: 5 / 2 / auto / -1; margin-top: 7px; align-self: end; }
   .chat-panel-header .cph-done { grid-area: 7 / 2 / auto / -1; margin-top: 7px; }
-  .chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
-  .chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
   /* Typing: the slim one-row header (badge, name). */
   .chat-panel.compose-focused .chat-panel-header .chat-panel-name-row { grid-area: 1 / 1 / auto / -1; }
   .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) .chat-panel-name-row { padding-left: 24px; }
