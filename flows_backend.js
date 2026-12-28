@@ -711,7 +711,13 @@ async function advanceFlowRun(run, flow) {
         }
       }
       const prevStatus = workingContact.status;
+      // A product flow's type never overrides a current student's (a gym student
+      // who buys an online protocol stays GYM), and an unpaid checkout only
+      // fills a blank one (Lee, 2026-12-27).
+      const keepType = !!workingContact.programType && (flow.trigger?.type === "product_checkout_abandoned"
+        || (flow.trigger?.type === "product_purchased" && ["ENROLLED", "ON HOLD"].includes(workingContact.status)));
       for (const field of ["first", "last", "email", "phone", "programType"]) {
+        if (field === "programType" && keepType) continue;
         if (cfg[field]) {
           const resolved = resolveTemplate(cfg[field], ctx);
           if (resolved) workingContact[field] = (field === "email" || field === "programType") ? resolved.toLowerCase() : resolved;

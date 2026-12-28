@@ -18,6 +18,7 @@ const GYM_BOOK_URL = "https://www.pacificrimathletics.com/gym-master-session-boo
 
 export const SUPER_SESSION = createProductFunnel({
   sku: "bmss-gym",
+  programType: "gym", // the contact's type, set as soon as the lead is saved
   name: "Anchorage Master Session",
   price: 27, anchor: 247,
   bumps: [

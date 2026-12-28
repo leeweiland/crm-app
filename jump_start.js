@@ -16,6 +16,7 @@ import { createProductFunnel } from "./product_funnel.js";
 
 export const JUMP_START = createProductFunnel({
   sku: "jsk6",
+  programType: "online", // the contact's type, set as soon as the lead is saved
   name: "Powerbatics Foundation Body Mastery Jump Start",
   price: 27, anchor: 247,
   bumps: [
