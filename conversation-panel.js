@@ -178,6 +178,8 @@
     _replyTextCache.set(key, t);
     return t;
   }
+  // Under every message, theirs and ours: how it was sent, then when (Lee, 2026-12-27).
+  const sentVia = (item, via) => `<div class="bubble-time"><b class="bubble-via">${via}</b>${fmtDate(item.at)}</div>`;
   function emailBubbleHtml(item, idx) {
     const clicked = (item.statusHistory || []).find(h => h.status === 'clicked');
     const opened = (item.statusHistory || []).find(h => h.status === 'opened') || clicked;
@@ -193,7 +195,7 @@
           <div class="email-bubble-preview">${escapeHtml((item.bodyPreview || '').replace(/<[^>]+>/g, ' ')).trim()}</div>
           <div class="email-bubble-body"></div>
           <div class="email-bubble-meta">
-            <span>${fmtDate(item.at)}</span>
+            <span><b class="bubble-via">Email</b>${fmtDate(item.at)}</span>
             <span>${item.status || ''}</span>
             ${item.direction === 'outbound' ? `<span class="track-badge${opened ? ' on' : ''}">${opened ? 'Opened' : 'Not opened'}</span><span class="track-badge${clicked ? ' on' : ''}">${clicked ? 'Clicked' : 'Not clicked'}</span>` : ''}
           </div>
@@ -201,11 +203,11 @@
       </div>
       ${item.direction === 'inbound' ? (() => { const reply = extractEmailReplyText(item); return reply ? `
       <div class="bubble-row inbound email-reply-row">
-        <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(reply)}</div></div>
+        <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(reply)}</div>${sentVia(item, 'Email')}</div>
       </div>` : ''; })() : ''}
       ${item.direction === 'outbound' && item.sourceType === 'inbox' ? (() => { const sent = item.body ? sentEmailText(item) : String(item.bodyPreview || '').trim(); return sent ? `
       <div class="bubble-row outbound email-reply-row">
-        <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(sent)}</div></div>
+        <div class="bubble-content"><div class="sms-bubble email-reply-text">${escapeHtml(sent)}</div>${sentVia(item, 'Email')}</div>
       </div>` : ''; })() : ''}
     `;
   }
@@ -236,7 +238,7 @@
       <div class="bubble-row ${item.direction}" data-mid="${escapeHtml(item.id || '')}">
         <div class="bubble-content">
           <div class="sms-bubble${mediaHtml && !textHtml ? ' media-only' : ''}">${mediaHtml}${textHtml}</div>
-          <div class="bubble-time">${fmtDate(item.at)}</div>
+          ${sentVia(item, 'SMS')}
         </div>
       </div>
     `;

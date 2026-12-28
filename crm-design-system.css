@@ -807,6 +807,7 @@ body { margin: 0; }
 .sms-bubble.media-only .sms-bubble-media { margin-bottom: 0; }
 .bubble-time { font-size: .64rem; color: var(--pra-dim); margin-top: 3px; }
 .bubble-row.outbound .bubble-time { text-align: right; }
+.bubble-via { margin-right: 6px; font-weight: 700; color: var(--pra-white); }
 
 .email-bubble { width: 100%; max-width: 90%; border: 1px solid var(--pra-border); border-radius: 10px; overflow: hidden; cursor: pointer; }
 .bubble-row.outbound .email-bubble { margin-left: auto; border-color: rgba(0,155,255,0.4); }
