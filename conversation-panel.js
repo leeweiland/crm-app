@@ -2618,7 +2618,7 @@
       const threadRes = await fetch('/api/inbox/contact/' + contactId);
       const threadJson = threadRes.ok ? await threadRes.json() : null;
       state.threadItems = threadJson ? [...threadJson.items, ...clickItems] : clickItems;
-      if (threadJson) state.replyPause = threadJson.replyPause || null;
+      if (threadJson) { state.replyPause = threadJson.replyPause || null; state.lowTicket = !!threadJson.lowTicket; }
       if (state.contactId !== contactId) return;
       render();
       config.onThreadLoaded?.(state.threadItems);
@@ -2676,7 +2676,7 @@
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
             <div class="cph-right cph-enroll">${contactId ? `<button type="button" class="pra-btn pra-btn-outline cph-cal-btn" title="Book a call on a calendar">${CALENDAR_ICON}</button>` : ''}${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}</div>
-            <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
+            <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}${state.lowTicket ? '<span class="cph-lowticket" title="Bought low ticket">$</span>' : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
             </div>
@@ -3558,6 +3558,7 @@
       if (state.contactId !== contactId) return;
       state.threadItems = [...threadData.items];
       state.replyPause = threadData.replyPause || null;
+      state.lowTicket = !!threadData.lowTicket;
       clicksLater.then(ci => {
         if (!ci.length || state.contactId !== contactId || state.threadItems.some(i => i.itemType === 'click')) return;
         state.threadItems = [...state.threadItems, ...ci];
@@ -3614,6 +3615,7 @@
       state.lastAutoInboundKey = null; // auto-pick the reply channel again for this contact (autoPickReplyChannel)
       state.done = opts.done === undefined ? null : opts.done;
       state.replyPause = null;
+      state.lowTicket = false;
       state.highlightMid = opts.highlightMessageId || null;
       if (!hasSwitchedOnce) {
         hasSwitchedOnce = true;

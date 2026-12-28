@@ -1453,6 +1453,23 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
   .chat-panel-header .chat-booking-link { display: flex; flex-direction: column; gap: 5px; }
   .chat-panel-header .cbl-sep { display: none; }
 }
+/* Phone (Lee, 2026-12-27): only the name sits beside the back arrow; the rows
+   under it start at the left edge. That leaves room for
+   FlipSide pills | [history] $ | status without them touching. */
+.chat-panel-header .cph-lowticket { display: none; }
+@media (max-width: 900px) {
+  .chat-panel-header { padding-left: 14px; padding-right: 12px; grid-template-areas: "top top top" "main main side"; }
+  .chat-panel-header .chat-back-btn, .chat-panel-header .ov-back-btn { grid-area: top; justify-self: start; z-index: 1; padding: 4px 8px 6px 0; margin-left: -4px; }
+  .chat-panel-header:has(.chat-back-btn, .ov-back-btn) a.chat-panel-name { margin-left: 22px; max-width: calc(100% - 22px); }
+  .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) .chat-panel-name-row { padding-left: 24px; }
+  .chat-panel.compose-focused .chat-panel-header:has(.chat-back-btn) a.chat-panel-name { margin-left: 0; max-width: 100%; }
+  /* never wider than what the FlipSide pills + history (+ $) leave free */
+  .chat-panel-header .cph-side { max-width: min(100vw - 230px, 260px); }
+  .chat-panel-header .cph-side:has(.cph-lowticket) { max-width: min(100vw - 246px, 260px); }
+  .chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
+  .chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
+  .chat-panel-header .cph-booking { padding-right: 56px; }
+}
 
 /* ── Email builder (conversation-panel.js openEmailBuilder, 2026-11-30) ──
    Full-screen Gmail-style compose. Sits under modals (600) so the contact

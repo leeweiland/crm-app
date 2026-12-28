@@ -1,4 +1,4 @@
-import { markLowTicketRows } from "./low_ticket.js";
+import { markLowTicketRows, boughtLowTicket } from "./low_ticket.js";
 import { noteConversation, getReplyPause, clearReplyPause } from "./reply_pause.js";
 import { searchMessageText } from "./message_search.js";
 import { randomUUID } from "crypto";
@@ -645,7 +645,7 @@ export async function handleInboxRequest(req, res, url) {
     const tasks = readJson(TASKS_FILE, []).filter(t => t.contactId === contactId).map(t => ({ ...t, itemType: t.type, at: t.dueAt || t.createdAt }));
     const notes = readJson(NOTES_FILE, []).filter(n => n.contactId === contactId).map(n => ({ ...n, itemType: "note", at: n.createdAt }));
     const items = [...messages, ...calls, ...tasks, ...notes].sort((a, b) => new Date(b.at) - new Date(a.at));
-    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()) });
+    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()), lowTicket: boughtLowTicket(getContactsMapByIds([contactId]).get(contactId)) });
   }
 
   // ── Chat-style conversation list -- one row per contact (or per raw
