@@ -177,13 +177,12 @@ Choose one step and write one message. Pick "not_mine" if the message has nothin
 const winBackOn = r => r.winBackFirst !== false, halfFirstOn = r => r.half && r.halfFirst !== false;
 function lockText(r) {
   const need = [winBackOn(r) && "one of our messages answered their reason and asked what they really want (long videos or the actual results, or what they're trying to achieve)", halfFirstOn(r) && "we offered 50% (needed before 100%)"].filter(Boolean);
-  return need.length ? `LOCKED until it's in the conversation: ${need.join(", and ")}. Our replies count whoever on the team wrote them, but one that only describes the program, or only asks about access, is not enough. If they bring up the 30 day guarantee, both locks are off.` : "";
+  return need.length ? `LOCKED until it's in the conversation: ${need.join(", and ")}. Our replies count whoever on the team wrote them, but one that only describes the program, or only asks about access, is not enough. Bringing up the 30 day guarantee doesn't change the order.` : "";
 }
 const plain = t => String(t || "").toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim();
 const saidBy = (list, quote) => { const q = plain(quote); return q.length >= 8 && list.some(t => plain(t).includes(q)); };
 export function lockReason(cfg, d, said, order) {
   if (!d.refund) return null;
-  if (/guarant|30.?day/i.test(d.guarantee) && saidBy(said.them, d.guarantee)) return null;
   if (winBackOn(cfg.refund) && !saidBy(said.us, d.winBack)) return "nobody has answered their reason and asked what they really want yet";
   if (d.refund === 100 && halfFirstOn(cfg.refund) && !order?.refundedAmount && !(/50|half/i.test(d.halfOffer) && saidBy(said.us, d.halfOffer))) return "50% hasn't been offered yet";
   return null;
@@ -191,11 +190,10 @@ export function lockReason(cfg, d, said, order) {
 function answerSchema(cfg, locked) {
   const refunds = locked ? [0] : [0, ...(cfg.refund.half ? [50] : []), ...(cfg.refund.full ? [100] : [])];
   return {
-      type: "object", additionalProperties: false, required: ["winBack", "halfOffer", "guarantee", "why", "step", "message", "refund", "order", "finished"],
+      type: "object", additionalProperties: false, required: ["winBack", "halfOffer", "why", "step", "message", "refund", "order", "finished"],
       properties: {
         winBack: { type: "string", description: "Copied word for word from an US message: the question where we asked what they really want (long videos or the actual results, or what they're trying to achieve). Asking about access, the App or just their reason does not count. Empty if nobody asked." },
         halfOffer: { type: "string", description: "Copied word for word from an US message: the 50% offer. Empty if it wasn't offered." },
-        guarantee: { type: "string", description: "Copied word for word from a CUSTOMER message: where they bring up the 30 day guarantee. Empty if they didn't." },
         why: { type: "string", description: "One short plain sentence for Lee: where this person is and why this is the next step." },
         step: { type: "string", enum: [...cfg.steps.map(s => s.key).filter(k => !locked || !["refund", "pitch", "close"].includes(k)), "not_mine", "needs_lee"] },
         message: { type: "string", description: "The message to send. Empty for not_mine." },
@@ -205,7 +203,7 @@ function answerSchema(cfg, locked) {
       },
   };
 }
-// said = { us: [texts], them: [texts] }. A refund he isn't allowed to give yet
+// said = { us: [texts] }. A refund he isn't allowed to give yet
 // is thrown out and he writes the missing step instead.
 export async function askMichael(agent, facts, thread, said, orders) {
   const d = await callMichael(agent, facts, thread);
@@ -230,7 +228,7 @@ async function callMichael(agent, facts, thread, held) {
   let out = null;
   try { out = JSON.parse((await r.json()).content?.find(b => b.type === "text")?.text || ""); } catch {}
   if (!out?.step) throw new Error("The AI gave no answer.");
-  return { winBack: String(out.winBack || ""), halfOffer: String(out.halfOffer || ""), guarantee: String(out.guarantee || ""), why: String(out.why || ""), step: out.step, message: String(out.message || "").trim(), refund: [50, 100].includes(out.refund) ? out.refund : 0, order: Number(out.order) || 1, finished: !!out.finished };
+  return { winBack: String(out.winBack || ""), halfOffer: String(out.halfOffer || ""), why: String(out.why || ""), step: out.step, message: String(out.message || "").trim(), refund: [50, 100].includes(out.refund) ? out.refund : 0, order: Number(out.order) || 1, finished: !!out.finished };
 }
 // The money rules, checked here too so the AI can't step over them.
 function blockReason(cfg, d, order) {
@@ -266,7 +264,7 @@ export async function draftCase(id) {
     const thread = recent
       .map(m => `[${akDate(m.createdAt)}, ${m.channel === "sms" ? "text" : "email"}] ${m.direction === "inbound" ? "CUSTOMER" : "US"}: ${inboundMessageText(m).slice(0, 2500)}`).join("\n\n");
     let d, error = null;
-    try { d = await askMichael(agent, factsFor(contact, orders, cfg, journey, firstAsk), thread, { us: textsOf("outbound"), them: textsOf("inbound") }, orders); }
+    try { d = await askMichael(agent, factsFor(contact, orders, cfg, journey, firstAsk), thread, { us: textsOf("outbound") }, orders); }
     catch (e) { error = e.message; }
     // Re-read: a person may have closed or answered it while the AI was writing.
     const fresh = cases().find(x => x.id === id);
@@ -538,7 +536,7 @@ export async function handleRefundAgentRequest(req, res, url) {
     const replies = turns.filter(t => t.who === "us").length;
     const journey = turns.map(t => ({ direction: t.who === "them" ? "inbound" : "outbound", createdAt: now() }));
     try {
-      const d = await askMichael(agent, factsFor({ id: "test", first: String(body.first || "Sam") }, [order], cfg, journey, 0), turns.map(t => `${t.who === "them" ? "CUSTOMER" : "US"}: ${t.text}`).join("\n\n"), { us: turns.filter(t => t.who === "us").map(t => t.text), them: turns.filter(t => t.who === "them").map(t => t.text) }, [order]);
+      const d = await askMichael(agent, factsFor({ id: "test", first: String(body.first || "Sam") }, [order], cfg, journey, 0), turns.map(t => `${t.who === "them" ? "CUSTOMER" : "US"}: ${t.text}`).join("\n\n"), { us: turns.filter(t => t.who === "us").map(t => t.text) }, [order]);
       const block = blockReason(cfg, d, d.refund ? order : null);
       return sendJson(res, 200, { ok: true, ...d, amount: d.refund === 50 ? order.half : d.refund ? order.total : null, block, waitHours: waitHoursFor(cfg, replies), needsOk: needsApproval(cfg, { draft: d }) });
     } catch (e) { return sendJson(res, 502, { error: e.message }); }

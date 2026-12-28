@@ -278,7 +278,7 @@ function timingHtml() {
 }
 function refundsHtml() {
   return togs(tog('refund.half', 'Michael can give 50% (they keep the program and the App)', C.refund.half), tog('refund.full', 'Michael can give 100% (App access turns off, the refund flow runs)', C.refund.full), tog('refund.winBackFirst', 'Win them back first: no refund until their reason was answered and they were asked what they really want', C.refund.winBackFirst !== false), tog('refund.halfFirst', 'Offer 50% before 100%', C.refund.halfFirst !== false), tog('refund.cancelCalls', 'Cancel their booked call on a 100% refund', C.refund.cancelCalls))
-    + sub('He can\'t skip these two locks. Replies from you or the team count. If they bring up the 30 day guarantee, both are off. You can still refund anyone yourself.')
+    + sub('He can\'t skip these two locks. Replies from you or the team count. Bringing up the 30 day guarantee doesn\'t skip them. You can still refund anyone yourself.')
     + `<div class="two">${row('Only within this many days of buying', num('refund.windowDays', C.refund.windowDays, 1, 180), 'After that it comes to you.')}${row('Usual replies before money goes back', num('refund.repliesFirst', C.refund.repliesFirst, 0, 6))}</div>`
     + row('When he picks 50% or 100%', `<textarea data-text="rules">${esc(C.rules)}</textarea>`);
 }
