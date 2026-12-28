@@ -1,3 +1,4 @@
+import { applyMergeTags } from "./block_editor_shared.js";
 import { markLowTicketRows, boughtLowTicket } from "./low_ticket.js";
 import { noteConversation, getReplyPause, clearReplyPause } from "./reply_pause.js";
 import { searchMessageText } from "./message_search.js";
@@ -49,6 +50,11 @@ import { sentCategoryForSourceType } from "./ai_agents_backend.js";
 import { getEmailTheme, getEmailSendPreference, getGifApiKey, getPublicBaseUrl } from "./integrations_backend.js";
 import { BOOKINGS_FILE } from "./scheduling_backend.js";
 import { sseClients, broadcastInboxUpdate } from "./inbox_events.js";
+
+// The $ in the chat header, and this buyer's own private access pages for the
+// Links tab (plain address -> private one, the same swap emails get when sent).
+const ACCESS_PAGES = ["handstand-challenge", "online-foundation", "gym-master-session"].map(p => `https://www.pacificrimathletics.com/${p}-access`);
+const buyerInfo = (contact) => ({ lowTicket: boughtLowTicket(contact), accessLinks: contact ? Object.fromEntries(ACCESS_PAGES.map(u => [u, applyMergeTags(u, contact)])) : {} });
 
 function digitsOnly(phone) { return String(phone || "").replace(/\D/g, ""); }
 function escapeHtmlBasic(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -645,7 +651,7 @@ export async function handleInboxRequest(req, res, url) {
     const tasks = readJson(TASKS_FILE, []).filter(t => t.contactId === contactId).map(t => ({ ...t, itemType: t.type, at: t.dueAt || t.createdAt }));
     const notes = readJson(NOTES_FILE, []).filter(n => n.contactId === contactId).map(n => ({ ...n, itemType: "note", at: n.createdAt }));
     const items = [...messages, ...calls, ...tasks, ...notes].sort((a, b) => new Date(b.at) - new Date(a.at));
-    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()), lowTicket: boughtLowTicket(getContactsMapByIds([contactId]).get(contactId)) });
+    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()), ...buyerInfo(getContactsMapByIds([contactId]).get(contactId)) });
   }
 
   // ── Chat-style conversation list -- one row per contact (or per raw

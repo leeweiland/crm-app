@@ -1896,8 +1896,7 @@
       if (!window.PRA_STUDENT_PAGES) { list.innerHTML = '<div class="mk-empty">Loading…</div>'; embLoadStudentPages().then(() => { if (window.PRA_STUDENT_PAGES) renderStudentLinks(list, query); }); return; }
       const qq = String(query || '').toLowerCase();
       // Access pages: this buyer's own private link when they have one.
-      const cf = getContact()?.customFields || {};
-      const own = (p) => /^https:\/\/www\.pacificrimathletics\.com\/[\w-]+-access\?lt=[a-f0-9]+$/.test(cf[p.access] || '') ? { ...p, url: cf[p.access] } : p;
+      const own = (p) => state.accessLinks?.[p.url] ? { ...p, url: state.accessLinks[p.url] } : p;
       const items = (window.PRA_STUDENT_PAGES || []).filter(p => !qq || p.label.toLowerCase().includes(qq)).map(own);
       list._items = items;
       list.innerHTML = items.length ? items.map((p, i) => `<div class="mk-saved mk-link-item" data-li="${i}"><div class="mk-saved-body"><div class="mk-saved-name">${escapeHtml(p.label)}</div><div class="mk-saved-text">${escapeHtml(p.url)}</div></div></div>`).join('') : '<div class="mk-empty">No match.</div>';
@@ -2621,7 +2620,7 @@
       const threadRes = await fetch('/api/inbox/contact/' + contactId);
       const threadJson = threadRes.ok ? await threadRes.json() : null;
       state.threadItems = threadJson ? [...threadJson.items, ...clickItems] : clickItems;
-      if (threadJson) { state.replyPause = threadJson.replyPause || null; state.lowTicket = !!threadJson.lowTicket; }
+      if (threadJson) { state.replyPause = threadJson.replyPause || null; state.lowTicket = !!threadJson.lowTicket; state.accessLinks = threadJson.accessLinks || null; }
       if (state.contactId !== contactId) return;
       render();
       config.onThreadLoaded?.(state.threadItems);
@@ -3562,6 +3561,7 @@
       state.threadItems = [...threadData.items];
       state.replyPause = threadData.replyPause || null;
       state.lowTicket = !!threadData.lowTicket;
+      state.accessLinks = threadData.accessLinks || null;
       clicksLater.then(ci => {
         if (!ci.length || state.contactId !== contactId || state.threadItems.some(i => i.itemType === 'click')) return;
         state.threadItems = [...state.threadItems, ...ci];
@@ -3619,6 +3619,7 @@
       state.done = opts.done === undefined ? null : opts.done;
       state.replyPause = null;
       state.lowTicket = false;
+      state.accessLinks = null;
       state.highlightMid = opts.highlightMessageId || null;
       if (!hasSwitchedOnce) {
         hasSwitchedOnce = true;
