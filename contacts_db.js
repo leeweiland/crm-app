@@ -531,6 +531,13 @@ function keepOldIdentity(prev, next) {
   if (pe && ne && pe !== ne) {
     next.altEmails = (next.altEmails || []).filter(a => lower(a) !== ne);
     if (pe.includes("@") && !next.altEmails.some(a => lower(a) === pe)) next.altEmails.push(pe);
+    // A bounce belongs to the address that bounced: the new one can be mailed
+    // (m bryan, 2026-12-28: paid $114, no email ever went out). A complaint,
+    // an unsubscribe or BLACKLIST still holds.
+    if (prev.bounced && next.emailSuppressedReason === "bounced") {
+      delete next.emailSuppressedReason; delete next.emailSuppressedAt;
+      if (!next.emailUnsubscribedAt && next.status !== "BLACKLIST") next.emailOptOut = false;
+    }
   }
   const pp = lastTen(prev.phone), np = lastTen(next.phone);
   if (pp && np && pp !== np) {
@@ -540,7 +547,7 @@ function keepOldIdentity(prev, next) {
   return next;
 }
 function runUpdater(updater, contact, keepOld = true) {
-  const prev = { email: contact.email, phone: contact.phone };
+  const prev = { email: contact.email, phone: contact.phone, bounced: contact.emailSuppressedReason === "bounced" };
   const next = updater(contact);
   return keepOld ? keepOldIdentity(prev, next) : next;
 }
