@@ -3082,11 +3082,22 @@
         const msgReactMoreBtn = cq('#msgReactMoreBtn');
         if (msgReactMoreBtn) msgReactMoreBtn.onclick = () => { _toggleMsgReactPanel(false); emojiPickMode = 'react'; _toggleComposeEmojiPanel(true); };
 
-        container.querySelectorAll('.compose-channel-toggle [data-ch]').forEach(btn => btn.onclick = () => {
+        container.querySelectorAll('.compose-channel-toggle [data-ch]').forEach(btn => {
+          // Typing with the phone keyboard up: the tap must not blur the reply
+          // box, and render() swaps the box for a new one, so focus goes
+          // straight back in the same tap (keeps the keyboard up).
+          const typing = () => ['composeBody', 'composeSubject'].includes(document.activeElement?.id) && container.contains(document.activeElement);
+          btn.onmousedown = (e) => { if (typing() && btn.dataset.ch !== 'summary') e.preventDefault(); };
+          btn.onclick = () => {
+          const old = typing() ? cq('#composeBody') : null;
+          const sel = old && [old.selectionStart, old.selectionEnd];
           state.composeReplyTo = null; // manually switching tabs exits reply mode
           if (btn.dataset.ch === 'summary') state.composeView = 'summary';
           else { state.composeChannel = btn.dataset.ch; storeChannel(state.contactId, btn.dataset.ch); state.composeView = 'compose'; }
           render();
+          const body = sel && cq('#composeBody');
+          if (body) { body.focus({ preventScroll: true }); try { body.setSelectionRange(sel[0], sel[1]); } catch {} }
+          };
         });
         container.querySelectorAll('.ai-gen-btn').forEach(btn => btn.onclick = () => generateAiContent(btn.dataset.aiCh, btn));
       }
