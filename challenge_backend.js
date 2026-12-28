@@ -1012,6 +1012,8 @@ export function purchasesForContact(contactId) {
   const other = registeredFunnels().flatMap(f => f.ordersFor({ contactId, email }).map(o => ({ ...f.publicOrder(o), accessUrl: o.access ? f.accessUrl(o) : null })));
   return [...rows.map(o => ({ ...publicOrder(o), accessUrl: o.access ? hcAccessUrl(o) : null })), ...other].sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || "")));
 }
+// The protocol a product delivers, exactly as its buyers' page is built from it.
+export async function protocolTemplateFor(sku) { return sku === PRODUCT.sku ? readProtocolTemplate() : (await registeredFunnels().find(f => f.sku === sku)?.readTemplate()) || null; }
 // 50% or 100% back on any product's order, whichever file it lives in.
 export async function refundAnyOrder(orderId, by, via, opts = {}) {
   const owner = readOrders().some(o => o.id === orderId) ? null : funnelForOrder(orderId);

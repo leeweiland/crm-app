@@ -982,7 +982,7 @@ export function createProductFunnel(cfg) {
 
   const funnel = {
     sku: PRODUCT.sku, get name() { return PRODUCT.name; }, cfg,
-    handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded, accessUrl,
+    handle, overview, settings, saveSettings, refundOrder, publicOrder, grantIncluded, accessUrl, readTemplate,
     hasOrder: id => readOrders().some(o => o.id === id),
     ordersFor: ({ contactId, email, appUserId }) => readOrders().filter(o => ["paid", "refunded"].includes(o.status)
       && ((contactId && o.contactId === contactId) || (email && o.email === email) || (appUserId && o.appUserId === appUserId))),

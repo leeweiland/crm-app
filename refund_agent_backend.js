@@ -23,7 +23,7 @@ import { getContactMessages } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { AI_AGENTS_FILE, inboundMessageText, isConversationalOutbound, findUnansweredInbound } from "./ai_agents_backend.js";
 import { sendViaChannel } from "./ai_active_backend.js";
-import { purchasesForContact, refundAnyOrder } from "./challenge_backend.js";
+import { purchasesForContact, refundAnyOrder, protocolTemplateFor } from "./challenge_backend.js";
 import { registeredFunnels } from "./product_funnel.js";
 import { BOOKINGS_FILE, cancelBookingById } from "./scheduling_backend.js";
 import { getComplianceSettings } from "./integrations_backend.js";
@@ -101,7 +101,7 @@ const convoOf = c => c.test ? convo(c.contactId).filter(m => ms(m.createdAt) >= 
 const ordersFor = (c, cfg) => c.test ? [c.testOrder] : ordersOf(c.contactId, cfg);
 const pretendOrder = (o = {}, link = "https://www.pacificrimathletics.com/(their private link)") => {
   const total = Number(o.total) || 27;
-  return { id: "test", product: String(o.product || "Body Mastery Foundation Protocol"), bumps: [], total: total.toFixed(2), half: (Math.round(total * 50) / 100).toFixed(2), paidAt: new Date(Date.now() - (Number(o.daysAgo) || 0) * DAY).toISOString(), status: "paid", opens: Number(o.opens) || 0, lastOpenedAt: now(), accessUrl: link };
+  return { id: "test", sku: productList().find(p => p.name === o.product)?.sku || "jsk6", product: String(o.product || "Body Mastery Foundation Protocol"), bumps: [], total: total.toFixed(2), half: (Math.round(total * 50) / 100).toFixed(2), paidAt: new Date(Date.now() - (Number(o.daysAgo) || 0) * DAY).toISOString(), status: "paid", opens: Number(o.opens) || 0, lastOpenedAt: now(), accessUrl: link };
 };
 // Replies already given since they first asked; several sends in a row are one reply.
 function repliesSince(journey, at) {
@@ -130,7 +130,28 @@ export function waitHoursFor(cfg, replies) {
 const upcomingCalls = contactId => readJson(BOOKINGS_FILE, []).filter(b => b.contactId === contactId && b.status === "confirmed" && ms(b.startAt) > Date.now());
 const akDate = v => new Date(v).toLocaleString("en-US", { timeZone: "America/Anchorage", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-function factsFor(contact, orders, cfg, journey, openedAt) {
+// Every day, move and locked level in the protocol they bought, read from the
+// live protocol itself, so what he tells them always matches their page.
+export function whatsInside(t, order) {
+  if (!t?.steps?.length) return "";
+  const kids = Map.groupBy(t.steps, s => s.parentId || ""), under = (id, seen = new Set()) => (kids.get(id) || []).flatMap(s => ["day", "section"].includes(s.type) || seen.has(s.id) ? [] : (seen.add(s.id), [s, ...under(s.id, seen)]));
+  const nameOf = s => String(s.moveLabel && !/\.mp4$/i.test(s.moveLabel) ? s.moveLabel : s.name || s.title || "").replace(/\.mp4$/i, "").trim();
+  const moves = new Set(), finals = new Set(), locked = [], plain = n => n.replace(/^[^:]*:\s*/, "");
+  const listed = steps => steps.filter(s => s.type === "video" && nameOf(s)).map(s => { const n = nameOf(s); (/demo only|where it leads/i.test(`${n} ${s.name || ""}`) ? finals : moves).add(plain(n)); return n; });
+  const start = t.steps.filter(s => s.type === "section").flatMap(s => listed(under(s.id)));
+  const days = t.steps.filter(s => s.type === "day").sort((a, b) => a.dayNumber - b.dayNumber).map(d => {
+    const steps = under(d.id), names = listed(steps);
+    for (const l of steps.filter(s => s.type === "levels")) { locked.push(`Day ${d.dayNumber} up to the ${l.finalName}`); finals.add(l.finalName); }
+    return `Day ${d.dayNumber} ${d.title}${names.length ? `: ${names.join(", ")}` : ""}`;
+  });
+  const has = new Set((order.bumps || []).map(b => b.sku || b)), adds = Object.entries(t.bumps || {}).filter(([sku]) => has.has(sku)).map(([, b]) => `${b.title} (${(b.moves || []).map(m => m.move).join("; ")})`);
+  return [`  What's inside it: ${start.length ? `Start: ${start.join(", ")}. ` : ""}${days.join(". ")}. ${new Set([...moves, ...finals]).size} different moves on video in all: ${moves.size} to train${finals.size ? `, and the final moves they lead to (${[...finals].join(", ")})` : ""}.`,
+    t.settings?.dripEnabled === false ? "  Every day is open from the moment they buy." : "  The days open one at a time.",
+    adds.length ? `  Add-ons they bought: ${adds.join(", ")}.` : "",
+    locked.length ? `  Padlocks: ${locked.length > 2 ? "each of these days is its own aspect of the body" : "only on this day, nothing else has one"}. They open the day and see the move for it, open, with the Daily Dose. Under it is a padlock over the levels in between, which need 1 on 1 Coaching for safety. Under that is the final move, on video: ${locked.join(", ")}.` : "  There are no padlocks anywhere in this protocol."].filter(Boolean).join("\n");
+}
+const insidesOf = async orders => Object.fromEntries(await Promise.all(orders.map(async o => [o.id, await protocolTemplateFor(o.sku).then(t => whatsInside(t, o)).catch(() => "")])));
+function factsFor(contact, orders, cfg, journey, openedAt, insides = {}) {
   const lines = [`First name: ${contact.first || "(not on file, just say Yo!)"}`];
   orders.forEach((o, i) => {
     const days = Math.floor((Date.now() - ms(o.paidAt)) / DAY);
@@ -138,7 +159,8 @@ function factsFor(contact, orders, cfg, journey, openedAt) {
       + (o.status === "refunded" ? ` ALREADY REFUNDED IN FULL ${akDate(o.refundedAt)}.` : o.refundedAmount ? ` ALREADY REFUNDED 50% ($${o.refundedAmount}).` : ` 50% is $${o.half}.`)
       + ` Opened: ${o.opens ? `${o.opens} times, last ${akDate(o.lastOpenedAt)}` : "never, as far as we can see"}.`
       + (o.daysOpened?.length ? ` Days they opened: ${o.daysOpened.join(", ")}.` : "")
-      + (o.accessUrl && o.status !== "refunded" ? ` Their direct link: ${o.accessUrl}` : ""));
+      + (o.accessUrl && o.status !== "refunded" ? ` Their direct link: ${o.accessUrl}` : "")
+      + (insides[o.id] ? `\n${insides[o.id]}` : ""));
   });
   const calls = upcomingCalls(contact.id);
   lines.push(calls.length ? `Call booked: ${calls.map(b => akDate(b.startAt)).join(", ")} Alaska time.` : "No call booked.");
@@ -265,7 +287,7 @@ export async function draftCase(id) {
     const thread = recent
       .map(m => `[${akDate(m.createdAt)}, ${m.channel === "sms" ? "text" : "email"}] ${m.direction === "inbound" ? "CUSTOMER" : "US"}: ${inboundMessageText(m).slice(0, 2500)}`).join("\n\n");
     let d, error = null;
-    try { d = await askMichael(agent, factsFor(contact, orders, cfg, journey, firstAsk), thread, { us: textsOf("outbound") }, orders); }
+    try { d = await askMichael(agent, factsFor(contact, orders, cfg, journey, firstAsk, await insidesOf(orders)), thread, { us: textsOf("outbound") }, orders); }
     catch (e) { error = e.message; }
     // Re-read: a person may have closed or answered it while the AI was writing.
     const fresh = cases().find(x => x.id === id);
@@ -537,7 +559,7 @@ export async function handleRefundAgentRequest(req, res, url) {
     const replies = turns.filter(t => t.who === "us").length;
     const journey = turns.map(t => ({ direction: t.who === "them" ? "inbound" : "outbound", createdAt: now() }));
     try {
-      const d = await askMichael(agent, factsFor({ id: "test", first: String(body.first || "Sam") }, [order], cfg, journey, 0), turns.map(t => `${t.who === "them" ? "CUSTOMER" : "US"}: ${t.text}`).join("\n\n"), { us: turns.filter(t => t.who === "us").map(t => t.text) }, [order]);
+      const d = await askMichael(agent, factsFor({ id: "test", first: String(body.first || "Sam") }, [order], cfg, journey, 0, await insidesOf([order])), turns.map(t => `${t.who === "them" ? "CUSTOMER" : "US"}: ${t.text}`).join("\n\n"), { us: turns.filter(t => t.who === "us").map(t => t.text) }, [order]);
       const block = blockReason(cfg, d, d.refund ? order : null);
       return sendJson(res, 200, { ok: true, ...d, amount: d.refund === 50 ? order.half : d.refund ? order.total : null, block, waitHours: waitHoursFor(cfg, replies), needsOk: needsApproval(cfg, { draft: d }) });
     } catch (e) { return sendJson(res, 502, { error: e.message }); }
