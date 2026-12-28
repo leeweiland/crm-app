@@ -48,7 +48,7 @@
         onApprove: async (data) => {
           const { ok, j } = await capture(data.orderID);
           setBusy(false);
-          if (!ok) { o.showErr(j.retry ? 'Your card was declined. Please check the details or try another card.' : (j.error || 'The payment did not go through.')); return; }
+          if (!ok) { o.showErr(j.error || 'The payment did not go through.'); return; }
           paid(j);
         },
         onError: () => { setBusy(false); o.showErr('The card payment did not go through. Please check the details or try another card.'); },
@@ -127,13 +127,13 @@
               const id = await createOrder();
               await applepay.confirmOrder({ orderId: id, token: e.payment.token, billingContact: e.payment.billingContact });
               const { ok, j } = await capture(id);
-              if (!ok) throw new Error(j.error || 'declined');
+              if (!ok) throw Object.assign(new Error(j.error || 'declined'), { shown: j.error });
               result = j;
               session.completePayment(ApplePaySession.STATUS_SUCCESS);
               paid(result);
             } catch (err) {
               session.completePayment(ApplePaySession.STATUS_FAILURE);
-              o.showErr('Apple Pay did not go through. Please try again or pay with your card below.');
+              o.showErr(err.shown || 'Apple Pay did not go through. Please try again or pay with your card below.');
             }
           };
           session.begin();
@@ -174,11 +174,12 @@
                 const { status } = await googlepay.confirmOrder({ orderId: id, paymentMethodData: pd.paymentMethodData });
                 if (status === 'PAYER_ACTION_REQUIRED') await googlepay.initiatePayerAction({ orderId: id });
                 const { ok, j } = await capture(id);
-                if (!ok) throw new Error(j.error || 'declined');
+                if (!ok) throw Object.assign(new Error(j.error || 'declined'), { shown: j.error });
                 result = j;
                 return { transactionState: 'SUCCESS' };
               } catch (err) {
-                return { transactionState: 'ERROR', error: { intent: 'PAYMENT_AUTHORIZATION', message: 'The payment did not go through. Please try another card.', reason: 'PAYMENT_DATA_INVALID' } };
+                if (err.shown) o.showErr(err.shown);
+                return { transactionState: 'ERROR', error: { intent: 'PAYMENT_AUTHORIZATION', message: err.shown || 'The payment did not go through. Please try another card.', reason: 'PAYMENT_DATA_INVALID' } };
               }
             },
           },

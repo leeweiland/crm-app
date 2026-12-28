@@ -32,6 +32,7 @@ import { fireFlowTrigger } from "./flows_backend.js";
 import { noteProtocolOpen, noteProtocolDay, readBeaconDay, openStats } from "./page_tracking.js";
 import { logMessage } from "./message_log.js";
 import { refundHalf, halfOf } from "./partial_refund.js";
+import { declineMessage, CARD_DECLINED } from "./card_declines.js";
 import { getFinancialsSettings } from "./financials_backend.js";
 import { fireLinkRequested } from "./automations_backend.js";
 import { getPublicBaseUrl } from "./integrations_backend.js";
@@ -951,14 +952,14 @@ export function createProductFunnel(cfg) {
         let cap;
         try { cap = await paypal("POST", `/v2/checkout/orders/${encodeURIComponent(ppId)}/capture`, {}, `${cfg.sku}-capture-${order.id}`); }
         catch (e) {
-          if (e.paypal?.details?.[0]?.issue === "INSTRUMENT_DECLINED") return sendJson(res, 402, { error: "Your card was declined -- please try another card or PayPal.", retry: true });
+          if (e.paypal?.details?.[0]?.issue === "INSTRUMENT_DECLINED") return sendJson(res, 402, { error: CARD_DECLINED, retry: true });
           throw e;
         }
         const capture = cap.purchase_units?.[0]?.payments?.captures?.[0];
         const paidValue = Number(capture?.amount?.value || 0);
         if (cap.status !== "COMPLETED" || capture?.status !== "COMPLETED" || Math.abs(paidValue - order.total) > 0.005) {
-          saveOrder({ ...order, status: "capture_problem", captureStatus: capture?.status || cap.status, updatedAt: new Date().toISOString() });
-          return sendJson(res, 402, { error: "The payment didn't go through. Please try again." });
+          saveOrder({ ...order, status: "capture_problem", captureStatus: capture?.status || cap.status, declineCode: capture?.processor_response?.response_code || null, updatedAt: new Date().toISOString() });
+          return sendJson(res, 402, { error: capture?.status === "DECLINED" ? declineMessage(capture) : "The payment didn't go through. Please try again." });
         }
         const payer = cap.payer || {};
         const paid = {
