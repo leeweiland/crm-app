@@ -725,7 +725,57 @@
       // One line: icons sit centered on the box; taller: they drop to the bottom.
       ta.closest('.compose-row')?.classList.toggle('multi-line', parseFloat(h) > oneLine + 4);
       updateSmsCounter();
+      fitComposeToScreen();
     }
+    // The icons and Send stay on screen however long the message is (Lee,
+    // 2026-12-27): the box never gets taller than the room actually visible
+    // above the keyboard, so only the text inside it scrolls. Where the
+    // keyboard covers the page instead of shrinking it (iPhone browsers), the
+    // panel is padded up by the covered part.
+    function fitComposeToScreen() {
+      const ta = cq('#composeBody'), bar = cq('#composeBar');
+      if (!ta || !bar || !container.contains(bar) || !container.offsetHeight) return;
+      const vv = window.visualViewport, box = container.getBoundingClientRect();
+      const visTop = vv ? vv.offsetTop : 0, visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      const typing = isPhone() && ['composeBody', 'composeSubject'].includes(document.activeElement?.id) && bar.contains(document.activeElement);
+      // Pinch-zoomed pages also have a small visual viewport: not a keyboard.
+      const covered = typing && (!vv || vv.scale < 1.05) ? Math.round(box.bottom - visBottom) : 0;
+      const pad = covered > 60 ? covered + 'px' : '';
+      if (container.style.paddingBottom !== pad) container.style.paddingBottom = pad;
+      let used = bar.offsetHeight - ta.offsetHeight;
+      for (const el of container.children) {
+        if (el === bar || el.id === 'chatThread') continue;
+        const pos = getComputedStyle(el).position;
+        if (pos !== 'absolute' && pos !== 'fixed') used += el.offsetHeight;
+      }
+      const room = Math.min(box.bottom, pad ? visBottom : box.bottom) - Math.max(box.top, typing ? visTop : box.top);
+      const fit = Math.max(60, Math.floor(room - used - 30)) + 'px'; // 30: a sliver of the thread
+      if (container.style.getPropertyValue('--compose-fit-h') === fit) return;
+      const before = ta.offsetHeight;
+      container.style.setProperty('--compose-fit-h', fit);
+      if (ta.offsetHeight < before && document.activeElement === ta) showComposeCaret(ta);
+    }
+    // The box just got shorter: keep the line being typed in view.
+    function showComposeCaret(ta) {
+      const m = document.getElementById('composeBodyMeasure');
+      if (!m) return;
+      const full = m.value;
+      m.value = ta.value.slice(0, ta.selectionEnd);
+      const y = m.scrollHeight;
+      m.value = full;
+      const line = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+      if (y > ta.scrollTop + ta.clientHeight) ta.scrollTop = y - ta.clientHeight;
+      else if (y - line * 2 < ta.scrollTop) ta.scrollTop = Math.max(0, y - line * 2);
+    }
+    let fitRaf = 0, fitLate = 0;
+    const refitCompose = () => {
+      cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitComposeToScreen);
+      clearTimeout(fitLate); fitLate = setTimeout(fitComposeToScreen, 320); // after the header's slide
+    };
+    container.addEventListener('focusin', refitCompose);
+    container.addEventListener('focusout', refitCompose);
+    window.addEventListener('resize', refitCompose);
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', refitCompose); window.visualViewport.addEventListener('scroll', refitCompose); }
     // SMS tab character counter (toolbar, right of Summary). Plain GSM text
     // is 160 chars in one segment / 153 per segment when split; one bullet,
     // emoji or curly quote switches the whole text to UCS-2 (70 / 67).

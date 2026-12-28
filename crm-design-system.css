@@ -1264,7 +1264,7 @@ html.call-shell-on .toast { z-index: 2100; }
    fitComposeBody), scrolls inside past --compose-max-h, which the drag
    handle above the compose bar sets (120-360px, saved per device). */
 .compose-row { flex: 0 0 auto; align-items: flex-end; }
-.compose-row textarea#composeBody { resize: none; min-height: 0; height: 38px; max-height: var(--compose-max-h, 120px); overflow-y: auto; line-height: 1.35; padding: 8px 12px; }
+.compose-row textarea#composeBody { resize: none; min-height: 0; height: 38px; max-height: min(var(--compose-max-h, 120px), var(--compose-fit-h, 360px)); overflow-y: auto; line-height: 1.35; padding: 8px 12px; }
 
 /* No quoted-email preview box under the reply box, on any screen size (Lee:
    "should not be there"). The reply still goes out threaded with their
