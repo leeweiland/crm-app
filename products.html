@@ -254,7 +254,7 @@ function purchaseHtml(p) {
     <div class="k">Price</div><div>$${p.price} <span class="muted" style="text-decoration:line-through">$${p.anchor}</span></div>
     <div class="k">Add-ons</div><div>${p.bumps.map(b => `${esc(b.name)} $${b.price}`).join('<br>')}</div>
     ${p.pages.map(pg => `<div class="k">${esc(pg.label)}</div><div>${pg.url.includes('<') ? `<span class="muted">${esc(pg.url)}</span>` : `<a href="${esc(pg.url)}"${T}>${esc(pg.url.replace(/^https?:\/\//, ''))}</a>`}</div>`).join('')}
-    <div class="k">Student App login page</div><div><a href="${esc(p.app.loginUrl)}"${T}>${esc(p.app.loginUrl.replace(/^https?:\/\//, ''))}</a></div>
+    <div class="k">App login link (opens the access page)</div><div><a href="${esc(p.app.loginUrl)}"${T}>${esc(p.app.loginUrl.replace(/^https?:\/\//, ''))}</a></div>
   </div>`;
   return timeline + retries + details;
 }

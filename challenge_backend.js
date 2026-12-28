@@ -75,7 +75,8 @@ const EXISTING_ACCOUNT_NOTE = "Use the password you already use for the PRA app.
 const PENDING_ACCOUNT_NOTE = "Your app login is still being set up. Reply to this email and we'll get you in.";
 
 function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
-export function appLoginUrl() { return `${appBase()}/chat-app/login.html?next=/chat-app/training-protocol.html`; }
+// The "app login" link is the buyer's own access page on Framer (Lee, 2026-12-27), not the app's login screen.
+export function appLoginUrl(order) { return order?.access ? hcAccessUrl(order) : `https://www.pacificrimathletics.com${BASE}-access`; }
 
 // ── No-login members page (2026-11-16, Lee: "both") ───────────────────
 // Every buyer gets BOTH: a private no-login page at
@@ -225,7 +226,7 @@ function buildMemberProtocol(order, t, filesOnly = false) {
   return {
     first: order.first || "", name: t.name || "Powerbatics Handstand Protocol", goal: t.goal || "", suggestedDay,
     lockedText: s.lockedText || "Unlocks in {time}", ctaUrl: s.ctaUrl || "", start, days, bumps,
-    app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email },
+    app: { loginUrl: appLoginUrl(order), username: order.appEmail || order.email },
   };
 }
 
@@ -523,7 +524,7 @@ async function setupAppAccount(orderId) {
     const ours = r.created || r.passwordSet;
     order = readOrders().find(o => o.id === orderId) || order;
     Object.assign(order, {
-      appEmail: order.email, appUserId: r.userId, appAccountCreated: r.created, appLoginUrl: appLoginUrl(),
+      appEmail: order.email, appUserId: r.userId, appAccountCreated: r.created, appLoginUrl: appLoginUrl(order),
       ...(ours ? { appPassword: password, appPasswordNote: "" } : { appPasswordNote: EXISTING_ACCOUNT_NOTE, appResetUrl: `${appBase()}/chat-app/login.html` }),
       appBridge: { status: "ok", attempts, created: r.created, passwordSet: r.passwordSet, at: new Date().toISOString() },
     });
@@ -539,7 +540,7 @@ async function setupAppAccount(orderId) {
     saveOrder(order);
     console.error(`[challenge] app bridge ${failed ? "GAVE UP" : "failed"} for order ${order.id} (try ${attempts}): ${order.appBridge.lastError}`);
     if (!order.protocolEnrolledAt && attempts >= hcSettings().enrollAnywayAfter) {
-      setContactAppLogin(order.contactId, { appEmail: order.email, appLoginUrl: appLoginUrl(), appPasswordNote: PENDING_ACCOUNT_NOTE });
+      setContactAppLogin(order.contactId, { appEmail: order.email, appLoginUrl: appLoginUrl(order), appPasswordNote: PENDING_ACCOUNT_NOTE });
       return enrollInProtocol(order);
     }
     return order;
@@ -680,7 +681,7 @@ export async function handleChallengeRequest(req, res, url) {
         const data = await r.json();
         const day = 1 + Math.floor((Date.now() - (Date.parse(order.paidAt) || Date.now())) / 86400000);
         noteProtocolOpen(order, saveOrder, Math.max(1, Math.min(data.program?.totalDays || 21, day)));
-        return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `${hcPublicBase()}${BASE}/media/${order.access}/`, app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email } });
+        return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `${hcPublicBase()}${BASE}/media/${order.access}/`, app: { loginUrl: appLoginUrl(order), username: order.appEmail || order.email } });
       } catch (e) {
         console.error("[challenge] program-view fetch failed:", e.message);
         return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
@@ -707,7 +708,7 @@ export async function handleChallengeRequest(req, res, url) {
     if (req.method === "GET" && appLogin) {
       const order = readOrders().find(o => o.access === appLogin[1] && o.status === "paid");
       if (!order) return sendJson(res, 404, { error: "Not found" });
-      return sendJson(res, 200, { url: order.appLoginUrl || appLoginUrl() });
+      return sendJson(res, 200, { url: appLoginUrl(order) });
     }
 
     // Admin-only free test purchase: same post-capture path, no PayPal.
@@ -827,7 +828,7 @@ export async function handleChallengeRequest(req, res, url) {
           accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
           // Shown once to the admin who ran the test (it's their own test login).
           password: o.appPassword || null, passwordNote: o.appPasswordNote || null,
-          appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null,
+          appLoginUrl: appLoginUrl(o), enrolledVia: o.protocolVia || null,
         });
       }
     }

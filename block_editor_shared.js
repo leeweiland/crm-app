@@ -188,6 +188,13 @@ export const DEFAULT_JS_CHECKOUT_URL = "https://www.pacificrimathletics.com/onli
 const ssRenamed = u => u.replace(/^https:\/\/www\.pacificrimathletics\.com\/super-session-/, "https://www.pacificrimathletics.com/gym-master-session-").replace(/^https:\/\/www\.pacificrimathletics\.com\/(online-)?jump-start-/, "https://www.pacificrimathletics.com/online-foundation-");
 function framerAccess(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/access\/([a-f0-9]{32})/, "https://www.pacificrimathletics.com/$1-access?lt=$2").replace(/-access\?t=([a-f0-9]{32})/, "-access?lt=$1")); } // ?lt= = low-ticket token; t is TikTok (2026-12-22)
 function framerCheckout(u) { return ssRenamed(String(u || "").replace(/^https:\/\/crm-app-production-eb8f\.up\.railway\.app\/(handstand-challenge|strength-protocol|handstand-anchorage|super-session|online-foundation|online-jump-start|jump-start)\/checkout/, "https://www.pacificrimathletics.com/$1-checkout")); }
+// %APP_LOGIN_URL%: a low-ticket buyer gets their access page (Lee, 2026-12-27). Contacts
+// saved before that still hold the app's login screen, so their access link is used instead.
+function appLoginFor(cf) {
+  const saved = String(cf.appLoginUrl || "");
+  if (saved && !/\/chat-app\/login\.html/.test(saved)) return framerAccess(saved);
+  return framerAccess(cf.hcAccessUrl || cf.jsAccessUrl || cf.ssAccessUrl) || saved || DEFAULT_APP_LOGIN_URL;
+}
 export const APP_PASSWORD_MASK = "••••••••";
 export const APP_PASSWORD_FALLBACK = "Use the password you already use for the PRA app (or tap \"Forgot password?\" on the login page)";
 function escTok(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -217,7 +224,7 @@ export function applyMergeTags(html, contact) {
     .replace(/%EMAIL%/gi, contact?.email || "")
     .replace(/%PHONE%/gi, contact?.phone || "")
     .replace(/%APP_EMAIL%/gi, escTok(cf.appEmail || contact?.email || ""))
-    .replace(/%APP_LOGIN_URL%/gi, cf.appLoginUrl || DEFAULT_APP_LOGIN_URL)
+    .replace(/%APP_LOGIN_URL%/gi, () => escTok(appLoginFor(cf)))
     .replace(/%HC_ACCESS_URL%/gi, escTok(framerAccess(cf.hcAccessUrl || DEFAULT_HC_ACCESS_URL)))
     // Unfinished Handstand Protocol checkout: pre-filled checkout link.
     .replace(/%HC_CHECKOUT_URL%/gi, escTok(framerCheckout(cf.hcCheckoutUrl || DEFAULT_HC_CHECKOUT_URL)))

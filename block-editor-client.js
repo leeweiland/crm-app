@@ -1424,7 +1424,7 @@ window.BlockEditor = (function () {
       { value: '%EMAIL%', label: 'Email' }, { value: '%UNSUBSCRIBE%', label: 'Unsubscribe link' },
       { value: '%APPLIEDAGO%', label: 'Applied (time ago)' }, { value: '%APPLIEDFOR%', label: 'Applied (how long, no "ago")' },
       { value: '%APP_EMAIL%', label: 'PRA app username' }, { value: '%APP_PASSWORD%', label: 'PRA app password (masked in the CRM)' },
-      { value: '%APP_LOGIN_URL%', label: 'PRA app login link' },
+      { value: '%APP_LOGIN_URL%', label: 'PRA app login link (buyers: their access page)' },
       { value: '%HC_ACCESS_URL%', label: 'Handstand Protocol link (no login)' },
       { value: '%SS_ACCESS_URL%', label: 'Master Session: Home Self-Test page link (no login)' },
       { value: '%SS_CHECKOUT_URL%', label: 'Master Session checkout link (unfinished checkout)' },

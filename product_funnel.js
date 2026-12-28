@@ -172,8 +172,9 @@ export function createProductFunnel(cfg) {
   const REFUND_SWEEP_STATE = `${cfg.filePrefix}_refund_sweep.json`;
   const TEMPLATE_FILE = `${cfg.filePrefix}_protocol_template.json`;
   const TAG = `[${cfg.sku}]`;
-  const appLoginUrl = () => `${appBase()}/chat-app/login.html?next=${encodeURIComponent(`/chat-app/training-protocol.html${cfg.appTemplateId ? `?program=${cfg.appTemplateId}` : ""}`)}`;
   const accessUrl = order => `https://www.pacificrimathletics.com${BASE}-access?lt=${order.access}`; // members page on Framer (2026-12-15)
+  // The "app login" link is the buyer's own access page on Framer (Lee, 2026-12-27), not the app's login screen.
+  const appLoginUrl = order => order?.access ? accessUrl(order) : `https://www.pacificrimathletics.com${BASE}-access`;
 
   function settings() {
     const st = readJson(SETTINGS_FILE, {});
@@ -327,7 +328,7 @@ export function createProductFunnel(cfg) {
       const ours = r.created || r.passwordSet;
       order = readOrders().find(o => o.id === orderId) || order;
       Object.assign(order, {
-        appEmail: order.email, appUserId: r.userId, appAccountCreated: r.created, appLoginUrl: appLoginUrl(),
+        appEmail: order.email, appUserId: r.userId, appAccountCreated: r.created, appLoginUrl: appLoginUrl(order),
         ...(ours ? { appPassword: password, appPasswordNote: "" } : { appPasswordNote: EXISTING_ACCOUNT_NOTE }),
         appBridge: { status: "ok", attempts, created: r.created, passwordSet: r.passwordSet, at: new Date().toISOString() },
       });
@@ -343,7 +344,7 @@ export function createProductFunnel(cfg) {
       saveOrder(order);
       console.error(`${TAG} app bridge ${failed ? "GAVE UP" : "failed"} for order ${order.id} (try ${attempts}): ${order.appBridge.lastError}`);
       if (!order.protocolEnrolledAt && attempts >= settings().enrollAnywayAfter) {
-        setContactFields(order.contactId, { appEmail: order.email, appLoginUrl: appLoginUrl(), appPasswordNote: PENDING_ACCOUNT_NOTE }, true);
+        setContactFields(order.contactId, { appEmail: order.email, appLoginUrl: appLoginUrl(order), appPasswordNote: PENDING_ACCOUNT_NOTE }, true);
         return enrollInProtocol(order);
       }
       return order;
@@ -489,7 +490,7 @@ export function createProductFunnel(cfg) {
     return {
       first: order.first || "", name: t.name || PRODUCT.name, goal: t.goal || "", dayLabel: s.dayLabel || "Day",
       lockedText: s.lockedText || "Unlocks in {time}", ctaUrl: s.ctaUrl || cfg.bookUrl, start, days, bumps,
-      app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email },
+      app: { loginUrl: appLoginUrl(order), username: order.appEmail || order.email },
     };
   }
 
@@ -828,7 +829,7 @@ export function createProductFunnel(cfg) {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const data = await r.json();
           noteProtocolOpen(order, saveOrder, null);
-          return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `https://crm-app-production-eb8f.up.railway.app${BASE}/media/${order.access}/`, app: { loginUrl: order.appLoginUrl || appLoginUrl(), username: order.appEmail || order.email } });
+          return sendJson(res, 200, { ...data, first: order.first || "", mediaBase: `https://crm-app-production-eb8f.up.railway.app${BASE}/media/${order.access}/`, app: { loginUrl: appLoginUrl(order), username: order.appEmail || order.email } });
         } catch (e) {
           console.error(TAG, "program-view fetch failed:", e.message);
           return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
@@ -882,7 +883,7 @@ export function createProductFunnel(cfg) {
             appEmail: o.appEmail || o.email, bridge: o.appBridge?.status || "pending", bridgeError: o.appBridge?.lastError || null,
             accountCreated: !!o.appAccountCreated, passwordSet: !!o.appBridge?.passwordSet,
             password: o.appPassword || null, passwordNote: o.appPasswordNote || null, accessUrl: accessUrl(o), welcomeUrl: framerWelcome(o.access),
-            appLoginUrl: o.appLoginUrl || appLoginUrl(), enrolledVia: o.protocolVia || null,
+            appLoginUrl: appLoginUrl(o), enrolledVia: o.protocolVia || null,
           });
         }
       }
