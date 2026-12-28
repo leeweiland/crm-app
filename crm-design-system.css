@@ -1580,17 +1580,17 @@ html.emb-open, html.emb-open body { overflow: hidden; }
   .emb-top { width: 100%; padding: 10px 12px; }
   .emb-card { width: calc(100% - 12px); margin-bottom: 6px; border-radius: 12px; }
   /* Slim From / To / Subject rows, and every tool fits without scrolling (Lee, 2026-12-27). */
-  .emb-row { min-height: 34px; padding: 2px 14px; gap: 8px; font-size: .85rem; }
+  .emb-row { min-height: 34px; padding: 2px 20px; gap: 8px; font-size: .85rem; }
   .emb-lbl { width: 38px; }
   .emb-from-select.pra-select { min-height: 0; height: 28px; padding-top: 0; padding-bottom: 0; }
   .emb-chip { padding: 2px 10px; }
   .emb-subject { min-width: 0; font-size: 1rem; padding: 5px 0; }
-  .emb-tools { gap: 0; padding: 3px 6px; overflow-x: visible; }
+  .emb-tools { gap: 0; padding: 3px 12px; overflow-x: visible; }
   .emb-tool { flex: 1 1 0; min-width: 0; height: 34px; padding: 0; font: 400 1rem Arial, Helvetica, sans-serif; }
   .emb-tool[data-emb="button"] { flex: 1.5 1 0; }
   .emb-btn-ic { font-size: .66rem; padding: 3px 7px; border-radius: 6px; }
   .emb-sep { height: 16px; margin: 0 2px; }
-  .emb-body { padding: 12px 14px; }
+  .emb-body { padding: 14px 20px; }
 }
 
 /* CRM Zoom vs Zoom chooser (conversation-panel.js openZoomChoice, Lee 2026-12-06):

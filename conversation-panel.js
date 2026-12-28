@@ -104,6 +104,23 @@
     try { localStorage.setItem('chatComposeChannel:' + contactId, channel); } catch {}
   }
 
+  // Unsent drafts, per contact, kept on this device so they survive leaving
+  // the conversation or restarting the app (Lee, 2026-12-27). Reads and writes
+  // like a plain object; an empty value removes the draft. Memory is the
+  // fallback when localStorage is blocked or full.
+  function draftStore(kind) {
+    const mem = {}, k = (id) => 'crmDraft:' + kind + ':' + id;
+    return new Proxy(mem, {
+      get(_, id) { if (id in mem) return mem[id]; try { return localStorage.getItem(k(id)) ?? undefined; } catch { return undefined; } },
+      set(_, id, v) {
+        delete mem[id];
+        try { if (v) localStorage.setItem(k(id), v); else localStorage.removeItem(k(id)); } catch { mem[id] = v; }
+        return true;
+      },
+      deleteProperty(_, id) { delete mem[id]; try { localStorage.removeItem(k(id)); } catch {} return true; },
+    });
+  }
+
   // "Coach Lee <lee@pacificrimathletics.com>" -> "lee@pacificrimathletics.com"
   // -- item.from is a raw header string for Gmail-captured sends but a plain
   // address for SES sends, same two shapes server-side extractEmailAddress
@@ -770,7 +787,10 @@
       // typing. Keying by contact (not just one bare string) means switching
       // to a different conversation and back doesn't leak one contact's
       // half-written reply into another's compose box.
-      composeDraftByContact: {},
+      composeDraftByContact: draftStore('body'),
+      composeSubjectByContact: draftStore('subject'),
+      composeModeByContact: draftStore('mode'), // 'sms' | 'email' | 'reply' the draft was typed in
+      emailBuilderDraftByContact: draftStore('builder'), // JSON { subject, html }
       // A GIF picked from the compose bar's own picker -- staged here (not
       // sent immediately) exactly like a typed draft, so it goes out
       // together with whatever's in the textarea on the next real Send
@@ -1429,7 +1449,7 @@
       // resetting back to empty is already the confirmation, and the
       // scheduled send now shows up in the Tasks panel too if anyone wants
       // to double check it went through.
-      delete state.composeDraftByContact[contactId];
+      clearDraft(contactId);
       delete state.composePendingMediaByContact[contactId];
       _toggleComposeSchedulePanel(false);
       // Same reset sendComposeMessage does after a live send -- the compose
@@ -1930,8 +1950,8 @@
     // Full-screen Gmail-style compose for staff: back arrow + badge + name on
     // top, then a bordered card with From / To / Subject, a formatting bar,
     // a rich body and the reply box's keyboard tabs (Videos / Emoji / GIF /
-    // Saved / Attach) docked at the bottom. Nothing is kept as a draft --
-    // closing it throws the email away.
+    // Saved / Attach) docked at the bottom. The email is kept as a draft per
+    // contact until it's sent (emailBuilderDraftByContact).
     let embEl = null, embRange = null, embContactId = null, embMkTab = null;
     const embAttr = (s) => escapeHtml(s).replace(/"/g, '&quot;');
     function embKey(e) {
@@ -1942,14 +1962,8 @@
       closeEmailBuilder(false);
     }
     function embSelChange() { if (embEl) embSaveRange(); }
-    function embHasContent() {
-      if (!embEl) return false;
-      const b = embEl.querySelector('#embBody');
-      return !!(b.innerText.trim() || b.querySelector('img') || embEl.querySelector('#embSubject').value.trim());
-    }
-    function closeEmailBuilder(force) {
+    function closeEmailBuilder() {
       if (!embEl) return;
-      if (!force && embHasContent() && !confirm('Discard this email?')) return;
       embEl.remove(); embEl = null; embRange = null; embContactId = null; embMkTab = null;
       document.removeEventListener('keydown', embKey, true);
       document.removeEventListener('selectionchange', embSelChange);
@@ -2075,6 +2089,16 @@
       document.addEventListener('selectionchange', embSelChange);
       const body = embEl.querySelector('#embBody'), subj = embEl.querySelector('#embSubject');
       if (replyTo?.subject) subj.value = replyTo.subject;
+      let draft = null;
+      try { draft = JSON.parse(state.emailBuilderDraftByContact[contactId] || 'null'); } catch {}
+      if (draft) { subj.value = draft.subject || subj.value; body.innerHTML = draft.html || ''; }
+      const saveDraft = () => {
+        const has = body.innerText.trim() || body.querySelector('img') || (subj.value.trim() && subj.value !== replyTo?.subject);
+        state.emailBuilderDraftByContact[contactId] = has ? JSON.stringify({ subject: subj.value, html: body.innerHTML }) : '';
+      };
+      // Observed, not just 'input': pictures, GIFs and links go in through code.
+      new MutationObserver(saveDraft).observe(body, { childList: true, characterData: true, attributes: true, subtree: true });
+      subj.addEventListener('input', saveDraft);
       embEl.querySelector('#embBack').onclick = () => closeEmailBuilder(false);
       // Name opens the contact popup (it sits above this screen).
       embEl.querySelector('#embName').onclick = () => config.onOpenContactOverlay?.(contactId);
@@ -2327,6 +2351,7 @@
         return;
       }
       closeEmailBuilder(true);
+      delete state.emailBuilderDraftByContact[contactId];
       config.onMessageSent?.(contactId, { channel: 'email', body: text, subject });
       if (state.contactId === contactId) { state.composeReplyTo = null; loadThread(); }
     }
@@ -2379,6 +2404,16 @@
       fitComposeBody();
     }
     function contactIdForDraft() { return state.contactId || null; }
+    function saveDraftMode() {
+      const id = state.contactId;
+      if (id) state.composeModeByContact[id] = state.composeChannel === 'sms' ? 'sms' : state.composeReplyTo ? 'reply' : 'email';
+    }
+    function hasDraft(id) { return !!((state.composeDraftByContact[id] || '').trim() || (state.composeSubjectByContact[id] || '').trim()); }
+    function clearDraft(id) {
+      delete state.composeDraftByContact[id];
+      delete state.composeSubjectByContact[id];
+      delete state.composeModeByContact[id];
+    }
     function placePanelAt(panel, x, y) {
       panel.style.visibility = 'hidden';
       panel.style.left = '0px'; panel.style.top = '0px';
@@ -2468,6 +2503,9 @@
         render();
         if (channel === 'email' && d.subject) cq('#composeSubject').value = d.subject;
         cq('#composeBody').value = d.body || '';
+        state.composeDraftByContact[contactId] = d.body || '';
+        if (channel === 'email' && d.subject) state.composeSubjectByContact[contactId] = d.subject;
+        saveDraftMode();
         fitComposeBody(); // AI Assist draft can be several lines
         if (d.buyingSignal) showToast('🔥 Buying signal detected — consider taking over');
       } catch {
@@ -2595,7 +2633,7 @@
       // the thread below is already the confirmation; the toast (fixed
       // bottom-right) just sat as a redundant dark box on top of the Send
       // button itself, right where the compose bar already lives.
-      delete state.composeDraftByContact[contactId];
+      clearDraft(contactId);
       delete state.composePendingMediaByContact[contactId];
       // Resets to the exact same state this panel opens with for a fresh
       // conversation -- not just clearing composeReplyTo (which alone left
@@ -2931,11 +2969,13 @@
         state.composeChannel = 'email';
         storeChannel(state.contactId, 'email');
         state.composeView = 'compose';
+        delete state.composeSubjectByContact[state.contactId]; // the reply's own subject takes over
+        if (hasDraft(state.contactId)) saveDraftMode();
         render();
         const subjEl = cq('#composeSubject');
         const bodyEl = cq('#composeBody');
         if (subjEl) subjEl.value = state.composeReplyTo.subject;
-        if (bodyEl) { bodyEl.value = ''; bodyEl.focus(); fitComposeBody(); }
+        if (bodyEl) { bodyEl.focus(); fitComposeBody(); }
       });
       threadEl.scrollTop = threadEl.scrollHeight;
       // Pictures open full screen (pinch zoom); videos load when scrolled to
@@ -3093,13 +3133,18 @@
           const sel = old && [old.selectionStart, old.selectionEnd];
           state.composeReplyTo = null; // manually switching tabs exits reply mode
           if (btn.dataset.ch === 'summary') state.composeView = 'summary';
-          else { state.composeChannel = btn.dataset.ch; storeChannel(state.contactId, btn.dataset.ch); state.composeView = 'compose'; }
+          else { state.composeChannel = btn.dataset.ch; storeChannel(state.contactId, btn.dataset.ch); state.composeView = 'compose'; if (hasDraft(state.contactId)) saveDraftMode(); }
           render();
           const body = sel && cq('#composeBody');
           if (body) { body.focus({ preventScroll: true }); try { body.setSelectionRange(sel[0], sel[1]); } catch {} }
           };
         });
         container.querySelectorAll('.ai-gen-btn').forEach(btn => btn.onclick = () => generateAiContent(btn.dataset.aiCh, btn));
+      }
+      const subjDraftEl = cq('#composeSubject');
+      if (subjDraftEl && contactId) {
+        subjDraftEl.value = state.composeSubjectByContact[contactId] || '';
+        subjDraftEl.addEventListener('input', () => { state.composeSubjectByContact[contactId] = subjDraftEl.value; saveDraftMode(); });
       }
       if (state.composeChannel === 'email' && state.composeReplyTo) {
         const quoteFrame = cq('#composeQuoteFrame');
@@ -3114,7 +3159,7 @@
         // Every keystroke saves into state (not just the DOM), keyed to
         // THIS contact -- see composeDraftByContact's own comment for why.
         const bodyEl = cq('#composeBody');
-        if (bodyEl && contactId) bodyEl.addEventListener('input', () => { state.composeDraftByContact[contactId] = bodyEl.value; });
+        if (bodyEl && contactId) bodyEl.addEventListener('input', () => { state.composeDraftByContact[contactId] = bodyEl.value; saveDraftMode(); });
         const embBtn = cq('#composeEmailBuilderBtn');
         if (embBtn) embBtn.onclick = (e) => { e.stopPropagation(); openEmailBuilder(); };
         const sendBtn = cq('#composeSendBtn'); if (sendBtn) sendBtn.onclick = () => (vnActive() ? sendVoiceNote() : sendComposeMessage());
@@ -3527,7 +3572,19 @@
       state.lastAutoInboundKey = key;
       // Opened from an explicit Email / SMS click (logs.html): keep that channel.
       if (firstLoad && state.lockChannelOnce) { state.lockChannelOnce = false; return; }
-      if (!firstLoad && (state.composeDraftByContact[contactId] || '').trim()) return;
+      if (hasDraft(contactId)) {
+        // Reopened with an unsent draft: back to the tab it was typed in.
+        const mode = firstLoad && state.composeModeByContact[contactId];
+        if (mode) {
+          const lastEmail = mode === 'reply' && state.threadItems
+            .filter(i => i.direction === 'inbound' && i.itemType === 'email')
+            .sort((a, b) => new Date(b.at) - new Date(a.at))[0];
+          state.composeChannel = mode === 'sms' ? 'sms' : 'email';
+          state.composeReplyTo = lastEmail ? replyToFor(lastEmail) : null;
+          state.composeView = 'compose';
+        }
+        return;
+      }
       if (latest.itemType === 'sms') { state.composeChannel = 'sms'; state.composeReplyTo = null; }
       else { state.composeChannel = 'email'; state.composeReplyTo = replyToFor(latest); }
       state.composeView = 'compose';
