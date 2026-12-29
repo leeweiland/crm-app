@@ -16,7 +16,9 @@ import { isUnsubscribeReply } from "./unsub_reply.js";
 // that opts out wherever it appears, capitals matched exactly, as a whole
 // word -- "STOP" catches "STOP. PLEASE, NO MORE TEXTS" but not "don't stop".
 export function isStopKeyword(text, keywords, containsKeywords = []) {
-  const raw = String(text || "");
+  // A reaction (Liked / thumbs-up to "...") quotes our own text back, "type STOP
+  // to opt out" included: only what's outside the quote is theirs.
+  const raw = String(text || "").replace(/^([^\p{L}\p{N}]*to|[^\p{L}\p{N}]*(liked|loved|disliked|laughed at|emphasized|questioned|reacted\b.{0,20}\bto))\s*["\u201c][\s\S]*$/iu, "");
   if (containsKeywords.some(k => { const w = String(k).trim(); return w && new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(raw); })) return true;
   const cleaned = String(text || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
   if (!cleaned) return false;
