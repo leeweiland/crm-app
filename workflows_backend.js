@@ -599,6 +599,13 @@ export async function handleWorkflowsRequest(req, res, url) {
     if (req.method === "PATCH") {
       if (!workflow) return sendJson(res, 404, { error: "Not found" });
       const body = await readJsonBody(req);
+      // Only the steps this tab changed (see automations_backend.js); stepOrder
+      // comes along when steps were added, deleted or moved.
+      if (body.stepChanges && typeof body.stepChanges === "object") {
+        const cur = new Map((workflow.steps || []).map(s => [s.id, s]));
+        const order = Array.isArray(body.stepOrder) ? body.stepOrder : [...cur.keys()];
+        body.steps = order.map(id => body.stepChanges[id] || cur.get(id)).filter(Boolean);
+      }
       // "trigger" (singular) no longer written -- kept accepted here only so
       // an old cached client mid-edit during this deploy doesn't lose data;
       // remove once confirmed nothing sends it anymore.

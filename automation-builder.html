@@ -824,13 +824,27 @@ function saveDebounced() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveAutomation, 400);
 }
+// What the server has, as far as this tab knows. Only what differs from it is
+// sent, so an old tab can't undo edits made elsewhere (Lee, 2026-12-28).
+let savedCopy = null;
+const copyForSave = () => ({ name: automation.name, triggers: JSON.stringify(automation.triggers), startStepId: automation.startStepId,
+  steps: Object.fromEntries(Object.entries(automation.steps || {}).map(([id, s]) => [id, JSON.stringify(s)])) });
 async function saveAutomation(opts) {
   const removedStepIds = pendingRemovedStepIds.slice();
+  const now = copyForSave(), was = savedCopy || { steps: {} }, body = {};
+  if (now.name !== was.name) body.name = automation.name;
+  if (now.triggers !== was.triggers) body.triggers = automation.triggers;
+  if (now.startStepId !== was.startStepId) body.startStepId = automation.startStepId;
+  const changed = Object.keys(now.steps).filter(id => now.steps[id] !== was.steps[id]);
+  const droppedStepIds = Object.keys(was.steps).filter(id => !(id in now.steps));
+  if (changed.length || droppedStepIds.length) Object.assign(body, { stepChanges: Object.fromEntries(changed.map(id => [id, automation.steps[id]])), droppedStepIds, removedStepIds });
+  if (!Object.keys(body).length) return;
   const r = await fetch('/api/automations/' + automation.id, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: automation.name, triggers: automation.triggers, steps: automation.steps, startStepId: automation.startStepId, removedStepIds }),
+    body: JSON.stringify(body),
     ...(opts?.keepalive ? { keepalive: true } : {}),
   });
+  if (r.ok) savedCopy = now;
   if (r.ok) pendingRemovedStepIds = pendingRemovedStepIds.filter(id => !removedStepIds.includes(id));
   if (r.ok && !opts?.keepalive) document.getElementById('savedMsg').textContent = 'Saved at ' + new Date().toLocaleTimeString();
 }
@@ -1762,6 +1776,7 @@ function renderEmailsView() {
   if (!r.ok) { document.getElementById('autoName').value = 'Automation not found'; return; }
   const d = await r.json();
   automation = d.automation;
+  savedCopy = copyForSave();
   stepCounts = d.stepCounts;
   window.ReplyPauseBar?.mount(document.getElementById('replyPauseBar'), { kind: 'automation', value: automation.replyPause, save: async (v) => {
     const pr = await fetch('/api/automations/' + automation.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replyPause: v }) });

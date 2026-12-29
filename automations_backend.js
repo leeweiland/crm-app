@@ -719,6 +719,12 @@ export async function handleAutomationsRequest(req, res, url) {
     if (req.method === "PATCH") {
       if (!automation) return sendJson(res, 404, { error: "Not found" });
       const body = await readJsonBody(req);
+      // The builder sends only the steps it changed, so a tab left open never
+      // puts back an old copy of the others (Lee, 2026-12-28).
+      if (body.stepChanges && typeof body.stepChanges === "object") {
+        body.steps = { ...(automation.steps || {}), ...body.stepChanges };
+        for (const id of Array.isArray(body.droppedStepIds) ? body.droppedStepIds : []) delete body.steps[id];
+      }
       // Snapshot the pre-change state before overwriting it -- throttled
       // (see versions_shared.js) so this doesn't create a new version on
       // every debounced autosave, just roughly once per editing session.

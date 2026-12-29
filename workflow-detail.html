@@ -810,11 +810,25 @@ document.querySelectorAll('#typePickerModal [data-type]').forEach(btn => btn.onc
 });
 
 function saveDebounced() { clearTimeout(saveTimer); saveTimer = setTimeout(saveWorkflow, 400); }
+// Only what this tab changed is sent, so an old tab can't undo edits made
+// elsewhere (Lee, 2026-12-28; same as automation-builder.html).
+let savedCopy = null;
+const copyForSave = () => ({ name: workflow.name, triggers: JSON.stringify(workflow.triggers), recipientSettings: JSON.stringify(workflow.recipientSettings),
+  order: (workflow.steps || []).map(s => s.id), steps: Object.fromEntries((workflow.steps || []).map(s => [s.id, JSON.stringify(s)])) });
 async function saveWorkflow() {
+  const now = copyForSave(), was = savedCopy || { steps: {}, order: [] }, body = {};
+  if (now.name !== was.name) body.name = workflow.name;
+  if (now.triggers !== was.triggers) body.triggers = workflow.triggers;
+  if (now.recipientSettings !== was.recipientSettings) body.recipientSettings = workflow.recipientSettings;
+  const changed = workflow.steps.filter(s => now.steps[s.id] !== was.steps[s.id]), moved = now.order.join() !== was.order.join();
+  if (changed.length || moved) body.stepChanges = Object.fromEntries(changed.map(s => [s.id, s]));
+  if (moved) body.stepOrder = now.order;
+  if (!Object.keys(body).length) return;
   const r = await fetch('/api/workflows/' + workflow.id, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: workflow.name, triggers: workflow.triggers, steps: workflow.steps, recipientSettings: workflow.recipientSettings }),
+    body: JSON.stringify(body),
   });
+  if (r.ok) savedCopy = now;
   if (r.ok) document.getElementById('savedMsg').textContent = 'Saved at ' + new Date().toLocaleTimeString();
 }
 
@@ -1131,6 +1145,7 @@ canvasWrap.addEventListener('touchend', (e) => {
   if (!r.ok) { document.getElementById('wfName').value = 'Workflow not found'; return; }
   const d = await r.json();
   workflow = d.workflow;
+  savedCopy = copyForSave();
   window.ReplyPauseBar?.mount(document.getElementById('replyPauseBar'), { kind: 'sequence', value: workflow.replyPause, save: async (v) => {
     const pr = await fetch('/api/workflows/' + workflow.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replyPause: v }) });
     if (pr.ok) workflow.replyPause = v;
