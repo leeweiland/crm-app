@@ -624,9 +624,9 @@ if (window.crmAppMode) (function () {
       if (window._praInboxAnnounce) { window._praInboxAnnounce = false; window.showToast?.(ok ? "Text notifications on" : "Could not turn on notifications", !ok); }
     });
     P.addListener("registrationError", e => { paint(false); window.showToast?.("Notification setup failed: " + (e?.error || "unknown"), true); });
-    // App open in the foreground: Android shows no system notification, so
-    // surface it as a toast instead.
-    P.addListener("pushNotificationReceived", n => { window.showToast?.(`${n.title || "New text"}: ${n.body || ""}`); });
+    // App open on screen: builds from 2026-12-29 on (PRAInboxBanner) show the
+    // normal banner themselves; older builds show nothing, so toast there.
+    P.addListener("pushNotificationReceived", n => { if (!/PRAInboxBanner/.test(navigator.userAgent)) window.showToast?.(`${n.title || "New text"}: ${n.body || ""}`); });
     // Tapped a notification: open that contact's thread.
     P.addListener("pushNotificationActionPerformed", a => {
       const d = a?.notification?.data || {};
