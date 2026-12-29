@@ -2442,6 +2442,14 @@ export async function handleSchedulingRequest(req, res, url) {
     // (formAnswers {}) showed "No application" -- fill them the same way flows read them.
     const withApp = (b) => (b.formAnswers && Object.keys(b.formAnswers).length) ? b : { ...b, ...(applicationFromBooking(b, eventTypes.find(e => e.id === b.eventTypeId)) || {}) };
     const withEventType = bookings.map(withApp).map(b => ({ ...b, host: hostOf(b), eventType: eventTypes.find(e => e.id === b.eventTypeId) ? { name: eventTypes.find(e => e.id === b.eventTypeId).name, slug: eventTypes.find(e => e.id === b.eventTypeId).slug } : null }));
+    // Chat header: the contact's own zone, only when it's really known (not the calendar's fallback).
+    if (filterContactId && withEventType.length) {
+      const guess = guessContactTimezone(getContactByIdFast(filterContactId) || { id: filterContactId }, null);
+      for (const b of withEventType) {
+        const own = (b.source !== "staff" || b.timezoneChosen) ? validTimezone(b.timezone) : null;
+        b.contactTimezone = own || (guess.source === "calendar" ? null : guess.timezone);
+      }
+    }
     return sendJson(res, 200, { bookings: withEventType });
   }
   const adminCancelMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/cancel$/);

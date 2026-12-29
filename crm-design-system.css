@@ -765,6 +765,7 @@ body { margin: 0; }
 .chat-zoom-link { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
 .chat-booking-link { color: #22c55e; font-weight: 600; text-decoration: none; cursor: pointer; }
 .chat-booking-link:hover { text-decoration: underline; }
+.chat-booking-link .cbl-tz { white-space: nowrap; }
 /* Email/SMS opt-out toggles in the chat panel header's sub-info line
    (conversation-panel.js's optOutTogglesHtml) -- quiet ghost pill normally,
    red when that channel is opted out, always clickable either way. */

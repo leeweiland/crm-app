@@ -1314,10 +1314,28 @@
     // icon (shares _toggleBookingPanel/renderBookingPanel with it), so the
     // actual date/time is readable at a glance instead of only behind a
     // hover tooltip on the icon.
+    // Day, then the time in Alaska, in this device's zone, and in the contact's
+    // zone (left out when we don't know it). Lee, 2026-12-29: 4:15 PM Alaska read
+    // 5:15 PM on his phone in California and looked like a second booking.
+    function bookingWhenHtml(b) {
+      const AK = 'America/Anchorage', at = new Date(b.startAt);
+      const day = (tz) => at.toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' });
+      const akDay = day(AK);
+      const part = (tz, whose) => {
+        try {
+          const time = at.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+          const abbr = tz === AK ? 'AST' : (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(at).find(p => p.type === 'timeZoneName')?.value || '');
+          const otherDay = day(tz) === akDay ? '' : at.toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' }) + ' ';
+          return `<span class="cbl-tz" title="${whose}">${otherDay}${time} ${escapeHtml(abbr)}</span>`;
+        } catch { return ''; }
+      };
+      const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return [`<span class="cbl-tz">${akDay}</span>`, part(AK, 'Alaska time'), mine && part(mine, 'Your time'), b.contactTimezone && part(b.contactTimezone, 'Their time')].filter(Boolean).join(' · ');
+    }
     function bookingLinkHtml() {
       const b = state.upcomingBooking;
       if (!b) return '';
-      const when = new Date(b.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      const when = bookingWhenHtml(b);
       return `<a href="#" id="chatBookingLink" class="chat-booking-link"><span class="cbl-name">${escapeHtml(b.host || b.eventType?.name || 'Booked call')}</span><span class="cbl-sep"> — </span><span class="cbl-when">${when}</span></a>`;
     }
     function renderBookingPanel() {
