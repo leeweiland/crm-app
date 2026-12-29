@@ -5,6 +5,7 @@
 // table is thousands of rows, not millions, and nothing here sits on a
 // synchronous request path).
 import pg from "pg";
+import { linkLowTicketPayments } from "./low_ticket_cash.js";
 
 let _pool = null;
 function pool() {
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS payments (
   payer_name   text,
   description  text,
   contact_id   text,
-  match_method text,                        -- email | name | manual
+  match_method text,                        -- order:online | order:gym | email | name | manual
   excluded     boolean NOT NULL DEFAULT false,
   raw          jsonb,
   imported_at  timestamptz NOT NULL DEFAULT now(),
@@ -167,10 +168,12 @@ function pickOne(scored, threshold) {
 }
 
 export async function matchUnmatchedPayments(salesRecords = [], { dryRun = false } = {}) {
+  // 0. low-ticket orders: the exact payment id, before any guessing
+  const byOrder = dryRun ? 0 : await linkLowTicketPayments(q).catch(e => { console.error("[financials] low-ticket link failed:", e.message); return 0; });
   const rows = await q(`SELECT id, occurred_at, amount_usd::float AS amount, lower(trim(payer_email)) AS email, payer_name AS name
     FROM payments WHERE contact_id IS NULL AND kind = ANY('{payment,refund,chargeback}') AND NOT excluded
       AND coalesce(match_method, '') <> 'unlinked'`);
-  if (!rows.length) return 0;
+  if (!rows.length) return dryRun ? new Map() : byOrder;
   const found = new Map(); // payment id -> [contactId, method]
 
   // 1. email
@@ -236,7 +239,7 @@ export async function matchUnmatchedPayments(salesRecords = [], { dryRun = false
   for (const [pid, [id, method]] of found) {
     await q(`UPDATE payments SET contact_id = $2, match_method = $3, updated_at = now() WHERE id = $1 AND contact_id IS NULL`, [pid, id, method]);
   }
-  return found.size;
+  return found.size + byOrder;
 }
 
 // Every money-in payment matched to a contact shows in their chat panel
@@ -304,7 +307,7 @@ export async function cashByProgram(startMs, endMs) {
 // Every counted payment in the range with its contact's program and
 // enrollment history, for processor_split.js (new business vs renewals).
 export async function paymentsWithHistory(startMs, endMs) {
-  return q(`SELECT p.contact_id, extract(epoch from p.occurred_at) * 1000 AS ms, p.amount_usd::float AS usd,
+  return q(`SELECT p.contact_id, extract(epoch from p.occurred_at) * 1000 AS ms, p.amount_usd::float AS usd, p.match_method,
       coalesce(c.program_type, '') AS program, c.extra -> 'enrollmentHistory' AS history
     FROM payments p LEFT JOIN contacts c ON c.id = p.contact_id
     WHERE ${REVENUE_WHERE} AND p.occurred_at >= to_timestamp($1 / 1000.0) AND p.occurred_at <= to_timestamp($2 / 1000.0)`, [startMs, endMs]);

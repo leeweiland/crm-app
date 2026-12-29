@@ -811,6 +811,10 @@ export async function fetchAdsReport(period, customStart, customEnd) {
         o.procCash = split.online.total; o.procNew = split.online.new;
         g.procCash = split.gym.total; g.procNew = split.gym.new;
         combined.procCash = split.total; combined.procNew = split.newTotal;
+        // Low-ticket sales aren't on CALLS TRACKING; they are revenue all the
+        // same, so ROAS and MAR add them (Lee, 2026-12-29).
+        o.lowTicket = split.online.lowTicket; g.lowTicket = split.gym.lowTicket;
+        combined.lowTicket = o.lowTicket + g.lowTicket; combined.unlinked = split.unmatched;
         processorCash = { unassigned: split.unmatched + split.other.total };
       }
     } catch (e) { console.error("[ads] processor cash:", e.message); }

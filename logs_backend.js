@@ -215,7 +215,8 @@ async function kpis(start, end) {
   if (hit && Date.now() - hit.at < 3 * 60000) return hit.data;
   const r = await fetchAdsReport("custom", start, end);
   if (!r.ok) throw new Error(r.error || "report failed");
-  const pick = (s) => ({ bills: s.bills ?? null, spend: s.spend || 0, revenue: s.all || 0, newRevenue: s.coll || 0,
+  const pick = (s) => ({ bills: s.bills ?? null, spend: s.spend || 0, revenue: (s.all || 0) + (s.lowTicket || 0), newRevenue: (s.coll || 0) + (s.lowTicket || 0),
+    enrolled: s.coll || 0, lowTicket: s.lowTicket || 0, unlinked: s.unlinked || 0,
     cash: s.procCash ?? null, newCash: s.procNew ?? null, nonProc: s.nonProc ?? null, nonProcNew: s.nonProcNew ?? null });
   const data = { online: pick(r.online), gym: pick(r.gym), combined: pick(r.combined), salesError: r.salesError || null, liveSpendError: r.liveSpendError || null };
   kpiCache.set(key, { at: Date.now(), data });

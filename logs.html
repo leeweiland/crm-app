@@ -499,13 +499,15 @@ function renderKpis(loading) {
       <div class="kpi-head">${title}</div>
       ${row('Total Bills', money(d.bills))}
       ${row('Total Ad Spend', money(d.spend))}
-      ${row('Total Revenue Entered Manually', money(d.revenue))}
-      ${row('of which new enrollments', money(d.newRevenue), 'sub')}
+      ${row('Total Revenue (Entered + Low Ticket)', money(d.revenue))}
+      ${row('of which new enrollments', money(d.enrolled), 'sub')}
+      ${row('of which low ticket', money(d.lowTicket), 'sub')}
       ${row('ROAS', ratio(d.newRevenue, d.spend), 'roas-row')}
       ${row('MAR (Total ROAS)', ratio(d.revenue, d.spend), 'mar-row')}
       <div class="kpi-gap"></div>
       ${row(`Revenue Collected (${SourceTips.processors()}/${SourceTips.plaid()})`, money(d.cash))}
       ${row('of which new business', money(d.newCash), 'sub')}
+      ${d.unlinked ? row('not linked to a contact', money(d.unlinked), 'sub') : ''}
       ${d.nonProc != null ? row('Cash Entered Manually', money(d.nonProc)) + row(`${SourceTips.processors()}/${SourceTips.plaid()} + Cash`, money((d.cash || 0) + d.nonProc)) + row(`New Business ${SourceTips.processors()}/${SourceTips.plaid()} + Cash`, money((d.newCash || 0) + (d.nonProcNew || 0))) : ''}
       ${row('True ROAS', ratio(d.newCash, d.spend), 'roas-row')}
       ${row('True MAR', ratio(d.cash, d.spend), 'mar-row')}

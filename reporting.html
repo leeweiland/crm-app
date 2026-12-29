@@ -725,7 +725,7 @@ async function loadOverview() {
     ? adsSegmentCardHtml('Online', ads.online) + adsSegmentCardHtml('Gym', ads.gym) + adsSegmentCardHtml('Combined', ads.combined)
     : '<div class="pra-muted">Could not load ads data.</div>';
   showHyrosNote('adsSalesNote', !ads.ok ? '' : ads.salesSource === 'ads-sheet'
-    ? 'Closes, Sales and $ figures come from the Ads Tracking Sheet, whose sales columns are filled in automatically from every Calls Tracking Sheet tab (enrolled rows, renewals & payoffs, travel). ROAS = new enrollments ÷ spend; MAR = all cash collected ÷ spend.'
+    ? 'Closes, Sales and $ figures come from the Ads Tracking Sheet, whose sales columns are filled in automatically from every Calls Tracking Sheet tab (enrolled rows, renewals & payoffs, travel). ROAS = (new enrollments + low ticket) ÷ spend; MAR = all revenue, low ticket included, ÷ spend.'
       + (ads.processorUnassigned != null ? ` True ROAS = real cash from PayPal, Wise and imported Kurv/SwipeSimple payments (net of refunds) ÷ spend; Online/Gym go by the paying contact's program, and Combined also includes ${fmtMoney(ads.processorUnassigned)} not tied to an Online or Gym contact (see Financials).` : '')
     : `The Ads Tracking Sheet couldn't be updated from the Calls Tracking Sheet${ads.salesError ? ' (' + ads.salesError + ')' : ''}.`,
     document.getElementById('overviewAdsCards'), 'after');
@@ -781,14 +781,15 @@ async function loadSmsReport() {
 function fmtRatio(n) { return (n || 0).toFixed(2) + 'x'; }
 function adsSegmentCardHtml(title, data) {
   if (!data) return `<div class="ads-segment-card"><div class="seg-title">${title}</div><div class="pra-muted" style="font-size:.8rem">No data.</div></div>`;
-  const roas = data.spend ? data.coll / data.spend : 0;
-  const mar = data.spend ? data.all / data.spend : 0;
+  const low = data.lowTicket || 0; // low-ticket purchases are revenue (Lee, 2026-12-29)
+  const roas = data.spend ? ((data.coll || 0) + low) / data.spend : 0;
+  const mar = data.spend ? ((data.all || 0) + low) / data.spend : 0;
   const rows = [
     ...(data.bills != null ? [['Total Bills', fmtMoney(data.bills), '']] : []),
     ['Spend', fmtMoney(data.spend), ''], ['Meta', fmtMoney(data.metaSpend), ''], ['Google', fmtMoney(data.googleSpend), ''],
     ['Leads', data.emails, ''], ['Bookings/Apps', data.bookM, ''], ['Closes', data.closes, ''], ['Sales (incl. renewals)', data.sales, ''],
-    ['$ New Enrollments', fmtMoney(data.coll), ''], ['$ Payoffs, Renewals, Travel', fmtMoney((data.all || 0) - (data.coll || 0)), ''],
-    ['Total Revenue Entered Manually', fmtMoney(data.all), ''],
+    ['$ New Enrollments', fmtMoney(data.coll), ''], ['$ Low Ticket', fmtMoney(low), ''], ['$ Payoffs, Renewals, Travel', fmtMoney((data.all || 0) - (data.coll || 0)), ''],
+    ['Total Revenue (Entered + Low Ticket)', fmtMoney((data.all || 0) + low), ''],
     ['ROAS', fmtRatio(roas), 'roas-row'], ['MAR (Total ROAS)', fmtRatio(mar), 'mar-row'],
   ];
   // Real cash from the payment processors (Financials), when any is synced.
@@ -797,6 +798,7 @@ function adsSegmentCardHtml(title, data) {
   if (data.procCash != null) rows.push(
     [`Revenue Collected (${SourceTips.processors()}/${SourceTips.plaid()})`, fmtMoney(data.procCash), ''],
     ['  of which new business', fmtMoney(data.procNew || 0), ''],
+    ...(data.unlinked ? [['  not linked to a contact', fmtMoney(data.unlinked), '']] : []),
     ...(data.nonProc != null ? [
       ['Cash Entered Manually', fmtMoney(data.nonProc), ''],
       [`${SourceTips.processors()}/${SourceTips.plaid()} + Cash`, fmtMoney(data.procCash + data.nonProc), ''],
