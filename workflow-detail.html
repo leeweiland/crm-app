@@ -630,9 +630,18 @@ function renderCanvasContent() {
   };
   canvas.querySelectorAll('.step-card[data-step-id]').forEach(card => {
     card.setAttribute('draggable', 'true');
+    // Pressing in a text field must select text, never lift the card (Lee,
+    // 2026-12-28). dragstart always reports the card itself, so the check has
+    // to happen on the press: the card stops being draggable for that press.
+    card.addEventListener('mousedown', (e) => {
+      card.setAttribute('draggable', e.target.closest('textarea, input, select') ? 'false' : 'true');
+      // A press on already highlighted text starts a new selection too.
+      const ta = e.target.closest('textarea');
+      if (ta && e.button === 0 && e.detail === 1 && !e.shiftKey && ta.selectionStart !== ta.selectionEnd) ta.setSelectionRange(ta.selectionStart, ta.selectionStart);
+    }, true);
     card.addEventListener('dragstart', (e) => {
-      // Text fields keep normal selection/dragging -- only the card body moves it.
-      if (e.target.closest && e.target.closest('textarea, input, select') ) { e.preventDefault(); return; }
+      // Selected text being dragged out of a field, not the card.
+      if (e.target !== card) { e.preventDefault(); return; }
       startDrag(card, e);
     });
     card.addEventListener('dragend', endDrag);
