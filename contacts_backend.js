@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { notifyAppStatus, notifyAppNoMedia } from "./app_status_bridge.js";
+import { notifyAppStatus, notifyAppNoMedia, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues, withAltEmail, withAltPhone } from "./contacts_db.js";
 import { renewalForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
@@ -665,6 +665,7 @@ export async function handleContactsRequest(req, res, url) {
       // asymmetry by adding the same call there -- it would reopen exactly
       // the cross-flow trigger cycle this boundary exists to prevent.
       notifyAppNoMedia(updated, prevNoMedia);
+      if (updated.status !== prevStatus || body.customFieldsPatch?.enrollKind) notifyAppEnrolled(updated);
       if (updated.status !== prevStatus) {
         if (prevStatus === BLACKLIST_STATUS_LABEL) afterBlacklistLift(updated, me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || ""));
         notifyAppStatus(updated, prevStatus);

@@ -1,5 +1,5 @@
 import { randomUUID, randomBytes } from "crypto";
-import { notifyAppStatus } from "./app_status_bridge.js";
+import { notifyAppStatus, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { matchesSegment, findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactByField, getContactsMapByIds, findContactMatchDb, findContactCandidatesDb } from "./contacts_db.js";
@@ -772,6 +772,7 @@ async function advanceFlowRun(run, flow) {
       if (workingContact.status !== prevStatus) {
         if (prevStatus === BLACKLIST_STATUS_LABEL) afterBlacklistLift(workingContact, flow.name || "a flow");
         notifyAppStatus(workingContact, prevStatus);
+        notifyAppEnrolled(workingContact);
         checkConversionGoal("lead_status_change", workingContact.id, workingContact.status);
         checkAutomationGoal("lead_status_change", workingContact.id, workingContact.status);
       }
