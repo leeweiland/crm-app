@@ -432,6 +432,11 @@ export function getContactsMapByIds(ids) {
 // (deterministic -- the cache's answer depended on load order).
 const lower = (s) => String(s || "").toLowerCase();
 const lastTen = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+// The digits a person can be found by, or "" when it's not a real number.
+// "1", "123" and "0000000000" are what people type to get past a required
+// Phone box: Wil Cantrell's intake form said "1" and landed on a stranger
+// whose record also said "1" (2026-12-29).
+const phoneKey = (p) => { const d = lastTen(p); return d.length < 7 || /^(\d)\1+$/.test(d) || "01234567890".includes(d) ? "" : d; };
 function matchesIdentity(c, normEmail, normPhone) {
   return (normEmail && lower(c.email) === normEmail && !!c.email) ||
     (normPhone && lastTen(c.phone) === normPhone) ||
@@ -440,11 +445,15 @@ function matchesIdentity(c, normEmail, normPhone) {
     (normPhone && (c.hyrosPhones || []).some(p => lastTen(p) === normPhone)) ||
     (normPhone && (c.altPhones || []).some(p => lastTen(p) === normPhone));
 }
+// Email first, then phone: someone else's older record on the same phone
+// never wins over the record that has this person's own email.
 export function findContactMatchDb(email, phone) {
   assertLoaded();
   const normEmail = String(email || "").trim().toLowerCase();
-  const normPhone = lastTen(phone);
-  if (!normEmail && !normPhone) return null;
+  const normPhone = phoneKey(phone);
+  return (normEmail && matchIdentityDb(normEmail, "")) || (normPhone && matchIdentityDb("", normPhone)) || null;
+}
+function matchIdentityDb(normEmail, normPhone) {
   if (!_remote) { const c = _cache.find(x => matchesIdentity(x, normEmail, normPhone)); return c ? clone(c) : null; }
   for (const o of _overlay.values()) if (o.c && matchesIdentity(o.c, normEmail, normPhone)) return applyPending(clone(o.c));
   const keys = [...(normEmail ? [`e:${normEmail}`] : []), ...(normPhone ? [`p:${normPhone}`] : [])];
@@ -465,7 +474,7 @@ export function findContactMatchDb(email, phone) {
 export function findContactCandidatesDb(email, phone) {
   assertLoaded();
   const normEmail = String(email || "").trim().toLowerCase();
-  const normPhone = lastTen(phone);
+  const normPhone = phoneKey(phone);
   if (!normEmail && !normPhone) return [];
   if (!_remote) return _cache.filter(x => matchesIdentity(x, normEmail, normPhone)).map(clone);
   const out = [];
@@ -539,6 +548,8 @@ function keepOldIdentity(prev, next) {
       if (!next.emailUnsubscribedAt && next.status !== "BLACKLIST") next.emailOptOut = false;
     }
   }
+  // "1" typed in a form never replaces a number that can be texted.
+  if (phoneKey(prev.phone) && String(next.phone || "").trim() && !phoneKey(next.phone)) next.phone = prev.phone;
   const pp = lastTen(prev.phone), np = lastTen(next.phone);
   if (pp && np && pp !== np) {
     next.altPhones = (next.altPhones || []).filter(a => lastTen(a) !== np);
