@@ -6,7 +6,8 @@
 //
 // match_method becomes "order:online" / "order:gym" (the PRODUCT's program,
 // since that's whose ads sold it) -- processor_split.js reads it to count
-// the money as low-ticket revenue.
+// the money as low-ticket revenue. Enroll popup payment links hold the same
+// two things, so they link the same way ("enroll"), as normal revenue.
 import { readJson } from "./auth_backend.js";
 
 const FILES = {
@@ -15,20 +16,24 @@ const FILES = {
 };
 export const lowTicketProgram = (matchMethod) => /^order:(online|gym)$/.exec(matchMethod || "")?.[1] || null;
 
-export function lowTicketCaptures() {
+export function checkoutCaptures() {
   const out = [];
   for (const [file, program] of Object.entries(FILES)) {
     for (const o of readJson(file, [])) {
-      if (o.captureId && o.contactId && !o.test && ["paid", "refunded"].includes(o.status)) out.push({ txn: o.captureId, contactId: o.contactId, program });
+      if (o.captureId && o.contactId && !o.test && ["paid", "refunded"].includes(o.status)) out.push({ txn: o.captureId, contactId: o.contactId, method: `order:${program}` });
     }
+  }
+  // Paid counts even when the popup was cancelled afterwards (Keith Martinez's $1,600, 2026-12-14).
+  for (const e of readJson("crm_enroll_payments.json", [])) {
+    if (e.captureId && e.contactId && e.paidAt && !e.test) out.push({ txn: e.captureId, contactId: e.contactId, method: "enroll" });
   }
   return out;
 }
 
 // q = financials_db's query helper. Links by hand ("manual"/"unlinked") stay.
-export async function linkLowTicketPayments(q, captures = lowTicketCaptures()) {
+export async function linkCheckoutPayments(q, captures = checkoutCaptures()) {
   if (!captures.length) return 0;
-  const args = [captures.map(c => c.txn), captures.map(c => c.contactId), captures.map(c => `order:${c.program}`)];
+  const args = [captures.map(c => c.txn), captures.map(c => c.contactId), captures.map(c => c.method)];
   // The checkout already logged "Purchased:" in their chat panel, so these are marked as logged.
   const paid = await q(`UPDATE payments p SET contact_id = v.cid, match_method = v.m, chat_logged_at = coalesce(p.chat_logged_at, now()), updated_at = now()
     FROM unnest($1::text[], $2::text[], $3::text[]) AS v(txn, cid, m)
