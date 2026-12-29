@@ -179,6 +179,16 @@ export function sqliteInboxAvailable() {
     CREATE INDEX IF NOT EXISTS idx_ci_created_at ON contacts_idx(created_at);
     CREATE INDEX IF NOT EXISTS idx_ci_status_created ON contacts_idx(status, created_at);
   `);
+  // Inbox search (2026-12-29): a "contains" search has to look at every row,
+  // and off the full tables that was ~290MB / 71k scattered reads, twice per
+  // search -- fine while cached, but a cold one froze the whole CRM ~29s.
+  // These hold only what a search looks at, so it never touches the tables
+  // except for the rows it shows. A new search condition or sort column has
+  // to be added here too.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_conv_search ON conversations(hidden, archived, display_name, email, contact_id, last_inbound_at_ms, last_at_ms, status, program_type, owner_id);
+    CREATE INDEX IF NOT EXISTS idx_ci_search ON contacts_idx(id, first, last, email, phone, status, program_type, owner_id, email_opt_out, sms_opt_out, first_seen_at, created_at);
+  `);
   return true;
 }
 
@@ -666,7 +676,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     params.search = `%${search.toLowerCase()}%`;
     const digits = search.replace(/\D/g, "");
     if (digits.length >= 4) {
-      conds.push("contact_id IN (SELECT id FROM contacts_idx WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits)");
+      conds.push("contact_id IN (SELECT id FROM contacts_idx INDEXED BY idx_ci_search WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'(',''),')',''),'+',''),'.','') LIKE :digits)");
       params.digits = `%${digits}%`;
     }
     where.push(`(${conds.join(" OR ")})`);
@@ -710,7 +720,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   const firstSort = search ? "(LOWER(display_name) LIKE :search) DESC" : "pinned DESC";
   let orderSql;
   if (sortDir === "newest" || sortDir === "oldest") {
-    const added = "(SELECT COALESCE(first_seen_at, created_at) FROM contacts_idx WHERE id = conversations.contact_id)";
+    const added = "(SELECT COALESCE(first_seen_at, created_at) FROM contacts_idx INDEXED BY idx_ci_search WHERE id = conversations.contact_id)";
     orderSql = `ORDER BY ${firstSort}, (${added} IS NULL), ${added} ${sortDir === "oldest" ? "ASC" : "DESC"}, last_at_ms DESC`;
   } else {
     // A search ignores pins and puts name matches first, each by recency, so
@@ -718,7 +728,6 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     orderSql = `ORDER BY ${firstSort}, last_inbound_at_ms DESC, last_at_ms DESC`;
   }
 
-  const total = db.prepare(`SELECT COUNT(*) as n FROM conversations ${whereSql}`).get(params).n;
   // LIMIT/OFFSET as bound params (rather than literal ints) defeats SQLite's
   // "keep only the top-K rows while sorting" optimization -- with the value
   // unknown at prepare time, it sorted the WHOLE matching set first instead
@@ -727,9 +736,22 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // caller (Math.min/Math.max/parseInt above), never raw request text.
   const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit) || 40));
   const safeOffset = Math.max(0, Math.trunc(offset) || 0);
-  const rows = db.prepare(`
-    SELECT * FROM conversations ${whereSql} ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}
-  `).all(params);
+  let rows, total;
+  if (search) {
+    // One pass over the small search index finds, counts and sorts the
+    // matches; only this page's rows are then read from the table.
+    const hits = db.prepare(`
+      SELECT rowid AS rid, COUNT(*) OVER () AS n FROM conversations INDEXED BY idx_conv_search ${whereSql} ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}
+    `).all(params);
+    total = hits.length ? hits[0].n : 0;
+    const byRowid = db.prepare("SELECT * FROM conversations WHERE rowid = ?");
+    rows = hits.map(h => byRowid.get(h.rid)).filter(Boolean);
+  } else {
+    total = db.prepare(`SELECT COUNT(*) as n FROM conversations ${whereSql}`).get(params).n;
+    rows = db.prepare(`
+      SELECT * FROM conversations ${whereSql} ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}
+    `).all(params);
+  }
 
   // Lazy preview-text fix, scoped to just this page (at most safeLimit
   // rows, never the whole table) -- see computeLastPreview's comment.
@@ -813,6 +835,8 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   // Blacklisted contacts never show here (Lee, 2026-12-06); they're still
   // under the Hidden filter and on the Contacts page.
   const where = ["COALESCE(ci.status, '') <> 'BLACKLIST'"];
+  // Stops/unsubs (hidden conversations) too, unless you search their name (2026-12-29).
+  if (!search) where.push("ci.id NOT IN (SELECT contact_id FROM conversations WHERE hidden = 1 AND contact_id IS NOT NULL)");
   const params = {};
   if (statusFilter) { where.push("ci.status = :status"); params.status = statusFilter; }
   if (typeFilter) { where.push("ci.program_type = :programType"); params.programType = typeFilter; }
@@ -839,7 +863,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
     ? `ORDER BY ${nameFirst}(${added} IS NULL), ${added} ${sortDir === "oldest" ? "ASC" : "DESC"}`
     : `ORDER BY ${nameFirst}c.last_inbound_at_ms DESC, c.last_at_ms DESC, ${added} DESC`;
 
-  const total = db.prepare(`SELECT COUNT(*) as n FROM contacts_idx ci ${whereSql}`).get(params).n;
+  const total = db.prepare(`SELECT COUNT(*) as n FROM contacts_idx ci ${search ? "INDEXED BY idx_ci_search" : ""} ${whereSql}`).get(params).n;
   const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit) || 40));
   const safeOffset = Math.max(0, Math.trunc(offset) || 0);
   const rows = db.prepare(`
@@ -848,7 +872,7 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
            c.key, c.last_channel, c.last_direction, c.last_preview, c.last_at_ms, c.last_inbound_at_ms, c.last_message_id,
            c.unread_count, c.last_seen_by_json, c.pinned, c.starred, c.archived, c.done, c.last_status, c.last_opened,
            c.renew_by_ms, c.renew_ack, c.hidden
-    FROM contacts_idx ci
+    FROM contacts_idx ci ${search ? "INDEXED BY idx_ci_search" : ""}
     LEFT JOIN conversations c ON c.contact_id = ci.id
     ${whereSql}
     ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}

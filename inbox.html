@@ -70,6 +70,11 @@
   .chat-resize-handle::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px; background: var(--pra-border); }
   .chat-resize-handle:hover::after, .chat-resize-handle.dragging::after { left: 0; width: 6px; background: var(--pra-blue); opacity: .5; }
   .chat-sidebar-search { padding: 10px; border-bottom: 1px solid var(--pra-border); flex-shrink: 0; }
+  .convo-search-wrap { position: relative; }
+  .convo-search-clear { position: absolute; right: 2px; top: 0; bottom: 0; width: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--pra-muted, #9aa3b2); cursor: pointer; }
+  .convo-search-clear:hover { color: var(--pra-text, #fff); }
+  .convo-search-clear[hidden] { display: none; }
+  .chat-sidebar-search .convo-search-wrap .pra-input { padding-right: 38px; }
   .chat-sidebar-search .pra-input { font-size: .968rem; padding: 11px 13px; } /* 10% bigger (Lee, 2026-11-28) */
   #msgSearchSection { border-top: 1px solid var(--pra-border); padding-bottom: 12px; }
   .msg-search-head { padding: 10px 14px 6px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pra-dim); }
@@ -388,7 +393,7 @@
       <!-- Primary / Emails / Messages: chat-style UI -->
       <div id="chatView" class="chat-shell">
         <div class="chat-sidebar">
-          <div class="chat-sidebar-search"><input class="pra-input" id="convoSearchInput" placeholder="Search names, phones or messages…"/></div>
+          <div class="chat-sidebar-search"><div class="convo-search-wrap"><input class="pra-input" id="convoSearchInput" placeholder="Search names, phones or messages…"/><button type="button" class="convo-search-clear" id="convoSearchClear" aria-label="Clear search" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div></div>
           <div class="chat-sidebar-filters">
             <select class="pra-select" id="convoFilterSelect">
               <option value="everyContact">All Contacts</option>
@@ -981,13 +986,19 @@ function convoQueryParams(offset) {
 // server's batched preview (up to ~5s behind) can't flip it back to the
 // previous message (Lee, 2026-11-29).
 const recentLocalSends = new Map();
+// Only the newest load may draw the list: a slower answer for "Tats" must not
+// land on top of the one for "Tatsuya".
+let convoLoadSeq = 0;
 async function loadConversations(quiet) {
+  const seq = ++convoLoadSeq;
   const list = document.getElementById('chatSidebarList');
   if (!quiet) list.innerHTML = '<div class="pra-muted" style="padding:16px;font-size:.82rem">Loading…</div>';
   convoOffset = 0; convoHasMore = true;
   const r = await fetch('/api/inbox/conversations?' + convoQueryParams(0));
+  if (seq !== convoLoadSeq) return;
   if (!r.ok) { list.innerHTML = '<div class="pra-muted" style="padding:16px;font-size:.82rem">Could not load.</div>'; return; }
   const data = await r.json();
+  if (seq !== convoLoadSeq) return;
   conversations = data.conversations;
   // Pagination offset must track what the server actually returned, not
   // what's left after the override filter below removes a few rows client-
@@ -1061,10 +1072,12 @@ window.openInboxContact = async function (id, open) {
 async function loadMoreConversations() {
   if (!convoHasMore || convoLoadingMore) return;
   convoLoadingMore = true;
+  const seq = convoLoadSeq;
   try {
     const r = await fetch('/api/inbox/conversations?' + convoQueryParams(convoOffset));
     if (!r.ok) return;
     const data = await r.json();
+    if (seq !== convoLoadSeq) return; // the list was reloaded meanwhile
     conversations = conversations.concat(data.conversations);
     convoOffset = conversations.length;
     convoHasMore = !!data.hasMore;
@@ -1431,9 +1444,19 @@ document.getElementById('chatSidebarList').addEventListener('touchmove', (e) => 
 }, { passive: false });
 document.getElementById('convoSearchInput').addEventListener('input', (e) => {
   convoSearchQuery = e.target.value;
+  document.getElementById('convoSearchClear').hidden = !convoSearchQuery;
   clearTimeout(convoSearchDebounce);
   convoSearchDebounce = setTimeout(loadConversations, 250);
   queueMessageSearch();
+});
+document.getElementById('convoSearchClear').addEventListener('click', () => {
+  const input = document.getElementById('convoSearchInput');
+  input.value = ''; convoSearchQuery = '';
+  document.getElementById('convoSearchClear').hidden = true;
+  clearTimeout(convoSearchDebounce);
+  queueMessageSearch();
+  loadConversations();
+  input.focus();
 });
 document.getElementById('convoFilterSelect').value = convoFilter;
 document.getElementById('convoFilterSelect').addEventListener('change', (e) => { convoFilter = e.target.value; try { localStorage.setItem(CONVO_FILTER_KEY, convoFilter); } catch {} loadConversations(); });
