@@ -6,8 +6,8 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./a
 import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
 import { getAllContacts, writeAllContacts, createContact, getContactsMapByIds, findContactMatchDb, updateContactById, getContactById } from "./contacts_db.js";
 import { logMessage } from "./message_log.js";
-import { fireTrigger } from "./automations_backend.js";
-import { fireWorkflowTrigger } from "./workflows_backend.js";
+import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
+import { fireWorkflowTrigger, checkConversionGoal } from "./workflows_backend.js";
 import { fireFlowTrigger, applicationSubmitted } from "./flows_backend.js";
 import { verifyApplicationLink, attachApplicationToBooking, formResponseApplication } from "./scheduling_backend.js";
 import { clientIp, lookupIpLocation, claimVisitorHistory } from "./tracking_backend.js";
@@ -469,6 +469,7 @@ function upsertContactFromSubmission(form, answers, bookedIdentity) {
   const bookedLast = bookedRest.join(" ");
 
   let contact = findContactMatchDb(email, phone);
+  const prevStatus = contact ? contact.status : "";
   const prevTags = contact ? [...contact.tags] : [];
   const prevListIds = contact ? [...contact.listIds] : [];
   const isNew = !contact;
@@ -545,6 +546,12 @@ function upsertContactFromSubmission(form, answers, bookedIdentity) {
   // subscribed contact doesn't re-enroll them into a list-subscribe automation.
   contact.tags.filter(id => !prevTags.includes(id)).forEach(tagId => { fireTrigger("tag_added", { contactId: contact.id, tagId }); fireWorkflowTrigger("tag_added", { contactId: contact.id, tagId }); });
   contact.listIds.filter(id => !prevListIds.includes(id)).forEach(listId => { fireTrigger("list_subscribe", { contactId: contact.id, listId }); fireWorkflowTrigger("list_subscribe", { contactId: contact.id, listId }); });
+
+  // A status this form set reaches a goal, same as a status changed by hand.
+  if (!isNew && contact.status !== prevStatus) {
+    checkConversionGoal("lead_status_change", contact.id, contact.status);
+    checkAutomationGoal("lead_status_change", contact.id, contact.status);
+  }
 
   return { contact, isNew };
 }

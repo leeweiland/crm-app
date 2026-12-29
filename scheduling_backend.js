@@ -7,7 +7,7 @@ import { findContactMatch, applyAdvancingStatus } from "./segments_shared.js";
 import { getAllContacts, createContact, updateContactsByIds, findContactMatchDb, getContactById, getContactsMapByIds, anyIdentityMatchHasStatus } from "./contacts_db.js";
 import { STATUSES_FILE } from "./statuses_backend.js";
 import { logMessage } from "./message_log.js";
-import { fireTrigger } from "./automations_backend.js";
+import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
 import { fireWorkflowTrigger, checkConversionGoal } from "./workflows_backend.js";
 import { syncContactFields, getContactByIdFast, getContactRawByEmail } from "./sqlite_inbox.js";
 import { sendEmail } from "./email_backend.js";
@@ -1474,6 +1474,18 @@ function isBlacklistedBooker(email, phone) {
   return anyIdentityMatchHasStatus(email, phone, "BLACKLIST");
 }
 
+// A booking counts as reaching the calendar's status (BOOKED), even when the
+// contact already had it: the booking code sets the status itself, so the
+// booking flow's Add/Update Contact step sees no change and never fired the
+// goal -- booked people kept getting "pick your time" / "your booking did not
+// go through" (Lee, 2026-12-29).
+function bookingGoalReached(contactId, statusId) {
+  checkConversionGoal("meeting_booked", contactId);
+  if (!statusId) return;
+  checkConversionGoal("lead_status_change", contactId, statusId);
+  checkAutomationGoal("lead_status_change", contactId, statusId);
+}
+
 export function getBookingById(id) {
   return readJson(BOOKINGS_FILE, []).find(b => b.id === id) || null;
 }
@@ -1793,7 +1805,7 @@ export async function handleSchedulingRequest(req, res, url) {
         "Calendar Time": formatWhenWithZoneName(start, eventTypeAvailability(et, calendar).timezone),
       },
     });
-    checkConversionGoal("meeting_booked", contact.id);
+    bookingGoalReached(contact.id, et.statusId);
 
     // Not awaited -- sendBookingConfirmation already swallows its own
     // failures (both sendEmail and sendSms are .catch(() => {})'d inside
@@ -2361,7 +2373,7 @@ export async function handleSchedulingRequest(req, res, url) {
       contactId: contact.id, eventTypeId: et.id, bookingId: booking.id,
       payload: { "Event Type": et.name, "When": when, "Name": name, "Email": booking.email, "Phone": booking.phone, "Notes": notes || "", "Timezone": tz, "Calendar Time": calWhen, "Scheduled By": by },
     });
-    checkConversionGoal("meeting_booked", contact.id);
+    bookingGoalReached(contact.id, et.statusId);
     sendBookingConfirmation(booking, et, contact).catch(() => {});
     syncBookingToCalendarInBackground(booking, et, calendar);
     return sendJson(res, 200, { ok: true, booking: { id: booking.id, startAt: booking.startAt, endAt: booking.endAt } });
