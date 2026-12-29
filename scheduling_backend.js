@@ -1930,7 +1930,18 @@ export async function handleSchedulingRequest(req, res, url) {
   }
 
   if (p === "/api/scheduling/admin/event-types" && req.method === "GET") {
-    return sendJson(res, 200, { eventTypes: getEventTypes(), defaultCalendarDescriptionTemplate: DEFAULT_CALENDAR_DESCRIPTION_TEMPLATE, defaultCalendarTitleTemplate: DEFAULT_CALENDAR_TITLE_TEMPLATE });
+    // Entries column on the Event Types tab (only that page asks; the booking
+    // popups use this same endpoint and skip the count).
+    const entryCounts = url.searchParams.get("counts") !== "1" ? null : {};
+    if (entryCounts) for (const b of readJson(BOOKINGS_FILE, [])) {
+      if (!b.eventTypeId) continue;
+      const c = entryCounts[b.eventTypeId] ||= { total: 0, cancelled: 0, last30: 0 };
+      c.total++;
+      if (b.status === "cancelled") c.cancelled++;
+      if (Date.now() - Date.parse(b.createdAt) < 30 * 86400000) c.last30++;
+    }
+    const eventTypes = entryCounts ? getEventTypes().map(e => ({ ...e, entries: entryCounts[e.id] || { total: 0, cancelled: 0, last30: 0 } })) : getEventTypes();
+    return sendJson(res, 200, { eventTypes, defaultCalendarDescriptionTemplate: DEFAULT_CALENDAR_DESCRIPTION_TEMPLATE, defaultCalendarTitleTemplate: DEFAULT_CALENDAR_TITLE_TEMPLATE });
   }
   if (p === "/api/scheduling/admin/event-types" && req.method === "POST") {
     const body = await readJsonBody(req);
