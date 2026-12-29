@@ -160,6 +160,36 @@ function buildView(slug, t) {
   };
 }
 
+// ── Link preview card ─────────────────────────────────────────────────
+const escAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function coverFile(slug, t) {
+  const v = buildView(slug, t);
+  const first = [...v.sections, ...v.days].flatMap(d => d.steps).find(s => (s.type === "video" || s.type === "image") && s.src);
+  return first ? decodeURIComponent(first.src.split("/").pop()) : null;
+}
+const covers = new Map(); // fileId -> { type, buf }
+async function coverImage(id) {
+  if (covers.has(id)) return covers.get(id);
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=thumbnailLink&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${await praDriveToken()}` }, signal: AbortSignal.timeout(6000) });
+  const link = (await r.json().catch(() => ({}))).thumbnailLink;
+  if (!link) throw new Error(`no Drive thumbnail (HTTP ${r.status})`);
+  const i = await fetch(link.replace(/=s\d+[^/]*$/, "=s1200"), { signal: AbortSignal.timeout(8000) });
+  if (!i.ok) throw new Error(`thumbnail HTTP ${i.status}`);
+  const img = { type: i.headers.get("content-type") || "image/jpeg", buf: Buffer.from(await i.arrayBuffer()) };
+  if (covers.size >= 50) covers.delete(covers.keys().next().value);
+  covers.set(id, img);
+  return img;
+}
+function previewCard(slug, t) {
+  const v = buildView(slug, t);
+  const text = v.goal || [...v.sections, ...v.days].flatMap(d => d.steps).find(s => s.type === "text" && s.content)?.content || "";
+  const desc = String(text).replace(/<[^>]+>/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_#]+/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const pageUrl = `https://go.pacificrimathletics.com/p/${slug}`;
+  const image = coverFile(slug, t) ? `${CRM_PUBLIC}/p/${slug}/cover.jpg` : "";
+  const m = (k, c) => c ? `<meta property="${k}" content="${escAttr(c)}">` : "";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escAttr(v.title)}</title>${m("og:site_name", "Pacific Rim Athletics")}${m("og:type", "website")}${m("og:url", pageUrl)}${m("og:title", v.title)}${m("og:description", desc)}${m("og:image", image)}<meta name="description" content="${escAttr(desc)}"><meta name="twitter:card" content="summary_large_image"></head><body><a href="https://www.pacificrimathletics.com/online-enrolled?s=${encodeURIComponent(slug)}">${escAttr(v.title)}</a><script>location.replace(document.querySelector("a").href)</script></body></html>`;
+}
+
 // ── Visits: which page a new student came from ────────────────────────
 // Alexis texts each new student one of these pages; they tap "Get the app"
 // on it and sign up in the app. The app asks GET /api/bridge/protocol-page
@@ -383,6 +413,14 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const slug = safeSlug(pageM[1]);
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) return notFoundPage(res);
+    // Link previews (chat, texts, Facebook): every slug shares one Framer page,
+    // so its picture is the same for all. Preview bots get this page's own card.
+    if (BOT_RE.test(uaOf(req))) {
+      const html = previewCard(slug, t);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : html);
+      return true;
+    }
     // The page is on Framer now (Lee, 2026-12-15: no web pages on the CRM).
     res.writeHead(302, { Location: `https://www.pacificrimathletics.com/online-enrolled?s=${encodeURIComponent(slug)}`, "Cache-Control": "no-store" });
     res.end();
@@ -418,6 +456,21 @@ export async function handleSavedProtocolsRequest(req, res, url) {
       console.error(`[saved-protocols] ${slug}: program-view fetch failed:`, e.message);
       return sendJson(res, 503, { error: "Your protocol is loading. Please refresh in a minute." });
     }
+  }
+
+  // The preview picture: Drive's own still of the page's first move.
+  const coverM = p.match(/^\/p\/([^/]+)\/cover\.jpg$/);
+  if (coverM && isGet) {
+    const slug = safeSlug(coverM[1]);
+    const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
+    const id = t && coverFile(slug, t);
+    if (!id) { res.writeHead(404); res.end(); return true; }
+    try {
+      const img = await coverImage(id);
+      res.writeHead(200, { "Content-Type": img.type, "Content-Length": img.buf.length, "Cache-Control": "public, max-age=86400" });
+      res.end(req.method === "HEAD" ? undefined : img.buf);
+    } catch (e) { console.error(`[saved-protocols] ${slug}: cover:`, e.message); res.writeHead(502); res.end(); }
+    return true;
   }
 
   const mediaM = p.match(/^\/p\/([^/]+)\/media\/([A-Za-z0-9_-]{10,100})$/);
