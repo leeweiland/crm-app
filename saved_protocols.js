@@ -2,7 +2,7 @@
 // templates that have a "Public page link" (settings.publicSlug) set in the
 // app's Programs Editor -- e.g. the 10 Move Quiz, Week 1 Homework.
 //
-//   GET /p/<slug>                     302 to the Framer page (www.pacificrimathletics.com/online-enrolled?s=<slug>)
+//   GET /p/<slug>                     old links: 302 to the Framer page (savedProtocolPageUrl)
 //   GET /api/saved-protocol/<slug>    what the page renders (JSON)
 //   GET|HEAD /p/<slug>/media/<fileId> a Drive clip/image, ONLY if that
 //                                     template's steps reference it
@@ -36,6 +36,31 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/; // same rule as the ap
 
 function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
 const CRM_PUBLIC = "https://crm-app-production-eb8f.up.railway.app";
+// The Framer page of each quiz / homework (Lee, 2026-12-29). A new one needs its
+// own Framer page and a line here; without one it shows on /online-enrolled?s=.
+const SITE = "https://www.pacificrimathletics.com";
+const PAGE_PATHS = {
+  "10-move-quiz": "/10-move-quiz", "10-move-quiz-2": "/10-move-quiz-2",
+  "week-1-homework": "/homework", "week-1-homework-level-2": "/homework-2", "week-1-homework-level-3": "/homework-3",
+};
+export const INTAKE_PAGE = `${SITE}/big-picture-intake`;
+export const savedProtocolPageUrl = slug => SITE + (PAGE_PATHS[slug] || `/online-enrolled?s=${encodeURIComponent(slug)}`);
+// Every quiz / homework link in a text, old or new address -> its slug.
+const GO_SLUGS = { quiz: "10-move-quiz", quiz2: "10-move-quiz-2", homework: "week-1-homework", homework2: "week-1-homework-level-2", homework3: "week-1-homework-level-3" };
+function slugsInText(text) {
+  const out = [];
+  for (const m of String(text || "").matchAll(/https?:\/\/([a-z0-9.-]+)(\/[^\s"'<>)]*)/gi)) {
+    let u; try { u = new URL(m[0]); } catch { continue; }
+    const host = u.hostname.toLowerCase(), path = u.pathname.toLowerCase().replace(/[/.,!?]+$/, "");
+    const old = path.match(/^\/p\/([a-z0-9-]+)$/);
+    let slug = null;
+    if (old) slug = old[1];
+    else if (host === "go.pacificrimathletics.com") slug = GO_SLUGS[path.slice(1)] || null;
+    else if (/^(www\.)?pacificrimathletics\.com$/.test(host)) slug = path === "/online-enrolled" ? (u.searchParams.get("s") || "").toLowerCase().replace(/[^a-z0-9-]+$/, "") : Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === path);
+    if (slug && SLUG_RE.test(slug)) out.push(slug);
+  }
+  return out;
+}
 const escapeHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ── Template: app bridge, 60s cache, saved copy fallback ──────────────
@@ -184,10 +209,10 @@ function previewCard(slug, t) {
   const v = buildView(slug, t);
   const text = v.goal || [...v.sections, ...v.days].flatMap(d => d.steps).find(s => s.type === "text" && s.content)?.content || "";
   const desc = String(text).replace(/<[^>]+>/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_#]+/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
-  const pageUrl = `https://go.pacificrimathletics.com/p/${slug}`;
+  const pageUrl = savedProtocolPageUrl(slug);
   const image = coverFile(slug, t) ? `${CRM_PUBLIC}/p/${slug}/cover.jpg` : "";
   const m = (k, c) => c ? `<meta property="${k}" content="${escAttr(c)}">` : "";
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escAttr(v.title)}</title>${m("og:site_name", "Pacific Rim Athletics")}${m("og:type", "website")}${m("og:url", pageUrl)}${m("og:title", v.title)}${m("og:description", desc)}${m("og:image", image)}<meta name="description" content="${escAttr(desc)}"><meta name="twitter:card" content="summary_large_image"></head><body><a href="https://www.pacificrimathletics.com/online-enrolled?s=${encodeURIComponent(slug)}">${escAttr(v.title)}</a><script>location.replace(document.querySelector("a").href)</script></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escAttr(v.title)}</title>${m("og:site_name", "Pacific Rim Athletics")}${m("og:type", "website")}${m("og:url", pageUrl)}${m("og:title", v.title)}${m("og:description", desc)}${m("og:image", image)}<meta name="description" content="${escAttr(desc)}"><meta name="twitter:card" content="summary_large_image"></head><body><a href="${escAttr(pageUrl)}">${escAttr(v.title)}</a><script>location.replace(document.querySelector("a").href)</script></body></html>`;
 }
 
 // ── Visits: which page a new student came from ────────────────────────
@@ -312,11 +337,11 @@ function knownSlug(slug) {
   const c = cache.get(slug);
   return !!((c && c.t) || savedCopies()[slug]);
 }
-// "week-1-homework", "/p/week-1-homework", or the full page link -> slug.
+// "week-1-homework", "/p/week-1-homework", "/homework", or the full page link -> slug.
 function slugFromValue(v) {
   const s = String(v || "").trim().toLowerCase();
   const m = s.match(/\/p\/([a-z0-9-]+)/);
-  const slug = m ? m[1] : s;
+  const slug = slugsInText(s)[0] || (m ? m[1] : Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === s) || s);
   return SLUG_RE.test(slug) ? slug : null;
 }
 const SENT_SOURCES = new Set(["inbox", "manual"]); // 1:1 texts (Inbox / CRM app), not campaigns or flows
@@ -334,9 +359,9 @@ export function matchProtocolPage({ email, phone, contactId, ip, ua, at }) {
     if (slug) return { ...base, slug, signal: "contact-field", detail: `CRM contact field ${FIELD_LABEL}` };
     // 2. The newest page link we texted them 1:1 (Alexis sends it from the Inbox).
     try {
-      const sent = getContactMessages(contact.id).filter(m => m.channel === "sms" && m.direction === "outbound" && SENT_SOURCES.has(m.sourceType) && /\/p\/[a-z0-9-]/i.test(m.body || ""));
+      const sent = getContactMessages(contact.id).filter(m => m.channel === "sms" && m.direction === "outbound" && SENT_SOURCES.has(m.sourceType) && /https?:\/\//i.test(m.body || ""));
       for (let i = sent.length - 1; i >= 0; i--) {
-        const links = [...String(sent[i].body).matchAll(/\/p\/([a-z0-9-]+)/gi)].map(x => x[1].toLowerCase()).filter(knownSlug);
+        const links = slugsInText(sent[i].body).filter(knownSlug);
         if (links.length) return { ...base, slug: links[links.length - 1], signal: "sent-link", detail: `texted ${String(sent[i].createdAt || "").slice(0, 10)}` };
       }
     } catch (e) { console.error("[saved-protocols] sent-link check:", e.message); }
@@ -365,11 +390,6 @@ function bridgeKeyOk(req) {
 }
 
 function safeSlug(raw) { try { return decodeURIComponent(raw).toLowerCase(); } catch { return ""; } }
-function notFoundPage(res) {
-  res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/challenge/hc.css"></head><body class="hc"><header class="hc-top"><span class="hc-brand">PACIFIC RIM ATHLETICS</span></header><div class="wrap"><section class="hero"><h1>Page not found</h1><p class="fine">This link isn't active. Questions? <a href="mailto:lee@pacificrimathletics.com">lee@pacificrimathletics.com</a></p></section></div></body></html>`);
-  return true;
-}
 
 export async function handleSavedProtocolsRequest(req, res, url) {
   const p = url.pathname;
@@ -412,17 +432,17 @@ export async function handleSavedProtocolsRequest(req, res, url) {
   if (pageM && isGet) {
     const slug = safeSlug(pageM[1]);
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
-    if (!t) return notFoundPage(res);
-    // Link previews (chat, texts, Facebook): every slug shares one Framer page,
-    // so its picture is the same for all. Preview bots get this page's own card.
-    if (BOT_RE.test(uaOf(req))) {
+    if (!t) { res.writeHead(302, { Location: `${SITE}/404`, "Cache-Control": "no-store" }); res.end(); return true; }
+    // Link previews: a quiz / homework page on Framer has its own title and
+    // picture. The rest share /online-enrolled, so bots get this card instead.
+    if (!PAGE_PATHS[slug] && BOT_RE.test(uaOf(req))) {
       const html = previewCard(slug, t);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       res.end(req.method === "HEAD" ? undefined : html);
       return true;
     }
-    // The page is on Framer now (Lee, 2026-12-15: no web pages on the CRM).
-    res.writeHead(302, { Location: `https://www.pacificrimathletics.com/online-enrolled?s=${encodeURIComponent(slug)}`, "Cache-Control": "no-store" });
+    // The page is on Framer (Lee, 2026-12-15: no web pages on the CRM).
+    res.writeHead(302, { Location: savedProtocolPageUrl(slug), "Cache-Control": "no-store" });
     res.end();
     return true;
   }

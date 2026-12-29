@@ -15,8 +15,9 @@ import { normalizePhoneForRequest } from "./phone_util.js";
 import { EVENT_TYPES_FILE, BOOKINGS_FILE, eventTypeHasSlug } from "./scheduling_backend.js";
 import { syncContactFields, getContactRawByEmail } from "./sqlite_inbox.js";
 import { clearOptOutsOnEngagement, clearOptOutsOnOptIn, formClearsOptOuts } from "./optin_on_engagement.js";
-import { linkProtocolVisitor } from "./saved_protocols.js";
+import { linkProtocolVisitor, INTAKE_PAGE } from "./saved_protocols.js";
 
+const INTAKE_FORM_ID = "53b1e2cc-bf54-4e81-98f5-aa3a862fbd4e"; // 5 BIG PICTURE INTAKE
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export const FORMS_FILE = "crm_forms.json";
@@ -847,6 +848,14 @@ export async function handleFormsRequest(req, res, url) {
   // location.pathname, so no server-side templating is needed.
   const shareMatch = p.match(/^\/f\/[^/]+$/);
   if (shareMatch && req.method === "GET") {
+    // The Big Picture Intake is the Framer page /big-picture-intake (Lee,
+    // 2026-12-29); this address only fills the form inside it. Opened on its
+    // own (an old link), it goes to that page.
+    if (p === `/f/${INTAKE_FORM_ID}` && req.headers["sec-fetch-dest"] === "document") {
+      res.writeHead(302, { Location: INTAKE_PAGE + url.search, "Cache-Control": "no-store", Vary: "Sec-Fetch-Dest" });
+      res.end();
+      return true;
+    }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     res.end(readFileSync(join(__dirname, "public-form.html")));
     return true;
