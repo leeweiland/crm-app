@@ -208,7 +208,7 @@
     return t;
   }
   // SigNet agreement on file: a page with a broad swooping S (signet_marks.js).
-  const SIGNET_ICON = '<svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="1.3" d="M3 1h10l6 6v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/><path stroke-width="2.3" d="M16 9.600C13.500 6.200 4.600 6.400 4.600 10.600c0 4.400 10.800 2.200 10.800 6.400 0 3.900-8.200 4-11.400.8"/></svg>';
+  const SIGNET_ICON = '<svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#009bff" d="M3 0h11.500L20 5.500V21a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/><path fill="#fff" transform="translate(-8.040 -1.800) scale(.097)" d="M217 109C223 90 215 70 197 70C165 70 139 98 139 125C139 148 155 152 180 153C205 154 224 158 224 175C224 195 195 207 165 207C135 207 118 195 132 166C118 180 115 190 115 203C115 225 135 235 165 235C215 235 257 205 257 165C257 135 235 130 205 129C180 128 160 130 160 115C160 98 180 85 197 85C212 85 216 95 217 109Z"/></svg>';
   function signetMarkHtml(mark, cls, tag) {
     const tip = `SigNet: ${mark.name} ${mark.signed ? '(signed)' : '(waiting for signature)'}`;
     return `<${tag || 'span'}${tag === 'button' ? ' type="button"' : ''} class="signet-mark ${cls}${mark.signed ? ' signed' : ''}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${SIGNET_ICON}</${tag || 'span'}>`;

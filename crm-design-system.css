@@ -1471,10 +1471,10 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 .chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
 .chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
 /* SigNet agreement (signet_marks.js): a page with a swooping S, left of the $.
-   Blue glow = signed by everyone, plain gray = still waiting on a signature. */
-.signet-mark { flex-shrink: 0; display: inline-flex; color: var(--pra-dim); line-height: 0; }
+   Blue page, white S: glowing = signed by everyone, faded = still waiting. */
+.signet-mark { flex-shrink: 0; display: inline-flex; opacity: .5; line-height: 0; }
 .signet-mark svg { width: 15px; height: 18px; flex: none; display: block; overflow: visible; }
-.signet-mark.signed { color: #4db8ff; filter: drop-shadow(0 0 4px rgba(0,155,255,.55)); }
+.signet-mark.signed { opacity: 1; filter: drop-shadow(0 0 3px rgba(0,155,255,.6)); }
 .chat-panel-header .cph-status .cph-signet { width: auto; min-height: 0; height: auto; border-radius: 0; overflow: visible; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); padding: 0; border: 0; background: none; cursor: pointer; }
 .chat-panel-header .cph-status:has(.cph-lowticket) .cph-signet { right: calc(100% + 21px); }
 .chat-panel-header .cph-status:has(.cph-signet) .sh-btn { right: calc(100% + 28px); }
