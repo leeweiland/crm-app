@@ -42,7 +42,7 @@
   }
   function loadPopup() {
     if (window.EnrollPopup) return Promise.resolve();
-    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "/enroll-popup.js?v=8"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "/enroll-popup.js?v=9"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
   const post = (path) => fetch(path, { method: "POST" }).then(r => r.ok);
 

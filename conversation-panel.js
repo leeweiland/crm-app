@@ -2839,7 +2839,7 @@
               // timezone or that script isn't loaded.
               contact?.phone && window.PRAContactTime ? window.PRAContactTime.chipHtml(contact.phone) : '',
             ].filter(Boolean).join(' · ')}${zoomLinkHtml(config.currentUser)}</div>
-            <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}</div>
+            <div class="cph-left cph-since">${contactId ? createdPillHtml(contact) : ''}${contact?.renewal ? renewPillHtml(contact.renewal) : ''}${contactId && window.EnrollPopup?.paymentPillHtml ? window.EnrollPopup.paymentPillHtml({ ...contact, id: contactId }) : ''}</div>
             <div class="cph-left chat-optout-line">${optOutTogglesHtml(contact)}${replyPausePillHtml(state.replyPause)}</div>
             </div>
             <div class="cph-side">

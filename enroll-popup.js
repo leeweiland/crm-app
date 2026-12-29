@@ -135,6 +135,136 @@ window.EnrollPopup = (function () {
     document.head.appendChild(st);
   }
 
+  // ── Scheduled payments ───────────────────────────────────────────────
+  // customFields.scheduledPayments = JSON [{ id, amount, due, paidOn }]. From
+  // 14 days before the earliest unpaid one, their chat glows orange like a
+  // renewal (paymentLevel in sqlite_inbox.js) until it's marked paid.
+  const PAY_SOON_DAYS = 14;
+  const parsePayments = (contact) => { try { const l = JSON.parse(contact?.customFields?.scheduledPayments || "[]"); return Array.isArray(l) ? l.filter(p => p && p.due) : []; } catch { return []; } };
+  const money = (n) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const shortDue = (ymd) => new Date(ymd + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const daysUntil = (ymd) => Math.round((new Date(ymd + "T12:00:00") - new Date(todayLocalDateInput() + "T12:00:00")) / 86400000);
+  function injectPayStyles() {
+    if (document.getElementById("epPayRowStyles")) return;
+    const st = document.createElement("style");
+    st.id = "epPayRowStyles";
+    st.textContent = `
+      .ep-sched-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; padding:6px; border:1px solid transparent; border-radius:10px; }
+      .ep-sched-row .pra-input { flex:1; min-width:0; }
+      .ep-sched-row.soon { border-color:#ff9f1c; box-shadow:0 0 12px rgba(255,159,28,.45); }
+      .ep-sched-row.paid .pra-input { opacity:.5; text-decoration:line-through; }
+      .ep-sched-paid { display:flex; align-items:center; gap:5px; font-size:.78rem; cursor:pointer; white-space:nowrap; }
+      .ep-sched-row.paid .ep-sched-paid { color:#4ade80; font-weight:700; }
+      .pay-pill { font-family:inherit; cursor:pointer; margin-left:8px; padding:2px 9px; border-radius:10px; border:1px solid #ff9f1c; background:rgba(255,159,28,.13); color:#ff9f1c; font-size:.72rem; font-weight:700; white-space:nowrap; box-shadow:0 0 8px rgba(255,159,28,.45); }
+      .pay-sched-list { border:1px solid var(--pra-border); border-left:3px solid #ff9f1c; border-radius:9px; padding:8px 11px; margin-bottom:14px; font-size:.84rem; }
+      .pay-sched-list > div { display:flex; justify-content:space-between; gap:10px; padding:2px 0; }
+      .pay-sched-list .soon { color:#ff9f1c; font-weight:700; }
+      .pay-sched-list .paid { opacity:.6; }
+      .pay-sched-edit { margin-top:6px; padding:0; border:0; background:none; color:var(--pra-blue); font:inherit; font-weight:700; cursor:pointer; }
+    `;
+    document.head.appendChild(st);
+  }
+  // The editable rows, used by the Enroll popup and the payments popup.
+  function mountPayRows(el, initial) {
+    injectPayStyles();
+    let rows = initial.map(p => ({ ...p, saved: true }));
+    function render() {
+      el.innerHTML = rows.map((p, i) => `
+        <div class="ep-sched-row" data-i="${i}">
+          <input class="pra-input" data-k="amount" type="number" min="0" step="0.01" placeholder="Amount" aria-label="Payment amount" value="${esc(p.amount ?? "")}"/>
+          <input class="pra-input" data-k="due" type="date" aria-label="Payment due date" value="${esc(p.due || "")}"/>
+          ${p.saved ? `<label class="ep-sched-paid"><input type="checkbox" ${p.paidOn ? "checked" : ""}/> Paid</label>` : ""}
+          <button type="button" class="ep-name-remove" title="Remove">&times;</button>
+        </div>`).join("") + `<button type="button" class="ep-add-name" data-add><span class="ep-add-plus">+</span> Add payment</button>`;
+      const mark = (row, p) => { row.classList.toggle("paid", !!p.paidOn); row.classList.toggle("soon", !p.paidOn && !!p.due && daysUntil(p.due) <= PAY_SOON_DAYS); };
+      el.querySelectorAll(".ep-sched-row").forEach(row => {
+        const p = rows[+row.dataset.i];
+        mark(row, p);
+        row.querySelectorAll("[data-k]").forEach(inp => inp.addEventListener("input", () => { p[inp.dataset.k] = inp.value; mark(row, p); }));
+        const paid = row.querySelector(".ep-sched-paid input");
+        if (paid) paid.onchange = () => { p.paidOn = paid.checked ? todayLocalDateInput() : null; mark(row, p); };
+        row.querySelector(".ep-name-remove").onclick = () => { rows.splice(+row.dataset.i, 1); render(); };
+      });
+      el.querySelector("[data-add]").onclick = () => {
+        rows.push({ id: Math.random().toString(36).slice(2, 10), amount: "", due: "", paidOn: null });
+        render();
+        const a = el.querySelectorAll('[data-k="amount"]'); a[a.length - 1].focus();
+      };
+    }
+    render();
+    const filled = () => rows.filter(p => p.amount !== "" || p.due);
+    return {
+      error: () => filled().some(p => !(Number(p.amount) > 0) || !p.due) ? "Every upcoming payment needs an amount and a date" : null,
+      value: () => filled().map(p => ({ id: p.id, amount: Number(p.amount), due: p.due, paidOn: p.paidOn || null })).sort((a, b) => a.due.localeCompare(b.due)),
+      addMissing: (list) => { for (const p of list || []) if (p && !rows.some(r => r.id === p.id)) rows.push({ ...p }); render(); },
+    };
+  }
+  // Pages hold their own copy of the contact; a just-saved one wins until
+  // theirs is reloaded.
+  const justSaved = new Map();
+  function paymentDueOf(contact) {
+    const s = justSaved.get(contact?.id);
+    return s && String(s.updatedAt || "") > String(contact.updatedAt || "") ? s.paymentDue : contact?.paymentDue;
+  }
+  function pillInner(id, pd) {
+    if (!pd) return "";
+    injectPayStyles();
+    return `<button type="button" class="pay-pill" data-pay-manage="${esc(id)}" title="Open their payments">${esc(money(pd.amount))} ${pd.overdue ? "was due" : "due"} ${esc(shortDue(pd.dueDate))}</button>`;
+  }
+  function paymentPillHtml(contact) { return contact?.id ? `<span data-pay-pill="${esc(contact.id)}">${pillInner(contact.id, paymentDueOf(contact))}</span>` : ""; }
+  function paymentsSaved(contact) {
+    if (!contact?.id) return;
+    justSaved.set(contact.id, { updatedAt: contact.updatedAt, paymentDue: contact.paymentDue || null });
+    document.querySelectorAll("[data-pay-pill]").forEach(s => { if (s.dataset.payPill === contact.id) s.innerHTML = pillInner(contact.id, contact.paymentDue); });
+    window.dispatchEvent(new CustomEvent("pra-payments-saved", { detail: contact }));
+  }
+  // Read-only list for the contact popup's Enrollment card.
+  function paymentListHtml(contact) {
+    const list = parsePayments(contact);
+    if (!list.length) return "";
+    injectPayStyles();
+    return `<div class="pay-sched-list">${list.map(p => `<div class="${p.paidOn ? "paid" : daysUntil(p.due) <= PAY_SOON_DAYS ? "soon" : ""}"><span>${esc(money(p.amount))} due ${esc(shortDue(p.due))}</span><span>${p.paidOn ? "Paid " + esc(shortDue(p.paidOn)) : ""}</span></div>`).join("")}<button type="button" class="pay-sched-edit" data-pay-manage="${esc(contact.id)}">Edit payments</button></div>`;
+  }
+  async function openPayments(contactId) {
+    let contact;
+    try { const r = await crmApi(`/api/contacts/${contactId}`); if (!r.ok) throw new Error(); contact = (await r.json()).contact; }
+    catch { toast("Could not load their payments", true); return; }
+    injectStyles();
+    document.getElementById("epPaymentsPopup")?.remove();
+    const box = document.createElement("div");
+    box.id = "epPaymentsPopup";
+    box.className = "enroll-modal-backdrop show";
+    box.innerHTML = `<div class="pra-panel modal-box" style="max-width:480px">
+        <button type="button" class="popup-x" data-x title="Close">&times;</button>
+        <div class="pra-h2" style="margin-bottom:12px">Upcoming Payments</div>
+        <div class="pra-muted" style="font-size:.82rem;margin-bottom:12px">${esc([contact.first, contact.last].filter(Boolean).join(" ") || "This contact")}</div>
+        <div data-rows></div>
+        <div class="btn-row" style="display:flex;gap:10px;margin-top:16px"><button class="pra-btn" data-save style="flex:1">Save</button><button class="pra-btn pra-btn-ghost" data-x>Cancel</button></div>
+        <div class="pra-muted" data-msg style="font-size:.8rem;margin-top:8px;min-height:1em"></div>
+      </div>`;
+    document.body.appendChild(box);
+    const rows = mountPayRows(box.querySelector("[data-rows]"), parsePayments(contact));
+    const msg = box.querySelector("[data-msg]"), save = box.querySelector("[data-save]");
+    box.querySelectorAll("[data-x]").forEach(b => { b.onclick = () => box.remove(); });
+    save.onclick = async () => {
+      const err = rows.error();
+      if (err) { msg.textContent = err; return; }
+      const list = rows.value();
+      save.disabled = true; msg.textContent = "Saving...";
+      try {
+        const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ customFieldsPatch: { scheduledPayments: list.length ? JSON.stringify(list) : "" } }) });
+        if (!r.ok) throw new Error();
+        paymentsSaved((await r.json()).contact);
+        toast("Payments saved");
+        box.remove();
+      } catch { save.disabled = false; msg.textContent = "Could not save"; }
+    };
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-pay-manage]");
+    if (b) { e.preventDefault(); e.stopPropagation(); openPayments(b.dataset.payManage); }
+  }, true);
+
   let backdropEl = null;
   function close() { backdropEl?.remove(); backdropEl = null; }
 
@@ -259,6 +389,10 @@ window.EnrollPopup = (function () {
           <select class="pra-select" id="epPayment">${payChoices(paymentOptions).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select>
           <div id="epPayBox"></div>
         </div>
+        <div class="field">
+          <label class="pra-label">Upcoming Payments</label>
+          <div id="epSched"></div>
+        </div>
         </div>
 
         <div class="ep-step">Step 2. Enroll Them Into System</div>
@@ -272,6 +406,7 @@ window.EnrollPopup = (function () {
     `;
     document.body.appendChild(backdropEl);
 
+    const schedRows = mountPayRows(backdropEl.querySelector("#epSched"), parsePayments(contact));
     let selectedKind = initialKind;
     const titleEl = backdropEl.querySelector("#epTitle");
     const subtitleEl = backdropEl.querySelector("#epSubtitle");
@@ -418,7 +553,7 @@ window.EnrollPopup = (function () {
     // (banner Enroll Now / reopening Enroll) without retyping.
     function getSnapshot() {
       const v = (id) => backdropEl.querySelector(id).value;
-      return { kind: selectedKind, sheet: backdropEl.querySelector('input[name="epSheet"]:checked').value, names: filledNames(), program: programSel.value, amount: amountEl.value, payment: paySel.value, notes: v("#epNotes"), enrollDate: v("#epEnrollDate"), startDate: v("#epStartDate"), bonus: v("#epBonusMonths"), endDate: endDateEl.value, noMedia: backdropEl.querySelector("#epNoMedia").checked };
+      return { kind: selectedKind, sheet: backdropEl.querySelector('input[name="epSheet"]:checked').value, names: filledNames(), program: programSel.value, amount: amountEl.value, payment: paySel.value, notes: v("#epNotes"), enrollDate: v("#epEnrollDate"), startDate: v("#epStartDate"), bonus: v("#epBonusMonths"), endDate: endDateEl.value, noMedia: backdropEl.querySelector("#epNoMedia").checked, scheduled: JSON.stringify(schedRows.value()) }; // string: the server keeps only names in snapshot arrays
     }
     function fillFromSnapshot(sn) {
       if (!sn) return;
@@ -433,6 +568,7 @@ window.EnrollPopup = (function () {
       if (sn.endDate) { endDateEl.value = sn.endDate; endDateTouched = true; }
       if (sn.amount) { amountEl.value = sn.amount; amountTouched = true; }
       if (sn.payment && [...paySel.options].some(o => o.value === sn.payment)) { paySel.value = sn.payment; payBox && payBox.render(paySel.value); }
+      if (sn.scheduled) { try { schedRows.addMissing(JSON.parse(sn.scheduled)); } catch {} }
       if (sn.noMedia) backdropEl.querySelector("#epNoMedia").checked = true;
     }
     function applyPaid(rec) {
@@ -595,6 +731,10 @@ window.EnrollPopup = (function () {
         customFieldsPatch[fam.name] = "";
         customFieldsPatch.familyPlan = "";
       }
+      const schedErr = schedRows.error();
+      if (schedErr) { msg.textContent = schedErr; return; }
+      const sched = schedRows.value();
+      if (sched.length || contact.customFields?.scheduledPayments) customFieldsPatch.scheduledPayments = sched.length ? JSON.stringify(sched) : "";
       btn.disabled = true; msg.textContent = "Saving...";
       try {
         // programType (top-level, not just the customFields copy above) is
@@ -605,6 +745,7 @@ window.EnrollPopup = (function () {
         // picked in this popup.
         const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ENROLLED", programType: customFieldsPatch.enrollProgramType, customFieldsPatch }) });
         if (!r.ok) { btn.disabled = false; msg.textContent = "Could not save"; return; }
+        if ("scheduledPayments" in customFieldsPatch) r.clone().json().then(d => paymentsSaved(d.contact)).catch(() => {});
         toast(selectedKind === "renewal" ? "Renewal recorded -- adding it to the sheet now" : selectedKind === "travel" ? "Travel booking recorded -- adding it to the sheet now" : "Enrolled -- recording the sale in the sheet now");
         const rec = paid || paidRec || (payBox && payBox.lastRec());
         if (rec && payBox) await payBox.markRecorded(rec.id);
@@ -615,5 +756,5 @@ window.EnrollPopup = (function () {
     }
   }
 
-  return { open };
+  return { open, openPayments, paymentPillHtml, paymentListHtml };
 })();

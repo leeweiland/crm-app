@@ -674,6 +674,19 @@ function fmtRenewDate(iso) {
   const [y, m, d] = String(iso).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
+function ovRenewPillsHtml(c) {
+  return (c.renewal ? `<span class="renew-pill renew-${c.renewal.level}">Renew by ${fmtRenewDate(c.renewal.endDate)}</span>` : '') + (window.EnrollPopup ? window.EnrollPopup.paymentPillHtml(c) : '');
+}
+// Payments edited (enroll-popup.js): refresh the open contact popup and the list.
+window.addEventListener('pra-payments-saved', (e) => {
+  const c = e.detail;
+  if (overlayContact && overlayContact.id === c.id) {
+    overlayContact.customFields = { ...(overlayContact.customFields || {}), scheduledPayments: c.customFields?.scheduledPayments || '' };
+    overlayContact.paymentDue = c.paymentDue; overlayContact.updatedAt = c.updatedAt;
+    renderOverlayCustomFields();
+  }
+  loadConversations(true);
+});
 function avatarStyle(status, email, renewal) {
   const isStaff = email && allUsers.some(u => u.email?.toLowerCase() === email.toLowerCase());
   // A student in their renewal window glows orange/pink instead of their status color.
@@ -1124,8 +1137,11 @@ function convoRowHtml(c) {
   // selectConversation's comment.
   const hasUnread = !!c.hasUnseen;
   const rn = c.renewal || null;
+  // A scheduled payment within 2 weeks (or overdue) alerts exactly like a renewal, "$" for "R".
+  const pd = c.paymentDue || null;
   // "R" while the renewal alert is unhandled (Mark Done clears it) -- replaced by the inbound count once a message arrives.
-  const showR = !!rn && rn.unhandled && !recentlyConfirmedDone.has(c.contactId);
+  const showPay = !!pd && pd.unhandled && !recentlyConfirmedDone.has(c.contactId);
+  const showR = showPay || (!!rn && rn.unhandled && !recentlyConfirmedDone.has(c.contactId));
   const showTicks = !hasUnread && c.lastDirection === 'outbound' && c.lastStatus;
   const previewTicks = showTicks ? readReceiptTicksHtml(c.lastStatus, c.lastOpened) : '';
   // Historical Close-import sequence-subscription rows carry their raw
@@ -1140,7 +1156,7 @@ function convoRowHtml(c) {
   const previewText = previewRaw ? escapeHtml(previewRaw.replace(/<[^>]+>/g, ' ')).trim().slice(0, 56) : (c.lastAt ? '' : 'No messages yet.');
   return `
     <div class="convo-row${selectedConvo?.key === c.key ? ' selected' : ''}${c.pinned ? ' pinned' : ''}${selectedConvoKeys.has(c.key) ? ' multi-selected' : ''}" data-convo="${c.key}">
-      <div class="pra-avatar convo-avatar${hasUnread ? ' has-unread' : ''}" style="${avatarStyle(c.contact?.status, c.contact?.email, rn)}">${initials(c.displayName)}</div>
+      <div class="pra-avatar convo-avatar${hasUnread ? ' has-unread' : ''}" style="${avatarStyle(c.contact?.status, c.contact?.email, pd || rn)}">${initials(c.displayName)}</div>
       <div class="convo-meta">
         <div class="convo-top">
           ${c.pinned ? `<span class="convo-pinned-mark" title="Pinned">${PIN_ICON}</span>` : ''}
@@ -1153,11 +1169,11 @@ function convoRowHtml(c) {
           <div class="convo-time${hasUnread ? ' has-unread' : ''}">${fmtShort(c.lastAt)}</div>
         </div>
         <div class="convo-bottom">
-          <div class="convo-preview">${rn ? `<span class="renew-tag renew-${rn.level}">Renew by ${fmtRenewDate(rn.endDate)}</span> ` : ''}${c.lastDirection === 'outbound' ? previewTicks + ' You: ' : ''}${previewText}</div>
+          <div class="convo-preview">${pd ? `<span class="renew-tag renew-${pd.level}">$${Number(pd.amount).toLocaleString('en-US')} ${pd.overdue ? 'was due' : 'due'} ${fmtRenewDate(pd.dueDate)}</span> ` : ''}${rn ? `<span class="renew-tag renew-${rn.level}">Renew by ${fmtRenewDate(rn.endDate)}</span> ` : ''}${c.lastDirection === 'outbound' ? previewTicks + ' You: ' : ''}${previewText}</div>
           ${!c.contactId ? '<button class="pra-btn pra-btn-ghost pra-btn-sm convo-add-btn" data-add-contact type="button">+ Add Contact</button>' : ''}
           ${c.contactId ? `<button class="convo-icon-btn pin-btn${c.pinned ? ' on' : ''}" data-pin="${c.contactId}" data-pin-on="${c.pinned ? '0' : '1'}" title="${c.pinned ? 'Unpin' : 'Pin to top'}">${PIN_ICON}</button>` : ''}
           ${c.contactId ? `<button class="convo-icon-btn star-btn${c.starred ? ' on' : ''}" data-star="${c.contactId}" data-star-on="${c.starred ? '0' : '1'}" title="${c.starred ? 'Unstar' : 'Star'}">${STAR_ICON}</button>` : ''}
-          ${hasUnread || showR ? `<div class="convo-unread-badge${rn ? ' renew-' + rn.level : ''}">${c.unreadCount > 0 || !showR ? (c.unreadCount > 99 ? '99+' : c.unreadCount) : 'R'}</div>` : ''}
+          ${hasUnread || showR ? `<div class="convo-unread-badge${pd || rn ? ' renew-' + (pd || rn).level : ''}">${c.unreadCount > 0 || !showR ? (c.unreadCount > 99 ? '99+' : c.unreadCount) : (showPay ? '$' : 'R')}</div>` : ''}
         </div>
       </div>
     </div>
@@ -1800,7 +1816,7 @@ async function openContactOverlay(contactId) {
   overlayContact = (await contactRes.json()).contact;
   document.getElementById('contactOverlayName').textContent = `${overlayContact.first} ${overlayContact.last}`.trim() || 'Contact';
   document.getElementById('ovCreatedPill').innerHTML = window.ConversationPanel.createdPillHtml(overlayContact);
-  document.getElementById('ovRenewPill').innerHTML = overlayContact.renewal ? `<span class="renew-pill renew-${overlayContact.renewal.level}">Renew by ${fmtRenewDate(overlayContact.renewal.endDate)}</span>` : '';
+  document.getElementById('ovRenewPill').innerHTML = ovRenewPillsHtml(overlayContact);
   document.getElementById('ovTypeBadge').innerHTML = overlayContact.programType ? `<span class="pra-badge pra-badge-${overlayContact.programType}">${escapeHtml(overlayContact.programType)}</span>` : '';
   // (No Generate Summary Image here -- Lee, 2026-11-23; it's on the full contact page.)
   document.getElementById('ovStatusHistoryBtn').onclick = (e) => window.StatusHistory && window.StatusHistory.toggle(e.currentTarget, contactId);
@@ -1917,7 +1933,8 @@ const overlaySaver = PRAContactAutosave.create({
     // The overlay may already be showing a different contact by the time a slow save lands.
     if (overlayContact && c && c.id === overlayContact.id) {
       overlayContact.renewal = c.renewal; overlayContact.updatedAt = c.updatedAt;
-      document.getElementById('ovRenewPill').innerHTML = c.renewal ? `<span class="renew-pill renew-${c.renewal.level}">Renew by ${fmtRenewDate(c.renewal.endDate)}</span>` : '';
+      overlayContact.paymentDue = c.paymentDue;
+      document.getElementById('ovRenewPill').innerHTML = ovRenewPillsHtml(overlayContact);
     }
     showToast('Saved');
     // A status of ENROLLED never reaches this save at all -- see the
@@ -2165,7 +2182,7 @@ function renderOverlayCustomFields() {
   for (const g of OV_CF_GROUPS) {
     const lbl = (f) => String(f.label || '').trim();
     let fields = overlayFields.filter(f => !used.has(f.id) && (g.re.test(lbl(f)) || (g.alsoLong && OV_LONG_RE.test(lbl(f)))));
-    const histHtml = g.history ? ovEnrollHistoryHtml() : '';
+    const histHtml = g.history ? (window.EnrollPopup ? window.EnrollPopup.paymentListHtml(overlayContact) : '') + ovEnrollHistoryHtml() : '';
     if (!fields.length && !histHtml) continue;
     fields.forEach(f => used.add(f.id));
     // Short fields first (two columns), long answers after (full width).

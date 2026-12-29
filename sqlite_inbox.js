@@ -125,6 +125,12 @@ export function sqliteInboxAvailable() {
   if (!existingCols.has("renew_by_ms")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_by_ms INTEGER`);
   if (!existingCols.has("renew_ack")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_ack INTEGER DEFAULT 0`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_renew ON conversations(renew_by_ms)`);
+  // Scheduled payments (2026-12-29): the contact's next unpaid one, same alert
+  // as renewals from 2 weeks before it's due (see paymentLevel).
+  if (!existingCols.has("pay_due_ms")) db.exec(`ALTER TABLE conversations ADD COLUMN pay_due_ms INTEGER`);
+  if (!existingCols.has("pay_amount")) db.exec(`ALTER TABLE conversations ADD COLUMN pay_amount REAL`);
+  if (!existingCols.has("pay_ack")) db.exec(`ALTER TABLE conversations ADD COLUMN pay_ack INTEGER DEFAULT 0`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_pay_due ON conversations(pay_due_ms)`);
   // All Contacts LEFT JOINs conversations on contact_id; without this every
   // listed contact scanned the whole table (status filters hung the Inbox).
   db.exec(`CREATE INDEX IF NOT EXISTS idx_conv_contact ON conversations(contact_id)`);
@@ -237,11 +243,11 @@ export function syncMessageFields(g) {
       (key, contact_id, display_name, first, last, email, phone, first_seen_at, status, program_type, owner_id,
        last_at_ms, last_inbound_at_ms, unread_count,
        last_channel, last_direction, last_preview, last_status, last_opened, last_message_id, last_by_channel_json,
-       preview_fixed, renew_by_ms)
+       preview_fixed, renew_by_ms, pay_due_ms, pay_amount)
     VALUES (:key, :contactId, :displayName, :first, :last, :email, :phone, :firstSeenAt, :status, :programType, :ownerId,
             :lastAtMs, :lastInboundAtMs, :unreadCount,
             :lastChannel, :lastDirection, :lastPreview, :lastStatus, :lastOpened, :lastMessageId, :lastByChannelJson,
-            1, :renewByMs)
+            1, :renewByMs, :payDueMs, :payAmount)
     ON CONFLICT(key) DO UPDATE SET
       last_at_ms=excluded.last_at_ms, last_inbound_at_ms=excluded.last_inbound_at_ms, unread_count=excluded.unread_count,
       last_channel=excluded.last_channel, last_direction=excluded.last_direction, last_preview=excluded.last_preview,
@@ -260,6 +266,7 @@ export function syncMessageFields(g) {
     lastPreview: g.last?.bodyPreview || g.last?.subject || "",
     lastStatus: g.lastMine?.status || null, lastOpened: g.lastMine?.opened ? 1 : 0,
     lastMessageId: g.last?.id || null, lastByChannelJson: JSON.stringify(g.lastByChannel || {}),
+    payDueMs: nextPayment(contact)?.dueMs ?? null, payAmount: nextPayment(contact)?.amount ?? null,
     renewByMs: contact ? endDateMsFromContact(contact) : null, // only used when this call CREATES the row (see ON CONFLICT above)
   });
 }
@@ -362,6 +369,45 @@ export function renewalForContact(contact, win) {
   const level = renewalLevel(contact.status, ms, win || renewalWindow());
   return level ? { level: "orange", endDate: new Date(ms).toISOString().slice(0, 10) } : null;
 }
+// ── Scheduled payments ─────────────────────────────────────────────────
+// customFields.scheduledPayments = JSON [{ id, amount, due: "YYYY-MM-DD", paidOn }]
+// written by the Enroll popup (enroll-popup.js). The earliest unpaid one
+// alerts like a renewal: level 1 from 14 days out, level 2 from the due date
+// (so Mark Done clears it, then it comes back the day it's due). Unlike a
+// renewal it never ages out -- it stays until it's marked paid or removed.
+const PAY_STATUSES = ["ENROLLED", "ON HOLD"];
+export function nextPayment(contact) {
+  const raw = contact?.customFields?.scheduledPayments;
+  if (!raw) return null;
+  let list; try { list = JSON.parse(raw); } catch { return null; }
+  if (!Array.isArray(list)) return null;
+  let best = null;
+  for (const p of list) {
+    if (!p || p.paidOn) continue;
+    const dueMs = parseEndDateMs(p.due), amount = Number(p.amount);
+    if (dueMs == null || !(amount > 0)) continue;
+    if (!best || dueMs < best.dueMs) best = { dueMs, amount };
+  }
+  return best;
+}
+export function paymentWindow() {
+  const today = alaskaTodayMs();
+  return { soon: today + 14 * DAY_MS, today };
+}
+export function paymentLevel(status, dueMs, win = paymentWindow()) {
+  if (dueMs == null || !PAY_STATUSES.includes(status) || dueMs > win.soon) return 0;
+  return dueMs <= win.today ? 2 : 1;
+}
+const paymentAlert = (dueMs, amount, win) => ({ level: "orange", dueDate: new Date(dueMs).toISOString().slice(0, 10), amount, overdue: dueMs < win.today });
+export function paymentForContact(contact, win = paymentWindow()) {
+  if (!contact || !PAY_STATUSES.includes(contact.status)) return null;
+  const n = nextPayment(contact);
+  return n && paymentLevel(contact.status, n.dueMs, win) ? paymentAlert(n.dueMs, n.amount, win) : null;
+}
+function paymentForRow(r, win) {
+  const level = paymentLevel(r.status, r.pay_due_ms, win);
+  return level ? { ...paymentAlert(r.pay_due_ms, r.pay_amount, win), unhandled: !r.done || (r.pay_ack || 0) < level } : null;
+}
 // Run at boot -- every contact that already has an end date gets its row
 // stamped without waiting for something to touch that contact.
 export function backfillRenewalDates(contacts) {
@@ -372,14 +418,19 @@ export function backfillRenewalDates(contacts) {
   // table each time (no index on contact_id; contacts with no conversation cost a FULL scan):
   // with ~1,100 end dates that added ~2 minutes to every boot (2026-09-20 outages).
   const rowsByContact = new Map();
-  for (const r of db.prepare("SELECT key, contact_id, renew_by_ms FROM conversations WHERE contact_id IS NOT NULL").all()) {
+  for (const r of db.prepare("SELECT key, contact_id, renew_by_ms, pay_due_ms, pay_amount FROM conversations WHERE contact_id IS NOT NULL").all()) {
     (rowsByContact.get(r.contact_id) || rowsByContact.set(r.contact_id, []).get(r.contact_id)).push(r);
   }
   const upd = db.prepare("UPDATE conversations SET renew_by_ms = :ms WHERE key = :key");
+  const updPay = db.prepare("UPDATE conversations SET pay_due_ms = :ms, pay_amount = :amount, pay_ack = 0 WHERE key = :key");
   let n = 0;
   db.exec("BEGIN");
   try {
     for (const c of contacts) {
+      if (c.customFields?.scheduledPayments) {
+        const p = nextPayment(c), ms = p?.dueMs ?? null, amount = p?.amount ?? null;
+        for (const row of rowsByContact.get(c.id) || []) if (row.pay_due_ms !== ms || row.pay_amount !== amount) updPay.run({ ms, amount, key: row.key });
+      }
       const ms = endDateMsFromContact(c, fieldId);
       if (ms == null) continue;
       for (const row of rowsByContact.get(c.id) || []) if (row.renew_by_ms !== ms) { upd.run({ ms, key: row.key }); n++; }
@@ -407,9 +458,12 @@ export function syncMetaFields(contactId, meta) {
     archived: meta.archived ? 1 : 0, done: meta.done ? 1 : 0, hidden: meta.hidden ? 1 : 0,
     lastSeenByJson: JSON.stringify(meta.lastSeenBy || {}),
   });
-  const rn = db.prepare("SELECT status, renew_by_ms FROM conversations WHERE contact_id = ?").get(contactId);
+  const rn = db.prepare("SELECT status, renew_by_ms, pay_due_ms FROM conversations WHERE contact_id = ?").get(contactId);
   if (rn && rn.renew_by_ms != null) {
     db.prepare("UPDATE conversations SET renew_ack = :ack WHERE contact_id = :contactId").run({ ack: meta.done ? renewalLevel(rn.status, rn.renew_by_ms) : 0, contactId });
+  }
+  if (rn && rn.pay_due_ms != null) {
+    db.prepare("UPDATE conversations SET pay_ack = :ack WHERE contact_id = :contactId").run({ ack: meta.done ? paymentLevel(rn.status, rn.pay_due_ms) : 0, contactId });
   }
 }
 
@@ -418,13 +472,15 @@ export function syncMetaFields(contactId, meta) {
 export function syncContactFields(contactId, contact) {
   if (!sqliteInboxAvailable()) return;
   const displayName = `${contact.first || ""} ${contact.last || ""}`.trim() || "Unknown";
+  const pay = nextPayment(contact);
   db.prepare(`
     UPDATE conversations SET display_name = :displayName, first = :first, last = :last, email = :email,
       phone = :phone, first_seen_at = :firstSeenAt,
-      status = :status, program_type = :programType, owner_id = :ownerId, renew_by_ms = :renewByMs
+      status = :status, program_type = :programType, owner_id = :ownerId, renew_by_ms = :renewByMs,
+      pay_ack = CASE WHEN pay_due_ms IS :payDueMs THEN pay_ack ELSE 0 END, pay_due_ms = :payDueMs, pay_amount = :payAmount
     WHERE contact_id = :contactId
   `).run({
-    contactId, displayName, renewByMs: endDateMsFromContact(contact),
+    contactId, displayName, renewByMs: endDateMsFromContact(contact), payDueMs: pay?.dueMs ?? null, payAmount: pay?.amount ?? null,
     first: contact.first || null, last: contact.last || null, email: contact.email || null,
     phone: contact.phone || null, firstSeenAt: contact.firstSeenAt || null,
     status: contact.status || null, programType: contact.programType || null, ownerId: contact.ownerId || null,
@@ -639,7 +695,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
 
   const where = [];
   const params = {};
-  const renewWin = renewalWindow();
+  const renewWin = renewalWindow(), payWin = paymentWindow();
   // Hidden (blacklisted contacts, set via compliance_backend.js's
   // applyStatusOptOut -- permanent, no reverse trigger) is its own
   // dedicated bucket, kept separate from generic "archived" so a plain
@@ -658,7 +714,8 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
       // Two indexed lookups unioned into a key list (idx_unread / idx_renew), NOT a plain
       // "unread_count > 0 OR ..." -- that OR stops SQLite using either index and made this
       // (the default) view scan the whole ~170k-row table: measured ~255ms vs ~0ms.
-      where.push("key IN (SELECT key FROM conversations WHERE archived = 0 AND hidden = 0 AND unread_count > 0 UNION SELECT key FROM conversations INDEXED BY idx_renew WHERE renew_by_ms BETWEEN :renewLo AND :renewOrange AND status = 'ENROLLED' AND archived = 0 AND hidden = 0 AND (done = 0 OR renew_ack < (CASE WHEN renew_by_ms <= :renewPink THEN 2 ELSE 1 END)))");
+      where.push("key IN (SELECT key FROM conversations WHERE archived = 0 AND hidden = 0 AND unread_count > 0 UNION SELECT key FROM conversations INDEXED BY idx_renew WHERE renew_by_ms BETWEEN :renewLo AND :renewOrange AND status = 'ENROLLED' AND archived = 0 AND hidden = 0 AND (done = 0 OR renew_ack < (CASE WHEN renew_by_ms <= :renewPink THEN 2 ELSE 1 END)) UNION SELECT key FROM conversations INDEXED BY idx_pay_due WHERE pay_due_ms <= :paySoon AND status IN ('ENROLLED','ON HOLD') AND archived = 0 AND hidden = 0 AND (done = 0 OR pay_ack < (CASE WHEN pay_due_ms <= :payToday THEN 2 ELSE 1 END)))");
+      params.paySoon = payWin.soon; params.payToday = payWin.today;
       params.renewLo = renewWin.lo; params.renewOrange = renewWin.orange; params.renewPink = renewWin.pink;
     }
     else if (bucket === "favorites") where.push("starred = 1");
@@ -789,10 +846,11 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     const lastSeenMs = lastSeenByMeMs(r, currentUserId);
     const rLevel = r.contact_id ? renewalLevel(r.status, r.renew_by_ms, renewWin) : 0;
     const renewal = rLevel ? { level: "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
+    const paymentDue = r.contact_id ? paymentForRow(r, payWin) : null;
     return {
-      key: r.key, contactId: r.contact_id, renewal,
+      key: r.key, contactId: r.contact_id, renewal, paymentDue,
       hasUpcomingBooking: !!r.contact_id && bookedContactIds.has(r.contact_id),
-      contact: r.contact_id ? { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, emailOptOut: !!optOuts.get(r.contact_id)?.email_opt_out, smsOptOut: !!optOuts.get(r.contact_id)?.sms_opt_out } : null,
+      contact: r.contact_id ? { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, paymentDue, emailOptOut: !!optOuts.get(r.contact_id)?.email_opt_out, smsOptOut: !!optOuts.get(r.contact_id)?.sms_opt_out } : null,
       displayName: r.display_name,
       lastChannel: last?.channel || r.last_channel, lastDirection: last?.direction || r.last_direction,
       lastPreview: last?.bodyPreview || last?.subject || r.last_preview,
@@ -871,23 +929,24 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
            ci.email_opt_out, ci.sms_opt_out,
            c.key, c.last_channel, c.last_direction, c.last_preview, c.last_at_ms, c.last_inbound_at_ms, c.last_message_id,
            c.unread_count, c.last_seen_by_json, c.pinned, c.starred, c.archived, c.done, c.last_status, c.last_opened,
-           c.renew_by_ms, c.renew_ack, c.hidden
+           c.renew_by_ms, c.renew_ack, c.pay_due_ms, c.pay_amount, c.pay_ack, c.hidden
     FROM contacts_idx ci ${search ? "INDEXED BY idx_ci_search" : ""}
     LEFT JOIN conversations c ON c.contact_id = ci.id
     ${whereSql}
     ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}
   `).all(params);
 
-  const renewWin = renewalWindow();
+  const renewWin = renewalWindow(), payWin = paymentWindow();
   const bookedContactIds = upcomingBookedContactIds();
   const conversations = rows.map(r => {
     const lastSeenMs = lastSeenByMeMs(r, currentUserId);
     const rLevel = renewalLevel(r.status, r.renew_by_ms, renewWin);
     const renewal = rLevel ? { level: "orange", endDate: new Date(r.renew_by_ms).toISOString().slice(0, 10), unhandled: !r.done || (r.renew_ack || 0) < rLevel } : null;
+    const paymentDue = r.contact_id ? paymentForRow(r, payWin) : null;
     return {
-      key: r.key || r.contact_id, contactId: r.contact_id, renewal,
+      key: r.key || r.contact_id, contactId: r.contact_id, renewal, paymentDue,
       hasUpcomingBooking: bookedContactIds.has(r.contact_id),
-      contact: { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, emailOptOut: !!r.email_opt_out, smsOptOut: !!r.sms_opt_out },
+      contact: { status: r.status, programType: r.program_type, email: r.email, phone: r.phone, firstSeenAt: r.first_seen_at, first: r.first, last: r.last, ownerId: r.owner_id, renewal, paymentDue, emailOptOut: !!r.email_opt_out, smsOptOut: !!r.sms_opt_out },
       displayName: `${r.first || ""} ${r.last || ""}`.trim(),
       lastChannel: r.last_channel, lastDirection: r.last_direction,
       lastPreview: r.last_preview,

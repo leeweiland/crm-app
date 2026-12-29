@@ -426,7 +426,7 @@ function renderCreatedPill() {
   document.getElementById('contactCreatedPill').innerHTML = window.ConversationPanel.createdPillHtml(contact);
 }
 function renderRenewPill(rn) {
-  document.getElementById('contactRenewPill').innerHTML = rn ? `<span class="renew-pill renew-${rn.level}" title="Enrolled student -- end date ${rn.endDate}">Renew by ${new Date(...rn.endDate.split('-').map((x, i) => i === 1 ? x - 1 : +x)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : '';
+  document.getElementById('contactRenewPill').innerHTML = (window.EnrollPopup ? window.EnrollPopup.paymentPillHtml(contact) : '') + (rn ? `<span class="renew-pill renew-${rn.level}" title="Enrolled student -- end date ${rn.endDate}">Renew by ${new Date(...rn.endDate.split('-').map((x, i) => i === 1 ? x - 1 : +x)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : '');
 }
 const saver = PRAContactAutosave.create({
   read: readDetailsForm,

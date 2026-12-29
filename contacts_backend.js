@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { notifyAppStatus, notifyAppNoMedia, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getAllContacts, getContactById, createContact, updateContactByField, updateContactsByIds, updateContactsByIdSet, updateAllContactsByField, removeValuesFromContactsArrayField, deleteContact, queueContactEngagementUpdate, onEngagementFlush, findContactMatchDb, forEachContact, filterContacts, countArrayFieldValues, withAltEmail, withAltPhone } from "./contacts_db.js";
-import { renewalForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
+import { renewalForContact, paymentForContact, syncContactFields, syncContactFieldsBatch, getContactByIdSqlite, deleteContactIndex, queryContactsSqlite, contactsIndexCount, backfillContactsIndex, sqliteInboxAvailable, tagCountsSqlite, listCountsSqlite } from "./sqlite_inbox.js";
 import { CONTACTS_FILE, SEGMENTS_FILE, matchesSegment, segmentMembers, findContactMatch, resolveBulkContactIds } from "./segments_shared.js";
 import { fireTrigger, checkAutomationGoal } from "./automations_backend.js";
 import { fireWorkflowTrigger, checkConversionGoal } from "./workflows_backend.js";
@@ -259,7 +259,7 @@ export function getOrderedSegments() { return backfillOrder(readJson(SEGMENTS_FI
 
 // No sensitive fields to strip; attaches the (computed, never stored) renewal alert for an ENROLLED
 // student near their END DATE. A shallow copy only when there's an alert, so cached records are never mutated.
-function publicContact(c) { const renewal = renewalForContact(c); return renewal ? { ...c, renewal } : c; }
+function publicContact(c) { const renewal = renewalForContact(c), paymentDue = paymentForContact(c); return renewal || paymentDue ? { ...c, ...(renewal && { renewal }), ...(paymentDue && { paymentDue }) } : c; }
 
 export function newContactRecord({ type, accountName, first, last, email, phone, status, tags, listIds, customFields, source, ownerId }) {
   return {
