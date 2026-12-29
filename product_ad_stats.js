@@ -8,6 +8,7 @@
 // for 35 minutes, so opening the page never slows the CRM down and Meta is
 // only asked when someone looks. A campaign belongs to a product by its name.
 import { runReportJob } from "./report_worker_client.js";
+import { readJson, writeJson } from "./auth_backend.js";
 
 const FIRST_SALE_DAY = "2026-11-16"; // the first protocol went on sale
 // First match wins: "PROTOCOL HANDSTAND GYM" is the Anchorage protocol, not the online one.
@@ -46,10 +47,27 @@ export function rollUp(report) {
   return out;
 }
 
+// The last numbers for each date range are kept on disk, so the page shows them
+// at once (also right after a deploy) and asks again with live=1 when they are
+// older than 35 minutes (Lee, 2026-12-29: the page took 16 seconds).
+const SAVED_FILE = "crm_product_ad_stats.json";
+const SAVED_FRESH_MS = 35 * 60 * 1000;
+export function savedProductAdStats(range) {
+  const key = RANGES[range] ? range : "all";
+  const hit = readJson(SAVED_FILE, {})[key];
+  if (!hit) return null;
+  const [start, end] = RANGES[key]();
+  // Yesterday's "today" is a different day, not an older copy of it.
+  if ((key === "today" || key === "yesterday") && hit.start !== start) return null;
+  return { ...hit, stale: hit.end !== end || Date.now() - hit.at > SAVED_FRESH_MS };
+}
+
 export async function productAdStats(range) {
   const key = RANGES[range] ? range : "all";
   const [start, end] = RANGES[key]();
   const report = await runReportJob("extColumns", { platform: "meta", model: "first", start, end });
   if (report.spendError) throw new Error(`Meta: ${report.spendError}`);
-  return { range: key, start, end, products: rollUp(report) };
+  const out = { range: key, start, end, at: Date.now(), products: rollUp(report) };
+  try { writeJson(SAVED_FILE, { ...readJson(SAVED_FILE, {}), [key]: out }); } catch (e) { console.error("[product-ad-stats] save:", e.message); }
+  return out;
 }

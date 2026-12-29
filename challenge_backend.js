@@ -17,7 +17,7 @@
 // BUYERS + enrolls them in the "Handstand Protocol 21 Days" automation, whose
 // Day 1 email is the welcome. The old members page and Day 2-21 emails are
 // retired (pages redirect to the app login).
-import { productAdStats } from "./product_ad_stats.js";
+import { productAdStats, savedProductAdStats } from "./product_ad_stats.js";
 import { randomUUID, createHash, randomInt } from "crypto";
 import { request as httpsRequest } from "https";
 import { readFileSync, existsSync } from "fs";
@@ -735,7 +735,10 @@ export async function handleChallengeRequest(req, res, url) {
     }
     if (p === "/api/products/ad-stats" && req.method === "GET") {
       if (!isAdmin(getSessionUser(req))) return sendJson(res, 403, { error: "Admins only" });
-      try { return sendJson(res, 200, await productAdStats(url.searchParams.get("range"))); }
+      const range = url.searchParams.get("range");
+      const saved = url.searchParams.get("live") === "1" ? null : savedProductAdStats(range);
+      if (saved) return sendJson(res, 200, saved);
+      try { return sendJson(res, 200, await productAdStats(range)); }
       catch (e) { return sendJson(res, 503, { error: e.message }); }
     }
     if (p === "/api/products/settings" && req.method === "POST") {

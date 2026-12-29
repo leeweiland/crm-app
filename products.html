@@ -407,16 +407,21 @@ let adAsk = 0;
 async function loadAds(range) {
   const ask = ++adAsk, err = document.getElementById('adsErr');
   table.classList.add('loading');
-  let data = null, msg = '';
-  try {
-    const r = await fetch('/api/products/ad-stats?range=' + encodeURIComponent(range));
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) data = j.products; else msg = j.error || 'Could not load the ad numbers.';
-  } catch { msg = 'Could not load the ad numbers.'; }
-  if (ask !== adAsk) return; // a newer date range was picked meanwhile
-  table.classList.remove('loading');
-  adRows = data; err.textContent = msg; err.hidden = !msg;
-  drawCells(); drawOrder();
+  // Saved numbers first (instant), then the live ones replace them if they are old.
+  let data = null, stale = false;
+  for (const live of ['', '&live=1']) {
+    if (live && !stale) break;
+    let msg = '';
+    try {
+      const r = await fetch('/api/products/ad-stats?range=' + encodeURIComponent(range) + live);
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { data = j.products; stale = !!j.stale; } else msg = j.error || 'Could not load the ad numbers.';
+    } catch { msg = 'Could not load the ad numbers.'; }
+    if (ask !== adAsk) return; // a newer date range was picked meanwhile
+    table.classList.remove('loading');
+    adRows = data; err.textContent = msg; err.hidden = !msg;
+    drawCells(); drawOrder();
+  }
 }
 (async () => {
   await window.crmNavReady;

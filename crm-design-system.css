@@ -109,7 +109,7 @@ body { margin: 0; }
   outline: none;
 }
 .pra-select { -webkit-appearance: none; appearance: none; cursor: pointer; }
-.pra-select option { background: var(--pra-panel); color: var(--pra-white); }
+.pra-select option, select.pra-input option { background: var(--pra-panel); color: var(--pra-white); }
 
 /* "Assigned to" -- shared by crm-nav.js's ownerFieldHtml/wireOwnerFields
    across the Inbox sidebar/chat panel, Contacts table, and contact detail
