@@ -29,7 +29,8 @@ import { BOOKINGS_FILE, cancelBookingById } from "./scheduling_backend.js";
 import { getComplianceSettings } from "./integrations_backend.js";
 import { smsHasTriggerWord, emailHasTriggerWord } from "./compliance_backend.js";
 import { pushToStaff } from "./crm_push.js";
-import { REFUND_CASES_FILE, isOpenCase } from "./refund_cases.js";
+import { REFUND_CASES_FILE, isOpenCase, refundChatPlacement } from "./refund_cases.js";
+import { getConvoMeta, setConvoMeta } from "./conversation_meta.js";
 
 const STATE_FILE = "crm_refund_agent_state.json"; // { seededAt, activatedAt, seen: { messageId: createdAt } }
 const MODEL = "claude-sonnet-5-6";
@@ -76,8 +77,22 @@ function saveCase(c) {
   if (i < 0) all.push(c); else all[i] = c;
   const closed = all.filter(x => !isOpenCase(x)).sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt)).slice(0, KEEP_CLOSED);
   writeJson(REFUND_CASES_FILE, [...all.filter(isOpenCase), ...closed]);
+  placeInInbox(c);
   return c;
 }
+// Refund chats stay out of the Inbox while he has them (refundChatPlacement).
+// hiddenBy keeps this from ever un-hiding a STOP or an unsubscribe.
+function placeInInbox(c, agent = getRefundAgent()) {
+  try {
+    const needsPerson = c.status === "needs_you" || (c.status === "waiting_send" && !!c.draft && needsApproval(agent.refundConfig, c));
+    const place = refundChatPlacement(agent, c, getContactById(c.contactId), needsPerson);
+    if (!place) return;
+    const meta = getConvoMeta(c.contactId), hidden = !!meta?.hidden;
+    if (place === "hide" && !hidden) setConvoMeta(c.contactId, { hidden: true, hiddenBy: "refund" });
+    else if (hidden && (place === "show" || (place === "release" && meta.hiddenBy === "refund"))) setConvoMeta(c.contactId, { hidden: false, hiddenBy: null });
+  } catch (e) { console.error("[refund-agent] inbox placement:", e.message); }
+}
+const placeOpenCases = () => { const agent = getRefundAgent(); for (const c of cases().filter(isOpenCase)) placeInInbox(c, agent); };
 const note = (c, text) => { c.log = [...(c.log || []), { at: now(), text }].slice(-60); };
 
 // ── What Michael looks at ─────────────────────────────────────────────────
@@ -461,6 +476,7 @@ export async function refundAgentTick() {
     }
     if (agent.active) await wakeUp(agent);
     for (const { id } of cases().filter(c => isOpenCase(c) && (agent.active || c.test))) await workCase(id, cfg);
+    placeOpenCases();
     // Short waits (testing in minutes) go out on time, not at the next check.
     const next = Math.min(...cases().filter(c => c.status === "waiting_send" && c.draft && (agent.active || c.test) && !needsApproval(cfg, c)).map(c => ms(c.dueAt) - Date.now()));
     if (next < 60000) setTimeout(refundAgentTick, Math.max(1000, next + 500)).unref?.();
@@ -552,6 +568,7 @@ export async function handleRefundAgentRequest(req, res, url) {
       if (typeof body.active === "boolean") x.active = body.active;
       if (body.refundConfig) x.refundConfig = cleanConfig(x.refundConfig, body.refundConfig);
     });
+    placeOpenCases(); // a flipped switch moves the chats right away
     return sendJson(res, 200, { ok: true, agent: a });
   }
   // A pretend conversation: same prompt, same model, nothing sent or refunded.

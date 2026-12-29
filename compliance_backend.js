@@ -7,6 +7,7 @@ import { appendToBlacklistSheet } from "./blacklist_sheet.js";
 import { logMessage } from "./message_log.js";
 import { pauseForBlacklist } from "./blacklist_pause.js";
 import { isUnsubscribeReply } from "./unsub_reply.js";
+import { refundAgentOwns } from "./refund_cases.js";
 
 // Real carriers require the ENTIRE message body to be exactly one reserved
 // word (case/punctuation-insensitive) to trigger opt-out -- substring
@@ -354,7 +355,7 @@ export function checkEmailUnsub(contactId, text) {
 export function unhideOnRealEmail(contactId) {
   const contact = getContactById(contactId);
   if (!contact || contact.status === BLACKLIST_STATUS_LABEL) return;
-  if (getConvoMeta(contactId)?.hidden) setConvoMeta(contactId, { hidden: false });
+  if (getConvoMeta(contactId)?.hidden && !refundAgentOwns(contactId)) setConvoMeta(contactId, { hidden: false }); // Coach Michael places his own chats
 }
 // Does this inbound message stay off phones? (Settings > Opt Out)
 export function optOutPushOff(contact, text, channel) {
@@ -390,6 +391,6 @@ export function checkAutoTriggers(contactId) {
   const isStopTrigger = !!(settings.stopKeywordsEnabled && isStopKeyword(body, settings.stopKeywords, settings.stopContainsKeywords));
   if (!isStopTrigger && contact.status !== BLACKLIST_STATUS_LABEL) {
     const meta = getConvoMeta(contactId);
-    if (meta?.hidden) setConvoMeta(contactId, { hidden: false });
+    if (meta?.hidden && !refundAgentOwns(contactId)) setConvoMeta(contactId, { hidden: false });
   }
 }
