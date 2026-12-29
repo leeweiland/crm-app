@@ -92,6 +92,7 @@ export function getTwilioSettings() {
 // email); email opt-out only ever happens via an explicit unsubscribe-link
 // click. BLACKLIST is a staff judgment call, not a legal
 // requirement, so it's the one status that suppresses both channels.
+import { DEFAULT_UNSUB_PHRASES } from "./unsub_reply.js";
 const DEFAULT_STOP_KEYWORDS = ["stop", "stopall", "unsubscribe", "cancel", "end", "quit"];
 // Reference values for attributing traffic back to a specific ad/link.
 // metaUrlParams/googleTrackingTemplate are paste-into-the-ad-platform's-own-
@@ -198,6 +199,13 @@ export function getComplianceSettings() {
     // Opt Out). Starts as a copy of the SMS ones until it's first saved.
     emailTriggerKeywordsEnabled: "emailTriggerKeywordsEnabled" in c ? !!c.emailTriggerKeywordsEnabled : triggerKeywordsEnabled,
     emailTriggerKeywords: Array.isArray(c.emailTriggerKeywords) ? c.emailTriggerKeywords : triggerKeywords,
+    // Email replies asking off the emails ("unsubscribe", "stop emailing me"):
+    // email opted out + conversation hidden, like a STOP text (unsub_reply.js).
+    emailUnsubRepliesEnabled: c.emailUnsubRepliesEnabled !== false,
+    emailUnsubPhrases: Array.isArray(c.emailUnsubPhrases) && c.emailUnsubPhrases.length ? c.emailUnsubPhrases : DEFAULT_UNSUB_PHRASES,
+    // Stops, unsubs, blacklist trigger words and blacklisted contacts never
+    // send a phone notification (crm_push.js).
+    muteOptOutPushes: c.muteOptOutPushes !== false,
     // Link to the team's Blacklist Google Sheet -- every contact marked
     // Blacklist gets appended to it (see blacklist_sheet.js). "" = off.
     blacklistSheetUrl: typeof c.blacklistSheetUrl === "string" ? c.blacklistSheetUrl : "",
@@ -373,6 +381,9 @@ export async function handleIntegrationsRequest(req, res, url) {
     if (Array.isArray(body.triggerKeywords)) all.compliance.triggerKeywords = body.triggerKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
     if ("emailTriggerKeywordsEnabled" in body) all.compliance.emailTriggerKeywordsEnabled = !!body.emailTriggerKeywordsEnabled;
     if (Array.isArray(body.emailTriggerKeywords)) all.compliance.emailTriggerKeywords = body.emailTriggerKeywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
+    if ("emailUnsubRepliesEnabled" in body) all.compliance.emailUnsubRepliesEnabled = !!body.emailUnsubRepliesEnabled;
+    if (Array.isArray(body.emailUnsubPhrases)) all.compliance.emailUnsubPhrases = body.emailUnsubPhrases.map(k => String(k).trim().toLowerCase()).filter(Boolean);
+    if ("muteOptOutPushes" in body) all.compliance.muteOptOutPushes = !!body.muteOptOutPushes;
     // Same flag read from both Settings -> Opt Out and the Reporting page's
     // Failed-card toggle -- one POST from either place updates the other on
     // its next load, with no separate sync mechanism needed.

@@ -201,11 +201,23 @@ function refundPushOff(contact, text) {
   } catch (e) { console.error("[crm_push] refund check failed:", e.message); return false; }
 }
 
+// Stops, unsubs, blacklist trigger words and blacklisted contacts stay off
+// phones (Settings > Opt Out > Phone Notifications). Lazy import: compliance
+// reaches this module through message_log -> failed_sends.
+async function optOutMuted(contact, text, channel) {
+  try {
+    const off = (await import("./compliance_backend.js")).optOutPushOff(contact, text, channel);
+    if (off) console.log(`[crm_push] ${channel} contact=${contact?.id || "-"} not sent: stop/unsub/blacklist`);
+    return off;
+  } catch (e) { console.error("[crm_push] opt-out check failed:", e.message); return false; }
+}
+
 // Fire-and-forget from processTwilioInboundMessage. Never throws.
 export async function pushInboundSms({ contact, from, body }) {
   try {
     const targets = getTokens();
     if (!targets.length || !serviceAccount() || refundPushOff(contact, body)) return;
+    if (await optOutMuted(contact, body, "sms")) return;
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.phone || from : from;
     const payload = {
       title: name || "New text",
@@ -260,7 +272,7 @@ export function leadFromStaffNote(text) {
   const phone = (t.match(new RegExp("\\bPhone\\s+" + PH)) || t.split(/Meta Ads Click|Google Ads Click/)[0].match(new RegExp(PH)))?.[1] || "";
   return { email: email.toLowerCase(), phone };
 }
-export async function pushInboundEmail({ contact, from, subject, body, fullBody, createdAt }) {
+export async function pushInboundEmail({ contact, from, subject, body, fullBody, typed, createdAt }) {
   try {
     if (createdAt && Date.now() - new Date(createdAt).getTime() > 30 * 60_000) return;
     const targets = getTokens();
@@ -283,6 +295,7 @@ export async function pushInboundEmail({ contact, from, subject, body, fullBody,
       } catch (e) { console.error("[crm_push] staff notice lead lookup failed:", e.message); }
     }
     if (!staffNote && refundPushOff(contact, `${subj} ${cleanEmailReply(body)}`)) return;
+    if (!staffNote && await optOutMuted(contact, typed ?? cleanEmailReply(body), "email")) return;
     const name = contact ? [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || from : from;
     const payload = {
       title: staffNote ? subj : (name || "New email"),

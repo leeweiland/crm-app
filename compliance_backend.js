@@ -6,6 +6,7 @@ import { syncContactFields } from "./sqlite_inbox.js";
 import { appendToBlacklistSheet } from "./blacklist_sheet.js";
 import { logMessage } from "./message_log.js";
 import { pauseForBlacklist } from "./blacklist_pause.js";
+import { isUnsubscribeReply } from "./unsub_reply.js";
 
 // Real carriers require the ENTIRE message body to be exactly one reserved
 // word (case/punctuation-insensitive) to trigger opt-out -- substring
@@ -71,7 +72,9 @@ export function recheckStopStatus(contactId) {
   if (!latestInbound || !isStopKeyword(latestInbound.body || latestInbound.bodyPreview, settings.stopKeywords, settings.stopContainsKeywords)) return false;
 
   const contact = getContactById(contactId);
-  if (!contact || contact.smsOptOut) return false;
+  if (!contact) return false;
+  // Already opted out and texting STOP again: still leaves the Inbox.
+  if (contact.smsOptOut) { if (!getConvoMeta(contactId)?.hidden) setConvoMeta(contactId, { hidden: true }); return false; }
   const updated = updateContactByField("id", contactId, c => {
     c.smsOptOut = true;
     c.updatedAt = new Date().toISOString();
@@ -318,6 +321,46 @@ export function emailHasTriggerWord(contact, text) {
     if (name.length > 2 && !settings.emailTriggerKeywords.includes(name)) t = t.split(name).join(" ");
   }
   return containsTriggerWord(t, settings.emailTriggerKeywords);
+}
+// An email reply asking off the emails: email opted out and the conversation
+// hidden, the same as a STOP text (Lee, 2026-12-29). "Stop texting me" sent by
+// email opts out texts instead. ENROLLED students are left for a person to
+// read. Status is never touched. Returns true when it was one.
+export function isEmailUnsub(contact, text) {
+  const s = getComplianceSettings();
+  return !!(s.emailUnsubRepliesEnabled && contact && contact.status !== "ENROLLED" && isUnsubscribeReply(text, s.emailUnsubPhrases));
+}
+export function checkEmailUnsub(contactId, text) {
+  const contact = contactId && getContactById(contactId);
+  if (!isEmailUnsub(contact, text)) return false;
+  const textsOnly = /\btext(s|ing)?\b/i.test(text) && !/e-?mail/i.test(text);
+  if (textsOnly ? !contact.smsOptOut : !contact.emailOptOut) {
+    const now = new Date().toISOString();
+    const updated = updateContactByField("id", contactId, c => {
+      if (textsOnly) c.smsOptOut = true;
+      else { c.emailOptOut = true; c.emailUnsubscribedAt = now; }
+      c.updatedAt = now;
+      return c;
+    });
+    if (updated) { try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); } }
+  }
+  setConvoMeta(contactId, { hidden: true });
+  return true;
+}
+// A real email from someone hidden by a stop/unsub puts them back in the
+// Inbox, same as a real text does (checkAutoTriggers). Never BLACKLIST.
+export function unhideOnRealEmail(contactId) {
+  const contact = getContactById(contactId);
+  if (!contact || contact.status === BLACKLIST_STATUS_LABEL) return;
+  if (getConvoMeta(contactId)?.hidden) setConvoMeta(contactId, { hidden: false });
+}
+// Does this inbound message stay off phones? (Settings > Opt Out)
+export function optOutPushOff(contact, text, channel) {
+  const s = getComplianceSettings();
+  if (!s.muteOptOutPushes) return false;
+  if (contact?.status === BLACKLIST_STATUS_LABEL) return true;
+  if (channel === "email") return !!contact && (isEmailUnsub(contact, text) || emailHasTriggerWord(contact, text));
+  return (s.stopKeywordsEnabled && isStopKeyword(text, s.stopKeywords, s.stopContainsKeywords)) || smsHasTriggerWord(text);
 }
 export function smsHasTriggerWord(text) {
   const s = getComplianceSettings();
