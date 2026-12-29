@@ -37,14 +37,14 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/; // same rule as the ap
 function appBase() { return String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, ""); }
 const CRM_PUBLIC = "https://crm-app-production-eb8f.up.railway.app";
 // The Framer page of each quiz / homework (Lee, 2026-12-29). A new one needs its
-// own Framer page and a line here; without one it shows on /online-enrolled?s=.
+// own Framer page and a line here; without one it opens in the app.
 const SITE = "https://www.pacificrimathletics.com";
 const PAGE_PATHS = {
   "10-move-quiz": "/10-move-quiz", "10-move-quiz-2": "/10-move-quiz-2",
   "week-1-homework": "/homework", "week-1-homework-level-2": "/homework-2", "week-1-homework-level-3": "/homework-3",
 };
 export const INTAKE_PAGE = `${SITE}/big-picture-intake`;
-export const savedProtocolPageUrl = slug => SITE + (PAGE_PATHS[slug] || `/online-enrolled?s=${encodeURIComponent(slug)}`);
+export const savedProtocolPageUrl = slug => PAGE_PATHS[slug] ? SITE + PAGE_PATHS[slug] : `${appBase()}/go/protocol?s=${encodeURIComponent(slug)}`;
 // Every quiz / homework link in a text, old or new address -> its slug.
 const GO_SLUGS = { quiz: "10-move-quiz", quiz2: "10-move-quiz-2", homework: "week-1-homework", homework2: "week-1-homework-level-2", homework3: "week-1-homework-level-3" };
 function slugsInText(text) {
@@ -434,7 +434,7 @@ export async function handleSavedProtocolsRequest(req, res, url) {
     const t = SLUG_RE.test(slug) ? await readSavedProtocol(slug) : null;
     if (!t) { res.writeHead(302, { Location: `${SITE}/404`, "Cache-Control": "no-store" }); res.end(); return true; }
     // Link previews: a quiz / homework page on Framer has its own title and
-    // picture. The rest share /online-enrolled, so bots get this card instead.
+    // picture. The rest open in the app, so bots get this card instead.
     if (!PAGE_PATHS[slug] && BOT_RE.test(uaOf(req))) {
       const html = previewCard(slug, t);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
