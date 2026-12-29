@@ -630,6 +630,8 @@ const STOP_STATUSES = ['stop', 'bad fit / blacklist', 'bad fit', 'blacklist'];
 // same contact every time the list refreshes for an unrelated reason
 // (changing the filter/sort/search, a live SSE update, ...).
 let initialContactId = new URLSearchParams(location.search).get('contact');
+// &open=booking (a booking notification): the thread opens on the booking.
+let openBookingFor = new URLSearchParams(location.search).get('open') === 'booking' ? initialContactId : null;
 // Deep link (e.g. tapping a PRA Inbox push notification): go straight to the
 // chat view with a loading state, instead of showing the conversation list
 // for a second and then jumping into the thread once conversations load.
@@ -1044,8 +1046,9 @@ async function loadConversations(quiet) {
 // Opens a contact's thread in place (no page load). crm-nav.js uses this for
 // notification taps while a CRM call is live -- reloading the page would end
 // the call, since the call lives in this page.
-window.openInboxContact = async function (id) {
+window.openInboxContact = async function (id, open) {
   if (!id) return;
+  openBookingFor = open === 'booking' ? id : null;
   const match = conversations.find(c => c.contactId === id);
   if (match) { selectConversation(match); return; }
   const r = await fetch('/api/contacts/' + encodeURIComponent(id));
@@ -1128,6 +1131,7 @@ function convoRowHtml(c) {
       <div class="convo-meta">
         <div class="convo-top">
           ${c.pinned ? `<span class="convo-pinned-mark" title="Pinned">${PIN_ICON}</span>` : ''}
+          ${c.signet ? window.ConversationPanel.signetMarkHtml(c.signet, 'convo-signet-mark') : ''}
           ${c.lowTicket ? '<span class="convo-lowticket-mark" title="Bought low ticket">$</span>' : ''}
           <span class="convo-name">${escapeHtml(c.displayName)}</span>
           ${c.contactId ? convoStatusFieldHtml(c) : ''}
@@ -1721,8 +1725,10 @@ async function selectConversation(c, skipFetch) {
   // there too used to silently drop whatever quote preview or in-progress
   // reply/channel choice the person was looking at, every single time, for
   // no reason tied to what that resync actually needed to fix.
+  const focusBooking = openBookingFor === c.contactId;
+  openBookingFor = null;
   if (isRealSwitch) {
-    chatPanelInstance.switchContact(c.contactId, { done: c.done, highlightMessageId: c.highlightMessageId });
+    chatPanelInstance.switchContact(c.contactId, { done: c.done, highlightMessageId: c.highlightMessageId, focusBooking });
     // Keeps the open conversation reopenable on refresh -- initialContactId
     // (below) reads this same "contact" param on load. replaceState, not
     // pushState: clicking through conversations shouldn't pile up browser-
@@ -1730,8 +1736,10 @@ async function selectConversation(c, skipFetch) {
     // is actually open right now.
     const url = new URL(location.href);
     url.searchParams.set('contact', c.contactId);
+    url.searchParams.delete('open');
     history.replaceState(null, '', url);
   }
+  else if (focusBooking) chatPanelInstance.focusBooking();
   else if (c.highlightMessageId) chatPanelInstance.highlightMessage(c.highlightMessageId);
   await chatPanelInstance.loadThread();
 }

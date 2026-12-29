@@ -287,7 +287,9 @@ export async function pushInboundEmail({ contact, from, subject, body, fullBody,
     const payload = {
       title: staffNote ? subj : (name || "New email"),
       body: (cleanEmailReply(body) || "(no text)").slice(0, 180),
-      data: { contactId: contact?.id ? String(contact.id) : "", channel: "email" },
+      // open: a booking notice's tap lands on the booking in their thread
+      // (crm-nav.js -> inbox.html), not at the bottom of it.
+      data: { contactId: contact?.id ? String(contact.id) : "", channel: "email", ...(staffNote && /^(ONLINE|GYM)( STAFF)? BOOKING\b/i.test(subj) ? { open: "booking" } : {}) },
     };
     const dead = [];
     await Promise.all(targets.map(async t => {

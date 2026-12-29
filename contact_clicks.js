@@ -139,27 +139,50 @@ export function describeAdClick(contact, platform) {
   }
 }
 
+// Every click we know of, oldest first, plus the undated Hyros sources.
+function contactTouches(contact) {
+  const adInfo = adInfoCache();
+  const emailClicks = emailClickTouches(contact);
+  const visits = contactVisits(contact.id).flatMap(v => {
+    const label = visitLabel(v, adInfo);
+    return label ? [{ label: v.inferred ? `${label} (inferred)` : label, at: Date.parse(v.at) }] : [];
+  }).filter(t => !(t.label.startsWith("Email:") && emailClicks.some(c => Math.abs(t.at - c.at) <= SAME_CLICK_MS)));
+  const touches = [...visits, ...emailClicks, ...savedAdTouches(contact.firstClickIds), ...savedAdTouches(contact.clickIds)].filter(t => !isNaN(t.at)).sort((a, b) => a.at - b.at);
+  return { touches, hyros: hyrosSources(contact) };
+}
+function pickTouch({ touches, hyros }, which) {
+  if (which === "first") {
+    if (hyros && (!touches.length || hyros.at <= touches[0].at)) return formatTouch(hyros);
+    return touches.length ? formatTouch(touches[0]) : "Unknown";
+  }
+  if (touches.length) return formatTouch(touches[touches.length - 1]);
+  return hyros ? formatTouch(hyros) : "Unknown";
+}
+
 // which: "first" | "last". Never throws into a send -- a notification with
 // "Unknown" on one line beats no notification.
 export function describeContactClick(contact, which) {
   if (!contact?.id) return "Unknown";
   try {
-    const adInfo = adInfoCache();
-    const emailClicks = emailClickTouches(contact);
-    const visits = contactVisits(contact.id).flatMap(v => {
-      const label = visitLabel(v, adInfo);
-      return label ? [{ label: v.inferred ? `${label} (inferred)` : label, at: Date.parse(v.at) }] : [];
-    }).filter(t => !(t.label.startsWith("Email:") && emailClicks.some(c => Math.abs(t.at - c.at) <= SAME_CLICK_MS)));
-    const touches = [...visits, ...emailClicks, ...savedAdTouches(contact.firstClickIds), ...savedAdTouches(contact.clickIds)].filter(t => !isNaN(t.at)).sort((a, b) => a.at - b.at);
-    const hyros = hyrosSources(contact);
-    if (which === "first") {
-      if (hyros && (!touches.length || hyros.at <= touches[0].at)) return formatTouch(hyros);
-      return touches.length ? formatTouch(touches[0]) : "Unknown";
-    }
-    if (touches.length) return formatTouch(touches[touches.length - 1]);
-    return hyros ? formatTouch(hyros) : "Unknown";
+    return pickTouch(contactTouches(contact), which);
   } catch (e) {
     console.error(`[contact_clicks] ${contact.id}:`, e.message);
     return "Unknown";
   }
+}
+
+// The same four lines a booking email carries, for the booking cards in the
+// chat panel: one entry per booking time. Clicks after a booking (its own
+// reminder emails, say) are left out, so "last" is the click that led to it.
+const BOOKING_EMAIL_LAG_MS = 2 * 60 * 1000;
+export function bookingClickInfo(contact, bookedAts) {
+  const meta = describeAdClick(contact, "meta"), google = describeAdClick(contact, "google");
+  let all = { touches: [], hyros: null };
+  try { all = contactTouches(contact); }
+  catch (e) { console.error(`[contact_clicks] booking ${contact.id}:`, e.message); }
+  return bookedAts.map(at => {
+    const until = Date.parse(at) + BOOKING_EMAIL_LAG_MS;
+    const then = { ...all, touches: all.touches.filter(t => t.at <= until) };
+    return { meta, google, first: pickTouch(then, "first"), last: pickTouch(then, "last") };
+  });
 }

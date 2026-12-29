@@ -143,8 +143,33 @@
       const box = doc.body.querySelector('div[style*="max-width:650px"]') || doc.body;
       let sig = [...box.children].find(el => /margin-top:\s*24px/.test(el.getAttribute('style') || ''));
       while (sig) { const nx = sig.nextElementSibling; sig.remove(); sig = nx; }
-      return extractEmailReplyText({ id: (item.id || item.at) + ':sent', body: box.innerHTML });
+      return extractEmailReplyText({ from: item.from, id: (item.id || item.at) + ':sent', body: box.innerHTML });
     } catch { return String(item.bodyPreview || '').trim(); }
+  }
+  // The sign-off and signature under what they wrote: "Best," / "Thanks," on a
+  // line of its own followed only by short name/title/phone lines, or a "--" line.
+  // Anything that reads like a sentence below it means it wasn't the end.
+  const SIGNOFF_RE = /^(?:(?:(?:kind|best|warm|warmest|kindest) )?regards|best(?: wishes)?|all the best|many thanks|thanks(?: (?:again|so much|a lot|very much|in advance))?|thank you(?: (?:again|so much|very much|in advance))?|sincerely|respectfully|cheers|warmly|yours(?: truly)?|take care|talk soon)(?: and (?:best |kind )?regards)?\s*[,.!–-]*$/i;
+  // from ("Gabe Almanza <gabe@x.com>") also drops their bare name on the last line.
+  function cutSignoff(t, from) {
+    t = cutSignoffBlock(t);
+    const names = String(from || '').replace(/<[^>]*>/g, '').replace(/["']/g, '').toLowerCase().split(/\s+/).filter(w => w.length > 1 && !w.includes('@'));
+    const lines = t.split('\n'), last = (lines[lines.length - 1] || '').toLowerCase().replace(/^[-–—\s]+|[.,!\s]+$/g, '');
+    if (names.length && lines.length > 1 && last && last.split(/\s+/).every(w => names.includes(w))) return lines.slice(0, -1).join('\n').trim() || t;
+    return t;
+  }
+  function cutSignoffBlock(t) {
+    const lines = t.split('\n');
+    for (let i = 1; i < lines.length; i++) {
+      const dashes = /^(--|—|__+)$/.test(lines[i]);
+      if (!dashes && !SIGNOFF_RE.test(lines[i])) continue;
+      const below = lines.slice(i + 1).filter(Boolean);
+      if (!dashes && !below.length) continue; // a plain "Thank you!" at the end is theirs
+      if (below.length > 12 || below.some(l => /\?/.test(l.replace(/https?:\S+/g, '')) || (l.split(' ').length > 9 && !/[|@]|https?:/.test(l)))) continue;
+      const kept = lines.slice(0, i).join('\n').trim();
+      if (kept) return kept;
+    }
+    return t;
   }
   function extractEmailReplyText(item) {
     const key = item.id || item.providerMessageId || item.at;
@@ -160,6 +185,7 @@
         while (n && n !== doc.body) { let sib = n.nextSibling; while (sib) { const nx = sib.nextSibling; sib.remove(); sib = nx; } n = n.parentNode; }
         el.remove();
       };
+      doc.querySelectorAll('.gmail_signature, [data-smartmail="gmail_signature"], #Signature, #ms-outlook-mobile-signature').forEach(e => e.remove());
       ['.gmail_quote', '.gmail_attr', 'blockquote', '.yahoo_quoted', '#appendonsend', '#divRplyFwdMsg', '[id^="divRplyFwdMsg"]', '.moz-cite-prefix', '#mail-editor-reference-message-container', '.zmail_extra']
         .forEach(sel => { const el = doc.body && doc.body.querySelector(sel); if (el) cutFrom(el); });
       doc.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
@@ -173,10 +199,19 @@
         /\n[ \t]*Get Outlook for [^\n]*/i,
       ]) { const m = t.match(re); if (m) t = t.slice(0, m.index); }
       t = t.split('\n').filter(l => !/^\s*>/.test(l)).map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-      if (t.length > 700) t = t.slice(0, 700).trimEnd() + '…'; // calendar invites etc. -- the full email is one tap away
+      // The whole email, however long (Lee, 2026-12-28). Only calendar robots
+      // (invites, Calendly) stay short: theirs is mostly footer.
+      if (/^(Accepted|Declined|Tentative(ly Accepted)?|(Updated )?Invitation|Cancell?ed( event)?|New Event|New Appointment|Appointment (Rescheduled|Cancell?ed)):/i.test(item.subject || '')) { if (t.length > 700) t = t.slice(0, 700).trimEnd() + '…'; }
+      else t = cutSignoff(t, item.from);
     } catch { t = ''; }
     _replyTextCache.set(key, t);
     return t;
+  }
+  // SigNet agreement on file: a page with a broad swooping S (signet_marks.js).
+  const SIGNET_ICON = '<svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="1.3" d="M3 1h10l6 6v14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/><path stroke-width="2.3" d="M16 9.600C13.500 6.200 4.600 6.400 4.600 10.600c0 4.400 10.800 2.200 10.800 6.400 0 3.900-8.200 4-11.400.8"/></svg>';
+  function signetMarkHtml(mark, cls, tag) {
+    const tip = `SigNet: ${mark.name} ${mark.signed ? '(signed)' : '(waiting for signature)'}`;
+    return `<${tag || 'span'}${tag === 'button' ? ' type="button"' : ''} class="signet-mark ${cls}${mark.signed ? ' signed' : ''}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${SIGNET_ICON}</${tag || 'span'}>`;
   }
   // Under every message, theirs and ours: how it was sent, then when (Lee, 2026-12-27).
   const sentVia = (item, via) => `<div class="bubble-time"><b class="bubble-via">${via}</b>${fmtDate(item.at)}</div>`;
@@ -365,11 +400,17 @@
       : '';
     // Money in (checkouts, Enroll, PayPal/Wise) = green glowing box (Lee, 2026-12-23).
     const paid = item.channel === 'purchase' && !['refund', 'checkout_unfinished'].includes(item.sourceType);
+    // A booking carries the same ad / click / low-ticket lines as its email.
+    const ci = item.clickInfo;
+    const bought = ci && ci.lowTicket !== 'No' && ci.lowTicket.split('\n').some(l => !/REFUNDED$/.test(l));
+    const clickRows = ci ? `<div class="note-bubble-body click-ad-rows">${[['Meta ad', ci.meta], ['Google ad', ci.google], ['First click', ci.first], ['Last click', ci.last], ['Low ticket', ci.lowTicket]]
+      .map(([k, v]) => `<div class="click-ad-row"><span class="click-ad-k">${k}</span><span class="click-ad-v${!v || v === 'No' || v === 'Unknown' ? ' none' : ''}">${escapeHtml(v || 'None')}</span></div>`).join('')}</div>` : '';
     return `
-      <div class="bubble-row ${item.direction}">
+      <div class="bubble-row ${item.direction}" data-mid="${escapeHtml(item.id || '')}">
         <div class="bubble-content note-bubble${paid ? ' note-bubble-paid' : ''}">
-          <div class="note-bubble-head"><span>${icon}</span><span class="note-bubble-subject">${escapeHtml(item.subject || '')}</span></div>
+          <div class="note-bubble-head"><span>${icon}</span>${bought ? '<span class="note-bubble-lt" title="Bought low ticket">$</span>' : ''}<span class="note-bubble-subject">${escapeHtml(item.subject || '')}</span></div>
           ${bodyHtml}
+          ${clickRows}
           <div class="bubble-time">${fmtDate(item.at)}</div>
         </div>
       </div>
@@ -575,6 +616,24 @@
       };
       anchorRaf = requestAnimationFrame(step);
     }
+    // Opened from a booking notification: sit on their newest booking. Every
+    // redraw (ad clicks landing late, a new message) goes to the bottom of the
+    // thread, so the spot is kept until the person touches the panel.
+    function scrollToBooking() {
+      const booked = state.threadItems.filter(i => i.itemType === 'booking' && /^(Booked|Rescheduled):/.test(i.subject || '')).sort((a, b) => new Date(b.at) - new Date(a.at))[0];
+      const cid = state.contactId;
+      const go = () => {
+        if (!booked || !state.focusBooking || state.contactId !== cid) return;
+        const th = cq('#chatThread'), row = th?.querySelector(`[data-mid="${CSS.escape(booked.id)}"]`);
+        if (!row) return;
+        const r = row.getBoundingClientRect(), t = th.getBoundingClientRect();
+        th.scrollTop += r.top - t.top - Math.max(8, (th.clientHeight - r.height) / 2);
+        if (!state.bookingFlashed) { state.bookingFlashed = true; row.classList.add('search-hit'); setTimeout(() => row.classList.remove('search-hit'), 2600); }
+      };
+      go();
+      [250, 900, 2000].forEach(ms => setTimeout(go, ms)); // pictures above it still loading
+    }
+    ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(ev => container.addEventListener(ev, () => { state.focusBooking = false; }, { passive: true, capture: true }));
     container.addEventListener('focusin', (e) => {
       if (e.target.id === 'composeBody' && mkWhich && cq('#composeBar.mk-dock')) closeComposeMk(false);
       if (!isPhone() || !e.target.closest('.compose-bar')) return;
@@ -2710,7 +2769,7 @@
       const threadRes = await fetch('/api/inbox/contact/' + contactId);
       const threadJson = threadRes.ok ? await threadRes.json() : null;
       state.threadItems = threadJson ? [...threadJson.items, ...clickItems] : clickItems;
-      if (threadJson) { state.replyPause = threadJson.replyPause || null; state.lowTicket = !!threadJson.lowTicket; state.accessLinks = threadJson.accessLinks || null; }
+      if (threadJson) { state.replyPause = threadJson.replyPause || null; state.lowTicket = !!threadJson.lowTicket; state.signet = threadJson.signet || null; state.accessLinks = threadJson.accessLinks || null; }
       if (state.contactId !== contactId) return;
       render();
       config.onThreadLoaded?.(state.threadItems);
@@ -2768,7 +2827,7 @@
             <div class="cph-side">
             ${phoneLink ? `<div class="cph-right cph-phone">${phoneLink}</div>` : ''}
             <div class="cph-right cph-enroll">${contactId ? `<button type="button" class="pra-btn pra-btn-outline cph-cal-btn" title="Book a call on a calendar">${CALENDAR_ICON}</button>` : ''}${contactId && window.EnrollPopup ? `<button class="pra-btn pra-btn-sm cph-enroll-btn cph-enroll-side" type="button" title="Enroll / take payment">${enrollBtnLabel(contact?.status)}</button>` : ''}</div>
-            <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}${state.lowTicket ? '<span class="cph-lowticket" title="Bought low ticket">$</span>' : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
+            <div class="cph-right cph-status">${contactId && window.StatusHistory ? window.StatusHistory.buttonHtml('chatStatusHistoryBtn') : ''}${state.signet ? signetMarkHtml(state.signet, 'cph-signet', 'button') : ''}${state.lowTicket ? '<span class="cph-lowticket" title="Bought low ticket">$</span>' : ''}<select class="pra-select chat-status-select" id="chatStatusSelect" style="${config.statusGlowStyle ? config.statusGlowStyle(contact?.status) : ''}"><option value="">Status...</option>${(config.allStatuses || []).map(s => `<option value="${escapeHtml(s.label)}" ${contact?.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>
             <div class="cph-right cph-owner">${contactId ? ownerFieldHtml(contact) : ''}</div>
             <div class="cph-right cph-done">${contactId ? `<button class="pra-btn pra-btn-ghost pra-btn-sm" id="chatMarkDoneBtn" type="button" title="Mark as handled without replying">${markDoneLabel()}</button>` : ''}</div>
             </div>
@@ -3049,6 +3108,8 @@
         state.highlightMid = null;
         if (hit) { hit.scrollIntoView({ block: 'center' }); hit.classList.add('search-hit'); setTimeout(() => hit.classList.remove('search-hit'), 2600); }
       }
+
+      if (state.focusBooking && !state.loading) scrollToBooking();
 
       // Long-press (touch, 450ms) / right-click (desktop) on an inbound SMS
       // bubble opens the quick-reaction bar (see _toggleMsgReactPanel).
@@ -3400,6 +3461,7 @@
         render();
         config.onThreadLoaded?.(state.threadItems);
       };
+      wireSignetMark(); // opens their agreement in the SigNet panel
       const bookingLink = cq('#chatBookingLink');
       if (bookingLink) bookingLink.onclick = (e) => { e.preventDefault(); e.stopPropagation(); _toggleBookingPanel(); };
       cq('#chatAddTaskBtn').onclick = (e) => { e.stopPropagation(); _toggleTaskPanel(); };
@@ -3688,6 +3750,7 @@
       state.threadItems = [...threadData.items];
       state.replyPause = threadData.replyPause || null;
       state.lowTicket = !!threadData.lowTicket;
+      state.signet = threadData.signet || null;
       state.accessLinks = threadData.accessLinks || null;
       clicksLater.then(ci => {
         if (!ci.length || state.contactId !== contactId || state.threadItems.some(i => i.itemType === 'click')) return;
@@ -3710,12 +3773,43 @@
       autoPickReplyChannel(contactId);
       render();
       config.onThreadLoaded?.(state.threadItems);
+      checkSignet(contactId);
       // A call summary is still coming: reload this thread in 30s so the
       // "Summary loading" note swaps for the summary without a page refresh.
       clearTimeout(summaryRecheckTimer);
       if (state.threadItems.some(i => i.itemType === 'call' && callSummaryPending(i))) {
         summaryRecheckTimer = setTimeout(() => { if (state.contactId === contactId) loadThread(); }, 30000);
       }
+    }
+    // Once per opened chat: agreements started, signed or voided inside SigNet
+    // itself reach the header mark here. Swaps only the mark, not the thread.
+    async function checkSignet(contactId) {
+      if (!isFull || state.signetCheckedFor === contactId) return;
+      state.signetCheckedFor = contactId;
+      try {
+        const r = await fetch('/api/signet/status?contactId=' + encodeURIComponent(contactId));
+        if (!r.ok) return;
+        const { mark } = await r.json();
+        if (state.contactId !== contactId || JSON.stringify(mark || null) === JSON.stringify(state.signet)) return;
+        state.signet = mark || null;
+        const box = cq('.cph-status');
+        box?.querySelector('.cph-signet')?.remove();
+        if (box && mark) { const hist = box.querySelector('.sh-btn'); const html = signetMarkHtml(mark, 'cph-signet', 'button'); if (hist) hist.insertAdjacentHTML('afterend', html); else box.insertAdjacentHTML('afterbegin', html); }
+        wireSignetMark();
+      } catch { /* the mark stays as the thread had it */ }
+    }
+    function wireSignetMark() {
+      const btn = cq('.cph-signet'), contactId = state.contactId;
+      if (btn) btn.onclick = async (e) => {
+        e.stopPropagation();
+        try {
+          if (!window.SignetPanel) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/signet-panel.js?v=2'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+          const r = await fetch('/api/signet/status?contactId=' + encodeURIComponent(contactId));
+          const env = r.ok ? (await r.json()).envelope : null;
+          if (!env?.docUrl) throw new Error('no agreement');
+          window.SignetPanel.open(new URL(env.docUrl).pathname, { title: env.templateName || 'SigNet' });
+        } catch { showToast('Could not open the SigNet agreement', true); }
+      };
     }
     let summaryRecheckTimer = null;
     let loadCtrl = null, loadAttempt = 0;
@@ -3746,6 +3840,10 @@
       state.done = opts.done === undefined ? null : opts.done;
       state.replyPause = null;
       state.lowTicket = false;
+      state.signet = null;
+      state.signetCheckedFor = null;
+      state.focusBooking = !!opts.focusBooking;
+      state.bookingFlashed = false;
       state.accessLinks = null;
       state.highlightMid = opts.highlightMessageId || null;
       if (!hasSwitchedOnce) {
@@ -3800,6 +3898,8 @@
       switchContact,
       // Inbox message search on the conversation that's already open.
       highlightMessage(id) { state.highlightMid = id || null; render(); },
+      // A booking notification tapped while this chat is already open.
+      focusBooking() { state.focusBooking = true; state.bookingFlashed = false; render(); },
       render,
       // logs.html: open on Email or SMS (whichever was clicked) and keep it
       // through the first thread load instead of auto-following the latest inbound.
@@ -3830,7 +3930,7 @@
     return instance;
   }
 
-  window.ConversationPanel = { init, createdPillHtml };
+  window.ConversationPanel = { init, createdPillHtml, signetMarkHtml };
 
   // FlipSide / Send FlipSide outside the chat panel (Calendar event popup,
   // Logs Online Calls cards -- Lee, 2026-12-07). Same chooser, same room,

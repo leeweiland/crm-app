@@ -837,7 +837,10 @@ body { margin: 0; }
 .note-bubble-body.click-ad-rows { white-space: normal; display: grid; gap: 4px; }
 .click-ad-row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: baseline; }
 .click-ad-k { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pra-dim); }
-.click-ad-v { color: var(--pra-white); overflow-wrap: anywhere; }
+.click-ad-v { color: var(--pra-white); overflow-wrap: anywhere; white-space: pre-line; }
+.click-ad-v.none { color: var(--pra-dim); }
+@media (max-width: 900px) { .bubble-content.note-bubble:has(.click-ad-rows) { max-width: 92%; } }
+.note-bubble-lt { color: #39ff14; font-weight: 400; text-shadow: 0 0 5px rgba(57,255,20,.45); }
 .note-bubble .bubble-time { padding: 0 14px 10px; }
 .note-bubble.note-bubble-paid { border-color: var(--pra-green); box-shadow: 0 0 10px rgba(57,255,20,0.45), 0 0 22px rgba(57,255,20,0.18); }
 .note-bubble-paid .note-bubble-head { background: rgba(57,255,20,0.12); color: var(--pra-green); }
@@ -1467,6 +1470,15 @@ html.pra-app .lg-sticky > .pra-h1 { display: none; }
 /* Bought low ticket: [history] $ status, every screen size. */
 .chat-panel-header .cph-lowticket { display: block; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); color: #39ff14; font-size: .95rem; font-weight: 400; line-height: 1; text-shadow: 0 0 5px rgba(57,255,20,.45); }
 .chat-panel-header .cph-status:has(.cph-lowticket) .sh-btn { right: calc(100% + 23px); }
+/* SigNet agreement (signet_marks.js): a page with a swooping S, left of the $.
+   Blue glow = signed by everyone, plain gray = still waiting on a signature. */
+.signet-mark { flex-shrink: 0; display: inline-flex; color: var(--pra-dim); line-height: 0; }
+.signet-mark svg { width: 15px; height: 18px; flex: none; display: block; overflow: visible; }
+.signet-mark.signed { color: #4db8ff; filter: drop-shadow(0 0 4px rgba(0,155,255,.55)); }
+.chat-panel-header .cph-status .cph-signet { width: auto; min-height: 0; height: auto; border-radius: 0; overflow: visible; position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); padding: 0; border: 0; background: none; cursor: pointer; }
+.chat-panel-header .cph-status:has(.cph-lowticket) .cph-signet { right: calc(100% + 21px); }
+.chat-panel-header .cph-status:has(.cph-signet) .sh-btn { right: calc(100% + 28px); }
+.chat-panel-header .cph-status:has(.cph-signet):has(.cph-lowticket) .sh-btn { right: calc(100% + 42px); }
 @media (max-width: 900px) {
   .chat-panel-header { padding-left: 14px; padding-right: 12px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: none; column-gap: 6px; row-gap: 0; align-items: center; }
   .chat-panel:not(.compose-focused) .chat-panel-header .chat-panel-name-row, .ov-top .chat-panel-header .chat-panel-name-row, .chat-panel-header .cph-main, .chat-panel-header .cph-side { display: contents; }
@@ -1612,7 +1624,7 @@ html.emb-open, html.emb-open body { overflow: hidden; }
 .call-log-video { width: 100%; max-width: 360px; border-radius: 8px; background: #000; display: block; margin-top: 4px; }
 
 /* Inbox message search: the matched message flashes when the thread opens on it. */
-.bubble-row.search-hit .sms-bubble, .bubble-row.search-hit .email-bubble { animation: searchHitFlash 2.4s ease-out; }
+.bubble-row.search-hit .sms-bubble, .bubble-row.search-hit .email-bubble, .bubble-row.search-hit .note-bubble { animation: searchHitFlash 2.4s ease-out; }
 @keyframes searchHitFlash { 0%, 35% { box-shadow: 0 0 0 2px #ffb547, 0 0 16px rgba(255,181,71,.55); } 100% { box-shadow: none; } }
 
 /* Multi pictures/videos in one bubble + lazy PRA-player videos (2026-12-24). */

@@ -12,8 +12,8 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } 
 import { getContactById } from "./contacts_db.js";
 import { logMessage } from "./message_log.js";
 import { queryContactsSqlite, sqliteInboxAvailable } from "./sqlite_inbox.js";
+import { ENVELOPES_FILE as FILE, signetMarkFor } from "./signet_marks.js";
 
-const FILE = "crm_signet_envelopes.json";
 const base = () => String(process.env.SIGNET_URL || "https://signet.pacificrimathletics.com").replace(/\/+$/, "");
 const nowIso = () => new Date().toISOString();
 const staffName = (me) => me?.first ? `${me.first} ${me.last || ""}`.trim() : (me?.email || "");
@@ -201,7 +201,7 @@ export async function handleSignetRequest(req, res, url) {
         }
       } catch { /* SigNet unreachable: CRM records only */ }
       const rec = all.filter(e => e.contactId === contactId).sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
-      if (!rec) return sendJson(res, 200, { envelope: null });
+      if (!rec) return sendJson(res, 200, { envelope: null, mark: null });
       if (!["completed", "voided"].includes(rec.status)) {
         try {
           const e = await seg("GET", `/api/ext/envelopes/${rec.segnetId}`);
@@ -218,7 +218,7 @@ export async function handleSignetRequest(req, res, url) {
           if (changed) writeJson(FILE, all);
         } catch { /* last known status */ }
       }
-      return sendJson(res, 200, { envelope: { ...rec, canSign: !rec.byId || rec.byId === me.id || isAdmin(me) } });
+      return sendJson(res, 200, { envelope: { ...rec, canSign: !rec.byId || rec.byId === me.id || isAdmin(me) }, mark: signetMarkFor(contactId) });
     }
   } catch (e) {
     console.error("[signet]", p, e.message);

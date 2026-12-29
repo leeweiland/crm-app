@@ -1,5 +1,7 @@
 import { applyMergeTags } from "./block_editor_shared.js";
-import { markLowTicketRows, boughtLowTicket } from "./low_ticket.js";
+import { markLowTicketRows, boughtLowTicket, lowTicketText } from "./low_ticket.js";
+import { markSignetRows, signetMarkFor } from "./signet_marks.js";
+import { bookingClickInfo } from "./contact_clicks.js";
 import { noteConversation, getReplyPause, clearReplyPause } from "./reply_pause.js";
 import { searchMessageText } from "./message_search.js";
 import { randomUUID } from "crypto";
@@ -54,7 +56,7 @@ import { sseClients, broadcastInboxUpdate } from "./inbox_events.js";
 // The $ in the chat header, and this buyer's own private access pages for the
 // Links tab (plain address -> private one, the same swap emails get when sent).
 const ACCESS_PAGES = ["handstand-challenge", "online-foundation", "gym-master-session"].map(p => `https://www.pacificrimathletics.com/${p}-access`);
-const buyerInfo = (contact) => ({ lowTicket: boughtLowTicket(contact), accessLinks: contact ? Object.fromEntries(ACCESS_PAGES.map(u => [u, applyMergeTags(u, contact)])) : {} });
+const buyerInfo = (contact) => ({ lowTicket: boughtLowTicket(contact), signet: contact ? signetMarkFor(contact.id) : null, accessLinks: contact ? Object.fromEntries(ACCESS_PAGES.map(u => [u, applyMergeTags(u, contact)])) : {} });
 
 function digitsOnly(phone) { return String(phone || "").replace(/\D/g, ""); }
 function escapeHtmlBasic(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -651,7 +653,18 @@ export async function handleInboxRequest(req, res, url) {
     const tasks = readJson(TASKS_FILE, []).filter(t => t.contactId === contactId).map(t => ({ ...t, itemType: t.type, at: t.dueAt || t.createdAt }));
     const notes = readJson(NOTES_FILE, []).filter(n => n.contactId === contactId).map(n => ({ ...n, itemType: "note", at: n.createdAt }));
     const items = [...messages, ...calls, ...tasks, ...notes].sort((a, b) => new Date(b.at) - new Date(a.at));
-    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()), ...buyerInfo(getContactsMapByIds([contactId]).get(contactId)) });
+    const contact = getContactsMapByIds([contactId]).get(contactId);
+    // The booking's own card shows what the booking email shows: the ad and
+    // clicks behind it, and any low-ticket purchase.
+    if (lite && contact) {
+      const booked = items.filter(i => i.itemType === "booking" && /^(Booked|Rescheduled):/.test(i.subject || ""));
+      if (booked.length) {
+        const infos = bookingClickInfo(contact, booked.map(b => b.createdAt));
+        const lowTicket = lowTicketText(contact);
+        booked.forEach((b, n) => { b.clickInfo = { ...infos[n], lowTicket }; });
+      }
+    }
+    return sendJson(res, 200, { items, replyPause: getReplyPause(contactId, replyPauseItems()), ...buyerInfo(contact) });
   }
 
   // ── Chat-style conversation list -- one row per contact (or per raw
@@ -693,7 +706,7 @@ export async function handleInboxRequest(req, res, url) {
       const result = bucket === "everyContact"
         ? queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter, sortDir, search, limit, offset, currentUserId: me.id })
         : queryConversationsSqlite({ channel, statusFilter, typeFilter, ownerFilter, bucket, sortDir, search, limit, offset, currentUserId: me.id });
-      if (result) return sendJson(res, 200, { ...result, conversations: markLowTicketRows(result.conversations || []), _queryMs: Date.now() - t0, _engine: "sqlite" });
+      if (result) return sendJson(res, 200, { ...result, conversations: markSignetRows(markLowTicketRows(result.conversations || [])), _queryMs: Date.now() - t0, _engine: "sqlite" });
     }
     if (bucket === "everyContact") return sendJson(res, 200, { conversations: [], total: 0, hasMore: false }); // sqlite unavailable -- no JSON-fold fallback for this bucket (would mean folding all ~176k contacts in JS on every request)
     const _t0 = Date.now();
@@ -803,7 +816,7 @@ export async function handleInboxRequest(req, res, url) {
     });
 
     const page = rows.slice(offset, offset + limit);
-    return sendJson(res, 200, { conversations: markLowTicketRows(page), total: rows.length, hasMore: offset + limit < rows.length, _queryMs: Date.now() - _t0, _engine: "json" });
+    return sendJson(res, 200, { conversations: markSignetRows(markLowTicketRows(page)), total: rows.length, hasMore: offset + limit < rows.length, _queryMs: Date.now() - _t0, _engine: "json" });
   }
 
   // Pin/star a conversation -- purely presentational state, kept

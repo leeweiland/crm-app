@@ -2,11 +2,12 @@
 // load would hang the call up, so on the Inbox page it opens in place instead.
 // Elsewhere during a call it opens in call-popup.js's call shell (the call
 // keeps going in the bubble wherever you go).
-function openContactKeepingCall(id) {
-  const target = id ? "/inbox.html?contact=" + encodeURIComponent(id) : "/inbox.html";
+// open "booking" = scroll their thread to the booking (booking notifications).
+function openContactKeepingCall(id, open) {
+  const target = id ? "/inbox.html?contact=" + encodeURIComponent(id) + (open ? "&open=" + encodeURIComponent(open) : "") : "/inbox.html";
   const CP = window.CallPopup, inFrame = window.top !== window;
   if (CP?.isInCall?.() && location.pathname === "/inbox.html" && window.openInboxContact && (inFrame || !CP.shellOpen?.())) {
-    window.openInboxContact(id);
+    window.openInboxContact(id, open);
     return;
   }
   if (!inFrame && CP?.go) { CP.go(target); return; }
@@ -631,7 +632,7 @@ if (window.crmAppMode) (function () {
       const d = a?.notification?.data || {};
       // A payment with no contact found opens Financials, not the Inbox list.
       if (!d.contactId && d.paymentId && !window.CallPopup?.isInCall?.()) { location.href = "/financials.html"; return; }
-      openContactKeepingCall(d.contactId);
+      openContactKeepingCall(d.contactId, d.open);
     });
     // Refresh the token every launch (FCM can rotate it), unless switched off.
     // First launch turns notifications on by default (asks permission once).
