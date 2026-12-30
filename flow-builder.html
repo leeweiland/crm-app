@@ -508,6 +508,7 @@ function valueLabel(field, v) {
   const s = String(v ?? '');
   if (field === 'listIds') return allLists.find(l => l.id === s)?.name || s;
   if (field === 'tags') return allTags.find(t => t.id === s)?.name || s;
+  if (field === 'status') return statusRefName(s, allStatuses);
   return /^[a-z][a-z_ ]*$/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : s;
 }
 function joinOr(items) { return items.length > 1 ? `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}` : (items[0] || ''); }
@@ -591,7 +592,7 @@ function stepSummary(step, plain) {
     // usually hold {{tokens}}, so they show just their name.
     const withValue = { statusId: 1, programType: 1 };
     const names = [
-      ...Object.keys(CONTACT_FIELD_LABELS).filter(k => c[k]).map(k => withValue[k] ? `${CONTACT_FIELD_LABELS[k]} ${c[k]}` : CONTACT_FIELD_LABELS[k]),
+      ...Object.keys(CONTACT_FIELD_LABELS).filter(k => c[k]).map(k => withValue[k] ? `${CONTACT_FIELD_LABELS[k]} ${k === 'statusId' ? statusRefName(c[k], allStatuses) : c[k]}` : CONTACT_FIELD_LABELS[k]),
       ...Object.keys(c.customFields || {}).map(id => allCustomFields.find(f => f.id === id)?.label || fieldLabel(`customFields.${id}`)),
     ];
     return names.length ? `Update contact: ${escapeHtml(names.join(', '))}` : 'Update contact (no fields set)';
@@ -684,7 +685,7 @@ function render() {
   if (trig.type === 'form_abandoned') trigLabel = trig.config?.formId ? `Form "${escapeHtml(allForms.find(f => f.id === trig.config.formId)?.name || '—')}" is started but not finished` : 'Any form is started but not finished';
   if (trig.type === 'booking_created') { const ids = bookingTriggerIds(trig.config); trigLabel = ids.length ? `Booking for ${ids.map(id => `"${escapeHtml(allEventTypes.find(e => e.id === id)?.name || '—')}"`).join(' or ')} is created` : 'Any booking is created'; }
   if (trig.type === 'youtube_new_video') trigLabel = trig.config?.channelId ? `New video on YouTube channel ${escapeHtml(trig.config.channelId)}` : 'A new video is uploaded to a YouTube channel (pick the channel)';
-  if (trig.type === 'status_changed') trigLabel = trig.config?.statusId ? `Status changes to "${escapeHtml(trig.config.statusId)}"` : 'A contact\'s status changes to anything';
+  if (trig.type === 'status_changed') trigLabel = trig.config?.statusId ? `Status changes to "${escapeHtml(statusRefName(trig.config.statusId, allStatuses))}"` : 'A contact\'s status changes to anything';
   if (trig.type.startsWith('product_')) {
     const pn = trig.config?.productSku ? `"${escapeHtml(allProducts.find(p => p.sku === trig.config.productSku)?.name || trig.config.productSku)}"` : 'Any product';
     trigLabel = trig.type === 'product_purchased' ? `${pn} is purchased` : trig.type === 'product_refunded' ? `${pn} is refunded` : trig.type === 'product_half_refunded' ? `${pn} is 1/2 refunded` : `${pn} checkout is started but not paid (1 hour)`;
@@ -938,7 +939,7 @@ function openTriggerModal() {
   document.getElementById('triggerEventTypes').dataset.checked = JSON.stringify(trig.type === 'booking_created' ? bookingTriggerIds(trig.config) : []);
   updateTriggerFields();
   if (trig.type === 'form_submitted' || trig.type === 'form_abandoned') document.getElementById('triggerTarget').value = trig.config.formId || '';
-  if (trig.type === 'status_changed') document.getElementById('triggerTarget').value = trig.config.statusId || '';
+  if (trig.type === 'status_changed') document.getElementById('triggerTarget').value = statusRefId(trig.config.statusId, allStatuses);
   if (trig.type === 'level_up') document.getElementById('triggerTarget').value = trig.config.category || '';
   if (trig.type.startsWith('product_')) document.getElementById('triggerTarget').value = trig.config.productSku || '';
   if (trig.type === 'youtube_new_video') document.getElementById('youtubeChannelId').value = trig.config.channelId || '';
@@ -985,7 +986,7 @@ function updateTriggerFields() {
     select.innerHTML = '<option value="">Any element</option>' + ['FOUNDATION', 'NINJA STRENGTH', 'HANDSTAND', 'POWERMOVES', 'FREERUN', 'CIRQUE'].map(c => `<option value="${c}">${c}</option>`).join('');
   } else if (type === 'status_changed') {
     field.style.display = 'block'; label.textContent = 'Status (any if left blank)';
-    select.innerHTML = '<option value="">Any status</option>' + allStatuses.map(s => `<option value="${escapeHtml(s.label)}">${escapeHtml(s.label)}</option>`).join('');
+    select.innerHTML = '<option value="">Any status</option>' + allStatuses.map(s => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join('');
   } else {
     field.style.display = 'none';
   }
@@ -1490,7 +1491,7 @@ function openStepConfigModal(step, isNew) {
         valueField.innerHTML = `<label class="pra-label">Value</label><select class="pra-select" id="cfgValue"></select>`;
       }
       const valSel = document.getElementById('cfgValue');
-      if (fieldSel.value === 'status') valSel.innerHTML = allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${c.value === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
+      if (fieldSel.value === 'status') valSel.innerHTML = allStatuses.map(s => `<option value="${s.id}" ${statusRefId(c.value, allStatuses) === s.id ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
       else if (fieldSel.value === 'programType') valSel.innerHTML = ['online', 'gym'].map(v => `<option value="${v}" ${c.value === v ? 'selected' : ''}>${v === 'online' ? 'Online' : 'Gym'}</option>`).join('');
       else if (formField) valSel.innerHTML = formField.options.map(o => `<option value="${escapeHtml(o)}" ${c.value === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
       else valSel.innerHTML = allTags.map(t => `<option value="${t.id}" ${c.value === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
@@ -1966,7 +1967,7 @@ function openStepConfigModal(step, isNew) {
     body.innerHTML = `<div class="field"><label class="pra-label">SMS Sequence</label><select class="pra-select" id="cfgWorkflow">${allWorkflows.map(w => `<option value="${w.id}" ${step.config.workflowId === w.id ? 'selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></div>`;
   } else if (step.type === 'add_update_contact') {
     const c = step.config;
-    const statusOptions = `<option value="">Don't change</option>` + allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${c.statusId === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
+    const statusOptions = `<option value="">Don't change</option>` + allStatuses.map(s => `<option value="${s.id}" ${statusRefId(c.statusId, allStatuses) === s.id ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
     body.innerHTML = `
       <div class="pra-muted" style="font-size:.8rem;margin-bottom:12px">Every field is optional -- only what you fill in gets set/updated on the contact this run is already attached to. Type a value, or start typing to search available fields from the trigger, same as the Google Sheet step's columns.</div>
       <div class="field-row"><div class="field"><label class="pra-label">First name</label><div class="token-input-wrap">${tokenEditorHtml(c.first || '', { placeholder: '{{payload.First Name}}', attrs: 'id="cfgFirst"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div><div class="field"><label class="pra-label">Last name</label><div class="token-input-wrap">${tokenEditorHtml(c.last || '', { placeholder: '{{payload.Last Name}}', attrs: 'id="cfgLast"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div></div>

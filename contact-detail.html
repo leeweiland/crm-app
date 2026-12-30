@@ -507,7 +507,7 @@ document.getElementById('deleteBtn').onclick = async () => {
   statusSel.addEventListener('change', () => {
     const newStatus = statusSel.value;
     if (newStatus.toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openDetailEnrollPopup(); return; }
-    if (newStatus.toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+    if (window.HoldPopup?.is(newStatus)) {
       const prev = contact.status; statusSel.value = prev || ''; applyStatusGlow(prev);
       window.HoldPopup.open(contactId, { onCommitted: () => { location.reload(); } });
       return;

@@ -616,7 +616,7 @@ async function loadUsers() {
 
 function renderStatusCheckboxes(selected) {
   document.getElementById('fStatuses').innerHTML = allStatuses.map(s =>
-    `<label><input type="checkbox" value="${escapeHtml(s.label)}" data-label="${escapeHtml(s.label)}" ${selected.includes(s.label) ? 'checked' : ''}/> ${escapeHtml(s.label)}</label>`
+    `<label><input type="checkbox" value="${s.id}" data-label="${escapeHtml(s.label)}" ${selected.some(x => statusRefId(x, allStatuses) === s.id) ? 'checked' : ''}/> ${escapeHtml(s.label)}</label>`
   ).join('');
   updateMsSummary('msStatuses', 'Select status(es)…');
 }

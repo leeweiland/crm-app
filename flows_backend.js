@@ -1,3 +1,4 @@
+import { statusMatches, statusRefsToIds, builtInStatus } from "./refs.js";
 import { randomUUID, randomBytes } from "crypto";
 import { notifyAppStatus, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
@@ -180,7 +181,7 @@ function migrateOldWebhookConfigs() {
     });
     changed = true;
   }
-  if (changed) writeJson(FLOWS_FILE, flows);
+  if (changed) writeJson(FLOWS_FILE, statusRefsToIds(flows));
 }
 migrateOldWebhookConfigs();
 
@@ -716,7 +717,7 @@ async function advanceFlowRun(run, flow) {
       // who buys an online protocol stays GYM), and an unpaid checkout only
       // fills a blank one (Lee, 2026-12-27).
       const keepType = !!workingContact.programType && (flow.trigger?.type === "product_checkout_abandoned"
-        || (flow.trigger?.type === "product_purchased" && ["ENROLLED", "ON HOLD"].includes(workingContact.status)));
+        || (flow.trigger?.type === "product_purchased" && ["ENROLLED", builtInStatus("ON HOLD")].includes(workingContact.status)));
       for (const field of ["first", "last", "email", "phone", "programType"]) {
         if (field === "programType" && keepType) continue;
         if (cfg[field]) {
@@ -1086,7 +1087,7 @@ export function fireFlowTrigger(type, { contactId, formId, eventTypeId, bookingI
     // eventTypeIds: "any of these calendars" (e.g. every online Body Mastery
     // Call calendar); the older single eventTypeId still works.
     if (type === "booking_created") { const ids = bookingTriggerEventTypeIds(cfg); if (ids.length) matches = ids.includes(eventTypeId); }
-    if (type === "status_changed" && cfg.statusId) matches = cfg.statusId === payload?.status;
+    if (type === "status_changed" && cfg.statusId) matches = statusMatches(cfg.statusId, payload?.status);
     // Products (challenge_backend.js): blank = any product.
     if (type.startsWith("product_") && cfg.productSku) matches = cfg.productSku === payload?.productSku;
     // Level up: blank = any category.
@@ -1513,7 +1514,7 @@ export async function handleFlowsRequest(req, res, url) {
     // work with instead of the builder guessing them blind. Kept to the 5
     // most recent so this can't grow unbounded on a busy form.
     flow.trigger.config = { ...flow.trigger.config, samples: [fields, ...(flow.trigger.config.samples || [])].slice(0, 5) };
-    writeJson(FLOWS_FILE, flows);
+    writeJson(FLOWS_FILE, statusRefsToIds(flows));
 
     // No contact resolution here anymore -- that's now an explicit
     // "Add/Update Contact" step the flow itself contains (usually first),
@@ -1563,7 +1564,7 @@ export async function handleFlowsRequest(req, res, url) {
     const flows = readJson(FLOWS_FILE, []);
     const flow = newFlow(name);
     flows.push(flow);
-    writeJson(FLOWS_FILE, flows);
+    writeJson(FLOWS_FILE, statusRefsToIds(flows));
     return sendJson(res, 200, { ok: true, flow });
   }
 
@@ -1737,7 +1738,7 @@ export async function handleFlowsRequest(req, res, url) {
         flow.trigger.config = { ...flow.trigger.config, samples: oldSamples };
       }
       flow.updatedAt = new Date().toISOString();
-      writeJson(FLOWS_FILE, flows);
+      writeJson(FLOWS_FILE, statusRefsToIds(flows));
       return sendJson(res, 200, { ok: true, flow });
     }
     if (req.method === "DELETE") {
@@ -1781,7 +1782,7 @@ export async function handleFlowsRequest(req, res, url) {
     const { active } = await readJsonBody(req);
     flow.active = !!active;
     flow.updatedAt = new Date().toISOString();
-    writeJson(FLOWS_FILE, flows);
+    writeJson(FLOWS_FILE, statusRefsToIds(flows));
     return sendJson(res, 200, { ok: true, flow });
   }
 

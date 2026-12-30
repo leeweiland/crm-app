@@ -1,3 +1,4 @@
+import { statusLabel, statusRefsToIds } from "./refs.js";
 import { randomUUID } from "crypto";
 import { readFileSync } from "fs";
 import { join, dirname } from "path";
@@ -217,7 +218,7 @@ function ensureFieldCodes(fields) {
 function selfHealFieldCodes(form, forms) {
   if (form.fields.some(f => ANSWERABLE_TYPES.includes(f.type) && !f.code)) {
     ensureFieldCodes(form.fields);
-    writeJson(FORMS_FILE, forms);
+    writeJson(FORMS_FILE, statusRefsToIds(forms));
   }
 }
 
@@ -519,7 +520,7 @@ function upsertContactFromSubmission(form, answers, bookedIdentity) {
     contact = {
       id: randomUUID(), type: "lead", accountName: "",
       first: firstField ? (answers[firstField.id] || "") : bookedFirst || "", last: lastField ? (answers[lastField.id] || "") : bookedLast || "",
-      email, phone, status: form.settings.defaultStatus || "", tags: [], listIds: [], customFields,
+      email, phone, status: statusLabel(form.settings.defaultStatus) || "", tags: [], listIds: [], customFields,
       source: "form", ownerId: null, emailOptOut: false, smsOptOut: false,
       externalIds: { acContactId: null, closeLeadId: null },
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -890,7 +891,7 @@ export async function handleFormsRequest(req, res, url) {
     const forms = readJson(FORMS_FILE, []);
     const form = newForm(name);
     forms.push(form);
-    writeJson(FORMS_FILE, forms);
+    writeJson(FORMS_FILE, statusRefsToIds(forms));
     return sendJson(res, 200, { ok: true, form });
   }
 
@@ -907,7 +908,7 @@ export async function handleFormsRequest(req, res, url) {
     const now = new Date().toISOString();
     const copy = { ...JSON.parse(JSON.stringify(source)), id: randomUUID(), name: `Copy of ${source.name}`, status: "draft", createdAt: now, updatedAt: now };
     forms.push(copy);
-    writeJson(FORMS_FILE, forms);
+    writeJson(FORMS_FILE, statusRefsToIds(forms));
     return sendJson(res, 200, { ok: true, form: copy });
   }
 
@@ -927,7 +928,7 @@ export async function handleFormsRequest(req, res, url) {
       if ("fields" in body) body.fields = ensureFieldCodes(sanitizeRichTextFields(body.fields));
       for (const k of ["name", "status", "fields", "settings", "theme"]) if (k in body) form[k] = body[k];
       form.updatedAt = new Date().toISOString();
-      writeJson(FORMS_FILE, forms);
+      writeJson(FORMS_FILE, statusRefsToIds(forms));
       return sendJson(res, 200, { ok: true, form });
     }
     if (req.method === "DELETE") {

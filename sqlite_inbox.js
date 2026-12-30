@@ -19,6 +19,7 @@
 // build_db.mjs remains as a one-time/disaster-recovery full rebuild (e.g.
 // if this file is ever deleted, or to reseed after restoring a JSON
 // backup) -- not part of normal operation anymore.
+import { builtInStatus } from "./refs.js";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "fs";
 import { join } from "path";
@@ -375,7 +376,7 @@ export function renewalForContact(contact, win) {
 // alerts like a renewal: level 1 from 14 days out, level 2 from the due date
 // (so Mark Done clears it, then it comes back the day it's due). Unlike a
 // renewal it never ages out -- it stays until it's marked paid or removed.
-const PAY_STATUSES = ["ENROLLED", "ON HOLD"];
+const payStatuses = () => ["ENROLLED", builtInStatus("ON HOLD")]; // whatever On Hold is called now (refs.js)
 export function nextPayment(contact) {
   const raw = contact?.customFields?.scheduledPayments;
   if (!raw) return null;
@@ -395,12 +396,12 @@ export function paymentWindow() {
   return { soon: today + 14 * DAY_MS, today };
 }
 export function paymentLevel(status, dueMs, win = paymentWindow()) {
-  if (dueMs == null || !PAY_STATUSES.includes(status) || dueMs > win.soon) return 0;
+  if (dueMs == null || !payStatuses().includes(status) || dueMs > win.soon) return 0;
   return dueMs <= win.today ? 2 : 1;
 }
 const paymentAlert = (dueMs, amount, win) => ({ level: "orange", dueDate: new Date(dueMs).toISOString().slice(0, 10), amount, overdue: dueMs < win.today });
 export function paymentForContact(contact, win = paymentWindow()) {
-  if (!contact || !PAY_STATUSES.includes(contact.status)) return null;
+  if (!contact || !payStatuses().includes(contact.status)) return null;
   const n = nextPayment(contact);
   return n && paymentLevel(contact.status, n.dueMs, win) ? paymentAlert(n.dueMs, n.amount, win) : null;
 }
@@ -714,8 +715,8 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
       // Two indexed lookups unioned into a key list (idx_unread / idx_renew), NOT a plain
       // "unread_count > 0 OR ..." -- that OR stops SQLite using either index and made this
       // (the default) view scan the whole ~170k-row table: measured ~255ms vs ~0ms.
-      where.push("key IN (SELECT key FROM conversations WHERE archived = 0 AND hidden = 0 AND unread_count > 0 UNION SELECT key FROM conversations INDEXED BY idx_renew WHERE renew_by_ms BETWEEN :renewLo AND :renewOrange AND status = 'ENROLLED' AND archived = 0 AND hidden = 0 AND (done = 0 OR renew_ack < (CASE WHEN renew_by_ms <= :renewPink THEN 2 ELSE 1 END)) UNION SELECT key FROM conversations INDEXED BY idx_pay_due WHERE pay_due_ms <= :paySoon AND status IN ('ENROLLED','ON HOLD') AND archived = 0 AND hidden = 0 AND (done = 0 OR pay_ack < (CASE WHEN pay_due_ms <= :payToday THEN 2 ELSE 1 END)))");
-      params.paySoon = payWin.soon; params.payToday = payWin.today;
+      where.push("key IN (SELECT key FROM conversations WHERE archived = 0 AND hidden = 0 AND unread_count > 0 UNION SELECT key FROM conversations INDEXED BY idx_renew WHERE renew_by_ms BETWEEN :renewLo AND :renewOrange AND status = 'ENROLLED' AND archived = 0 AND hidden = 0 AND (done = 0 OR renew_ack < (CASE WHEN renew_by_ms <= :renewPink THEN 2 ELSE 1 END)) UNION SELECT key FROM conversations INDEXED BY idx_pay_due WHERE pay_due_ms <= :paySoon AND status IN ('ENROLLED',:onHold) AND archived = 0 AND hidden = 0 AND (done = 0 OR pay_ack < (CASE WHEN pay_due_ms <= :payToday THEN 2 ELSE 1 END)))");
+      params.onHold = payStatuses()[1]; params.paySoon = payWin.soon; params.payToday = payWin.today;
       params.renewLo = renewWin.lo; params.renewOrange = renewWin.orange; params.renewPink = renewWin.pink;
     }
     else if (bucket === "favorites") where.push("starred = 1");

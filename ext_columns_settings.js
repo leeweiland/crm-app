@@ -8,6 +8,7 @@
 // The extension reads SOURCES/COLUMNS from GET .../settings (field = the number
 // in each /api/reporting/ext-columns row, list = which contact list a click on
 // it opens), so only the calculated formulas live in chrome-ext/columns.js.
+import { flowIdsFor } from "./refs.js";
 import { readJson, writeJson, sendJson, readJsonBody } from "./auth_backend.js";
 import { getAdsSettings } from "./ads_backend.js";
 import { getConversionSettings } from "./conversions_backend.js";
@@ -104,7 +105,7 @@ export function getExtColumnsConfig() {
 // sheet, Financials, the ad account.
 function sourceLinks() {
   const flows = readJson(FLOWS_FILE, []);
-  const byNeedle = (needle) => flows.find(f => (f.name || "").toUpperCase().includes(needle)); // = ads_backend crmEventRuns
+  const byNeedle = (needle) => { const ids = flowIdsFor(needle, flows); return flows.find(f => ids.includes(f.id)); }; // = ads_backend crmEventRuns
   const byTrigger = (type) => flows.find(f => f.active && (f.trigger?.type || f.triggerType) === type && /HANDSTAND/i.test(f.name || ""))
     || flows.find(f => (f.trigger?.type || f.triggerType) === type);
   const flow = (f, fallback) => f ? { name: f.name, url: `/flow-builder.html?id=${encodeURIComponent(f.id)}` } : { name: fallback, url: null };

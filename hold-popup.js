@@ -14,6 +14,10 @@ window.HoldPopup = (function () {
   // its CRM proxy (window.PRA_CRM_API_BASE); in the CRM it's just "".
   const crmApi = (p, o) => fetch((window.PRA_CRM_API_BASE || "") + p, o);
   const END_DATE_FIELD = "d49b092b-3054-4d5c-b7fa-d4ac32e9df3b"; // the END DATE custom field
+  // What the On Hold status is called now (Lee can rename it).
+  let holdName = "ON HOLD";
+  crmApi("/api/statuses").then(r => r.ok ? r.json() : null).then(d => { holdName = d?.statuses?.find(s => s.builtIn === "ON HOLD")?.label || holdName; }).catch(() => {});
+  const is = label => String(label || "").toUpperCase() === holdName.toUpperCase();
   let backdropEl = null;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, err) => { if (window.showToast) window.showToast(m, err); };
@@ -93,14 +97,14 @@ window.HoldPopup = (function () {
       if (end) { cfp.enrollEndDate = longDate(end); cfp[END_DATE_FIELD] = longDate(end); }
       btn.disabled = true; msg.textContent = "Saving...";
       try {
-        const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "ON HOLD", customFieldsPatch: cfp }) });
+        const r = await crmApi(`/api/contacts/${contactId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: holdName, customFieldsPatch: cfp }) });
         if (!r.ok) throw new Error();
         await crmApi("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
           contactId, type: "task", dueAt: new Date(date + "T09:00:00").toISOString(),
           title: k === "resume" ? `${name(contact)} resumes training today (on hold since ${longDate(start)}) -- set status back to Enrolled` : `Reconnect with ${name(contact)} about resuming training (on hold since ${longDate(start)})`,
         }) }).catch(() => {});
         toast(`On hold${end ? " -- new end date " + longDate(end) : ""}`);
-        opts.onCommitted && opts.onCommitted("ON HOLD");
+        opts.onCommitted && opts.onCommitted(holdName);
         close();
       } catch { btn.disabled = false; msg.textContent = "Could not save"; }
     };
@@ -132,5 +136,5 @@ window.HoldPopup = (function () {
     };
   }
 
-  return { open, openResume, close };
+  return { open, openResume, close, is, name: () => holdName };
 })();

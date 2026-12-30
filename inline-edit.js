@@ -94,7 +94,7 @@ async function openInlineEditMenu({ x, y, field, contactId, currentValue, onSave
         window.EnrollPopup.open(contactId, { onCommitted: () => onSaved && onSaved(opt.value) });
         return;
       }
-      if (field === 'status' && String(opt.value).toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+      if (field === 'status' && window.HoldPopup?.is(opt.value)) {
         window.HoldPopup.open(contactId, { onCommitted: () => onSaved && onSaved(opt.value) });
         return;
       }

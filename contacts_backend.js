@@ -1,3 +1,4 @@
+import { statusRefsToIds, builtInStatus } from "./refs.js";
 import { randomUUID } from "crypto";
 import { notifyAppStatus, notifyAppNoMedia, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
@@ -318,10 +319,10 @@ export async function handleContactsRequest(req, res, url) {
     for (const m of msgs) {
       const t = ms(m.createdAt); if (t == null) continue;
       const subj = String(m.subject || "");
-      if (m.sourceType === "booking" || (m.sourceType === "hyros_import" && /^Booked Call/i.test(subj))) inferred.push({ at: m.createdAt, ms: t, status: "BOOKED", detail: subj || "Booked a call" });
+      if (m.sourceType === "booking" || (m.sourceType === "hyros_import" && /^Booked Call/i.test(subj))) inferred.push({ at: m.createdAt, ms: t, status: builtInStatus("BOOKED"), detail: subj || "Booked a call" });
       else if (m.sourceType === "hyros_import" && /^Sale:/i.test(subj)) {
         const amt = Number((subj.match(/\$\s*([\d,.]+)/) || [])[1]?.replace(/,/g, "")) || 0;
-        inferred.push({ at: m.createdAt, ms: t, status: amt && amt < 1000 ? "LOW TICKET" : "ENROLLED", detail: subj.replace(/^Sale:\s*/i, "Sale: ") });
+        inferred.push({ at: m.createdAt, ms: t, status: amt && amt < 1000 ? builtInStatus("LOW TICKET") : "ENROLLED", detail: subj.replace(/^Sale:\s*/i, "Sale: ") });
       }
     }
     let steps = [...inferred.filter(e => e.ms < firstRecorded).map(e => ({ ...e, inferred: true })), ...recorded].sort((a, b) => a.ms - b.ms);
@@ -917,7 +918,7 @@ export async function handleContactsRequest(req, res, url) {
     const segment = { id: randomUUID(), name, filter, channel: channel || "email", order: segments.length, createdAt: new Date().toISOString() };
     if (Number(limit) > 0) segment.limit = Math.floor(Number(limit));
     segments.push(segment);
-    writeJson(SEGMENTS_FILE, segments);
+    writeJson(SEGMENTS_FILE, statusRefsToIds(segments));
     scheduleCountsCacheRefresh();
     return sendJson(res, 200, { ok: true, segment });
   }
@@ -928,7 +929,7 @@ export async function handleContactsRequest(req, res, url) {
     const segments = readJson(SEGMENTS_FILE, []);
     const indexById = new Map(orderedIds.map((id, i) => [id, i]));
     segments.forEach(s => { if (indexById.has(s.id)) s.order = indexById.get(s.id); });
-    writeJson(SEGMENTS_FILE, segments);
+    writeJson(SEGMENTS_FILE, statusRefsToIds(segments));
     return sendJson(res, 200, { ok: true });
   }
   // No contacts file involved (segments have no stored membership), but
@@ -999,7 +1000,7 @@ export async function handleContactsRequest(req, res, url) {
       segment.channel = body.channel;
     }
     segment.updatedAt = new Date().toISOString();
-    writeJson(SEGMENTS_FILE, segments);
+    writeJson(SEGMENTS_FILE, statusRefsToIds(segments));
     scheduleCountsCacheRefresh();
     return sendJson(res, 200, { ok: true, segment });
   }

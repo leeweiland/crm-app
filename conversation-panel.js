@@ -2820,7 +2820,7 @@
       // always the same width (the widest of them, capped at ~half the row).
       const phoneLink = contact?.phone ? `<a class="pra-tel-link" href="tel:${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}" data-call-name="${escapeHtml(`${contact?.first || ''} ${contact?.last || ''}`.trim())}" onclick="event.preventDefault();event.stopPropagation();window.CallPopup.open({contactId:'${contactId}',phone:'${escapeHtml(contact.phone.replace(/[^\d+]/g, ''))}',anchorEl:this})">${escapeHtml(contact.phone)}</a>` : '';
       // Enrolled / On Hold contacts: the button reads Renew / Travel, like chat-app's (Lee, 2026-12-05).
-      function enrollBtnLabel(st) { return /^(ENROLLED|ON HOLD)$/i.test(String(st || '')) ? 'Renew / Travel' : 'Enroll'; }
+      function enrollBtnLabel(st) { return (/^ENROLLED$/i.test(String(st || '')) || window.HoldPopup?.is(st)) ? 'Renew / Travel' : 'Enroll'; }
       const headerHtml = isFull ? `
         <div class="chat-panel-header">
           ${config.onBack ? `<button class="chat-back-btn" id="chatBackBtn" title="Back to chats">&larr;</button>` : ''}
@@ -3617,9 +3617,9 @@
           // that never happens (cancelled, clicked away), this select is
           // already showing the right thing -- there's nothing to undo.
           if (String(status).toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openChatEnrollPopup(); return; }
-          if (String(status).toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+          if (window.HoldPopup?.is(status)) {
             statusSel.value = prevStatus || '';
-            window.HoldPopup.open(contactId, { onCommitted: () => { showToast('Status updated'); statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle('ON HOLD') : ''); const c = getContact(); if (c) c.status = 'ON HOLD'; relabelEnroll('ON HOLD'); config.onStatusChanged?.(contactId, 'ON HOLD'); } });
+            window.HoldPopup.open(contactId, { onCommitted: () => { showToast('Status updated'); statusSel.value = window.HoldPopup.name(); statusSel.setAttribute('style', config.statusGlowStyle ? config.statusGlowStyle(window.HoldPopup.name()) : ''); const c = getContact(); if (c) c.status = window.HoldPopup.name(); relabelEnroll(window.HoldPopup.name()); config.onStatusChanged?.(contactId, window.HoldPopup.name()); } });
             return;
           }
           // Optimistic, same reasoning as inline-edit.js's own status-change

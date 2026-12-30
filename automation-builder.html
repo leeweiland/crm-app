@@ -488,12 +488,12 @@ function stepSummary(step) {
   if (step.type === 'add_to_google_audience') return `Add to Google customer list "${escapeHtml(step.config.userListName || step.config.userListId || '—')}"`;
   if (step.type === 'condition') {
     const c = step.config.filter?.all?.[0];
-    return c ? `If ${c.field} ${c.op} ${escapeHtml(String(c.value))}` : 'No condition set';
+    return c ? `If ${c.field} ${c.op} ${escapeHtml(c.field === 'status' ? statusRefName(c.value, allStatuses) : String(c.value))}` : 'No condition set';
   }
   if (step.type === 'jump_to_automation') return `Add to: ${escapeHtml(allAutomations.find(a => a.id === step.config.automationId)?.name || '—')}`;
   if (step.type === 'end_automation') return `End: ${escapeHtml(allAutomations.find(a => a.id === step.config.automationId)?.name || '—')}`;
   if (step.type === 'drip') { const dc = step.config; return `Release ${Number(dc.perDay) || 0} per day${dc.spread === false ? ` at ${fmtDripTime(dc.releaseTime)} (Anchorage)` : ', spread through the day'}`; }
-  if (step.type === 'goal') return step.config.status ? `Goal: status changes to ${escapeHtml(step.config.status)}` : 'Goal: any status change';
+  if (step.type === 'goal') return step.config.status ? `Goal: status changes to ${escapeHtml(statusRefName(step.config.status, allStatuses))}` : 'Goal: any status change';
   return '';
 }
 function fmtDripTime(t) { const [h, m] = String(t || '09:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; }
@@ -1262,7 +1262,7 @@ function openStepConfigModal(step, isNew) {
     const fieldSel = document.getElementById('cfgField');
     function updateValueOptions() {
       const valSel = document.getElementById('cfgValue');
-      if (fieldSel.value === 'status') valSel.innerHTML = allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${c.value === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
+      if (fieldSel.value === 'status') valSel.innerHTML = allStatuses.map(s => `<option value="${s.id}" ${statusRefId(c.value, allStatuses) === s.id ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
       else valSel.innerHTML = allTags.map(t => `<option value="${t.id}" ${c.value === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
     }
     fieldSel.addEventListener('change', updateValueOptions);
@@ -1277,7 +1277,7 @@ function openStepConfigModal(step, isNew) {
   } else if (step.type === 'goal') {
     body.innerHTML = `
       <div class="pra-muted" style="font-size:.82rem;margin-bottom:12px">When a contact hits this goal, anyone still above it in this automation is moved straight down to here and continues with the next step. Contacts already past it aren't affected.</div>
-      <div class="field"><label class="pra-label">Status changes to (leave blank for any status change)</label><select class="pra-select" id="cfgGoalStatus"><option value="">Any status change</option>${allStatuses.map(s => `<option value="${escapeHtml(s.label)}" ${step.config.status === s.label ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>`;
+      <div class="field"><label class="pra-label">Status changes to (leave blank for any status change)</label><select class="pra-select" id="cfgGoalStatus"><option value="">Any status change</option>${allStatuses.map(s => `<option value="${s.id}" ${statusRefId(step.config.status, allStatuses) === s.id ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}</select></div>`;
   } else if (step.type === 'jump_to_automation' || step.type === 'end_automation') {
     const others = allAutomations.filter(a => a.id !== automation.id);
     body.innerHTML = `<div class="field"><label class="pra-label">Automation</label><select class="pra-select" id="cfgAutomation">${others.map(a => `<option value="${a.id}" ${step.config.automationId === a.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}</select></div>`;

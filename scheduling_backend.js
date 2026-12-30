@@ -1,3 +1,4 @@
+import { statusLabel, statusId as statusId_, statusRefsToIds, builtInStatus } from "./refs.js";
 import { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } from "crypto";
 import { readFileSync } from "fs";
 import { join, dirname } from "path";
@@ -266,7 +267,7 @@ export function getEventTypes() {
       changed = true;
     }
   }
-  if (changed) writeJson(EVENT_TYPES_FILE, eventTypes);
+  if (changed) writeJson(EVENT_TYPES_FILE, statusRefsToIds(eventTypes));
   return eventTypes;
 }
 
@@ -477,12 +478,9 @@ function newEventType({ name, description, durationMinutes, location, branding, 
   const slugBase = String(name || "meeting").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "meeting";
   // Defaults to the "BOOKED" status if one exists, same behavior as before
   // this became configurable -- an event type with no explicit statusId
-  // still moves a contact into something sensible on booking. Stores the
-  // status LABEL, not its id -- contact.status is a label string everywhere
-  // else in this app (see contact-detail.html's status <select>, whose
-  // option values are s.label; automation/workflow goal-matching compares
-  // straight against that string), so an id here would silently never match.
-  const defaultStatusId = readJson(STATUSES_FILE, []).find(s => s.label === "BOOKED")?.label || "";
+  // still moves a contact into something sensible on booking. Saved by ID
+  // (refs.js), so a rename never breaks it.
+  const defaultStatusId = statusId_(builtInStatus("BOOKED"));
   return {
     id: randomUUID(), slug: slugBase, name: name || "Meeting", description: description || "",
     durationMinutes: Number(durationMinutes) || 30,
@@ -1051,7 +1049,7 @@ function upsertContactFromBooking({ name, email, phone, statusId, questions, ans
     contact = {
       id: randomUUID(), type: "lead", accountName: "",
       first: first || "", last: last || "", email: normalizedEmail, phone: normalizedPhone,
-      status: statusId || "", tags: [], listIds: [], customFields,
+      status: statusLabel(statusId) || "", tags: [], listIds: [], customFields,
       source: "scheduling", ownerId: null, emailOptOut: false, smsOptOut: false,
       externalIds: { acContactId: null, closeLeadId: null },
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -1482,6 +1480,7 @@ function isBlacklistedBooker(email, phone) {
 function bookingGoalReached(contactId, statusId) {
   checkConversionGoal("meeting_booked", contactId);
   if (!statusId) return;
+  statusId = statusLabel(statusId);
   checkConversionGoal("lead_status_change", contactId, statusId);
   checkAutomationGoal("lead_status_change", contactId, statusId);
 }
@@ -1961,7 +1960,7 @@ export async function handleSchedulingRequest(req, res, url) {
     const et = newEventType(body);
     et.slug = uniqueSlug(et.slug, eventTypes, et.id);
     eventTypes.push(et);
-    writeJson(EVENT_TYPES_FILE, eventTypes);
+    writeJson(EVENT_TYPES_FILE, statusRefsToIds(eventTypes));
     return sendJson(res, 200, { ok: true, eventType: et });
   }
   // Live preview for the calendar event description editor -- renders the
@@ -2053,7 +2052,7 @@ export async function handleSchedulingRequest(req, res, url) {
     delete copy.previousSlugs;
     copy.slug = uniqueSlug(`${source.slug}-copy`, eventTypes, copy.id);
     eventTypes.push(copy);
-    writeJson(EVENT_TYPES_FILE, eventTypes);
+    writeJson(EVENT_TYPES_FILE, statusRefsToIds(eventTypes));
     return sendJson(res, 200, { ok: true, eventType: copy });
   }
 
@@ -2076,7 +2075,7 @@ export async function handleSchedulingRequest(req, res, url) {
       if (et.slug !== slugBefore) et.previousSlugs = [...new Set([...(et.previousSlugs || []), slugBefore])].filter(x => x && x !== et.slug);
       if (body.removeOldSlug) et.previousSlugs = (et.previousSlugs || []).filter(x => x !== String(body.removeOldSlug));
       et.updatedAt = new Date().toISOString();
-      writeJson(EVENT_TYPES_FILE, eventTypes);
+      writeJson(EVENT_TYPES_FILE, statusRefsToIds(eventTypes));
       return sendJson(res, 200, { ok: true, eventType: et });
     }
     if (req.method === "DELETE") {

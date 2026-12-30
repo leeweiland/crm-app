@@ -158,7 +158,7 @@ window.ConditionRowBuilder = (function () {
     if (['gt', 'gte', 'lt', 'lte'].includes(op)) return `<input class="pra-input" type="number" data-cond-value placeholder="e.g. 60000"/>`;
     if (op === 'between') return `<span data-cond-range style="display:inline-flex;gap:6px;align-items:center"><input class="pra-input" type="date" data-cond-from title="First day (your local time)"/> and <input class="pra-input" type="date" data-cond-to title="Last day, included (your local time)"/></span>`;
     if (BOOL_FIELDS.includes(field)) return `<select class="pra-select" data-cond-value><option value="true">Yes</option><option value="false">No</option></select>`;
-    if (field === 'status') return `<select class="pra-select" data-cond-value>${allStatuses.map(s => `<option value="${escapeHtml(s.label)}">${escapeHtml(s.label)}</option>`).join('')}</select>`;
+    if (field === 'status') return `<select class="pra-select" data-cond-value>${allStatuses.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`).join('')}</select>`;
     if (field === 'ownerId') return `<select class="pra-select" data-cond-value>${(window.crmTeamUsers || []).filter(u => !u.archived).map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.first)} ${escapeHtml(u.last)}</option>`).join('')}</select>`;
     if (field === 'visitedPage') return `<input class="pra-input" data-cond-value placeholder="/some-page"/>`;
     if ((field === 'firstSeenAt' || field === 'createdAt') && op === 'after') return `<input class="pra-input" type="datetime-local" data-cond-value title="Your local time"/>`;
@@ -174,6 +174,9 @@ window.ConditionRowBuilder = (function () {
   // saved with createdAt show up as the single "Lead date" option and are
   // written back as firstSeenAt. Same result either way; just one name.
   function normalizeCond(c) {
+    // A status saved by name before IDs: same status, by its ID.
+    const sid = v => allStatuses.find(s => s.label === v)?.id || v;
+    if (c && c.field === 'status') c = { ...c, value: Array.isArray(c.value) ? c.value.map(sid) : sid(c.value) };
     return c && c.field === 'createdAt' && (c.op === 'within_last_hours' || c.op === 'after') ? { ...c, field: 'firstSeenAt' } : c;
   }
 
@@ -231,7 +234,7 @@ window.ConditionRowBuilder = (function () {
       if (multiHost) {
         const items = fieldSel.value === 'tags' ? allTags
           : fieldSel.value === 'listIds' ? allLists
-          : fieldSel.value === 'status' ? allStatuses.map(s => ({ id: s.label, name: s.label })) // status has no separate id -- its label IS the stored value
+          : fieldSel.value === 'status' ? allStatuses.map(s => ({ id: s.id, name: s.label })) // saved by ID (refs.js)
           : fieldSel.value === 'ownerId' ? (window.crmTeamUsers || []).filter(u => !u.archived).map(u => ({ id: u.id, name: `${u.first} ${u.last}`.trim() }))
           : [];
         if (!row._msSelected.length && initial && initial.field === fieldSel.value && Array.isArray(initial.value)) row._msSelected = [...initial.value];
@@ -329,13 +332,16 @@ window.ConditionRowBuilder = (function () {
     }
     const opLabel = OP_LABELS[cond.op] || cond.op;
     const ownerName = (id) => { const u = (window.crmTeamUsers || []).find(x => x.id === id); return u ? `${u.first} ${u.last}`.trim() : id; };
+    const statusName = (v) => allStatuses.find(s => s.id === v)?.label || v;
     let valueLabel = cond.value;
     if (Array.isArray(cond.value)) {
       const items = cond.field === 'tags' ? allTags : cond.field === 'listIds' ? allLists : null;
       valueLabel = items ? cond.value.map(id => items.find(i => i.id === id)?.name || id).join(', ')
         : cond.field === 'ownerId' ? cond.value.map(ownerName).join(', ')
+        : cond.field === 'status' ? cond.value.map(statusName).join(', ')
         : cond.value.join(', ');
     } else {
+      if (cond.field === 'status') valueLabel = statusName(cond.value);
       if (cond.field === 'tags') valueLabel = allTags.find(t => t.id === cond.value)?.name || cond.value;
       if (cond.field === 'listIds') valueLabel = allLists.find(l => l.id === cond.value)?.name || cond.value;
       if (cond.field === 'ownerId') valueLabel = ownerName(cond.value);

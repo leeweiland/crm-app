@@ -1,3 +1,4 @@
+import { builtInNameOf, saveStatusRefsAsIds, rememberNames, resetStatusRefs } from "./refs.js";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { renameStatusInSqlite } from "./sqlite_inbox.js";
@@ -52,7 +53,7 @@ export async function handleStatusesRequest(req, res, url) {
 
   if (p === "/api/statuses" && req.method === "GET") {
     const statuses = getStatuses().slice().sort((a, b) => a.order - b.order);
-    return sendJson(res, 200, { statuses });
+    return sendJson(res, 200, { statuses: statuses.map(s => { const builtIn = builtInNameOf(s.id); return builtIn ? { ...s, builtIn } : s; }) });
   }
   if (p === "/api/statuses" && req.method === "POST") {
     const { label, color } = await readJsonBody(req);
@@ -90,12 +91,15 @@ export async function handleStatusesRequest(req, res, url) {
         if (statuses.some(s => s.id !== status.id && s.label === body.label)) {
           return sendJson(res, 400, { error: "Another status already has that name" });
         }
+        saveStatusRefsAsIds(); // anything still holding the old name
+        rememberNames();
         status.label = body.label;
         renamed = true;
       }
       if ("color" in body) status.color = body.color;
       if ("isTerminal" in body) status.isTerminal = !!body.isTerminal;
       writeJson(STATUSES_FILE, statuses);
+      resetStatusRefs();
       // Renaming the definition alone would orphan every contact still
       // holding the old string -- same gap that once left 561 contacts
       // stuck on "BAD FIT / BLACKLIST" after that status got renamed back

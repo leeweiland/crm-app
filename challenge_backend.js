@@ -17,6 +17,7 @@
 // BUYERS + enrolls them in the "Handstand Protocol 21 Days" automation, whose
 // Day 1 email is the welcome. The old members page and Day 2-21 emails are
 // retired (pages redirect to the app login).
+import { statusLabel, builtInStatus } from "./refs.js";
 import { productAdStats, savedProductAdStats } from "./product_ad_stats.js";
 import { randomUUID, createHash, randomInt } from "crypto";
 import { request as httpsRequest } from "https";
@@ -1172,7 +1173,7 @@ function productOverview() {
           : c.workflowId ? { kind: "sms", id: c.workflowId, name: wfs.find(w => w.id === c.workflowId)?.name, active: wfs.find(w => w.id === c.workflowId)?.active }
           : c.listId ? { kind: "list", id: c.listId, name: lists.find(l => l.id === c.listId)?.name }
           : c.flowId ? { kind: "flow", id: c.flowId, name: flows.find(x => x.id === c.flowId)?.name, active: flows.find(x => x.id === c.flowId)?.active } : null;
-        out.push({ type: st.type, skipped: !!st.skipped, statusId: c.statusId || null, ref, delay: st.type === "delay" ? `${c.amount} ${c.unit}` : null });
+        out.push({ type: st.type, skipped: !!st.skipped, statusId: statusLabel(c.statusId) || null, ref, delay: st.type === "delay" ? `${c.amount} ${c.unit}` : null });
         if (st.yesStepId || st.noStepId) { walk(st.yesStepId); walk(st.noStepId); return; }
         id = st.nextStepId;
       }
@@ -1196,9 +1197,9 @@ function productOverview() {
   const funnel = [
     { label: "Started checkout", n: startedEmails.size, hint: "Unique emails that began checkout" },
     { label: "Bought", n: new Set(buyers.map(o => o.email)).size, hint: "Paid (including later refunds)" },
-    { label: "Applied", n: atLeast("APPLICATION"), hint: "Buyers now APPLICATION or further", status: "APPLICATION" },
-    { label: "Booked a call", n: atLeast("BOOKED"), hint: "Buyers now BOOKED or further", status: "BOOKED" },
-    { label: "Enrolled", n: buyerContacts.filter(ct => ["ENROLLED", "FINISHED"].includes(ct.status)).length, hint: "Buyers now ENROLLED or FINISHED", status: "ENROLLED" },
+    { label: "Applied", n: atLeast(builtInStatus("APPLICATION")), hint: "Buyers now APPLICATION or further", status: builtInStatus("APPLICATION") },
+    { label: "Booked a call", n: atLeast(builtInStatus("BOOKED")), hint: "Buyers now BOOKED or further", status: builtInStatus("BOOKED") },
+    { label: "Enrolled", n: buyerContacts.filter(ct => ["ENROLLED", builtInStatus("FINISHED")].includes(ct.status)).length, hint: "Buyers now ENROLLED or FINISHED", status: "ENROLLED" },
   ];
   const unfinished = readJson(UNFINISHED_STATE, { fired: {} });
   let paypalOk = false, paypalLabel = "";

@@ -1268,9 +1268,9 @@ function wireConvoRow(row) {
       const convo = c();
       if (!convo?.contactId) return;
       if (status.toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openSidebarEnrollPopup(); return; }
-      if (status.toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+      if (window.HoldPopup?.is(status)) {
         const prev = convo.contact?.status; statusSel.value = prev || ''; statusSel.setAttribute('style', avatarStyle(prev));
-        window.HoldPopup.open(convo.contactId, { onCommitted: () => { if (convo.contact) convo.contact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', avatarStyle('ON HOLD')); loadConversations(); } });
+        window.HoldPopup.open(convo.contactId, { onCommitted: () => { if (convo.contact) convo.contact.status = window.HoldPopup.name(); statusSel.value = window.HoldPopup.name(); statusSel.setAttribute('style', avatarStyle(window.HoldPopup.name())); loadConversations(); } });
         return;
       }
       await fetch('/api/contacts/' + convo.contactId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
@@ -1861,10 +1861,10 @@ async function openContactOverlay(contactId) {
     // own top comment for why that's deferred this far). Every OTHER
     // status still saves the normal way, unaffected.
     if (newStatus.toUpperCase() === 'ENROLLED' && window.EnrollPopup) { openOverlayEnrollPopup(); return; }
-    if (newStatus.toUpperCase() === 'ON HOLD' && window.HoldPopup) {
+    if (window.HoldPopup?.is(newStatus)) {
       const prev = overlayContact.status; statusSel.value = prev || '';
       statusSel.setAttribute('style', `${avatarStyle(prev)};${statusSelectWidthRule(prev)}`);
-      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = 'ON HOLD'; statusSel.value = 'ON HOLD'; statusSel.setAttribute('style', `${avatarStyle('ON HOLD')};${statusSelectWidthRule('ON HOLD')}`); ovRefreshEnrollCard(); } });
+      window.HoldPopup.open(contactId, { onCommitted: () => { overlayContact.status = window.HoldPopup.name(); statusSel.value = window.HoldPopup.name(); statusSel.setAttribute('style', `${avatarStyle(window.HoldPopup.name())};${statusSelectWidthRule(window.HoldPopup.name())}`); ovRefreshEnrollCard(); } });
       return;
     }
     statusSel.setAttribute('style', `${avatarStyle(newStatus)};${statusSelectWidthRule(newStatus)}`);
@@ -2193,7 +2193,7 @@ function renderOverlayCustomFields() {
       const val = escapeHtml(overlayContact.customFields?.[f.id] || '');
       return OV_LONG_RE.test(lbl(f))
         ? `<div class="field full"><label class="pra-label">${escapeHtml(f.label)}</label><textarea class="pra-input ov-custom-field-input ov-long" rows="1" data-field="${f.id}">${val}</textarea></div>`
-        : (/^END DATE$/i.test(lbl(f)) && String(overlayContact.status || '').toUpperCase() === 'ON HOLD')
+        : (/^END DATE$/i.test(lbl(f)) && window.HoldPopup?.is(overlayContact.status))
           ? `<div class="field"><label class="pra-label ov-end-hold">END DATE (HOLD)</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}" title="On hold${overlayContact.customFields?.holdStartDate ? ' since ' + escapeHtml(overlayContact.customFields.holdStartDate) : ''} -- end date already moved out by the hold"/></div>`
           : `<div class="field"><label class="pra-label">${escapeHtml(f.label)}</label><input class="pra-input ov-custom-field-input" data-field="${f.id}" value="${val}"/></div>`;
     }).join('')}</div>`;

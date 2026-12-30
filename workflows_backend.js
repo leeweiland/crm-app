@@ -1,3 +1,4 @@
+import { statusMatches, statusRefsToIds } from "./refs.js";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
 import { resolveBulkContactIds, segmentMembers, SEGMENTS_FILE } from "./segments_shared.js";
@@ -225,7 +226,7 @@ export function fireWorkflowTrigger(type, { contactId, listId, tagId, path, form
 // one it fires on any status change, same as before.
 function goalMatches(step, trigger, statusValue) {
   if (step.type !== "goal" || step.config?.trigger !== trigger) return false;
-  return trigger !== "lead_status_change" || !step.config?.status || step.config.status === statusValue;
+  return trigger !== "lead_status_change" || statusMatches(step.config?.status, statusValue);
 }
 export function checkConversionGoal(trigger, contactId, statusValue) {
   if (!contactId || !CONVERSION_GOAL_TYPES.includes(trigger)) return;
@@ -566,7 +567,7 @@ export async function handleWorkflowsRequest(req, res, url) {
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
     workflows.push(workflow);
-    writeJson(WORKFLOWS_FILE, workflows);
+    writeJson(WORKFLOWS_FILE, statusRefsToIds(workflows));
     return sendJson(res, 200, { ok: true, workflow });
   }
 
@@ -584,7 +585,7 @@ export async function handleWorkflowsRequest(req, res, url) {
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
     workflows.push(copy);
-    writeJson(WORKFLOWS_FILE, workflows);
+    writeJson(WORKFLOWS_FILE, statusRefsToIds(workflows));
     return sendJson(res, 200, { ok: true, workflow: copy });
   }
 
@@ -696,7 +697,7 @@ export async function handleWorkflowsRequest(req, res, url) {
       for (const k of ["name", "triggers", "steps", "conversionGoals", "recipientSettings"]) if (k in body) workflow[k] = body[k];
       if ("replyPause" in body) workflow.replyPause = cleanReplyPause(body.replyPause);
       workflow.updatedAt = new Date().toISOString();
-      writeJson(WORKFLOWS_FILE, workflows);
+      writeJson(WORKFLOWS_FILE, statusRefsToIds(workflows));
       return sendJson(res, 200, { ok: true, workflow });
     }
     if (req.method === "DELETE") {
@@ -712,7 +713,7 @@ export async function handleWorkflowsRequest(req, res, url) {
     const workflow = workflows.find(w => w.id === activeMatch[1]);
     if (!workflow) return sendJson(res, 404, { error: "Not found" });
     workflow.active = !!active;
-    writeJson(WORKFLOWS_FILE, workflows);
+    writeJson(WORKFLOWS_FILE, statusRefsToIds(workflows));
     return sendJson(res, 200, { ok: true, workflow });
   }
 

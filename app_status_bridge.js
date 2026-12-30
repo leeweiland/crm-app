@@ -1,3 +1,4 @@
+import { builtInStatus } from "./refs.js";
 // Tells the PRA app when a contact becomes FINISHED or BLACKLIST, so the
 // app account follows (FINISHED -> plain User, BLACKLIST -> archived; each
 // switchable in the app's Admin Panel > User Management). Fire-and-forget:
@@ -5,8 +6,10 @@
 const APP_BASE = () => String(process.env.PRA_APP_BASE_URL || "https://app-production-3c6a1.up.railway.app").replace(/\/+$/, "");
 export function notifyAppStatus(contact, prevStatus) {
   try {
-    const status = String(contact?.status || "").toUpperCase();
-    if (!["FINISHED", "BLACKLIST"].includes(status) || status === String(prevStatus || "").toUpperCase()) return;
+    // The app only knows FINISHED, whatever that status is called here now.
+    const appName = v => v && v === builtInStatus("FINISHED") ? "FINISHED" : String(v || "").toUpperCase();
+    const status = appName(contact?.status);
+    if (!["FINISHED", "BLACKLIST"].includes(status) || status === appName(prevStatus)) return;
     const key = process.env.PRA_APP_BRIDGE_KEY;
     if (!key || (!contact.email && !contact.phone)) return;
     fetch(`${APP_BASE()}/api/bridge/student-status`, {

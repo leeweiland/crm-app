@@ -21,6 +21,7 @@
 // Every visit linked is tagged `inferred: "<pass>"`, so the report/journeys can say
 // so and it can be undone. A backup of the visits file and a per-match report are
 // written next to the data for each pass.
+import { flowIdsFor } from "./refs.js";
 import { existsSync, writeFileSync, copyFileSync } from "fs";
 import { join } from "path";
 import { readJson, writeJson, DATA_DIR } from "./auth_backend.js";
@@ -81,7 +82,7 @@ function runPass(name) {
   if (existsSync(MARKER)) return;
   const t0 = Date.now();
   const flows = readJson(FLOWS_FILE, []);
-  const findFlowId = (needle) => flows.find(f => (f.name || "").toUpperCase().includes(needle))?.id || null;
+  const findFlowId = (needle) => flowIdsFor(needle, flows)[0] || null;
   const programByFlow = new Map([[findFlowId("ONLINE LEAD"), "online"], [findFlowId("GYM LEAD"), "gym"]].filter(([id]) => id));
   const visits = readJson(PAGE_VISITS_FILE, []);
   const contacts = getAllContacts();

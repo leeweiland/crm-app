@@ -1,3 +1,4 @@
+import { saveStatusRefsAsIds, rememberNames } from "./refs.js";
 import { createServer } from "http";
 import { readFileSync, existsSync } from "fs";
 import { join, dirname, extname } from "path";
@@ -240,6 +241,7 @@ try { seedShopFlows(); } catch (e) { console.error("[seed] shop flows failed (no
 try { syncKickoffFlows(); } catch (e) { console.error("[sync] kickoff flows failed (non-fatal):", e.message); }
 try { runEmailFontSize16Migration(); } catch (e) { console.error("[migration] email font size failed (non-fatal, will retry next boot):", e.message); }
 setTimeout(() => unhideNotBlacklist().catch(e => console.error("[unhide]", e.message)), 15000);
+try { saveStatusRefsAsIds(); rememberNames(); } catch (e) { console.error("[status-ids] failed (non-fatal):", e.message); }
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);

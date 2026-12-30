@@ -471,7 +471,7 @@ function renderCanvasContent() {
       <div class="step-delay-row">
         <span class="step-delay-label">Goal</span>
         <select class="step-unit-select" data-goal-for="${step.id}" style="flex:1;min-width:0">${GOAL_TYPES.map(g => `<option value="${g.key}" ${g.key === (step.config?.trigger || 'incoming_sms') ? 'selected' : ''}>${g.label}</option>`).join('')}</select>
-        ${(step.config?.trigger === 'lead_status_change') ? `<select class="step-unit-select" data-goal-status-for="${step.id}" style="flex:1;min-width:0;margin-left:6px"><option value="">to any status</option>${allStatuses.map(st => `<option value="${escapeHtml(st.label)}" ${step.config?.status === st.label ? 'selected' : ''}>to ${escapeHtml(st.label)}</option>`).join('')}</select>` : ''}
+        ${(step.config?.trigger === 'lead_status_change') ? `<select class="step-unit-select" data-goal-status-for="${step.id}" style="flex:1;min-width:0;margin-left:6px"><option value="">to any status</option>${allStatuses.map(st => `<option value="${st.id}" ${statusRefId(step.config?.status, allStatuses) === st.id ? 'selected' : ''}>to ${escapeHtml(st.label)}</option>`).join('')}</select>` : ''}
         <span class="${count ? '' : 'pra-muted'}" style="font-size:.76rem;margin-left:8px${count ? ';color:#009bff;font-weight:700' : ''}">${countLabel}</span>
       </div>
       <div class="pra-muted" style="font-size:.74rem;margin-top:6px">Anyone still above this step when this happens jumps straight down to here and continues with the next step.</div>

@@ -5,6 +5,7 @@
 // "condition" step -- both sides importing straight from each other would
 // cycle. Pure data/functions only, no side effects, safe for anything to
 // import.
+import { statusLabel } from "./refs.js";
 import { readJson } from "./auth_backend.js";
 import { getAllContacts, filterContacts } from "./contacts_db.js";
 import { smsStatsIndex } from "./sms_stats.js";
@@ -48,6 +49,7 @@ export function getStatusOrderMap() {
 // never silently get stuck because this guard can't place it, only ever
 // block a move it can actually confirm is a downgrade.
 export function applyAdvancingStatus(contact, newLabel, orderMap) {
+  newLabel = statusLabel(newLabel); // saved by ID (refs.js)
   if (!newLabel || contact.status === newLabel) return false;
   if (!contact.status) { contact.status = newLabel; return true; }
   const map = orderMap || getStatusOrderMap();
@@ -182,7 +184,7 @@ export function leadDateMs(contact) {
 // handler) -- matchesSegment stays exactly as cheap as it already was,
 // touching only the contact object already in memory.
 function evalCondition(contact, cond, payload) {
-  const { field, op, value } = cond;
+  let { field, op, value } = cond;
 
   // "within_last_hours" is deliberately computed against Date.now() at
   // EVALUATION time, not a fixed cutoff baked in when the segment was
@@ -321,6 +323,8 @@ function evalCondition(contact, cond, payload) {
       default: return false;
     }
   }
+  // Conditions save a status by its ID; the contact holds the name (refs.js).
+  if (field === "status") value = Array.isArray(value) ? value.map(statusLabel) : statusLabel(value);
   // any_of/not_any_of also work against a SCALAR actual (e.g. status) --
   // "is any of [A, B, C]" then just means "equals one of these", same
   // idea as a SQL `IN (...)`. all_of/not_all_of stay array-only: a scalar

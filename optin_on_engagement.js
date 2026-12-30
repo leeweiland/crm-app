@@ -1,3 +1,4 @@
+import { isGymAppForm } from "./refs.js";
 import { getContactById, updateContactById } from "./contacts_db.js";
 import { syncContactFields } from "./sqlite_inbox.js";
 
@@ -58,6 +59,6 @@ export function resetOptOutsForOptIn(contactId, given) {
 // "3 GYM APPLICATION"); any form with a calendar step is a booking.
 export function formClearsOptOuts(form) {
   if (!form) return false;
-  if (/\bGYM\s+APP/i.test(form.name || "")) return true;
+  if (isGymAppForm(form)) return true; // by ID once found (refs.js)
   return (form.fields || []).some(f => f.type === "calendar" && f.eventTypeSlug);
 }

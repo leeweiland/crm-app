@@ -726,7 +726,7 @@ function renderPreview() {
 
 function renderSidebar() {
   document.getElementById('fDuration').value = draft.durationMinutes;
-  document.getElementById('fStatus').value = draft.statusId || '';
+  document.getElementById('fStatus').value = statusRefId(draft.statusId, allStatuses);
   document.getElementById('fRedirectUrl').value = draft.branding.redirectUrl || '';
   document.getElementById('fNotifyEmails').value = (draft.notifyEmails || []).join(', ');
   document.getElementById('fIncludeFormAnswersInCalendar').checked = draft.includeFormAnswersInCalendar !== false;
@@ -1297,17 +1297,15 @@ document.getElementById('fLinkedForm').addEventListener('change', () => {
   refreshCalendarPreviewDebounced();
 });
 
+let allStatuses = [];
 async function loadStatuses() {
   const r = await fetch('/api/statuses');
   if (!r.ok) return;
   const { statuses } = await r.json();
-  // value is the LABEL, not s.id -- contact.status is a label string
-  // everywhere else in this app (contact-detail.html's status <select>
-  // uses s.label as its option values, and automation/workflow goal
-  // matching compares straight against that string), so an id here would
-  // silently never match a goal or a status-based automation trigger.
-  document.getElementById('fStatus').innerHTML = '<option value="">Don\'t change status</option>' + statuses.map(s => `<option value="${s.label}">${s.label}</option>`).join('');
-  document.getElementById('fStatus').value = draft.statusId || '';
+  allStatuses = statuses;
+  // Saved by ID, so renaming a status never breaks the calendar (refs.js).
+  document.getElementById('fStatus').innerHTML = '<option value="">Don\'t change status</option>' + statuses.map(s => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join('');
+  document.getElementById('fStatus').value = statusRefId(draft.statusId, allStatuses);
 }
 // Each calendar carries its own hours/buffers/rolling window, edited right
 // here (see renderCalendarSettings below) -- not free text, so picking one

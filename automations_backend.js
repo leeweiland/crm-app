@@ -1,3 +1,4 @@
+import { statusMatches, statusRefsToIds } from "./refs.js";
 import { randomUUID } from "crypto";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, USERS_FILE } from "./auth_backend.js";
 import { matchesSegment, resolveBulkContactIds, segmentMembers } from "./segments_shared.js";
@@ -117,7 +118,7 @@ function completeEnrollment(enrollment) {
 // flows_backend.js status-change hooks as before.
 function goalStepMatches(step, statusValue) {
   const cfg = step.config || {};
-  return (cfg.trigger || "lead_status_change") === "lead_status_change" && (!cfg.status || cfg.status === statusValue);
+  return (cfg.trigger || "lead_status_change") === "lead_status_change" && statusMatches(cfg.status, statusValue);
 }
 // Nearest matching goal step ahead of fromStepId, following next/yes/no links
 // breadth-first.
@@ -686,7 +687,7 @@ export async function handleAutomationsRequest(req, res, url) {
       steps: {}, startStepId: null,
     };
     automations.push(automation);
-    writeJson(AUTOMATIONS_FILE, automations);
+    writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
     return sendJson(res, 200, { ok: true, automation });
   }
 
@@ -704,7 +705,7 @@ export async function handleAutomationsRequest(req, res, url) {
       startStepId: source.startStepId,
     };
     automations.push(copy);
-    writeJson(AUTOMATIONS_FILE, automations);
+    writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
     return sendJson(res, 200, { ok: true, automation: copy });
   }
 
@@ -825,7 +826,7 @@ export async function handleAutomationsRequest(req, res, url) {
       for (const k of VERSIONED_FIELDS) if (k in body) automation[k] = body[k];
       if ("replyPause" in body) automation.replyPause = cleanReplyPause(body.replyPause);
       automation.updatedAt = new Date().toISOString();
-      writeJson(AUTOMATIONS_FILE, automations);
+      writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
       return sendJson(res, 200, { ok: true, automation });
     }
     if (req.method === "DELETE") {
@@ -848,7 +849,7 @@ export async function handleAutomationsRequest(req, res, url) {
     maybeSnapshotVersion(AUTOMATION_VERSIONS_FILE, "automationId", automation.id, automationSnapshotFields(automation), { force: true });
     Object.assign(automation, version.snapshot);
     automation.updatedAt = new Date().toISOString();
-    writeJson(AUTOMATIONS_FILE, automations);
+    writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
     return sendJson(res, 200, { ok: true, automation });
   }
 
@@ -859,7 +860,7 @@ export async function handleAutomationsRequest(req, res, url) {
     const automation = automations.find(a => a.id === activateMatch[1]);
     if (!automation) return sendJson(res, 404, { error: "Not found" });
     automation.active = !!active;
-    writeJson(AUTOMATIONS_FILE, automations);
+    writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
     return sendJson(res, 200, { ok: true, automation });
   }
 
@@ -918,7 +919,7 @@ export async function handleAutomationsRequest(req, res, url) {
       });
       a.updatedAt = new Date().toISOString();
     });
-    writeJson(AUTOMATIONS_FILE, automations);
+    writeJson(AUTOMATIONS_FILE, statusRefsToIds(automations));
     return sendJson(res, 200, { ok: true, count });
   }
 

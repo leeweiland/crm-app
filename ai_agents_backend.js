@@ -1,3 +1,4 @@
+import { statusLabel, statusRefsToIds } from "./refs.js";
 import { randomUUID } from "crypto";
 import { readFileSync, writeFileSync, existsSync, statSync } from "fs";
 import { fileURLToPath } from "url";
@@ -705,7 +706,7 @@ export async function generateAgentReply(agent, contactId, userText, { autoSend 
 export function contactMatchesTargeting(contact, targeting) {
   if (!targeting) return true;
   if (targeting.programTypes?.length && !targeting.programTypes.includes(contact.programType)) return false;
-  if (targeting.statuses?.length && !targeting.statuses.includes(contact.status)) return false;
+  if (targeting.statuses?.length && !targeting.statuses.map(statusLabel).includes(contact.status)) return false;
   return true;
 }
 
@@ -1062,7 +1063,7 @@ async function handleAiAgentsCrud(req, res, url) {
     const agents = readJson(AI_AGENTS_FILE, []);
     const agent = newAgent({ name, description });
     agents.push(agent);
-    writeJson(AI_AGENTS_FILE, agents);
+    writeJson(AI_AGENTS_FILE, statusRefsToIds(agents));
     return sendJson(res, 200, { ok: true, agent });
   }
 
@@ -1386,7 +1387,7 @@ async function handleAiAgentsCrud(req, res, url) {
         if (k in body) agent[k] = body[k];
       }
       agent.updatedAt = new Date().toISOString();
-      writeJson(AI_AGENTS_FILE, agents);
+      writeJson(AI_AGENTS_FILE, statusRefsToIds(agents));
       return sendJson(res, 200, { ok: true, agent });
     }
     if (req.method === "DELETE") {

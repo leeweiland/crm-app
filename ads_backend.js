@@ -1,3 +1,4 @@
+import { flowIdsFor } from "./refs.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin } from "./auth_backend.js";
 import { financialsDbAvailable } from "./financials_db.js";
 import { processorCashSplit } from "./processor_split.js";
@@ -299,7 +300,7 @@ export function crmEventRuns(startMs, endMs) {
   // EVERY flow whose name holds the needle, not just the first: "3 ONLINE BOOKING &
   // APPLICATION" (the newer online calendar, where Handstand buyers book) was
   // silently left out of calls while only "3 ONLINE BOOKING" matched (fixed 2026-11-25).
-  const flowsFor = (needle) => flows.filter(f => (f.name || "").toUpperCase().includes(needle)).map(f => f.id);
+  const flowsFor = (needle) => flowIdsFor(needle, flows); // by ID once found, so a rename keeps counting (refs.js)
   const byFlow = new Map();
   for (const d of CRM_EVENTS) for (const id of flowsFor(d.needle)) if (!byFlow.has(id)) byFlow.set(id, d);
   const onlineBookingFlowIds = new Set([...flowsFor("ONLINE BOOKING"), ...flowsFor("ONLINE STAFF BOOKING")]);

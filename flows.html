@@ -62,11 +62,11 @@ const TRIGGER_LABELS = { webhook: 'Webhook', form_submitted: 'Form submitted', b
 // trigger itself (which status), not just a static lookup -- matches the
 // wording flow-builder.html already uses for this same trigger.
 function triggerLabel(f) {
-  if (f.trigger?.type === 'status_changed') return f.trigger.config?.statusId ? `Status → ${f.trigger.config.statusId}` : 'Status changes to anything';
+  if (f.trigger?.type === 'status_changed') return f.trigger.config?.statusId ? `Status → ${statusRefName(f.trigger.config.statusId, allStatuses)}` : 'Status changes to anything';
   return TRIGGER_LABELS[f.trigger?.type] || '';
 }
 
-let flowsCache = [];
+let flowsCache = [], allStatuses = [];
 let flowsSort = { key: 'updatedAt', dir: 'desc' };
 let flowsPage = 1;
 let flowsPageSize = parseInt(localStorage.getItem('flowsPageSize'), 10) || 20;
@@ -99,7 +99,8 @@ function saveSortPreference() {
 }
 
 async function loadFlows() {
-  const flowsRes = await fetch('/api/flows');
+  const [flowsRes, stRes] = await Promise.all([fetch('/api/flows'), fetch('/api/statuses')]);
+  if (stRes.ok) allStatuses = (await stRes.json()).statuses || [];
   const body = document.getElementById('flowsBody');
   if (!flowsRes.ok) { body.innerHTML = '<tr><td colspan="6" class="pra-muted">Could not load flows.</td></tr>'; return; }
   flowsCache = (await flowsRes.json()).flows;

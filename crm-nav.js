@@ -1,3 +1,8 @@
+// Settings store a status by its ID, so renaming one never breaks a flow,
+// form, calendar or segment. These show its name (a name saved before IDs
+// still works).
+function statusRefName(ref, statuses) { return (statuses || []).find(s => s.id === ref)?.label || (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(ref || "") ? "(deleted status)" : ref || ""); }
+function statusRefId(ref, statuses) { return (statuses || []).find(s => s.label === ref)?.id || ref || ""; }
 // Open a contact's Inbox thread. During a live CRM call (call-popup.js) a page
 // load would hang the call up, so on the Inbox page it opens in place instead.
 // Elsewhere during a call it opens in call-popup.js's call shell (the call
