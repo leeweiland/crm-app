@@ -19,7 +19,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getContactById, contactsPool, findContactMatchDb } from "./contacts_db.js";
-import { getContactMessages, recomputeConversationSummary } from "./message_index.js";
+import { getContactMessages, recomputeConversationSummary, markContactMessagesDone } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { AI_AGENTS_FILE, inboundMessageText, isConversationalOutbound, findUnansweredInbound } from "./ai_agents_backend.js";
 import { sendViaChannel } from "./ai_active_backend.js";
@@ -29,7 +29,7 @@ import { BOOKINGS_FILE, cancelBookingById } from "./scheduling_backend.js";
 import { getComplianceSettings } from "./integrations_backend.js";
 import { smsHasTriggerWord, emailHasTriggerWord } from "./compliance_backend.js";
 import { pushToStaff } from "./crm_push.js";
-import { REFUND_CASES_FILE, isOpenCase, refundChatPlacement, doneRefunding } from "./refund_cases.js";
+import { REFUND_CASES_FILE, isOpenCase, isRefundChat, doneRefunding } from "./refund_cases.js";
 import { getConvoMeta, setConvoMeta } from "./conversation_meta.js";
 
 const STATE_FILE = "crm_refund_agent_state.json"; // { seededAt, activatedAt, seen: { messageId: createdAt } }
@@ -80,21 +80,21 @@ function saveCase(c) {
   placeInInbox(c);
   return c;
 }
-// Refund chats stay quiet while he has them (refundChatPlacement): in the Inbox,
-// but no green and no jump to the top (quiet_reply.js). Never hidden, that's
-// only for BLACKLIST (Lee, 2026-12-29).
-function placeInInbox(c, agent = getRefundAgent()) {
+// Refund chats live under the Inbox's Refunds filter while the case is open
+// (isRefundChat). Closing one marks what's been said as handled, so it doesn't
+// land back in New; something that wasn't a refund goes back as it was.
+function placeInInbox(c) {
   try {
-    const needsPerson = c.status === "needs_you" || (c.status === "waiting_send" && !!c.draft && needsApproval(agent.refundConfig, c));
-    const place = refundChatPlacement(agent, c, getContactById(c.contactId), needsPerson);
-    if (!place) return;
-    const quiet = !!getConvoMeta(c.contactId)?.quietSince;
-    if (quiet === (place === "quiet")) return;
-    setConvoMeta(c.contactId, { quietSince: quiet ? null : c.openedFrom || c.openedAt || now() });
+    if (c.test || c.kind === "blacklist") return;
+    const contact = getContactById(c.contactId); if (!contact) return;
+    const meta = getConvoMeta(c.contactId), was = !!meta?.refundCase, is = isRefundChat(contact, cases());
+    if (was === is && !meta?.quietSince) return;
+    if (was && !is && c.outcome !== "not_mine" && !isOpenCase(c)) markContactMessagesDone(c.contactId);
+    setConvoMeta(c.contactId, { refundCase: is, quietSince: null });
     recomputeConversationSummary(c.contactId);
   } catch (e) { console.error("[refund-agent] inbox placement:", e.message); }
 }
-const placeOpenCases = () => { const agent = getRefundAgent(); for (const c of cases().filter(isOpenCase)) placeInInbox(c, agent); };
+const placeOpenCases = () => { for (const c of cases().filter(isOpenCase)) placeInInbox(c); };
 const note = (c, text) => { c.log = [...(c.log || []), { at: now(), text }].slice(-60); };
 
 // ── What Michael looks at ─────────────────────────────────────────────────

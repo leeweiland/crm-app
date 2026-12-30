@@ -402,7 +402,8 @@
               <option value="done">Done</option>
               <option value="favorites">Favorites</option>
               <option value="archived">Archived</option>
-              <option value="hidden">Hidden</option>
+              <option value="refunds">Refunds</option>
+              <option value="hidden">Blacklist</option>
             </select>
             <select class="pra-select" id="convoChannelSelect">
               <option value="">Email &amp; SMS</option>
@@ -603,7 +604,7 @@ let composeReplyTo = null; // set by an email bubble's Reply button; { subject, 
 let currentUser = null, teamUsers = [];
 // The All Contacts/All/Unresponded/... dropdown reopens on the last choice (Lee 2026-11-23).
 const CONVO_FILTER_KEY = 'inbox.convoFilter';
-let convoFilter = (() => { try { const v = localStorage.getItem(CONVO_FILTER_KEY); return ['everyContact','all','unresponded','done','favorites','archived','hidden'].includes(v) ? v : 'unresponded'; } catch { return 'unresponded'; } })(), convoSort = (() => { try { const v = localStorage.getItem('pra.inbox.convoSort'); return ['recent','newest','oldest'].includes(v) ? v : 'recent'; } catch { return 'recent'; } })(), convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
+let convoFilter = (() => { try { const v = localStorage.getItem(CONVO_FILTER_KEY); return ['everyContact','all','unresponded','done','favorites','archived','refunds','hidden'].includes(v) ? v : 'unresponded'; } catch { return 'unresponded'; } })(), convoSort = (() => { try { const v = localStorage.getItem('pra.inbox.convoSort'); return ['recent','newest','oldest'].includes(v) ? v : 'recent'; } catch { return 'recent'; } })(), convoChannel = '', convoStatus = '', convoType = '', convoOwner = '', ctxMenuConvo = null, longPressTimer = null;
 // Multi-select -- ctrl/cmd+click toggles a row, shift+click selects the
 // range since the last-clicked row (selectAnchorKey), then right-click
 // opens the SAME context menu but acting on every selected row instead of

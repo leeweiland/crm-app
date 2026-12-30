@@ -19,7 +19,7 @@
 // build_db.mjs remains as a one-time/disaster-recovery full rebuild (e.g.
 // if this file is ever deleted, or to reseed after restoring a JSON
 // backup) -- not part of normal operation anymore.
-import { builtInStatus } from "./refs.js";
+import { builtInStatus, refundStatuses } from "./refs.js";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "fs";
 import { join } from "path";
@@ -124,6 +124,9 @@ export function sqliteInboxAvailable() {
   // "handled" when the thread was last marked done -- so Mark Done clears the
   // alert but the step up to pink (1 month out) raises it again.
   if (!existingCols.has("renew_by_ms")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_by_ms INTEGER`);
+  // Coach Michael has an open refund case with them (conversation_meta refundCase).
+  if (!existingCols.has("refund_case")) db.exec(`ALTER TABLE conversations ADD COLUMN refund_case INTEGER DEFAULT 0`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_refund_case ON conversations(contact_id) WHERE refund_case = 1`);
   if (!existingCols.has("renew_ack")) db.exec(`ALTER TABLE conversations ADD COLUMN renew_ack INTEGER DEFAULT 0`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_renew ON conversations(renew_by_ms)`);
   // Scheduled payments (2026-12-29): the contact's next unpaid one, same alert
@@ -451,12 +454,12 @@ export function backfillRenewalDates(contacts) {
 export function syncMetaFields(contactId, meta) {
   if (!sqliteInboxAvailable()) return;
   db.prepare(`
-    UPDATE conversations SET pinned = :pinned, starred = :starred, archived = :archived, done = :done, hidden = :hidden, last_seen_by_json = :lastSeenByJson
+    UPDATE conversations SET pinned = :pinned, starred = :starred, archived = :archived, done = :done, hidden = :hidden, refund_case = :refundCase, last_seen_by_json = :lastSeenByJson
     WHERE contact_id = :contactId
   `).run({
     contactId,
     pinned: meta.pinned ? 1 : 0, starred: meta.starred ? 1 : 0,
-    archived: meta.archived ? 1 : 0, done: meta.done ? 1 : 0, hidden: meta.hidden ? 1 : 0,
+    archived: meta.archived ? 1 : 0, done: meta.done ? 1 : 0, hidden: meta.hidden ? 1 : 0, refundCase: meta.refundCase ? 1 : 0,
     lastSeenByJson: JSON.stringify(meta.lastSeenBy || {}),
   });
   const rn = db.prepare("SELECT status, renew_by_ms, pay_due_ms FROM conversations WHERE contact_id = ?").get(contactId);
@@ -691,7 +694,7 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   if (!sqliteInboxAvailable()) return null;
   // A search finds the person whatever the Unresponded/Done/Favorites tab
   // says (Lee searched an email under Unresponded and got "No matches").
-  // Archived and Hidden stay their own places.
+  // Archived and Blacklist stay their own places.
   if (search && !["archived", "hidden"].includes(bucket)) bucket = "all";
 
   const where = [];
@@ -703,11 +706,21 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // manually-archived conversation and a blacklisted one don't blend into
   // the same tab.
   if (bucket === "hidden") { where.push("hidden = 1"); }
+  // Refunds (Lee, 2026-12-29): an open refund case or a refund status. Out of
+  // every other list; a search still finds them.
+  else if (bucket === "refunds") {
+    where.push("hidden = 0", "(refund_case = 1 OR status IN (:refund1, :refund2))");
+    [params.refund1, params.refund2] = refundStatuses();
+  }
   else if (bucket === "archived") { where.push("archived = 1", "hidden = 0"); }
   else {
     // Unresponded enforces archived/hidden inside its own subquery below. Repeating them out here
     // makes SQLite drive the query off idx_sort_default (a full scan) instead of the key list.
     if (bucket !== "unresponded") where.push("archived = 0", "hidden = 0");
+    if (!search && !refundStatuses().includes(statusFilter)) {
+      where.push("COALESCE(refund_case, 0) = 0", "COALESCE(status, '') NOT IN (:refund1, :refund2)");
+      [params.refund1, params.refund2] = refundStatuses();
+    }
     if (bucket === "done") where.push("done = 1");
     else if (bucket === "unresponded") {
       // Unread inbound OR an ENROLLED student inside the renewal window whose alert
@@ -892,9 +905,13 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   if (!sqliteInboxAvailable()) return null;
 
   // Blacklisted contacts never show here (Lee, 2026-12-06); they're still
-  // under the Hidden filter and on the Contacts page.
+  // under the Blacklist filter and on the Contacts page.
   const where = ["COALESCE(ci.status, '') <> 'BLACKLIST'"];
   const params = {};
+  if (!search && !refundStatuses().includes(statusFilter)) { // refunds have their own filter
+    where.push("COALESCE(ci.status, '') NOT IN (:refund1, :refund2)", "ci.id NOT IN (SELECT contact_id FROM conversations WHERE refund_case = 1 AND contact_id IS NOT NULL)");
+    [params.refund1, params.refund2] = refundStatuses();
+  }
   if (statusFilter) { where.push("ci.status = :status"); params.status = statusFilter; }
   if (typeFilter) { where.push("ci.program_type = :programType"); params.programType = typeFilter; }
   if (ownerFilter === "unassigned") { where.push("(ci.owner_id IS NULL OR ci.owner_id = '')"); }

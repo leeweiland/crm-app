@@ -80,7 +80,8 @@ export function isGymAppForm(form) {
   return pinnedIds("form:GYM APP", /\bGYM\s+APP/i.test(form?.name || "") && form.id ? [form.id] : []).includes(form?.id);
 }
 // The statuses the code acts on, by today's name.
-const BUILT_IN = ["LOW TICKET", "APPLICATION", "BOOKED", "ON HOLD", "FINISHED"];
+const BUILT_IN = ["LOW TICKET", "APPLICATION", "BOOKED", "ON HOLD", "FINISHED", "REFUNDED", "REFUND 1/2"];
+export const refundStatuses = () => [builtInStatus("REFUNDED"), builtInStatus("REFUND 1/2")];
 export function builtInStatus(name) {
   const now = idx().byLabel.get(name), had = readJson(PINS_FILE, {})[`status:${name}`];
   const id = had?.[0] || (now && pinnedIds(`status:${name}`, [now])[0]);

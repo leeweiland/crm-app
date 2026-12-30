@@ -5,16 +5,13 @@ import { getComplianceSettings } from "./integrations_backend.js";
 import { getContactById } from "./contacts_db.js";
 import { isStopKeyword, isUnsubscribeReply } from "./unsub_reply.js";
 import { stripQuotedReply } from "./quoted_reply.js";
-import { getConvoMeta } from "./conversation_meta.js";
 
 // One check per chat: settings and contact are read once, only if needed.
 export function quietReplyCheck(contactId) {
-  let s = null, contact, quietSince; // quietSince: Coach Michael has their refund
+  let s = null, contact;
   return (m) => {
     if (m.direction !== "inbound" || (m.channel !== "sms" && m.channel !== "email")) return false;
     try {
-      if (quietSince === undefined) quietSince = Date.parse(getConvoMeta(contactId)?.quietSince || "") || 0;
-      if (quietSince && new Date(m.createdAt).getTime() >= quietSince) return true;
       s = s || getComplianceSettings();
       const text = m.body || m.bodyPreview;
       if (m.channel === "sms") return !!s.stopKeywordsEnabled && isStopKeyword(text, s.stopKeywords, s.stopContainsKeywords);
