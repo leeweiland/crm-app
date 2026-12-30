@@ -22,6 +22,8 @@ import { resolveCartBlocks, hasShopBlocks, pickShopSample } from "./shop_blocks.
 import { matchesSegment, segmentMembers } from "./segments_shared.js";
 import { listEnrollments } from "./automation_enrollments_db.js";
 import { getContactMessages } from "./messages_db.js";
+import { templateHash, stepVersions, pickVersion } from "./email_versions.js";
+import { BOOKINGS_FILE, EVENT_TYPES_FILE, applyBookingTokens, getBookingTokenValues } from "./scheduling_backend.js";
 
 export const FOOTER_TEMPLATES_FILE = "crm_footer_templates.json";
 
@@ -192,19 +194,64 @@ const REPEATABLE_EMAIL_SOURCE_TYPES = new Set(["campaign", "automation_step", "w
 const EMAIL_TEMPLATE_SENTINEL_CID = "__EMAIL_TEMPLATE_SENTINEL__";
 function emailTemplateCacheKey(sourceType, sourceId) { return `${sourceType}:${sourceId}`; }
 
+// One saved copy per VERSION of the email (key = source + content hash), so an
+// edit never changes what older messages show. Returns the hash, stored on the
+// message as `tpl`, or null when the copy could not be saved. Rows sent before
+// 2026-12-30 have no tpl; their single first-send copy sits under the bare key.
+function renderTemplate({ blocks, theme, footerTemplateId, previewText }) {
+  const html = buildPreheaderHtml(previewText) + renderEmailBody(blocks, resolveFooterHtml(footerTemplateId, EMAIL_TEMPLATE_SENTINEL_CID), theme);
+  return absolutizeUploadUrls(html, getPublicBaseUrl());
+}
 function ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footerTemplateId, previewText }) {
-  if (!REPEATABLE_EMAIL_SOURCE_TYPES.has(sourceType) || !sourceId) return false;
+  if (!REPEATABLE_EMAIL_SOURCE_TYPES.has(sourceType) || !sourceId) return null;
   try {
-    const key = emailTemplateCacheKey(sourceType, sourceId);
-    if (readJson(EMAIL_TEMPLATE_CACHE_FILE, {})[key] !== undefined) return true; // already cached by an earlier recipient's send
-    let html = buildPreheaderHtml(previewText) + renderEmailBody(blocks, resolveFooterHtml(footerTemplateId, EMAIL_TEMPLATE_SENTINEL_CID), theme);
-    html = absolutizeUploadUrls(html, getPublicBaseUrl());
-    appendToJsonObjectFast(EMAIL_TEMPLATE_CACHE_FILE, key, html);
-    return true;
+    const tpl = templateHash({ blocks, theme, previewText, footerHtml: resolveFooterHtml(footerTemplateId, EMAIL_TEMPLATE_SENTINEL_CID) });
+    const key = `${emailTemplateCacheKey(sourceType, sourceId)}#${tpl}`;
+    if (readJson(EMAIL_TEMPLATE_CACHE_FILE, {})[key] === undefined) appendToJsonObjectFast(EMAIL_TEMPLATE_CACHE_FILE, key, renderTemplate({ blocks, theme, footerTemplateId, previewText }));
+    return tpl;
   } catch (e) {
     console.error("[email] template cache write failed (non-fatal, this recipient's body stores in full instead):", e.message);
-    return false;
+    return null;
   }
+}
+
+// The booking a past message was about: made before it was sent, latest first,
+// a call still ahead at that moment preferred.
+function bookingAtSend(contactId, sentAt) {
+  const at = Date.parse(sentAt || "") || Date.now();
+  const mine = readJson(BOOKINGS_FILE, []).filter(b => b.contactId === contactId && (Date.parse(b.createdAt) || 0) <= at + 60000)
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+  return mine.find(b => Date.parse(b.startAt) >= at) || mine[0] || null;
+}
+
+// Template for a message with no tpl stamp, from the automation's edit history
+// (email_versions.js). No message id = a plain preview: today's version.
+function templateFromHistory(message, contact, legacy) {
+  if (message.sourceType !== "automation_step") return null;
+  const [automationId, stepId] = String(message.sourceId).split(":");
+  const automation = readJson(AUTOMATIONS_FILE, []).find(a => a.id === automationId);
+  if (!automation) return null;
+  const candidates = stepVersions({ automation, versions: message.id ? readJson("crm_automation_versions.json", []) : [], stepId, sentAt: message.createdAt });
+  if (!candidates.length) return null;
+  if (!message.id) return renderTemplate(candidates[0]);
+  let tokens = null;
+  if (contact && candidates.some(c => /%(EVENTNAME|WHEN|DATE|TIME|LOCATION|NOTES|ADDTOCALENDAR\w+)%/i.test(JSON.stringify([c.subject, c.previewText, c.blocks])))) {
+    const booking = bookingAtSend(contact.id, message.createdAt);
+    const et = booking && readJson(EVENT_TYPES_FILE, []).find(e => e.id === booking.eventTypeId);
+    if (et) tokens = getBookingTokenValues(booking, et);
+  }
+  const fill = t => (tokens ? applyBookingTokens(t, tokens) : String(t || ""));
+  const person = t => applyAppliedAgo(contact ? applyMergeTags(t, contact) : t, contact);
+  const firstText = c => fill((c.blocks || []).find(b => b.type === "text")?.html);
+  const pick = pickVersion(candidates, message, c => ({ subject: person(fill(c.subject)), preview: plainTextPreview(contact ? applyMergeTags(firstText(c), contact) : firstText(c), 140) }));
+  // Nothing in the history opens like this message: the first-send copy may.
+  if (!pick.exact && legacy !== undefined && message.bodyPreview) {
+    const text = plainTextPreview(person(legacy), 200000);
+    if (text.includes(String(message.bodyPreview).slice(0, 80).replace(/\s+/g, " ").trim())) return null;
+  }
+  const c = pick.config;
+  const blocks = resolveCartBlocks((c.blocks || []).map(b => (b.type === "text" && b.html ? { ...b, html: fill(b.html) } : b)), contact);
+  return renderTemplate({ blocks, theme: c.theme, footerTemplateId: c.footerTemplateId, previewText: c.previewText && fill(c.previewText) });
 }
 
 // Recreates exactly what one specific recipient's email actually looked
@@ -217,10 +264,18 @@ function ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footer
 // callers fall back to message.body in that case.
 export function reconstructEmailBody(message) {
   if (!message?.sourceType || !message?.sourceId) return null;
-  const cached = readJson(EMAIL_TEMPLATE_CACHE_FILE, {})[emailTemplateCacheKey(message.sourceType, message.sourceId)];
+  const saved = readJson(EMAIL_TEMPLATE_CACHE_FILE, {});
+  const key = emailTemplateCacheKey(message.sourceType, message.sourceId);
+  const contact = message.contactId ? getContact(message.contactId) : null;
+  let cached = message.tpl ? saved[`${key}#${message.tpl}`] : undefined;
+  if (cached === undefined) {
+    try { cached = templateFromHistory(message, contact, saved[key]) ?? undefined; }
+    catch (e) { console.error("[email] version lookup failed:", e.message); }
+  }
+  // Campaigns are locked once sent, so any saved copy is the one that went out.
+  if (cached === undefined) cached = saved[key] ?? (message.id ? undefined : saved[Object.keys(saved).findLast(k => k.startsWith(`${key}#`))]);
   if (cached === undefined) return null;
   let html = cached.replaceAll(EMAIL_TEMPLATE_SENTINEL_CID, encodeURIComponent(message.contactId || ""));
-  const contact = message.contactId ? getContact(message.contactId) : null;
   if (contact) html = applyAppliedAgo(applyMergeTags(html, contact), contact);
   html = tagHtmlLinksWithSource(html, `email-${resolveSendSourceSlug(message.sourceType, message.sourceId)}`, "e");
   html = wrapLinksForClickTracking(html, message.id);
@@ -441,8 +496,10 @@ function wrapLinksForClickTracking(html, rowId) {
 const APP_PASSWORD_MARK = "__PRA_APP_PASSWORD_SECRET__";
 // transactional: skip the email opt-out check -- ONLY for a purchase's own
 // login/receipt email (challenge_backend.js), never marketing.
+// perRecipient: the caller already filled in this person's own details (their
+// booking time), so the body is stored on their message, never shared.
 // appPassword: overrides the contact's stored app password for this send.
-export async function sendEmail({ to, subject, previewText, blocks, theme, footerTemplateId, contactId, sourceType, sourceId, from, trailingHtml, batchLog, headers, transactional, appPassword }) {
+export async function sendEmail({ to, subject, previewText, blocks, theme, footerTemplateId, contactId, sourceType, sourceId, from, trailingHtml, batchLog, headers, transactional, appPassword, perRecipient }) {
   const client = await getSesClient();
   const ses = getSesSettings();
   const contact = contactId ? getContact(contactId) : null;
@@ -461,6 +518,7 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
   const aiBlocks = hasAiBlocks(blocks);
   if (aiBlocks) blocks = await resolveAiBlocks(blocks, { contact, sourceType, sourceId });
   // Cart Items blocks: this contact's PRA Shop cart / order (shop_blocks.js).
+  if ((blocks || []).some(b => b.type === "cart")) perRecipient = true;
   blocks = resolveCartBlocks(blocks, contact);
 
   // Minted before the send (not left to logMessage) so it can be baked into
@@ -521,7 +579,8 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
   // CONFIRMED cached (see ensureEmailTemplateCached's own comment) --
   // `html` itself (what's actually transmitted below) is never touched.
   // An email with AI Text differs per recipient, so it never shares a template.
-  const storedBody = !aiBlocks && ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footerTemplateId, previewText }) ? "" : (hasAppPassword ? html.replaceAll(APP_PASSWORD_MARK, APP_PASSWORD_MASK) : html);
+  const tpl = aiBlocks || perRecipient ? null : ensureEmailTemplateCached({ sourceType, sourceId, blocks, theme, footerTemplateId, previewText });
+  const storedBody = tpl ? "" : (hasAppPassword ? html.replaceAll(APP_PASSWORD_MARK, APP_PASSWORD_MASK) : html);
   if (hasAppPassword) {
     const pw = appPassword ? String(appPassword).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) : appPasswordForSend(contact);
     html = html.replaceAll(APP_PASSWORD_MARK, pw);
@@ -530,6 +589,7 @@ export async function sendEmail({ to, subject, previewText, blocks, theme, foote
     id: rowId,
     channel: "email", direction: "outbound", contactId, sourceType, sourceId,
     to, from: fromAddress || null, subject: renderedSubject, body: storedBody, bodyPreview,
+    ...(tpl ? { extra: { tpl } } : {}),
   };
 
   if (!client) {

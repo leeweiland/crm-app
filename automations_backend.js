@@ -343,11 +343,14 @@ async function advanceEnrollment(enrollment, automation) {
         // an unset subject/blocks.
         const booking = resolveTokenBooking(enrollment.contactId, enrollment.bookingId);
         const et = booking ? readJson(EVENT_TYPES_FILE, []).find(e => e.id === booking.eventTypeId) : null;
+        let perRecipient = false; // their own booking details are in the body
         if (booking && et) {
           const tokens = getBookingTokenValues(booking, et);
+          const plain = JSON.stringify([previewText, blocks]);
           subject = applyBookingTokens(subject, tokens);
           if (previewText) previewText = applyBookingTokens(previewText, tokens);
           blocks = blocks.map(b => (b.type === "text" && b.html) ? { ...b, html: applyBookingTokens(b.html, tokens) } : b);
+          perRecipient = JSON.stringify([previewText, blocks]) !== plain;
         }
         // "Send from" a teammate (Lee, 2026-12-06): their name + address
         // (replies go to them). Unset = the account's default sender.
@@ -357,7 +360,7 @@ async function advanceEnrollment(enrollment, automation) {
         const result = await sendEmail({
           to: asked ? enrollment.linkRequestedBy : contact.email, ...(asked ? { transactional: true } : {}), subject, previewText, blocks, theme: step.config.theme,
           ...(fromUser ? { from: `${`${fromUser.first || ""} ${fromUser.last || ""}`.trim() || fromUser.email} <${fromUser.email}>` } : {}),
-          footerTemplateId: step.config.footerTemplateId, contactId: contact.id,
+          footerTemplateId: step.config.footerTemplateId, contactId: contact.id, perRecipient,
           sourceType: "automation_step", sourceId: `${automation.id}:${step.id}`,
           ...(enrollment.replyHeaders ? { headers: enrollment.replyHeaders } : {}),
         });
