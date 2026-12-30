@@ -80,6 +80,7 @@
         <div class="detail-col-left" id="detailColLeft">
           <div class="pra-panel" style="padding:22px;margin-bottom:16px">
             <div class="pra-h2" style="margin-bottom:14px;display:flex;align-items:center;gap:8px">Details <span id="detailsTypeBadge"></span></div>
+            <div id="contactPayments"></div>
             <div class="field-row">
               <div class="field"><label class="pra-label">First name</label><input class="pra-input" id="fFirst"/></div>
               <div class="field"><label class="pra-label">Last name</label><input class="pra-input" id="fLast"/></div>
@@ -426,6 +427,7 @@ function renderCreatedPill() {
   document.getElementById('contactCreatedPill').innerHTML = window.ConversationPanel.createdPillHtml(contact);
 }
 function renderRenewPill(rn) {
+  document.getElementById('contactPayments').innerHTML = window.EnrollPopup ? window.EnrollPopup.paymentListHtml(contact) : '';
   document.getElementById('contactRenewPill').innerHTML = (window.EnrollPopup ? window.EnrollPopup.paymentPillHtml(contact) : '') + (rn ? `<span class="renew-pill renew-${rn.level}" title="Enrolled student -- end date ${rn.endDate}">Renew by ${new Date(...rn.endDate.split('-').map((x, i) => i === 1 ? x - 1 : +x)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : '');
 }
 const saver = PRAContactAutosave.create({
@@ -445,6 +447,12 @@ const saver = PRAContactAutosave.create({
 const extras = ExtraContacts.create({
   email: document.getElementById('fEmail'), phone: document.getElementById('fPhone'), saver,
   getContact: () => contact, toast: showToast, onMain: () => renderPhoneDialLink(),
+});
+window.addEventListener('pra-payments-saved', (e) => {
+  if (e.detail.id !== contact?.id) return;
+  contact.customFields = { ...(contact.customFields || {}), scheduledPayments: e.detail.customFields?.scheduledPayments || '' };
+  contact.paymentDue = e.detail.paymentDue; contact.updatedAt = e.detail.updatedAt;
+  renderRenewPill(contact.renewal);
 });
 function saveContact() { return saver.flush(); }
 saver.watch(['fFirst', 'fLast', 'fAccount', 'fEmail', 'fPhone', 'fEmailOptOut', 'fSmsOptOut', 'fTestContact'].map(id => document.getElementById(id)));
@@ -499,6 +507,7 @@ document.getElementById('deleteBtn').onclick = async () => {
         contact.status = 'ENROLLED';
         statusSel.value = 'ENROLLED';
         applyStatusGlow('ENROLLED');
+        renderRenewPill(contact.renewal);
         panelInstance?.render();
         showToast('Saved');
       },

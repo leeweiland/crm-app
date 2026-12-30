@@ -221,8 +221,14 @@ window.EnrollPopup = (function () {
   // Read-only list for the contact popup's Enrollment card.
   function paymentListHtml(contact) {
     const list = parsePayments(contact);
-    if (!list.length) return "";
     injectPayStyles();
+    // None yet: a student still gets a way in, so a forgotten payment never
+    // means pressing Enroll again (that records a second sale).
+    if (!list.length) {
+      if (!contact?.id || !(String(contact.status || "").toUpperCase() === "ENROLLED" || window.HoldPopup?.is(contact.status))) return "";
+      injectStyles();
+      return `<button type="button" class="ep-add-name" style="margin-bottom:14px" data-pay-manage="${esc(contact.id)}"><span class="ep-add-plus">+</span> Add payments</button>`;
+    }
     return `<div class="pay-sched-list">${list.map(p => `<div class="${p.paidOn ? "paid" : daysUntil(p.due) <= PAY_SOON_DAYS ? "soon" : ""}"><span>${esc(money(p.amount))} due ${esc(shortDue(p.due))}</span><span>${p.paidOn ? "Paid " + esc(shortDue(p.paidOn)) : ""}</span></div>`).join("")}<button type="button" class="pay-sched-edit" data-pay-manage="${esc(contact.id)}">Edit payments</button></div>`;
   }
   async function openPayments(contactId) {
