@@ -217,7 +217,7 @@
       {
         "key": "pitch",
         "title": "One last coaching pitch",
-        "when": "Same message as the refund, or their next reply. Once. Skip it if they said they don't want coaching.",
+        "when": "Same message as the refund. Once. Skip it if they said they don't want coaching.",
         "they": [
           "Just accessed the app, and while impressive, their was no additional content…"
         ],
@@ -225,23 +225,7 @@
           "Too many people are riding these low cost programs thinking 20 bucks is going to cover 2 decades of training... And never elevating their training to proper coaching and instruction... (You haven't even scratched the surface because these courses are like the little food samples at the mall.) I'd encourage you look into proper coaching with us or otherwise so you can make progress. Let me know if want to safely, and effectively, achieve your goals..."
         ],
         "next": [
-          "Interested → Hand to Lee",
-          "Pushes back → Close it"
-        ]
-      },
-      {
-        "key": "close",
-        "title": "Close it",
-        "when": "Refund is done and they push back or say bye.",
-        "they": [
-          "thanks. You are a victim of your own great marketing.... :)"
-        ],
-        "us": [
-          "If you feel good and happy where you're at cool. If you want training, feel free to apply. Otherwise, this is my last message regarding this.",
-          "Right on! Glad you're up and running! Let's do this!"
-        ],
-        "next": [
-          "Done"
+          "Done. Anything they write after this goes to Lee"
         ]
       }
     ],

@@ -426,6 +426,7 @@ function tcTyping(text) { let el = $('.tc-typing', thread); if (!el) { el = docu
 function tcSend() {
   const el = $('#tcInput'), text = el.value.trim(); if (!text) return;
   el.value = ''; turns.push({ who: 'them', text }); tcAdd('user', text);
+  if (tcRefunded) return tcAdd('note', 'Already refunded, so Michael is done. This one goes to you.');
   if (tcBusy || tcTimer) return tcTimer && startCountdown(); // the clock keeps running
   const replies = turns.filter(t => t.who === 'us').length;
   tcDue = Date.now() + C.waitHours[Math.min(replies, C.waitHours.length - 1)] * 3600000;

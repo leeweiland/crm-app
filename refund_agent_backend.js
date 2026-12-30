@@ -29,7 +29,7 @@ import { BOOKINGS_FILE, cancelBookingById } from "./scheduling_backend.js";
 import { getComplianceSettings } from "./integrations_backend.js";
 import { smsHasTriggerWord, emailHasTriggerWord } from "./compliance_backend.js";
 import { pushToStaff } from "./crm_push.js";
-import { REFUND_CASES_FILE, isOpenCase, refundChatPlacement } from "./refund_cases.js";
+import { REFUND_CASES_FILE, isOpenCase, refundChatPlacement, doneRefunding } from "./refund_cases.js";
 import { getConvoMeta, setConvoMeta } from "./conversation_meta.js";
 
 const STATE_FILE = "crm_refund_agent_state.json"; // { seededAt, activatedAt, seen: { messageId: createdAt } }
@@ -236,7 +236,7 @@ function answerSchema(cfg, locked) {
         winBack: { type: "string", description: "Copied word for word from an US message: the question where we asked what they really want (long videos or the actual results, or what they're trying to achieve). Asking about access, the App or just their reason does not count. Empty if nobody asked." },
         halfOffer: { type: "string", description: "Copied word for word from an US message: the 50% offer. Empty if it wasn't offered." },
         why: { type: "string", description: "One short plain sentence for Lee: where this person is and why this is the next step." },
-        step: { type: "string", enum: [...cfg.steps.map(s => s.key).filter(k => !locked || !["refund", "pitch", "close"].includes(k)), "not_mine", "needs_lee"] },
+        step: { type: "string", enum: [...cfg.steps.map(s => s.key).filter(k => !locked || !["refund", "pitch"].includes(k)), "not_mine", "needs_lee"] },
         message: { type: "string", description: "The message to send. Empty for not_mine." },
         refund: { type: "integer", enum: refunds, description: "Percent to send back right now, before the message. 0 for none. Offering 50% is 0; they have to accept first." },
         order: { type: "integer", description: "Which order number the refund is for. 1 if there is only one." },
@@ -450,7 +450,7 @@ export async function sendCase(id, by) {
   note(c, `Sent (${channel === "sms" ? "text" : "email"}): ${d.message}`);
   c.sent = [...(c.sent || []), { at: now(), channel, step: d.step, theySaid: c.theySaid, message: d.message, refund: d.refund, by: by || null }];
   c.draft = null; c.problem = null; c.approved = false; c.notBefore = null;
-  c.status = d.finished && !d.refund ? "closed" : "waiting_customer";
+  c.status = d.finished || c.refunds?.length ? "closed" : "waiting_customer"; // a refund is the end of it
   if (c.status === "closed") c.outcome = outcomeOf(c);
   saveCase(c);
   return { ok: true, case: c, was: back };
@@ -495,7 +495,7 @@ async function wakeUp(agent) {
       const open = cases().find(c => c.contactId === contactId && isOpenCase(c));
       if (open || !re) continue; // open cases are re-read below
       const contact = getContactById(contactId);
-      if (!contact || ["BLACKLIST", "ENROLLED"].includes(contact.status) || !ordersOf(contactId, cfg).length) continue;
+      if (!contact || ["BLACKLIST", "ENROLLED"].includes(contact.status) || !ordersOf(contactId, cfg).length || doneRefunding(contactId, ordersOf(contactId, cfg))) continue;
       const ids = new Set(list.map(m => m.id)), journey = convo(contactId);
       const hit = journey.find(m => ids.has(m.id) && m.direction === "inbound" && re.test(`${m.subject || ""} ${inboundMessageText(m)}`));
       if (hit && findUnansweredInbound(journey)) openCase(contactId, hit.id, hit.createdAt);
@@ -615,7 +615,7 @@ export async function handleRefundAgentRequest(req, res, url) {
       const contact = getContactById(contactId);
       if (!contact || ["BLACKLIST", "ENROLLED"].includes(contact.status)) continue;
       const orders = ordersOf(contactId, cfg);
-      if (!orders.some(o => o.status === "paid")) continue;
+      if (!orders.some(o => o.status === "paid") || doneRefunding(contactId, orders)) continue;
       const journey = convo(contactId), hits = journey.filter(m => m.direction === "inbound" && ms(m.createdAt) > Date.now() - 14 * DAY && re.test(`${m.subject || ""} ${inboundMessageText(m)}`));
       if (hits.length) out.push({ contactId, name: `${contact.first || ""} ${contact.last || ""}`.trim() || contact.email, text: inboundMessageText(hits.at(-1)).slice(0, 220), at: hits.at(-1).createdAt, asks: hits.length, total: orders.filter(o => o.status === "paid").map(o => `$${o.total}`).join(" + "), waiting: !!findUnansweredInbound(journey) });
     }
