@@ -49,8 +49,9 @@ async function historyContacts(fresh) {
     const r = await contactsPool.query(
       `SELECT id, first, last, email, phone, status, program_type,
               custom_fields -> $1 AS cur_start, custom_fields -> $2 AS cur_end,
+              custom_fields ->> 'scheduledPayments' AS payments, custom_fields ->> 'enrollProgram' AS cur_program,
               extra -> 'enrollmentHistory' AS history
-         FROM contacts WHERE extra ? 'enrollmentHistory' OR custom_fields ? $2`, [START_FIELD, END_FIELD]);
+         FROM contacts WHERE extra ? 'enrollmentHistory' OR custom_fields ? $2 OR custom_fields ? 'scheduledPayments'`, [START_FIELD, END_FIELD]);
     histCache = { at: Date.now(), rows: r.rows, pending: null };
     return r.rows;
   })().catch(e => { histCache.pending = null; throw e; });
@@ -172,6 +173,24 @@ async function renewalReminderRows(start, end, program, fresh, data) {
   return { out, blocksByContact };
 }
 
+// Scheduled payments (Lee, 2026-12-30): every installment due in the range,
+// from customFields.scheduledPayments (Enroll popup / "Add payments"). A
+// contact with no type set counts as online, like the Enroll popup's default.
+async function paymentRows(start, end, program, fresh) {
+  const out = [];
+  for (const c of await historyContacts(fresh)) {
+    if (!c.payments || (c.program_type === "gym" ? "gym" : "online") !== program) continue;
+    let list; try { list = JSON.parse(c.payments); } catch { continue; }
+    for (const p of Array.isArray(list) ? list : []) {
+      const due = ymd(p?.due);
+      if (!due || due < start || due > end) continue;
+      out.push({ contactId: c.id, first: c.first || "", last: c.last || "", email: c.email || "", phone: c.phone || "", status: c.status || "",
+        programType: program, program: c.cur_program || "", due, amount: num(p.amount), paidOn: ymd(p.paidOn) });
+    }
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due) || a.last.localeCompare(b.last));
+}
+
 // Booked online calls + gym sessions in [start, end] (calendar day of startAt, Anchorage).
 function bookingRows(start, end) {
   const ets = new Map(getEventTypes().map(e => [e.id, e]));
@@ -237,6 +256,7 @@ export async function handleLogsRequest(req, res, url) {
     if (p === "/api/logs/bookings") return sendJson(res, 200, { rows: bookingRows(start, end) });
     if (p === "/api/logs/enrollments") return sendJson(res, 200, { rows: await enrollmentRows(start, end, program || "online", fresh) });
     if (p === "/api/logs/travel") return sendJson(res, 200, { rows: await travelRows(start, end, fresh) });
+    if (p === "/api/logs/payments") return sendJson(res, 200, { rows: await paymentRows(start, end, program || "online", fresh) });
     if (p === "/api/logs/renewals") return sendJson(res, 200, { rows: await renewalRows(start, end, program || "online", fresh) });
   } catch (e) {
     console.error("[logs]", p, e.message);

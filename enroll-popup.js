@@ -342,6 +342,7 @@ window.EnrollPopup = (function () {
               <label class="enroll-kind-option${k === initialKind ? " checked" : ""}">
                 <input type="radio" name="epKind" value="${k}" ${k === initialKind ? "checked" : ""}/>${esc(label)}
               </label>`).join("")}
+            ${String(contact.status || "").toUpperCase() === "ENROLLED" ? `<button type="button" class="enroll-kind-option" id="epKindPay" style="border:0;font-family:inherit" title="Add or edit upcoming payments, no new sale recorded">Payments</button>` : ""}
           </div>
         </div>
         <div id="epFields">
@@ -422,7 +423,7 @@ window.EnrollPopup = (function () {
       backdropEl.querySelector("#epSaveBtn").textContent = KIND_BUTTONS[selectedKind] || "Enroll";
       subtitleEl.innerHTML = KIND_SUBTITLES[selectedKind];
       backdropEl.querySelector("#epFields").style.display = selectedKind === "manual" ? "none" : "";
-      backdropEl.querySelectorAll(".enroll-kind-option").forEach(o => o.classList.toggle("checked", o.querySelector("input").checked));
+      backdropEl.querySelectorAll(".enroll-kind-option").forEach(o => o.classList.toggle("checked", !!o.querySelector("input")?.checked));
     }));
 
     if (selectedKind === "manual") backdropEl.querySelector("#epFields").style.display = "none";
@@ -674,6 +675,14 @@ window.EnrollPopup = (function () {
       });
       document.body.appendChild(box);
     });
+    // Payments: their upcoming payments only, never a new sale (Lee, 2026-12-30).
+    const kindPay = backdropEl.querySelector("#epKindPay");
+    if (kindPay) kindPay.onclick = () => {
+      if (payWaiting && !confirm("They haven't paid yet. If you leave this, the enrollment won't save by itself. Go to payments anyway?")) return;
+      payBox && payBox.destroy();
+      close();
+      openPayments(contactId);
+    };
     backdropEl.querySelector("#epCancelBtn").onclick = requestClose;
     backdropEl.querySelector("#epCloseX").onclick = requestClose;
     backdropEl.addEventListener("click", (e) => { if (e.target === backdropEl) requestClose(); });

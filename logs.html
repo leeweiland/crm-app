@@ -275,8 +275,10 @@
         <button class="tab-btn" data-tab="online-calls">Online Calls</button>
         <button class="tab-btn" data-tab="gym-consults">Gym Consults</button>
         <button class="tab-btn" data-tab="online-enroll">Online Enrollments</button>
+        <button class="tab-btn" data-tab="online-pay">Online Payments</button>
         <button class="tab-btn" data-tab="online-renew">Online Renewals</button>
         <button class="tab-btn" data-tab="gym-enroll">Gym Enrollments</button>
+        <button class="tab-btn" data-tab="gym-pay">Gym Payments</button>
         <button class="tab-btn" data-tab="gym-renew">Gym Renewals</button>
         <button class="tab-btn" data-tab="travel">Travel</button>
       </div>
@@ -379,6 +381,8 @@ const TABS = {
   'gym-enroll':    { seg: 'gym', label: 'Gym', title: 'Gym Enrollments', program: 'gym' },
   'online-renew':  { seg: 'online', label: 'Online', title: 'Online Renewals', program: 'online' },
   'gym-renew':     { seg: 'gym', label: 'Gym', title: 'Gym Renewals', program: 'gym' },
+  'online-pay':    { seg: 'online', label: 'Online', title: 'Online Payments', program: 'online' },
+  'gym-pay':       { seg: 'gym', label: 'Gym', title: 'Gym Payments', program: 'gym' },
   'travel':        { seg: 'combined', label: 'Online + Gym', title: 'Travel' },
 };
 const ICON = {
@@ -525,7 +529,7 @@ const rowsCache = new Map();
 const rowsKey = (t) => `${t}|${state.start}|${state.end}`;
 function rowsUrl(t, fresh) {
   const prog = TABS[t].program ? `&program=${TABS[t].program}` : '';
-  const ep = TABS[t].kind ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : 'travel';
+  const ep = TABS[t].kind ? 'bookings' : t.endsWith('enroll') ? 'enrollments' : t.endsWith('renew') ? 'renewals' : t.endsWith('-pay') ? 'payments' : 'travel';
   return `/api/logs/${ep}?start=${state.start}&end=${state.end}${prog}${fresh ? '&fresh=1' : ''}`;
 }
 async function fetchRows(t, fresh) {
@@ -643,6 +647,21 @@ function renderTableInner() {
         <td>${r.durationMonths != null ? `${r.durationMonths} mo` : '<span class="muted">—</span>'}${r.program ? `<div class="muted" style="font-size:.72rem">${esc(r.program)}</div>` : ''}</td>
         <td class="nowrap">${fmtDay(r.end)}</td>
         <td class="num lg-money">${money(r.amount)}</td></tr>`).join('')}
+      </tbody></table></div>`);
+  } else if (t.endsWith('-pay')) {
+    // Installments from the Enroll popup / "Add payments" (Lee, 2026-12-30).
+    // Not revenue: just what's due, what's late and what's been marked paid.
+    const today = akToday(), soon = addDays(today, 14);
+    const sum = (list) => list.reduce((s, r) => s + (r.amount || 0), 0);
+    const paid = rows.filter(r => r.paidOn), unpaid = rows.filter(r => !r.paidOn), late = unpaid.filter(r => r.due < today);
+    body.innerHTML = headHtml(rows.length, `${dot}${money(sum(unpaid))} unpaid${dot}<span class="lg-rev">${money(sum(paid))}</span> paid${late.length ? `${dot}<span class="lg-late">${late.length} late</span>` : ''}`, `<button class="pra-btn pra-btn-sm" data-enroll="payments">+ Payment</button>`) + (!rows.length ? empty('No payments due in this range.') : `
+      <div class="lg-scroll"><table class="lg-table"><thead><tr><th>First</th><th>Last</th><th>Due date</th><th>Status</th><th>Program</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="lg-row">${nameCells(r)}
+        <td class="nowrap ${r.paidOn ? '' : r.due < today ? 'lg-late' : r.due <= soon ? 'lg-soon' : ''}">${fmtDay(r.due)}</td>
+        <td class="nowrap">${r.paidOn ? `<span class="lg-renewed">Paid ${fmtDay(r.paidOn)}</span>` : r.due < today ? '<span class="lg-late">Late</span>' : r.due === today ? '<span class="lg-soon">Due today</span>' : '<span class="muted">Upcoming</span>'}</td>
+        <td>${r.program ? esc(r.program) : '<span class="muted">—</span>'}</td>
+        <td class="num lg-money">${money(r.amount)}</td>
+        <td class="num"><button class="lg-chip" data-pay-manage="${esc(r.contactId)}">Edit payments</button></td></tr>`).join('')}
       </tbody></table></div>`);
   } else if (t.endsWith('renew')) {
     const today = akToday(), soon = addDays(today, 14);
@@ -842,7 +861,7 @@ async function loadPick(append) {
 }
 function openSearch(kind) {
   searchKind = kind;
-  document.getElementById('lgSearchTitle').textContent = kind === 'renewal' ? 'Renew' : kind === 'travel' ? 'Travel sale' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
+  document.getElementById('lgSearchTitle').textContent = kind === 'renewal' ? 'Renew' : kind === 'travel' ? 'Travel sale' : kind === 'payments' ? 'Add a payment' : kind === 'schedule:gym' ? 'Schedule a gym consult' : kind === 'schedule:online' ? 'Schedule an online call' : 'Enroll';
   const st = document.getElementById('pkStatus');
   if (st.options.length <= 1 && allStatuses.length) st.insertAdjacentHTML('beforeend', allStatuses.map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join(''));
   const ow = document.getElementById('pkOwner');
@@ -869,12 +888,19 @@ document.getElementById('lgSearchResults').addEventListener('click', (e) => {
   if (!el) return;
   closeSearch();
   if (searchKind.startsWith('schedule:')) return openScheduler(el.dataset.pick, searchKind.slice(9));
+  if (searchKind === 'payments') return window.EnrollPopup?.openPayments(el.dataset.pick);
   enroll(el.dataset.pick, searchKind);
 });
 function enroll(contactId, kind) {
   if (!window.EnrollPopup) return window.showToast?.('Enroll popup not loaded', true);
   window.EnrollPopup.open(contactId, { ...(kind ? { forceKind: kind } : {}), onCommitted: () => { window.showToast?.('Saved'); setTimeout(() => { kpiKey = ''; loadAll(true); }, 1500); } });
 }
+
+// Payments saved (this page or its chat panel): both Payments tabs refetch.
+window.addEventListener('pra-payments-saved', () => {
+  for (const k of [...rowsCache.keys()]) if (/^(online|gym)-pay\|/.test(k)) rowsCache.delete(k);
+  if (state.tab.endsWith('-pay')) loadRows(true);
+});
 
 loadAll();
 </script>
