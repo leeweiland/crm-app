@@ -66,7 +66,7 @@ import { setSequenceNotificationWorker } from "./sequence_notification_worker_ha
 import { readJson, DATA_DIR, removeStaleTmpFiles } from "./auth_backend.js";
 import { RECORDS_PG, importRecordFilesOnce } from "./records_db.js";
 import { loadContactsCache, getAllContacts, useContactsFromPostgres, ensureContactIndexes } from "./contacts_db.js";
-import { sqliteInboxAvailable, contactsIndexCount, backfillContactsIndex, backfillRenewalDates } from "./sqlite_inbox.js";
+import { sqliteInboxAvailable, contactsIndexCount, backfillContactsIndex, backfillRenewalDates, repairStaleStatuses } from "./sqlite_inbox.js";
 import { runRecentInternationalPhoneFix } from "./phone_backfill.js";
 import { seedKickoffForms } from "./seed_kickoff_forms.js";
 import { seedBigPictureIntake } from "./seed_big_picture_intake.js";
@@ -240,6 +240,7 @@ try { addCertificateDiscount(); } catch (e) { console.error("[seed] certificate 
 try { seedShopFlows(); } catch (e) { console.error("[seed] shop flows failed (non-fatal):", e.message); }
 try { syncKickoffFlows(); } catch (e) { console.error("[sync] kickoff flows failed (non-fatal):", e.message); }
 try { runEmailFontSize16Migration(); } catch (e) { console.error("[migration] email font size failed (non-fatal, will retry next boot):", e.message); }
+setTimeout(() => repairStaleStatuses(readJson("crm_statuses.json", []).map(s => s.label)).catch(e => console.error("[status-repair]", e.message)), 20000);
 setTimeout(() => unhideNotBlacklist().catch(e => console.error("[unhide]", e.message)), 15000);
 try { saveStatusRefsAsIds(); rememberNames(); } catch (e) { console.error("[status-ids] failed (non-fatal):", e.message); }
 

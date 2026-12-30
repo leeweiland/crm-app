@@ -606,6 +606,25 @@ export function backfillContactsIndex(contacts) {
 export function renameStatusInSqlite(oldLabel, newLabel) {
   if (!sqliteInboxAvailable()) return;
   db.prepare(`UPDATE conversations SET status = :newLabel WHERE status = :oldLabel`).run({ oldLabel, newLabel });
+  db.prepare(`UPDATE contacts_idx SET status = :newLabel, raw_json = json_set(raw_json, '$.status', :newLabel) WHERE status = :oldLabel`).run({ oldLabel, newLabel });
+}
+
+// Rows still showing a status that no longer exists (a rename used to skip
+// contacts_idx: 3,280 "WE CANCELLED", 2026-12-29) get the contact's real one.
+// At boot, a few at a time; does nothing once there are none.
+export async function repairStaleStatuses(labels) {
+  if (!labels.length || !sqliteInboxAvailable()) return 0;
+  const marks = labels.map(() => "?").join(","), stale = (t, id) => db.prepare(`SELECT ${id} id FROM ${t} WHERE status <> '' AND status NOT IN (${marks}) AND ${id} IS NOT NULL`).all(...labels).map(r => r.id);
+  const ids = [...new Set([...stale("contacts_idx", "id"), ...stale("conversations", "contact_id")])];
+  for (let i = 0; i < ids.length; i += 200) {
+    for (const c of getContactsMapByIds(ids.slice(i, i + 200)).values()) {
+      upsertContactIndex(c);
+      db.prepare("UPDATE conversations SET status = ? WHERE contact_id = ?").run(c.status || "", c.id);
+    }
+    await new Promise(r => setTimeout(r, 150));
+  }
+  if (ids.length) console.log(`[status-repair] ${ids.length} rows given their current status`);
+  return ids.length;
 }
 
 // One-time repair: a side script resyncing ~29k rows tonight (the STOP
