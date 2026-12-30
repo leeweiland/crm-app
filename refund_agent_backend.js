@@ -24,6 +24,8 @@ import { logMessage } from "./message_log.js";
 import { AI_AGENTS_FILE, inboundMessageText, isConversationalOutbound, findUnansweredInbound } from "./ai_agents_backend.js";
 import { sendViaChannel } from "./ai_active_backend.js";
 import { purchasesForContact, refundAnyOrder, protocolTemplateFor } from "./challenge_backend.js";
+import { reconstructEmailBody } from "./email_backend.js";
+import { loginSends, loginSendsLine } from "./login_sends.js";
 import { registeredFunnels } from "./product_funnel.js";
 import { BOOKINGS_FILE, cancelBookingById } from "./scheduling_backend.js";
 import { getComplianceSettings } from "./integrations_backend.js";
@@ -171,15 +173,23 @@ export function whatsInside(t, order) {
     locked.length ? `  The levels under the treasure chest (it was a padlock until Dec 28, 2026, so they may say "locked"): ${locked.length > 2 ? "each of these days is its own aspect of the body" : "only on this day, nothing else has one"}. They open the day and see the move for it, open, with the Daily Dose. Under it are the levels in between, blurred with a treasure chest over them, there to show that there's more possible; 1 on 1 Coaching is recommended for those, for safety and to Fast Track their progress. Under that is the final move, on video: ${locked.join(", ")}.` : "  There are no blurred levels, treasure chests or padlocks anywhere in this protocol."].filter(Boolean).join("\n");
 }
 const insidesOf = async orders => Object.fromEntries(await Promise.all(orders.map(async o => [o.id, await protocolTemplateFor(o.sku).then(t => whatsInside(t, o)).catch(() => "")])));
+// In the tab's Test Conversation nothing was really sent, so it pretends the usual 15 minutes after buying.
+function sendsFor(contact, o) {
+  if (o.id === "test") return [{ channel: "email", at: new Date(ms(o.paidAt) + 15 * 60000).toISOString(), subject: "", openedAt: null, bounced: false }];
+  try { return loginSends(getContactMessages(contact.id), o, reconstructEmailBody); }
+  catch (e) { console.error("[refund-agent] login sends:", e.message); return []; }
+}
 function factsFor(contact, orders, cfg, journey, openedAt, insides = {}) {
-  const lines = [`First name: ${contact.first || "(not on file, just say Yo!)"}`];
+  const lines = [`First name: ${contact.first || "(not on file, just say Yo!)"}`, "All dates and times here are Alaska time."];
   orders.forEach((o, i) => {
+    const sent = o.status === "refunded" ? "" : loginSendsLine(sendsFor(contact, o), akDate);
     const days = Math.floor((Date.now() - ms(o.paidAt)) / DAY);
     lines.push(`Order ${i + 1}: ${o.product}${o.bumps.length ? ` + ${o.bumps.map(b => b.name).join(" + ")}` : ""}, paid $${o.total} on ${akDate(o.paidAt)} (${days} days ago).`
       + (o.status === "refunded" ? ` ALREADY REFUNDED IN FULL ${akDate(o.refundedAt)}.` : o.refundedAmount ? ` ALREADY REFUNDED 50% ($${o.refundedAmount}).` : ` 50% is $${o.half}.`)
       + ` Opened: ${o.opens ? `${o.opens} times, last ${akDate(o.lastOpenedAt)}` : "never, as far as we can see"}.`
       + (o.daysOpened?.length ? ` Days they opened: ${o.daysOpened.join(", ")}.` : "")
       + (o.accessUrl && o.status !== "refunded" ? ` Their direct link: ${o.accessUrl}` : "")
+      + (sent ? `\n${sent}` : "")
       + (insides[o.id] ? `\n${insides[o.id]}` : ""));
   });
   const calls = upcomingCalls(contact.id);
