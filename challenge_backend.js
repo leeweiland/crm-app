@@ -1028,7 +1028,7 @@ export async function refundAnyOrder(orderId, by, via, opts = {}) {
 // else is the product_refunded flows' job (shown in the flow editor) plus
 // turning off the PRA app access.
 async function refundOrder(orderId, by, via, { percent = 100 } = {}) {
-  if (percent === 50) return refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem: "hc", productName: PRODUCT.name, by, via });
+  if (percent === 50) return refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem: "hc", productName: PRODUCT.name, payload: productPayload, by, via });
   let order = readOrders().find(o => o.id === orderId);
   if (!order) return { ok: false, error: "Order not found." };
   if (order.status === "refunded") return { ok: true, already: true, order: publicOrder(order) };
@@ -1216,7 +1216,7 @@ function productOverview() {
     payments: { provider: "PayPal", accountSet: paypalOk, account: paypalLabel, mode: /sandbox/.test(PAYPAL_API) ? "SANDBOX" : "LIVE" },
     app: { bridgeKeySet: !!process.env.PRA_APP_BRIDGE_KEY, appBase: appBase(), loginUrl: appLoginUrl(), adminUrl: `${appBase()}/chat-app/admin-panel.html` },
     settings: hcSettings(), defaults: { maxAttempts: BRIDGE_MAX_ATTEMPTS, enrollAnywayAfter: BRIDGE_ENROLL_ANYWAY_AFTER },
-    flows: { purchased: flowsFor("product_purchased"), unfinished: flowsFor("product_checkout_abandoned"), refunded: flowsFor("product_refunded") },
+    flows: { purchased: flowsFor("product_purchased"), unfinished: flowsFor("product_checkout_abandoned"), refunded: flowsFor("product_refunded"), halfRefunded: flowsFor("product_half_refunded") },
     background: [
       { name: "Purchase", what: "PayPal payment captured -> contact matched/created (custom field handstandChallenge) -> purchase row in the conversation -> PRA app account through the app bridge (login saved on the contact as %APP_EMAIL% / %APP_PASSWORD% / %APP_LOGIN_URL%) -> the Product is purchased flows run.", on: true },
       { name: "Student App account retries", what: `If the PRA Student App can't be reached, retried every 15 minutes (up to ${hcSettings().maxAttempts} tries); after ${hcSettings().enrollAnywayAfter} failed tries the flows run anyway with a 'still being set up' login note.`, on: hcSettings().appRetriesEnabled },

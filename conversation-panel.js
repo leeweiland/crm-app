@@ -1216,7 +1216,7 @@
         const o = d.purchases.find(x => x.id === btn.dataset.refundOrder);
         const percent = Number(btn.dataset.percent), label = btn.textContent;
         const amount = percent === 50 ? o.half : (o.total - (o.refundedAmount || 0)).toFixed(2);
-        const effect = percent === 50 ? 'They keep the program and the app.' : 'This also turns off their PRA app access and runs the "Product is refunded" flows.';
+        const effect = percent === 50 ? 'They keep the program and the app. This runs the "Product is 1/2 refunded" flows.' : 'This also turns off their PRA app access and runs the "Product is refunded" flows.';
         if (!confirm(`Refund $${amount} for ${o.product}${o.test ? ' (TEST order, no PayPal)' : ' through PayPal'}?\n\n${effect} It can't be undone.`)) return;
         btn.disabled = true; btn.textContent = 'Refunding…';
         try {

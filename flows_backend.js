@@ -28,7 +28,7 @@ export const FLOWS_FILE = "crm_flows.json";
 export const RUNS_FILE = "crm_flow_runs.json";
 const OLD_WEBHOOK_CONFIGS_FILE = "crm_webhook_configs.json"; // retired UI, migrated below
 
-export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed", "product_purchased", "product_checkout_abandoned", "product_refunded", "level_up"];
+export const TRIGGER_TYPES = ["webhook", "form_submitted", "form_abandoned", "booking_created", "youtube_new_video", "status_changed", "product_purchased", "product_checkout_abandoned", "product_refunded", "product_half_refunded", "level_up"];
 export const STEP_TYPES = [
   "filter", "if_then", "delay", "google_sheet", "sheet_upsert",
   "enroll_automation", "enroll_workflow", "unenroll_automation", "unenroll_workflow", "add_update_contact", "send_email",

@@ -225,6 +225,7 @@
         <option value="product_purchased">Product is purchased</option>
         <option value="product_checkout_abandoned">Product checkout is started but not paid</option>
         <option value="product_refunded">Product is refunded</option>
+        <option value="product_half_refunded">Product is 1/2 refunded</option>
         <option value="level_up">A student levels up (PRA app Levels)</option>
       </select>
       <div class="pra-muted" id="levelUpTriggerHint" style="display:none;font-size:.78rem;margin-top:8px;line-height:1.5">Started when a coach moves a student up a level on the Levels sheet (in the app's Levels tab or the sheet itself), checked every 2 minutes. Matched to the contact by the app account's email/phone. Data: <code>{{payload.first}}</code>, <code>{{payload.last}}</code>, <code>{{payload.category}}</code>, <code>{{payload.from}}</code> → <code>{{payload.to}}</code>, <code>{{payload.label}}</code> (e.g. HANDSTAND · LEVEL 4), <code>{{payload.program}}</code>; after "Post Certificate to App": <code>{{payload.certificateUrl}}</code>.</div>
@@ -670,7 +671,7 @@ function renderChainHtml(startId, path) {
   return html;
 }
 
-const TRIGGER_LABELS = { product_purchased: 'Product is purchased', product_checkout_abandoned: 'Product checkout is started but not paid', product_refunded: 'Product is refunded', webhook: 'A webhook is received', form_submitted: 'Form is submitted', form_abandoned: 'Form is started but not finished', booking_created: 'Booking is created', youtube_new_video: 'A new video is uploaded to a YouTube channel', status_changed: "A contact's status changes", level_up: 'A student levels up' };
+const TRIGGER_LABELS = { product_purchased: 'Product is purchased', product_checkout_abandoned: 'Product checkout is started but not paid', product_refunded: 'Product is refunded', product_half_refunded: 'Product is 1/2 refunded', webhook: 'A webhook is received', form_submitted: 'Form is submitted', form_abandoned: 'Form is started but not finished', booking_created: 'Booking is created', youtube_new_video: 'A new video is uploaded to a YouTube channel', status_changed: "A contact's status changes", level_up: 'A student levels up' };
 function render() {
   document.getElementById('flowName').value = flow.name;
   document.getElementById('activeToggle').className = 'active-toggle' + (flow.active ? ' on' : '');
@@ -686,7 +687,7 @@ function render() {
   if (trig.type === 'status_changed') trigLabel = trig.config?.statusId ? `Status changes to "${escapeHtml(trig.config.statusId)}"` : 'A contact\'s status changes to anything';
   if (trig.type.startsWith('product_')) {
     const pn = trig.config?.productSku ? `"${escapeHtml(allProducts.find(p => p.sku === trig.config.productSku)?.name || trig.config.productSku)}"` : 'Any product';
-    trigLabel = trig.type === 'product_purchased' ? `${pn} is purchased` : trig.type === 'product_refunded' ? `${pn} is refunded` : `${pn} checkout is started but not paid (1 hour)`;
+    trigLabel = trig.type === 'product_purchased' ? `${pn} is purchased` : trig.type === 'product_refunded' ? `${pn} is refunded` : trig.type === 'product_half_refunded' ? `${pn} is 1/2 refunded` : `${pn} checkout is started but not paid (1 hour)`;
   }
   canvas.innerHTML = `
     <div class="trigger-card" id="triggerCardBtn" style="cursor:pointer">
@@ -965,6 +966,8 @@ function updateTriggerFields() {
       ? `Started by the product's checkout the moment a payment goes through (after the buyer's PRA app account is set up). Data: ${common}, <code>{{payload.orderId}}</code>, <code>{{payload.test}}</code> ("yes" for an admin test purchase).`
       : type === 'product_refunded'
         ? `Started when an order is refunded from the CRM Purchases panel, the PRA app, or directly in PayPal (checked daily). The app access is turned off separately. Data: ${common}, <code>{{payload.refundedBy}}</code>.`
+      : type === 'product_half_refunded'
+        ? `Started when 50% of an order is refunded, by Coach Michael or from the CRM Purchases panel. They keep the program and the app. Data: ${common}, <code>{{payload.refundedAmount}}</code>, <code>{{payload.refundedBy}}</code>.`
         : `Started when someone begins checkout but hasn't paid an hour later (once per email per week; checked every 15 minutes). Their pre-filled checkout link is in <code>%HC_CHECKOUT_URL%</code> for emails/SMS. Data: ${common}, <code>{{payload.checkoutUrl}}</code>.`;
   }
   if (type.startsWith('product_')) {

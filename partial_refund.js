@@ -1,16 +1,18 @@
 // The 50% refund on a product order, shared by the Handstand Protocol
 // (challenge_backend.js) and every other product (product_funnel.js).
 // Half the order total goes back through PayPal (a TEST order skips PayPal).
-// The order stays "paid": they keep the program and the app, and the
-// "Product is refunded" flows do NOT run. A later full refund sends back
+// The order stays "paid": they keep the program and the app. It starts the
+// "Product is 1/2 refunded" flows (not "Product is refunded"), and everything
+// that happens to the contact is a step in those (Lee, 2026-12-29). A later full refund sends back
 // only what's left (PayPal refunds the remainder on an empty body).
 import { logMessage } from "./message_log.js";
+import { fireFlowTrigger } from "./flows_backend.js";
 
 const money = n => (Math.round(n * 100) / 100).toFixed(2);
 export const halfOf = total => Math.round(Number(total || 0) * 50) / 100;
 const _busy = new Set();
 
-export async function refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem, productName, by, via }) {
+export async function refundHalf({ orderId, readOrders, saveOrder, publicOrder, paypal, idem, productName, payload, by, via }) {
   const find = () => readOrders().find(o => o.id === orderId);
   let order = find();
   if (!order) return { ok: false, error: "Order not found." };
@@ -41,6 +43,8 @@ export async function refundHalf({ orderId, readOrders, saveOrder, publicOrder, 
           body: lines.join("\n"), bodyPreview: lines.join(" · ").slice(0, 200), status: "received",
         });
       } catch (e) { console.error("[refund50] activity log failed:", e.message); }
+      try { fireFlowTrigger("product_half_refunded", { contactId: order.contactId, payload: payload(order, { refundedBy: by || "", refundedAmount: money(amount) }) }); }
+      catch (e) { console.error("[refund50] product_half_refunded flows failed:", e.message); }
     }
     console.log(`[refund50] ${order.id} $${money(amount)} by ${by || "-"} via ${via || "-"}`);
     return { ok: true, order: publicOrder(find() || order) };
