@@ -10,6 +10,7 @@ import { getContactById } from "./contacts_db.js";
 import * as mdb from "./messages_db.js";
 import { MESSAGES_PG } from "./messages_db.js";
 import { broadcastInboxUpdate } from "./inbox_events.js";
+import { quietReplyCheck } from "./quiet_reply.js";
 
 // The Inbox's two hottest reads -- "everything said with contact X" and
 // "one summary row per contact, most-recently-active first" -- both used to
@@ -536,11 +537,17 @@ export const countsAsNew = (m) => NOTIFY_CHANNELS.includes(m.channel) || isInbox
 export function buildConversationGroup(contactId, messages) {
   const g = emptyGroup(contactId, contactId);
   let newest = null;
-  for (const m of messages) {
+  const quiet = quietReplyCheck(contactId);
+  const loud = messages.filter(m => !quiet(m));
+  for (const m of loud) {
     foldMessageIntoGroup(g, m);
     if (m.direction === "inbound" && countsAsNew(m) && (!newest || new Date(m.createdAt) > new Date(newest.createdAt))) newest = m;
   }
   if (newest && !newest.inboxDone && isInboxPurchase(newest)) g.last = slimMessage(newest);
+  if (!loud.length && messages.length) { // a stop is all there is: still a row, just not a new one
+    foldMessageIntoGroup(g, messages[messages.length - 1]);
+    g.unreadCount = 0; g.lastInboundAt = null;
+  }
   return g;
 }
 function emptyGroup(key, contactId) {
@@ -699,7 +706,8 @@ function flushConversationIndex() {
     for (const [key, messages] of upserts) {
       let g = byKey.get(key);
       if (!g) { g = emptyGroup(key, messages[0].contactId); byKey.set(key, g); }
-      for (const m of messages) foldMessageIntoGroup(g, m);
+      const quiet = quietReplyCheck(messages[0].contactId);
+      for (const m of messages) if (!quiet(m) || !g.last) foldMessageIntoGroup(g, m);
       safeSqliteSync(() => syncMessageFields(g));
     }
     sendNotifies(); // SQLite rows are current; the slow legacy JSON write below isn't what the Inbox reads

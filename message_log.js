@@ -1,3 +1,4 @@
+import { quietReplyCheck } from "./quiet_reply.js";
 import { randomUUID } from "crypto";
 import { statSync, existsSync, openSync, readSync, closeSync, readFileSync } from "fs";
 import { join } from "path";
@@ -129,7 +130,7 @@ function persistRowSideEffects(row, bodyOffset) {
   // (email, sms, form, etc.) already passes through.
   if (row.direction === "inbound" && row.contactId) {
     const meta = getConvoMeta(row.contactId);
-    if (meta?.done) setConvoMeta(row.contactId, { done: false });
+    if (meta?.done && !quietReplyCheck(row.contactId)(row)) setConvoMeta(row.contactId, { done: false });
   }
   // Every OTHER live-sync broadcast here is for a status flip an open tab
   // already knows the row exists for (done/pin/etc) -- a genuinely new

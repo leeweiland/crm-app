@@ -77,6 +77,7 @@ import { seedRenewalTravelFlows } from "./seed_renewal_travel_flows.js";
 import { seedCertificateFlow, addCertificateDiscount } from "./seed_certificate_flow.js";
 import { seedShopFlows } from "./seed_shop_flows.js";
 import { syncKickoffFlows } from "./sync_kickoff_flows.js";
+import { unhideNotBlacklist } from "./unhide_not_blacklist.js";
 import { runEmailFontSize16Migration } from "./email_font_size_migration.js";
 import { broadcastInboxUpdate } from "./inbox_events.js";
 // Worker threads have their own (empty) copy of inbox_events.js's sseClients, so
@@ -238,6 +239,7 @@ try { addCertificateDiscount(); } catch (e) { console.error("[seed] certificate 
 try { seedShopFlows(); } catch (e) { console.error("[seed] shop flows failed (non-fatal):", e.message); }
 try { syncKickoffFlows(); } catch (e) { console.error("[sync] kickoff flows failed (non-fatal):", e.message); }
 try { runEmailFontSize16Migration(); } catch (e) { console.error("[migration] email font size failed (non-fatal, will retry next boot):", e.message); }
+setTimeout(() => unhideNotBlacklist().catch(e => console.error("[unhide]", e.message)), 15000);
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);

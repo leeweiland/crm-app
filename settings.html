@@ -196,13 +196,13 @@
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="muteOptOutPushes"/> No phone notifications for stops, unsubscribes and blacklist</label>
           <div class="oo-map" id="ooMap">
             <div class="oo-head">What comes in</div><div class="oo-head">Phone</div><div class="oo-head">Inbox</div>
-            <div class="oo-what"><b>Stop text</b>"STOP", "Unsubscribe"</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell off">Hidden</div>
-            <div class="oo-what"><b>Unsubscribe email</b>"Take me off your list"</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell off">Hidden</div>
+            <div class="oo-what"><b>Stop text</b>"STOP", "Unsubscribe"</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell on">Stays, no green, doesn't move up</div>
+            <div class="oo-what"><b>Unsubscribe email</b>"Take me off your list"</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell on">Stays, no green, doesn't move up</div>
             <div class="oo-what"><b>Blacklist trigger word</b>Text or email</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell off">Hidden</div>
             <div class="oo-what"><b>Anyone on Blacklist</b>Whatever they send</div><div class="oo-cell off oo-phone">No push</div><div class="oo-cell off">Hidden</div>
-            <div class="oo-what"><b>A normal message after a stop</b>"Actually, how much is it?"</div><div class="oo-cell on">Push</div><div class="oo-cell on">Back in Inbox</div>
+            <div class="oo-what"><b>A normal message after a stop</b>"Actually, how much is it?"</div><div class="oo-cell on">Push</div><div class="oo-cell on">New, like any message</div>
           </div>
-          <div class="pra-muted" style="font-size:.78rem">Hidden conversations are under the Inbox's Hidden filter. Each rule's words are in the cards below.</div>
+          <div class="pra-muted" style="font-size:.78rem">Only blacklisted chats are hidden, under the Inbox's Hidden filter. Each rule's words are in the cards below.</div>
         </div>
 
         <div class="pra-panel optout-card" id="optoutStop">
@@ -216,7 +216,7 @@
         <div class="pra-panel optout-card" id="optoutEmailUnsub">
           <div class="optout-card-head"><div class="optout-card-title">Unsubscribe Replies: Emails</div><div class="pra-muted optout-msg"></div></div>
           <label class="pra-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="emailUnsubRepliesEnabled"/> Auto-unsubscribe when an email reply asks to stop</label>
-          <div class="pra-muted optout-desc">Opts them out of email and hides the conversation. Their status is never touched. A reply that is just "Stop" counts too. Replies that also mention a refund, payment, order, call or booking are not treated as an unsubscribe, and neither is anything from an ENROLLED student. Refund chats follow the switch in <a class="pra-link" href="/ai-agent-refunds.html">Coach Michael's tab</a>.</div>
+          <div class="pra-muted optout-desc">Opts them out of email. The chat stays in the Inbox. Their status is never touched. A reply that is just "Stop" counts too. Replies that also mention a refund, payment, order, call or booking are not treated as an unsubscribe, and neither is anything from an ENROLLED student. Refund chats follow the switch in <a class="pra-link" href="/ai-agent-refunds.html">Coach Michael's tab</a>.</div>
           <div class="field"><label class="pra-label">Phrases, anywhere in the reply (comma-separated)</label><textarea class="pra-input" id="emailUnsubPhrases" rows="3" style="resize:vertical"></textarea></div>
         </div>
 

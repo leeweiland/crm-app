@@ -6,25 +6,10 @@ import { syncContactFields } from "./sqlite_inbox.js";
 import { appendToBlacklistSheet } from "./blacklist_sheet.js";
 import { logMessage } from "./message_log.js";
 import { pauseForBlacklist } from "./blacklist_pause.js";
-import { isUnsubscribeReply } from "./unsub_reply.js";
+import { isUnsubscribeReply, isStopKeyword } from "./unsub_reply.js";
 import { refundAgentOwns } from "./refund_cases.js";
 
-// Real carriers require the ENTIRE message body to be exactly one reserved
-// word (case/punctuation-insensitive) to trigger opt-out -- substring
-// matching would false-positive on something like "please don't stop
-// texting me".
-// containsKeywords (Settings > Opt Out > "Anywhere in the text"): a word
-// that opts out wherever it appears, capitals matched exactly, as a whole
-// word -- "STOP" catches "STOP. PLEASE, NO MORE TEXTS" but not "don't stop".
-export function isStopKeyword(text, keywords, containsKeywords = []) {
-  // A reaction (Liked / thumbs-up to "...") quotes our own text back, "type STOP
-  // to opt out" included: only what's outside the quote is theirs.
-  const raw = String(text || "").replace(/^([^\p{L}\p{N}]*to|[^\p{L}\p{N}]*(liked|loved|disliked|laughed at|emphasized|questioned|reacted\b.{0,20}\bto))\s*["\u201c][\s\S]*$/iu, "");
-  if (containsKeywords.some(k => { const w = String(k).trim(); return w && new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(raw); })) return true;
-  const cleaned = String(text || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
-  if (!cleaned) return false;
-  return keywords.some(k => cleaned === String(k).trim().toUpperCase().replace(/[^A-Z]/g, ""));
-}
+export { isStopKeyword }; // unsub_reply.js
 
 // SMS-only: STOP is a carrier-compliance keyword and only ever implies SMS
 // opt-out, never email -- email opt-out only ever happens via an explicit
@@ -76,8 +61,7 @@ export function recheckStopStatus(contactId) {
 
   const contact = getContactById(contactId);
   if (!contact) return false;
-  // Already opted out and texting STOP again: still leaves the Inbox.
-  if (contact.smsOptOut) { if (!getConvoMeta(contactId)?.hidden) setConvoMeta(contactId, { hidden: true }); return false; }
+  if (contact.smsOptOut) return false;
   const updated = updateContactByField("id", contactId, c => {
     c.smsOptOut = true;
     c.updatedAt = new Date().toISOString();
@@ -85,14 +69,8 @@ export function recheckStopStatus(contactId) {
   });
   // Keep the SQLite copy (Inbox, filters) in step with the main DB.
   if (updated) { try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); } }
-  // A suppressed contact has nothing left to action in the Inbox -- get
-  // their thread out of the main list the same way a real STOP reply
-  // would in any texting platform. Hidden (not archived): STOP is
-  // reversible -- see checkAutoTriggers below, which un-hides a contact
-  // the moment they send a genuine, non-keyword reply. Archived has no
-  // such reversal path anywhere in the app, which would have left a
-  // recovered STOP silently stuck out of the main list forever.
-  setConvoMeta(contactId, { hidden: true });
+  // The chat stays in the Inbox (Lee, 2026-12-29: Hidden is only for BLACKLIST).
+  // The STOP itself just never pushes, turns it green or moves it up (quiet_reply.js).
   return true;
 }
 
@@ -246,7 +224,7 @@ export function liftBlacklist(contact) {
   contact.smsOptOut = !!prev?.smsOptOut || saidStop;
   contact.emailOptOut = !!prev?.emailOptOut || !!contact.emailUnsubscribedAt || !!contact.emailSuppressedReason;
   contact.blacklistPrev = null; // not delete: flows save with Object.assign
-  if (!saidStop) setConvoMeta(contact.id, { hidden: false });
+  setConvoMeta(contact.id, { hidden: false });
 }
 
 // A reply CONTAINING (not being exactly) one of these words moves the
@@ -325,8 +303,8 @@ export function emailHasTriggerWord(contact, text) {
   }
   return containsTriggerWord(t, settings.emailTriggerKeywords);
 }
-// An email reply asking off the emails: email opted out and the conversation
-// hidden, the same as a STOP text (Lee, 2026-12-29). "Stop texting me" sent by
+// An email reply asking off the emails: email opted out, chat stays in the
+// Inbox but quiet, the same as a STOP text (Lee, 2026-12-29). "Stop texting me" sent by
 // email opts out texts instead. ENROLLED students are left for a person to
 // read. Status is never touched. Returns true when it was one.
 export function isEmailUnsub(contact, text) {
@@ -347,7 +325,6 @@ export function checkEmailUnsub(contactId, text) {
     });
     if (updated) { try { syncContactFields(updated.id, updated); } catch (e) { console.error("[sqlite_inbox] contact sync failed:", e.message); } }
   }
-  setConvoMeta(contactId, { hidden: true });
   return true;
 }
 // A real email from someone hidden by a stop/unsub puts them back in the

@@ -6,6 +6,7 @@ import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./a
 import { getAllContacts, getContactById, getContactsMapByIds } from "./contacts_db.js";
 import { getContactMessages, getSourceMessages, removeContactMessagesByIds, recomputeConversationSummary } from "./message_index.js";
 import { logMessage } from "./message_log.js";
+import { stripQuotedReply, plainJourneyText } from "./quoted_reply.js";
 import { retrieveFromCache, formatChunksForPrompt, invalidateCache } from "./data/retrieval.js";
 import { BLACKLIST_STATUS_LABEL, blacklistContact } from "./compliance_backend.js";
 import { applyMergeTags } from "./block_editor_shared.js";
@@ -198,15 +199,6 @@ function newAgent({ name, description }) {
 function stripStyleAndScript(html) {
   return String(html || "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ");
 }
-function plainJourneyText(s) {
-  return stripStyleAndScript(s)
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
-    .replace(/&nbsp;/gi, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/\s+/g, " ").trim();
-}
 // What the lead actually typed, minus the quoted copy of OUR email their
 // mail client pasted underneath it. Confirmed live (2026-10-14): Josh
 // replied "STRENGTH NINJA" from a phone client that appends
@@ -217,27 +209,7 @@ function plainJourneyText(s) {
 // in, then at the plain-text separators ("On ... wrote:", "From: ... Sent:",
 // Yahoo's own tagline). Falls back to the full text if cutting would leave
 // nothing, so a message that's ONLY a quote is never blanked out.
-const QUOTE_CUT_HTML = [
-  /<div[^>]*class="[^"]*gmail_quote[^"]*"[\s\S]*$/i,
-  /<blockquote[\s\S]*$/i,
-  /<div[^>]*id="(divRplyFwdMsg|appendonsend)"[\s\S]*$/i,
-  /<hr[^>]*>\s*(?:<[^>]+>\s*)*From:[\s\S]*$/i,
-];
-const QUOTE_CUT_TEXT = [
-  /-{3,}\s*(Original|Forwarded) message\s*-{3,}[\s\S]*$/i,
-  /-{3,}\s*Original Message\s*-{3,}[\s\S]*$/,
-  /\bOn\s.{5,160}?\bwrote:[\s\S]*$/,
-  /\bFrom:\s.{3,160}?\b(Sent|Date|To):[\s\S]*$/,
-  /\bYahoo Mail: Search, organi[sz]e, conquer[\s\S]*$/,
-  /\bSent from (my )?(iPhone|iPad|Galaxy|Samsung|Android|Yahoo|Outlook)[\s\S]*$/i,
-];
-export function stripQuotedReply(html) {
-  let s = String(html || "");
-  for (const re of QUOTE_CUT_HTML) s = s.replace(re, "");
-  let t = plainJourneyText(s);
-  for (const re of QUOTE_CUT_TEXT) t = t.replace(re, "");
-  return t.trim();
-}
+export { stripQuotedReply }; // quoted_reply.js
 // The one place every autonomous mode (coverage, AI Active, AI Assist's
 // draft, the journey block itself) gets a lead message's text from -- an
 // inbound email goes through stripQuotedReply, everything else is just the

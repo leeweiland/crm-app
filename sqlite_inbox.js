@@ -893,8 +893,6 @@ export function queryEveryContactSqlite({ statusFilter, typeFilter, ownerFilter,
   // Blacklisted contacts never show here (Lee, 2026-12-06); they're still
   // under the Hidden filter and on the Contacts page.
   const where = ["COALESCE(ci.status, '') <> 'BLACKLIST'"];
-  // Stops/unsubs (hidden conversations) too, unless you search their name (2026-12-29).
-  if (!search) where.push("ci.id NOT IN (SELECT contact_id FROM conversations WHERE hidden = 1 AND contact_id IS NOT NULL)");
   const params = {};
   if (statusFilter) { where.push("ci.status = :status"); params.status = statusFilter; }
   if (typeFilter) { where.push("ci.program_type = :programType"); params.programType = typeFilter; }

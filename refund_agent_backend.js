@@ -19,7 +19,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser, isAdmin, USERS_FILE } from "./auth_backend.js";
 import { getContactById, contactsPool, findContactMatchDb } from "./contacts_db.js";
-import { getContactMessages } from "./message_index.js";
+import { getContactMessages, recomputeConversationSummary } from "./message_index.js";
 import { logMessage } from "./message_log.js";
 import { AI_AGENTS_FILE, inboundMessageText, isConversationalOutbound, findUnansweredInbound } from "./ai_agents_backend.js";
 import { sendViaChannel } from "./ai_active_backend.js";
@@ -80,16 +80,18 @@ function saveCase(c) {
   placeInInbox(c);
   return c;
 }
-// Refund chats stay out of the Inbox while he has them (refundChatPlacement).
-// hiddenBy keeps this from ever un-hiding a STOP or an unsubscribe.
+// Refund chats stay quiet while he has them (refundChatPlacement): in the Inbox,
+// but no green and no jump to the top (quiet_reply.js). Never hidden, that's
+// only for BLACKLIST (Lee, 2026-12-29).
 function placeInInbox(c, agent = getRefundAgent()) {
   try {
     const needsPerson = c.status === "needs_you" || (c.status === "waiting_send" && !!c.draft && needsApproval(agent.refundConfig, c));
     const place = refundChatPlacement(agent, c, getContactById(c.contactId), needsPerson);
     if (!place) return;
-    const meta = getConvoMeta(c.contactId), hidden = !!meta?.hidden;
-    if (place === "hide" && !hidden) setConvoMeta(c.contactId, { hidden: true, hiddenBy: "refund" });
-    else if (hidden && (place === "show" || (place === "release" && meta.hiddenBy === "refund"))) setConvoMeta(c.contactId, { hidden: false, hiddenBy: null });
+    const quiet = !!getConvoMeta(c.contactId)?.quietSince;
+    if (quiet === (place === "quiet")) return;
+    setConvoMeta(c.contactId, { quietSince: quiet ? null : c.openedFrom || c.openedAt || now() });
+    recomputeConversationSummary(c.contactId);
   } catch (e) { console.error("[refund-agent] inbox placement:", e.message); }
 }
 const placeOpenCases = () => { const agent = getRefundAgent(); for (const c of cases().filter(isOpenCase)) placeInInbox(c, agent); };

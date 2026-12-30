@@ -188,7 +188,7 @@ export async function pushNewPayments(rows) {
 
 // Refund talk from a low-ticket buyer stays off phones unless the switch in
 // Coach Michael's tab (Phone notifications) is on. While he has the
-// case the chat stays out of the Inbox too (refund_agent_backend.js placeInInbox). Enrolled students always buzz.
+// case the chat stays quiet in the Inbox too (refund_agent_backend.js placeInInbox). Enrolled students always buzz.
 function refundPushOff(contact, text) {
   try {
     if (!contact?.id || contact.status === "ENROLLED") return false;

@@ -293,7 +293,7 @@ function blacklistHtml() {
 }
 function notifyHtml() {
   return togs(tog('notify.messages', 'A low-ticket buyer writes about a refund', C.notify.messages), tog('notify.needsYou', 'Michael needs you or your OK', C.notify.needsYou), tog('notify.refunded', 'Michael sent a refund', C.notify.refunded))
-    + sub('With the first switch off, refund messages don\'t buzz phones, and the chat stays out of the Inbox while Michael is handling it. It comes back when he needs you or your OK. If Michael is off, or doesn\'t have the conversation, it stays in the Inbox so somebody sees it.');
+    + sub('With the first switch off, refund messages don\'t buzz phones, and the chat stays in the Inbox without turning green or moving up while Michael is handling it. It shows as new when he needs you or your OK. If Michael is off, or doesn\'t have the conversation, it stays in the Inbox so somebody sees it.');
 }
 const PARTS = { steps: ['funnel', funnelHtml], examples: ['examples', examplesHtml], waitHours: ['timing', timingHtml], triggerWords: ['targeting', targetingHtml], blacklist: ['blacklist', blacklistHtml] };
 function redraw(k) { const [id, html] = PARTS[k]; $(`[data-acc="${id}"] > .accordion-body`).innerHTML = html(); if (id === 'targeting') drawRunning(); }
