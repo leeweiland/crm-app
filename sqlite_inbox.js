@@ -728,7 +728,9 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
   // Refunds (Lee, 2026-12-29): an open refund case or a refund status. Out of
   // every other list; a search still finds them.
   else if (bucket === "refunds") {
-    where.push("hidden = 0", "(refund_case = 1 OR status IN (:refund1, :refund2))");
+    // Two indexed lookups into a key list, like Unresponded below. "hidden = 0" out here made
+    // SQLite read the whole table; with the disk cache cold that froze the CRM ~38s (2026-12-31).
+    where.push("key IN (SELECT key FROM conversations INDEXED BY idx_refund_case WHERE refund_case = 1 AND hidden = 0 UNION SELECT key FROM conversations INDEXED BY idx_status WHERE status IN (:refund1, :refund2) AND hidden = 0)");
     [params.refund1, params.refund2] = refundStatuses();
   }
   else if (bucket === "archived") { where.push("archived = 1", "hidden = 0"); }
