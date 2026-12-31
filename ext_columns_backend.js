@@ -47,7 +47,14 @@ async function metaSpendAndMap(startStr, endStr) {
     return d;
   };
   const spend = new Map(), parent = new Map(), liveNames = {};
-  const tr = encodeURIComponent(JSON.stringify({ since: startStr, until: endStr }));
+  // Meta refuses the whole request (#3018) when the range starts 37 months ago or
+  // earlier, and Ads Manager's own "Maximum" can start exactly there -- start a day inside it.
+  const oldest = new Date();
+  oldest.setUTCMonth(oldest.getUTCMonth() - 37);
+  oldest.setUTCDate(oldest.getUTCDate() + 1);
+  const oldestStr = oldest.toISOString().slice(0, 10);
+  const since = startStr < oldestStr && endStr >= oldestStr ? oldestStr : startStr;
+  const tr = encodeURIComponent(JSON.stringify({ since, until: endStr }));
   let url = `https://graph.facebook.com/v21.0/${act}/insights?level=ad&fields=ad_id,adset_id,campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks&time_range=${tr}&limit=500&access_token=${tok}`;
   for (let page = 0; url && page < 20; page++) {
     const d = await get(url);
