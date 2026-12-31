@@ -199,6 +199,10 @@ export function sqliteInboxAvailable() {
     CREATE INDEX IF NOT EXISTS idx_conv_search ON conversations(hidden, archived, display_name, email, contact_id, last_inbound_at_ms, last_at_ms, status, program_type, owner_id);
     CREATE INDEX IF NOT EXISTS idx_ci_search ON contacts_idx(id, first, last, email, phone, status, program_type, owner_id, email_opt_out, sms_opt_out, first_seen_at, created_at);
   `);
+  // Same idea for the filter row (All Chats, Done, Favorites, Archived, Type,
+  // Owner, 2026-12-31): counting and sorting never touch the full rows. A new
+  // filter or sort column has to be added here too.
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_conv_list ON conversations(archived, hidden, refund_case, status, program_type, owner_id, starred, done, pinned, last_inbound_at_ms, last_at_ms, contact_id)`);
   return true;
 }
 
@@ -838,6 +842,13 @@ export function queryConversationsSqlite({ channel, statusFilter, typeFilter, ow
     total = hits.length ? hits[0].n : 0;
     const byRowid = db.prepare("SELECT * FROM conversations WHERE rowid = ?");
     rows = hits.map(h => byRowid.get(h.rid)).filter(Boolean);
+  } else if (!channel && !["hidden", "refunds", "unresponded"].includes(bucket)) {
+    // Count and sort inside the small list index, then read only this page's rows.
+    total = db.prepare(`SELECT COUNT(*) as n FROM conversations INDEXED BY idx_conv_list ${whereSql}`).get(params).n;
+    const byRowid = db.prepare("SELECT * FROM conversations WHERE rowid = ?");
+    rows = db.prepare(`
+      SELECT rowid AS rid FROM conversations INDEXED BY idx_conv_list ${whereSql} ${orderSql} LIMIT ${safeLimit} OFFSET ${safeOffset}
+    `).all(params).map(h => byRowid.get(h.rid)).filter(Boolean);
   } else {
     total = db.prepare(`SELECT COUNT(*) as n FROM conversations ${whereSql}`).get(params).n;
     rows = db.prepare(`
