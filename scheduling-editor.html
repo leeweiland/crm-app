@@ -166,6 +166,8 @@
   .loc-popover { position: absolute; top: 100%; left: 0; margin-top: 6px; background: var(--bk-bg); border: 1px solid var(--bk-border); border-radius: 8px; padding: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); z-index: 10; width: 240px; }
   .loc-popover select, .loc-popover input { width: 100%; padding: 7px 9px; border: 1px solid var(--bk-border); border-radius: 6px; font-size: .82rem; color: var(--bk-text); background: var(--bk-bg); font-family: inherit; margin-bottom: 8px; box-sizing: border-box; }
   .loc-popover select:last-child, .loc-popover input:last-child, .loc-popover div:last-child input { margin-bottom: 0; }
+/* Question text wraps and the box grows to show all of it */
+.q-label-grow { field-sizing: content; resize: none; overflow: hidden; display: block; width: 100%; }
 </style>
 </head>
 <body>
@@ -772,7 +774,7 @@ function questionCardHtml(q, i) {
   const isOnlyEmail = q.type === 'email' && draft.questions.filter(x => x.type === 'email').length <= 1;
   return `
     <div class="q-card" data-q-idx="${i}">
-      <div class="field"><input class="pra-input" data-q-label="${i}" value="${escapeHtml(q.label)}" placeholder="Question text"/></div>
+      <div class="field"><textarea class="pra-input q-label-grow" data-q-label="${i}" rows="1" placeholder="Question text">${escapeHtml(q.label)}</textarea></div>
       <div class="field"><select class="pra-select" data-q-type="${i}" ${isOnlyEmail ? 'disabled title="An event type needs one Email question"' : ''}>
         ${Object.entries(QUESTION_TYPE_LABELS).map(([v, l]) => `<option value="${v}" ${q.type === v ? 'selected' : ''}>${l}</option>`).join('')}
       </select></div>
@@ -877,7 +879,8 @@ function renderQuestions() {
 // previewed there always matches the form as currently edited, not just as
 // last saved.
 function wireQuestions() {
-  document.querySelectorAll('[data-q-label]').forEach(el => el.oninput = () => { draft.questions[+el.dataset.qLabel].label = el.value; saveDebounced(); if (previewSlot) renderCalendar(); refreshCalendarPreviewDebounced(); });
+  document.querySelectorAll('[data-q-label]').forEach(el => el.oninput = () => { if (/[\r\n]/.test(el.value)) { const at = el.selectionStart; el.value = el.value.replace(/[\r\n]/g, ' '); el.setSelectionRange(at, at); } draft.questions[+el.dataset.qLabel].label = el.value; saveDebounced(); if (previewSlot) renderCalendar(); refreshCalendarPreviewDebounced(); });
+  document.querySelectorAll('[data-q-label]').forEach(el => el.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); });
   document.querySelectorAll('[data-q-type]').forEach(el => el.onchange = () => { draft.questions[+el.dataset.qType].type = el.value; renderQuestions(); saveDebounced(); refreshCalendarPreviewDebounced(); });
   document.querySelectorAll('[data-q-options]').forEach(el => el.oninput = () => { draft.questions[+el.dataset.qOptions].options = el.value.split('\n').map(s => s.trim()).filter(Boolean); saveDebounced(); refreshCalendarPreviewDebounced(); if (previewSlot) renderCalendar(); });
   document.querySelectorAll('[data-q-required]').forEach(el => el.onclick = () => {
