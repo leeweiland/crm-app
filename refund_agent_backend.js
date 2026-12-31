@@ -149,7 +149,7 @@ export function waitHoursFor(cfg, replies) {
 const upcomingCalls = contactId => readJson(BOOKINGS_FILE, []).filter(b => b.contactId === contactId && b.status === "confirmed" && ms(b.startAt) > Date.now());
 const akDate = v => new Date(v).toLocaleString("en-US", { timeZone: "America/Anchorage", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-// Every day, move and locked level in the protocol they bought, read from the
+// Every day, move and final move in the protocol they bought, read from the
 // live protocol itself, so what he tells them always matches their page.
 export function whatsInside(t, order) {
   if (!t?.steps?.length) return "";
@@ -170,7 +170,7 @@ export function whatsInside(t, order) {
     got ? `  What their page says they got: ${got}` : "",
     t.settings?.dripEnabled === false ? "  Every day is open from the moment they buy." : "  The days open one at a time.",
     adds.length ? `  Add-ons they bought: ${adds.join(", ")}.` : "",
-    locked.length ? `  The levels under the treasure chest (it was a padlock until Dec 28, 2026, so they may say "locked"): ${locked.length > 2 ? "each of these days is its own aspect of the body" : "only on this day, nothing else has one"}. They open the day and see the move for it, open, with the Daily Dose. Under it are the levels in between, blurred with a treasure chest over them, there to show that there's more possible; 1 on 1 Coaching is recommended for those, for safety and to Fast Track their progress. Under that is the final move, on video: ${locked.join(", ")}.` : "  There are no blurred levels, treasure chests or padlocks anywhere in this protocol."].filter(Boolean).join("\n");
+    locked.length ? `  There are no locked or blurred levels in this protocol. Each of these shows the move to train with the Daily Dose, how it builds the final move, then the final move on video: ${locked.join(", ")}. Until Dec 31, 2026 the page also had blurred "Levels 1-9" under a padlock or treasure chest, which is what buyers meant by "locked". Those are gone, so ask them to refresh the page.` : "  There are no locked or blurred levels in this protocol."].filter(Boolean).join("\n");
 }
 const insidesOf = async orders => Object.fromEntries(await Promise.all(orders.map(async o => [o.id, await protocolTemplateFor(o.sku).then(t => whatsInside(t, o)).catch(() => "")])));
 // In the tab's Test Conversation nothing was really sent, so it pretends the usual 15 minutes after buying.
