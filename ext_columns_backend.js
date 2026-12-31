@@ -370,7 +370,14 @@ export async function reportExtColumns(params = {}) {
   let spendError = null, spend = new Map(), parent = new Map(), campSpend = new Map();
   let names = null;
   try { ({ spend, parent, campSpend = new Map(), names = null } = platform === "meta" ? await metaSpendAndMap(startStr, endStr) : await googleSpendAndMap(startStr, endStr)); }
-  catch (e) { spendError = e.message; }
+  catch (e) {
+    // The platform refused or is down: the CRM's own counts must still land on their
+    // rows, so place them with the last saved ad map. Only spend/cost columns go blank.
+    spendError = e.message;
+    console.error(`[ext-columns] ${platform} spend ${startStr}..${endStr}:`, e.message);
+    const saved = readJson(MAP_FILE[platform], null);
+    if (saved?.map) { parent = new Map(Object.entries(saved.map)); names = saved.names || null; }
+  }
 
   for (const [id, s] of spend) { if (!ads.has(id)) ads.set(id, blank()); Object.assign(ads.get(id), s); }
   // Roll ads up into ad sets/ad groups and campaigns.
@@ -392,14 +399,16 @@ export async function reportExtColumns(params = {}) {
   for (const s of (campSpend.size ? campSpend : spend).values()) { totals.spend += s.spend; totals.impressions += s.impressions; totals.clicks += s.clicks; totals.linkClicks += s.linkClicks; }
 
   const round = (o) => { for (const k of ["spend", "revenue", "cash", "frontRevenue"]) o[k] = Math.round(o[k] * 100) / 100; return o; };
-  const obj = (m) => Object.fromEntries([...m].map(([id, v]) => [id, round(v)]));
+  // No spend figures = no "spend" at all, so the extension shows a dash, not $0.00 per email.
+  const out = (v) => { round(v); if (spendError) delete v.spend; return v; };
+  const obj = (m) => Object.fromEntries([...m].map(([id, v]) => [id, out(v)]));
   // Parents of every object returned, so the extension's totals row can follow
   // a campaign/ad set selection in Ads Manager.
   const parents = { ad: {}, adset: {} };
   for (const id of ads.keys()) { const p = parent.get(id); if (p) { parents.ad[id] = [p.adset, p.campaign]; parents.adset[p.adset] = p.campaign; } }
   return {
     platform, model, start: startStr, end: endStr, generatedAt: new Date().toISOString(),
-    ad: obj(ads), adset: obj(adsets), campaign: obj(campaigns), totals: round(totals), parents,
+    ad: obj(ads), adset: obj(adsets), campaign: obj(campaigns), totals: out(totals), parents,
     people, unknownAd, spendError, enrollError, names,
   };
 }
