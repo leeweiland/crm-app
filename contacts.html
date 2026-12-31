@@ -1534,7 +1534,7 @@ async function loadDuplicates() {
   const r = await fetch('/api/duplicates');
   if (!r.ok) return;
   const { pairs } = await r.json();
-  const reasonLabel = r => r === 'email' ? 'same email address' : r === 'phone' ? 'same phone number' : r === 'ip' ? 'same name + shared IP address' : 'same name + shared rough location';
+  const reasonLabel = r => r === 'email' ? 'same email address' : r === 'phone' ? 'same phone number' : r === 'student' ? 'same name, both enrolled' : r === 'ip' ? 'same name + shared IP address' : 'same name + shared rough location';
   const contactCell = (c, dupId) => `
     <div style="font-weight:700">${escapeHtml(c.first)} ${escapeHtml(c.last)}</div>
     <div class="pra-muted" style="font-size:.8rem">${escapeHtml(c.email || '')}${c.email && c.phone ? ' · ' : ''}${escapeHtml(c.phone || '')}</div>

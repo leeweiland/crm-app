@@ -62,6 +62,7 @@ const EXTRA_KEYS = [
   "emailSuppressedAt", "emailSuppressedReason", "testContact",
   "listUnsubscribes", // [{ at, listIds, sourceType, sourceId }] -- every unsubscribe link/button removal (email_backend.js)
   "blacklistPrev", // { status, smsOptOut, emailOptOut, at } -- how they were before BLACKLIST, put back when it is lifted (compliance_backend.js)
+  "applicationSource", // { title, at, note } -- where saved application / intake answers came from when it wasn't a form or booking (sheet row, coach's Client LOG)
   "enrollmentHistory", // [{ kind, programType, program, start, end, enrolledOn, amount, payment, bonusMonths, by, at, source }] -- every term, oldest first (2026-11-23)
 ];
 

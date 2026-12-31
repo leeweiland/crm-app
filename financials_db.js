@@ -401,3 +401,9 @@ export async function paymentsMissingUsd(limit = 500) {
 export async function setAmountUsd(id, usd) {
   await q(`UPDATE payments SET amount_usd = $2, updated_at = now() WHERE id = $1`, [id, usd]);
 }
+
+// Contact merge: the removed record's payments move to the kept one.
+export async function reassignContactPayments(fromId, toId) {
+  if (!fromId || !toId) return;
+  await q(`UPDATE payments SET contact_id = $2, updated_at = now() WHERE contact_id = $1`, [fromId, toId]);
+}

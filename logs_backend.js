@@ -10,7 +10,7 @@
 // The enrollment scan is one async Postgres query (never a walk of the
 // in-memory contacts cache), cached for a minute.
 import { readJson, sendJson, getSessionUser, USERS_FILE } from "./auth_backend.js";
-import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers, notesToApplication } from "./scheduling_backend.js";
+import { BOOKINGS_FILE, getEventTypes, linkedFormAnswers, notesToApplication, savedApplication } from "./scheduling_backend.js";
 import { getContactsMapByIds, contactsPool } from "./contacts_db.js";
 import { fetchAdsReport, callsTrackingRows } from "./ads_backend.js";
 
@@ -215,6 +215,7 @@ function bookingRows(start, end) {
     // keep the answers in booking.notes, not formAnswers -- those showed
     // "No application on file" (2026-11-28).
     if (!application.length && b.notes) { const parsed = notesToApplication(b.notes, et); application = parsed.length ? parsed : [{ q: "Notes", a: String(b.notes) }]; }
+    if (!application.length) application = savedApplication(c)?.qa || [];
     const [nf, ...nl] = String(b.name || "").trim().split(/\s+/);
     out.push({
       bookingId: b.id, contactId: b.contactId || null, startAt: b.startAt, endAt: b.endAt || "", eventTypeId: b.eventTypeId, hostUserId: hostOf(b.calendarId), timezone: b.timezone || "",

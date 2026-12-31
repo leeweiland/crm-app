@@ -1175,6 +1175,9 @@
         const evt = String(e.subject).split(' - ').slice(2).join(' - ').trim();
         if (qa.length) out.push({ title: 'Calendly' + (evt ? ' · ' + evt : ''), at: e.at, qa });
       }
+      // Nothing submitted here: the answers saved on the contact itself.
+      const saved = state.savedApplication;
+      if (!out.length && saved) out.push({ ...saved, at: Number.isFinite(Date.parse(saved.at)) ? saved.at : null });
       return out.sort((a, b) => new Date(b.at) - new Date(a.at));
     }
     function renderAppPanel() {
@@ -3783,6 +3786,7 @@
       // more than one somehow exists.
       const bookingsData = bookingsRes.ok ? await bookingsRes.json().catch(() => ({ bookings: [] })) : { bookings: [] };
       state.bookings = bookingsData.bookings || [];
+      state.savedApplication = bookingsData.savedApplication || null;
       state.upcomingBooking = (bookingsData.bookings || [])
         .filter(b => b.status === 'confirmed' && new Date(b.startAt).getTime() > Date.now())
         .sort((a, b) => new Date(a.startAt) - new Date(b.startAt))[0] || null;
@@ -3853,6 +3857,7 @@
       state.aiAssistAvailable = false;
       state.upcomingBooking = null; // else the previous contact's booking shows in the instant render below
       state.bookings = [];
+      state.savedApplication = null;
       state.openDrawer = null;
       state.lastAutoInboundKey = null; // auto-pick the reply channel again for this contact (autoPickReplyChannel)
       state.done = opts.done === undefined ? null : opts.done;

@@ -8,7 +8,10 @@ import { CONVERSATION_META_FILE } from "./conversation_meta.js";
 import { PAGE_VISITS_FILE, claimVisitorHistory } from "./tracking_backend.js";
 import { recomputeConversationSummary, removeConversationSummary } from "./message_index.js";
 import { syncContactFields, getContactByIdFast, getContactsByIdsFast } from "./sqlite_inbox.js";
+import { reassignContactPayments } from "./financials_db.js";
 import { listEnrollments, saveEnrollments } from "./automation_enrollments_db.js";
+
+import { statusLabel } from "./refs.js";
 
 export const POSSIBLE_DUPLICATES_FILE = "crm_possible_duplicates.json";
 
@@ -41,7 +44,7 @@ function visitSignals(contactId, visits) {
 export function scanForPossibleDuplicates() {
   // Just the fields compared below, streamed in chunks.
   const contacts = [];
-  forEachContact((c) => contacts.push({ id: c.id, first: c.first, last: c.last, email: c.email, phone: c.phone }));
+  forEachContact((c) => contacts.push({ id: c.id, first: c.first, last: c.last, email: c.email, phone: c.phone, status: c.status, altEmails: c.altEmails, altPhones: c.altPhones }));
   const visits = readJson(PAGE_VISITS_FILE, []);
   const existing = readJson(POSSIBLE_DUPLICATES_FILE, []);
   const alreadyFlagged = new Set(existing.map(d => [d.contactAId, d.contactBId].sort().join("|")));
@@ -71,6 +74,17 @@ export function scanForPossibleDuplicates() {
   }
   flagGroups(byEmail.values(), "email");
   flagGroups(byPhone.values(), "phone");
+
+  // A student split over two records (Lee, 2026-12-31): another record holding
+  // one of their extra emails / phones, or a second student record with the
+  // same full name (a different email kept the import from matching them).
+  const isStudent = (c) => ["ENROLLED", "ON HOLD"].includes(statusLabel(c.status) || c.status);
+  const digits = (x) => { const v = String(x || "").replace(/\D/g, ""); return v.length >= 10 ? v.slice(-10) : ""; };
+  for (const c of contacts) {
+    for (const e of c.altEmails || []) for (const o of byEmail.get(String(e).toLowerCase()) || []) if (o.id !== c.id && (isStudent(c) || isStudent(o))) flagPair(c, o, "email");
+    for (const ph of c.altPhones || []) { const k = digits(ph); if (k) for (const o of byPhone.get(k) || []) if (o.id !== c.id && (isStudent(c) || isStudent(o))) flagPair(c, o, "phone"); }
+  }
+  flagGroups([...byName.values()].map(g => g.filter(isStudent)).filter(g => g.length > 1 && g.length < 6), "student");
 
   for (const group of byName.values()) {
     if (group.length < 2) continue;
@@ -185,7 +199,9 @@ export function runScheduledDuplicateScan() {
 const MERGE_CONTACT_ID_FILES = [
   "crm_flow_runs.json", "crm_bookings.json", "crm_workflow_enrollments.json",
   "crm_challenge_orders.json", "crm_challenge_leads.json",
-  ...["crm_hca", "crm_bsp", "crm_ss"].flatMap(p => [`${p}_orders.json`, `${p}_leads.json`]),
+  "crm_notes.json", "crm_form_responses.json", "crm_form_partials.json", "crm_meetings.json", "crm_scheduled_messages.json",
+  "crm_enroll_payments.json", "crm_refund_cases.json", "crm_signet_envelopes.json", "crm_docusign_envelopes.json", "crm_zoome_rooms.json",
+  ...["crm_hca", "crm_bsp", "crm_ss", "crm_jsk"].flatMap(p => [`${p}_orders.json`, `${p}_leads.json`]),
 ];
 export function mergeContacts(keepId, mergeId) {
   const keepExists = getContactById(keepId);
@@ -210,6 +226,19 @@ export function mergeContacts(keepId, mergeId) {
     keep.listIds = [...new Set([...(keep.listIds || []), ...(merge.listIds || [])])];
     if (!keep.externalIds?.acContactId && merge.externalIds?.acContactId) keep.externalIds.acContactId = merge.externalIds.acContactId;
     if (!keep.externalIds?.closeLeadId && merge.externalIds?.closeLeadId) keep.externalIds.closeLeadId = merge.externalIds.closeLeadId;
+    if (!keep.externalIds?.hyrosLeadId && merge.externalIds?.hyrosLeadId) keep.externalIds = { ...(keep.externalIds || {}), hyrosLeadId: merge.externalIds.hyrosLeadId };
+    // Every enrollment term from both records, once each, oldest first.
+    if (merge.enrollmentHistory?.length) {
+      const day = (x) => { const t = Date.parse(x || ""); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : String(x || ""); };
+      const terms = new Map();
+      for (const t of [...(keep.enrollmentHistory || []), ...merge.enrollmentHistory]) { const k = `${t.kind === "hold" ? "hold" : "term"}|${day(t.start)}|${day(t.end)}`; if (!terms.has(k)) terms.set(k, t); }
+      keep.enrollmentHistory = [...terms.values()].sort((a, b) => day(a.start || a.end).localeCompare(day(b.start || b.end)));
+    }
+    for (const k of ["clickIds", "firstClickIds", "address", "applicationSource"]) if (!keep[k] && merge[k]) keep[k] = merge[k];
+    if (merge.hyrosIps?.length) keep.hyrosIps = [...new Set([...(keep.hyrosIps || []), ...merge.hyrosIps])];
+    // A real unsubscribe / STOP follows the person; a bounce belongs to the dead address only.
+    if (merge.smsOptOut) keep.smsOptOut = true;
+    if (merge.emailOptOut && merge.emailUnsubscribedAt && merge.emailSuppressedReason !== "bounced") { keep.emailOptOut = true; keep.emailUnsubscribedAt = keep.emailUnsubscribedAt || merge.emailUnsubscribedAt; }
     if (merge.firstSeenAt && (!keep.firstSeenAt || new Date(merge.firstSeenAt) < new Date(keep.firstSeenAt))) keep.firstSeenAt = merge.firstSeenAt;
     keep.updatedAt = new Date().toISOString();
     return keep;
@@ -238,6 +267,8 @@ export function mergeContacts(keepId, mergeId) {
     const moved = listEnrollments({ contactId: mergeId }).map(e => ({ ...e, contactId: keepId }));
     if (moved.length) saveEnrollments(moved);
   } catch (e) { console.error("[merge] automation enrollments:", e.message); }
+
+  reassignContactPayments(mergeId, keepId).catch(e => console.error("[merge] payments:", e.message));
 
   // Keep whichever conversation meta (pin/star/done/archived) already
   // exists for the surviving contact; the losing one's meta row (if any)
@@ -297,6 +328,14 @@ export async function handleDuplicatesRequest(req, res, url) {
     row.status = "dismissed";
     writeJson(POSSIBLE_DUPLICATES_FILE, all);
     return sendJson(res, 200, { ok: true });
+  }
+
+  // Merge two known records directly (no flagged pair needed).
+  if (p === "/api/duplicates/merge" && req.method === "POST") {
+    const { keepId, mergeId } = await readJsonBody(req);
+    if (!keepId || !mergeId || keepId === mergeId) return sendJson(res, 400, { error: "Two different contacts are needed" });
+    const result = mergeContacts(keepId, mergeId);
+    return sendJson(res, result.ok ? 200 : 400, result.ok ? { ok: true } : { error: result.reason });
   }
 
   const mergeMatch = p.match(/^\/api\/duplicates\/([^/]+)\/merge$/);

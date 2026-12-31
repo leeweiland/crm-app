@@ -790,6 +790,28 @@ export function findApplicationOnFile(contactId, { formIds = [], eventTypeIds = 
   hits.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return hits[0] || null;
 }
+// Answers that only live on the contact's own fields (Close import, the old
+// bookings sheets, a coach's kickoff intake). The Application button and Logs
+// fall back to these, so a student with saved answers never reads "No
+// application on file" (Lee, 2026-12-31, Natasha Koranda).
+const SAVED_APP_FIELDS = /^(APPLIED WHEN\??|AGE, HEIGHT, WEIGHT, ETC\.?|CAREER|INJURIES|STRESS|GOALS|WHAT HELP DO THEY WANT\??|WHAT HAVE THEY TRIED\??|CURRENT SITUATION\??|READYINESS LEVEL|READY TODAY\??|WILL SCHEDULE|INTAKE: .+)$/i;
+export function savedApplication(contact) {
+  const cf = contact?.customFields;
+  if (!cf) return null;
+  let applied = "";
+  const qa = [], seen = new Set();
+  for (const f of readJson("crm_custom_fields.json", [])) {
+    const label = String(f.name || f.label || "").trim(), v = cf[f.id];
+    if (!SAVED_APP_FIELDS.test(label) || v == null || String(v).trim() === "" || seen.has(label)) continue;
+    if (/^APPLIED WHEN/i.test(label)) { applied = applied || String(v); continue; }
+    seen.add(label);
+    qa.push({ q: label.replace("READYINESS", "READINESS"), a: String(v) });
+  }
+  if (!qa.length) return null;
+  const src = contact.applicationSource || {};
+  if (src.note) qa.push({ q: "SOURCE", a: src.note });
+  return { title: src.title || (applied ? "Application" : "Intake answers"), at: src.at || applied || null, qa };
+}
 // "Question:\nAnswer" blocks -- what {{payload.Application}} prints.
 export function applicationText(app) { return app ? formatFormAnswers(app.formAnswers, app.formAnswerLabels) : ""; }
 
@@ -2461,7 +2483,7 @@ export async function handleSchedulingRequest(req, res, url) {
         b.contactTimezone = own || (guess.source === "calendar" ? null : guess.timezone);
       }
     }
-    return sendJson(res, 200, { bookings: withEventType });
+    return sendJson(res, 200, { bookings: withEventType, ...(filterContactId ? { savedApplication: savedApplication(getContactById(filterContactId)) } : {}) });
   }
   const adminCancelMatch = p.match(/^\/api\/scheduling\/admin\/bookings\/([^/]+)\/cancel$/);
   if (adminCancelMatch && req.method === "POST") {
