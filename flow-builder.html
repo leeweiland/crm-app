@@ -1975,7 +1975,7 @@ function openStepConfigModal(step, isNew) {
       <div class="field-row">
         <div class="field"><label class="pra-label">Type</label><div class="token-input-wrap">${tokenEditorHtml(c.programType || '', { placeholder: 'ONLINE or GYM', attrs: 'id="cfgProgramType"' })}<button class="token-insert-btn" type="button" data-token-btn title="Insert data">+</button></div></div>
         <div class="field"><label class="pra-label">Status</label><select class="pra-select" id="cfgAucStatus">${statusOptions}</select>
-          <div style="font-size:.78rem;opacity:.7;margin-top:6px">Status only moves forward in the status order, never back down.</div>
+          <div style="font-size:.78rem;opacity:.7;margin-top:6px">Status only moves forward in the status order, never back down. In a flow that starts on a full refund it always goes on, except for students (enrolled, on hold, finished) and blacklisted people.</div>
         </div>
       </div>
       <div class="pra-label" style="margin:12px 0 6px">Additional contact methods (optional)</div>

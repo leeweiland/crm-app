@@ -1,4 +1,4 @@
-import { statusMatches, statusRefsToIds, builtInStatus } from "./refs.js";
+import { statusMatches, statusRefsToIds, builtInStatus, statusLabel } from "./refs.js";
 import { randomUUID, randomBytes } from "crypto";
 import { notifyAppStatus, notifyAppEnrolled } from "./app_status_bridge.js";
 import { readJson, writeJson, readJsonBody, sendJson, getSessionUser } from "./auth_backend.js";
@@ -729,7 +729,12 @@ async function advanceFlowRun(run, flow) {
       // contact UP it, never back down -- a LOW TICKET buyer who opts in again
       // through "1 GYM LEAD" stays LOW TICKET instead of dropping to POTENTIAL
       // (Logan Mitchell, 2026-12-14). Only a person changes a status backward.
-      if (cfg.statusId) applyAdvancingStatus(workingContact, cfg.statusId);
+      // The one exception: a 100% refund is the end, so its flow's status goes on
+      // from BOOKED, REFUND 1/2 etc. too (Lee, 2027-01-01). Students, past
+      // students and blacklisted people keep theirs.
+      const refundSticks = flow.trigger?.type === "product_refunded" && !["ENROLLED", "BLACKLIST", "FINISHED", "ON HOLD"].some(s => builtInStatus(s) === workingContact.status);
+      if (cfg.statusId && refundSticks) workingContact.status = statusLabel(cfg.statusId) || workingContact.status;
+      else if (cfg.statusId) applyAdvancingStatus(workingContact, cfg.statusId);
       // A flow that moves someone to BLACKLIST gets the same opt-outs,
       // hidden conversation, and Blacklist-sheet row a manual status change
       // does -- applyStatusOptOut's own contract is "any path", but this one

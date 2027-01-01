@@ -333,7 +333,10 @@ function stripWrappingQuotes(text) {
 }
 function emailSentencePerLine(text) {
   if (/\n/.test(text)) return text;
-  return text.replace(/([.?!])\s+(?=\S)/g, "$1\n\n");
+  // "for 1. your safety and 2. to..." is one sentence, and "Yo! Shane! This
+  // is..." opens on one line (Lee, 2027-01-01: Shane's email broke at both).
+  return text.replace(/([.?!])\s+(?=\S)/g, (m, end, at) =>
+    /(^|\s)\d{1,2}$/.test(text.slice(0, at)) || /^yo(! *[^.?!\n]{1,30})?$/i.test(text.slice(0, at)) ? m : `${end}\n\n`);
 }
 export async function sendViaChannel(contact, channel, rawText, agentId, subject, sourceType = "ai_active", senderId = null) {
   const text = stripWrappingQuotes(stripSplitMarker(stripChannelLabelLeak(stripModelSignoff(stripForeignPreamble(rawText)))));
